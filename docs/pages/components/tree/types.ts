@@ -15,4 +15,5 @@ export const TypesTree = createMultipleTypes(typesMd, [
   'ItemAction',
   'useItem',
   'useFlattenedItems',
+  'createTree',
 ] as const)

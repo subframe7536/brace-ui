@@ -1,8 +1,10 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, For, Match, omit, Switch } from 'solid-js'
+import { createEffect, createSignal, For, Match, omit, Switch, untrack } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
+import { getTreeStoreState } from '../createTree'
+import type { TreeStore } from '../createTree'
 import { TreeGroup } from '../group/TreeGroup'
 import { TreeIndentGuide } from '../indent-guide/TreeIndentGuide'
 import { TreeItemCheckbox } from '../item-checkbox/TreeItemCheckbox'
@@ -111,9 +113,14 @@ export interface TreeRootProps<T = unknown, Mode extends TreeSelectionMode = 'si
   'children'
 > {
   /**
-   * The root items to render in the tree.
+   * The root items to render in the tree. Required unless an external `store` is provided.
    */
-  items: ReadonlyArray<T>
+  items?: ReadonlyArray<T> | undefined
+  /**
+   * Optional external tree store created by `Tree.createTree(...)` (or `createTree(...)`).
+   * When provided, `Tree.Root` binds to this store instead of creating internal tree state.
+   */
+  store?: TreeStore<T> | undefined
   /**
    * Converts an item to its unique string identifier.
    * Defaults to the item itself when it is a string, otherwise `item.id`, `item.value`, or its index path.
@@ -295,48 +302,51 @@ export function TreeRoot<T = unknown, Mode extends TreeSelectionMode = 'single'>
 ): JSX.Element {
   const [rootElement, setRootElement] = createSignal<HTMLElement>()
 
-  const treeState = createTreeState<T>({
-    items: () => props.items,
-    get itemToStringValue() {
-      return props.itemToStringValue
-    },
-    get getItemChildren() {
-      return props.getItemChildren
-    },
-    get itemToStringLabel() {
-      return props.itemToStringLabel
-    },
-    get isItemDisabled() {
-      return props.isItemDisabled
-    },
-    get isItemLeaf() {
-      return props.isItemLeaf
-    },
-    get loadChildren() {
-      return props.loadChildren
-    },
-    onLoadChildrenSuccess: (details) => props.onLoadChildrenSuccess?.(details),
-    onLoadChildrenError: (details) => props.onLoadChildrenError?.(details),
-    disabled: () => Boolean(props.disabled),
-    loopFocus: () => Boolean(props.loopFocus),
-    expandedValue: () => props.expandedValue,
-    defaultExpandedValue: () => props.defaultExpandedValue,
-    onExpandedValueChange: (value, details) => props.onExpandedValueChange?.(value, details),
-    expandOnClick: () => props.expandOnClick !== false,
-    selectionMode: () => props.selectionMode ?? 'single',
-    value: () => props.value as TreeSelectionValueInput,
-    defaultValue: () => props.defaultValue as TreeSelectionValueInput,
-    onValueChange: (value, details) =>
-      props.onValueChange?.(value as TreeRootOutputValue<Mode>, details),
-    checkable: () => Boolean(props.checkable),
-    checkCascade: () => props.checkCascade !== false,
-    checkedValue: () => props.checkedValue,
-    defaultCheckedValue: () => props.defaultCheckedValue,
-    onCheckedValueChange: (value, details) => props.onCheckedValueChange?.(value, details),
-    typeahead: () => props.typeahead !== false,
-    onAction: (item) => props.onAction?.(item),
-    onItemFocused: (item, details) => props.onItemFocused?.(item, details),
-  })
+  const externalStore = untrack(() => props.store)
+  const treeState = externalStore
+    ? getTreeStoreState(externalStore)
+    : createTreeState<T>({
+        items: () => props.items ?? [],
+        get itemToStringValue() {
+          return props.itemToStringValue
+        },
+        get getItemChildren() {
+          return props.getItemChildren
+        },
+        get itemToStringLabel() {
+          return props.itemToStringLabel
+        },
+        get isItemDisabled() {
+          return props.isItemDisabled
+        },
+        get isItemLeaf() {
+          return props.isItemLeaf
+        },
+        get loadChildren() {
+          return props.loadChildren
+        },
+        onLoadChildrenSuccess: (details) => props.onLoadChildrenSuccess?.(details),
+        onLoadChildrenError: (details) => props.onLoadChildrenError?.(details),
+        disabled: () => Boolean(props.disabled),
+        loopFocus: () => Boolean(props.loopFocus),
+        expandedValue: () => props.expandedValue,
+        defaultExpandedValue: () => props.defaultExpandedValue,
+        onExpandedValueChange: (value, details) => props.onExpandedValueChange?.(value, details),
+        expandOnClick: () => props.expandOnClick !== false,
+        selectionMode: () => props.selectionMode ?? 'single',
+        value: () => props.value as TreeSelectionValueInput,
+        defaultValue: () => props.defaultValue as TreeSelectionValueInput,
+        onValueChange: (value, details) =>
+          props.onValueChange?.(value as TreeRootOutputValue<Mode>, details),
+        checkable: () => Boolean(props.checkable),
+        checkCascade: () => props.checkCascade !== false,
+        checkedValue: () => props.checkedValue,
+        defaultCheckedValue: () => props.defaultCheckedValue,
+        onCheckedValueChange: (value, details) => props.onCheckedValueChange?.(value, details),
+        typeahead: () => props.typeahead !== false,
+        onAction: (item) => props.onAction?.(item),
+        onItemFocused: (item, details) => props.onItemFocused?.(item, details),
+      })
 
   createEffect(rootElement, (element) => {
     if (!element) {
@@ -379,21 +389,25 @@ export function TreeRoot<T = unknown, Mode extends TreeSelectionMode = 'single'>
     },
   )
 
+  const isDisabled = () => Boolean(props.disabled ?? treeState.options.disabled())
+  const isCheckable = () => Boolean(props.checkable ?? treeState.options.checkable())
+
   const state: TreeRootState = {
     get disabled() {
-      return Boolean(props.disabled)
+      return isDisabled()
     },
     get selectionMode() {
       return treeState.selectionMode()
     },
     get checkable() {
-      return Boolean(props.checkable)
+      return isCheckable()
     },
   }
 
   const elementProps = omit(
     props,
     'items',
+    'store',
     'itemToStringValue',
     'itemToStringLabel',
     'getItemChildren',
@@ -441,13 +455,13 @@ export function TreeRoot<T = unknown, Mode extends TreeSelectionMode = 'single'>
         defaultTag="div"
         state={state}
         role="tree"
-        aria-disabled={props.disabled ? 'true' : undefined}
+        aria-disabled={isDisabled() ? 'true' : undefined}
         aria-multiselectable={treeState.selectionMode() === 'multiple' ? 'true' : undefined}
         {...elementProps}
         ref={[props.ref, setRootElement]}
-        data-disabled={props.disabled ? '' : undefined}
+        data-disabled={isDisabled() ? '' : undefined}
         data-selection-mode={treeState.selectionMode()}
-        data-checkable={props.checkable ? '' : undefined}
+        data-checkable={isCheckable() ? '' : undefined}
       >
         {(() => {
           const child = props.children

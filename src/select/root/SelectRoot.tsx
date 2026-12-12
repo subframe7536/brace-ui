@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
+import { createLogicalCollection } from '../../internals/collection'
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
 import {
@@ -34,6 +35,7 @@ import type {
 import { SelectProvider } from './SelectRootContext'
 import type {
   SelectContextValue,
+  SelectLogicalItem,
   SelectRegisteredItem,
   SelectRootChangeEventDetails,
   SelectRootChangeEventReason,
@@ -65,7 +67,7 @@ export interface SelectRootActions {
 
 export type SelectItemsInput<Value> =
   | Record<string, JSX.Element>
-  | ReadonlyArray<{ label: JSX.Element; value: Value }>
+  | ReadonlyArray<{ label: JSX.Element; value: Value; disabled?: boolean | undefined }>
 
 export type SelectRootValue<Value, Multiple extends boolean | undefined> = Multiple extends true
   ? Array<Value>
@@ -145,10 +147,43 @@ export interface SelectRootProps<Value = string, Multiple extends boolean | unde
    */
   highlightItemOnHover?: boolean | undefined
   /**
+   * Custom predicate indicating whether an item value is disabled.
+   */
+  isItemDisabled?: ((itemValue: Value) => boolean) | undefined
+  /**
+   * Whether keyboard navigation loops from the end to the start of the list.
+   * @default true
+   */
+  loopFocus?: boolean | undefined
+  /**
+   * Whether the list is virtualized and backed by the logical `items` collection.
+   * @default false
+   */
+  virtualized?: boolean | undefined
+  /**
    * Determines if the select enters a modal state when open.
    * @default true
    */
   modal?: boolean | undefined
+  /**
+   * Explicit scroll-lock override. Defaults to `modal === true` when omitted.
+   */
+  preventScroll?: boolean | undefined
+  /**
+   * Whether selecting an item closes the popup.
+   * Defaults to `true` in single-select mode and `false` in multiple-select mode.
+   */
+  closeOnSelect?: boolean | undefined
+  /**
+   * Whether pressing Escape dismisses the popup.
+   * @default true
+   */
+  closeOnEscape?: boolean | undefined
+  /**
+   * Whether pressing outside the popup dismisses it.
+   * @default true
+   */
+  closeOnOutsidePress?: boolean | undefined
   /**
    * Whether the component should ignore user interaction.
    * @default false
@@ -225,7 +260,12 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const readOnly = () => Boolean(props.readOnly)
   const required = () => Boolean(props.required)
   const modal = () => props.modal ?? true
+  const virtualized = () => Boolean(props.virtualized)
+  const loopFocus = () => props.loopFocus ?? true
+  const closeOnSelect = () => props.closeOnSelect ?? !multiple()
   const highlightItemOnHover = () => props.highlightItemOnHover ?? true
+  const isItemDisabled = (itemValue: unknown): boolean =>
+    Boolean(props.isItemDisabled?.(itemValue as Value))
   const rootId = () => props.id
 
   const itemEquals = (a: unknown, b: unknown): boolean => {
@@ -278,7 +318,9 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const [labelId, setLabelId] = createSignal<string | undefined>(undefined)
   const [hasExplicitList, setHasExplicitList] = createSignal(false)
   const highlightProjection = createHighlightProjection<string>()
+  const indexHighlightProjection = createHighlightProjection<number>()
   const highlightedId = highlightProjection.activeKey
+  const [highlightedIndex, setHighlightedIndexSignal] = createSignal<number | null>(null)
   const registeredItemsMap = new Map<string, SelectRegisteredItem>()
   const [registeredItemsVersion, setRegisteredItemsVersion] = createSignal(0, { ownedWrite: true })
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>(undefined, {
@@ -304,11 +346,68 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const [align, setAlign] = createSignal<Align>('center')
   const [alignItemWithTriggerActive, setAlignItemWithTriggerActive] = createSignal(false)
 
+  const logicalItems = createMemo<ReadonlyArray<SelectLogicalItem>>(() => {
+    const input = props.items
+    if (!input) {
+      return []
+    }
+    if (Array.isArray(input)) {
+      return input.map((entry) => ({
+        value: entry.value,
+        label:
+          typeof entry.label === 'string'
+            ? entry.label
+            : props.itemToStringLabel
+              ? props.itemToStringLabel(entry.value)
+              : String(entry.value ?? ''),
+        disabled: Boolean(entry.disabled),
+      }))
+    }
+    return Object.entries(input).map(([k, v]) => ({
+      value: k,
+      label: typeof v === 'string' ? v : k,
+      disabled: false,
+    }))
+  })
+
+  const logicalCollection = createLogicalCollection<SelectLogicalItem, SelectRegisteredItem>({
+    items: logicalItems,
+    isItemDisabled: (entry) => entry.disabled || isItemDisabled(entry.value),
+    getItemText: (entry) => entry.label,
+    isItemEqual: (a, b) => itemEquals(a.value, b.value),
+    onMountIndex: (idx, item) => {
+      if (untrack(virtualized) && untrack(highlightedIndex) === idx) {
+        highlightProjection.setActive(item.id)
+      }
+    },
+  })
+
   const registeredItemsList = createMemo(() => {
     registeredItemsVersion()
     return Array.from(registeredItemsMap.values())
   })
   const items = () => sortItemsByDomOrder(registeredItemsList())
+
+  function setHighlightedIndex(
+    nextIndex: number | null,
+    reason: SelectRootHighlightEventReason = REASONS.none,
+    event?: Event,
+  ) {
+    const prevIndex = untrack(highlightedIndex)
+    setHighlightedIndexSignal(nextIndex)
+    indexHighlightProjection.setActive(nextIndex)
+    const mounted =
+      nextIndex !== null && nextIndex >= 0 ? logicalCollection.getMountedAt(nextIndex) : undefined
+    highlightProjection.setActive(mounted?.id)
+    if (prevIndex !== nextIndex && props.onItemHighlighted) {
+      const logical =
+        nextIndex !== null && nextIndex >= 0 ? logicalCollection.getItemAt(nextIndex) : undefined
+      const details = createGenericEventDetails(reason, event as never, {
+        index: nextIndex ?? -1,
+      }) as SelectRootHighlightEventDetails
+      props.onItemHighlighted(logical ? (logical.value as Value) : undefined, details)
+    }
+  }
 
   function setHighlightedId(
     nextId: string | undefined,
@@ -320,6 +419,10 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     // otherwise report the same item twice.
     const prevId = highlightProjection.getActiveKey()
     highlightProjection.setActive(nextId)
+    if (nextId === undefined) {
+      setHighlightedIndexSignal(null)
+      indexHighlightProjection.setActive(null)
+    }
     if (prevId !== nextId && props.onItemHighlighted) {
       const list = untrack(items)
       const index = nextId ? list.findIndex((item) => item.id === nextId) : -1
@@ -332,9 +435,13 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   }
 
   function registerItem(item: SelectRegisteredItem): () => void {
+    const idx = item.index ? untrack(item.index) : undefined
+    const unregisterMounted =
+      idx !== undefined && idx >= 0 ? logicalCollection.registerMounted(idx, item) : undefined
     registeredItemsMap.set(item.id, item)
     setRegisteredItemsVersion((v) => v + 1)
     return () => {
+      unregisterMounted?.()
       if (registeredItemsMap.get(item.id) === item) {
         registeredItemsMap.delete(item.id)
         setRegisteredItemsVersion((v) => v + 1)
@@ -605,7 +712,12 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     },
   )
 
-  const overlayPolicy = resolveOverlayPolicy({ modal })
+  const overlayPolicy = resolveOverlayPolicy({
+    modal,
+    preventScroll: () => props.preventScroll,
+    closeOnEscape: () => props.closeOnEscape,
+    closeOnOutsidePress: () => props.closeOnOutsidePress,
+  })
   createOverlayModalEffects({
     active: open,
     popupElement,
@@ -656,16 +768,26 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     readOnly,
     required,
     modal,
+    virtualized,
+    loopFocus,
+    closeOnSelect,
+    closeOnEscape: overlayPolicy.closeOnEscape,
+    closeOnOutsidePress: overlayPolicy.closeOnOutsidePress,
     highlightItemOnHover,
     hasValue,
+    isItemDisabled,
     isValueSelected,
     selectValue,
     setOpen,
     getLabelForValue,
     highlightedId,
+    highlightedIndex,
     useItemHighlighted: highlightProjection.useHighlighted,
+    useItemHighlightedByIndex: indexHighlightProjection.useHighlighted,
     setHighlightedId,
+    setHighlightedIndex,
     items,
+    logicalCollection,
     registerItem,
     rootId,
     triggerElement,

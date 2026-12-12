@@ -11,6 +11,7 @@ import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
 import { createOverlayDismissal } from '../../internals/overlay/dismissal'
 import { focusTrigger, focusWithoutScrolling } from '../../internals/overlay/focus'
+import { scrollIntoViewWithin } from '../../internals/overlay/scroll-into-view'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
@@ -162,6 +163,8 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
     open: ctx.open,
     enabled: () => Boolean(el()),
     layerEntry: ctx.layerEntry,
+    isEscapeEnabled: () => untrack(ctx.closeOnEscape),
+    isOutsidePressEnabled: () => untrack(ctx.closeOnOutsidePress),
     createDetails: (reason, event) =>
       createChangeEventDetails(
         reason,
@@ -247,13 +250,87 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       ref={[props.ref, transitionRef, popupRef, (node) => setEl(node)]}
       baseStyle={baseStyle()}
       onKeyDown={composeHandlers(props.onKeyDown, (event) => {
+        const shouldLoop = untrack(ctx.loopFocus)
+        const isLogical = untrack(ctx.virtualized) && ctx.logicalCollection.count() > 0
+
+        if (isLogical) {
+          const currentLogical = untrack(ctx.highlightedIndex)
+          const highlightLogical = (nextIdx: number) => {
+            if (nextIdx < 0) {
+              return
+            }
+            ctx.setHighlightedIndex(nextIdx, REASONS.keyboard, event)
+            const mountedEl = ctx.logicalCollection.getMountedElementAt(nextIdx)
+            const scrollContainer = untrack(ctx.listElement) ?? untrack(el)
+            if (mountedEl && scrollContainer) {
+              scrollIntoViewWithin(mountedEl, scrollContainer)
+            }
+            if (mountedEl && !filterCtx) {
+              focusWithoutScrolling(mountedEl)
+            }
+          }
+
+          if (event.key === 'ArrowDown' || event.key === 'PageDown') {
+            event.preventDefault()
+            const next = ctx.logicalCollection.getNextEnabledIndex(currentLogical, 'next', {
+              loop: event.key === 'ArrowDown' ? shouldLoop : false,
+              step: event.key === 'PageDown' ? 10 : 1,
+            })
+            highlightLogical(next)
+            return
+          }
+
+          if (event.key === 'ArrowUp' || event.key === 'PageUp') {
+            event.preventDefault()
+            const next = ctx.logicalCollection.getNextEnabledIndex(currentLogical, 'prev', {
+              loop: event.key === 'ArrowUp' ? shouldLoop : false,
+              step: event.key === 'PageUp' ? 10 : 1,
+            })
+            highlightLogical(next)
+            return
+          }
+
+          if (event.key === 'Home') {
+            event.preventDefault()
+            highlightLogical(ctx.logicalCollection.getFirstEnabledIndex())
+            return
+          }
+
+          if (event.key === 'End') {
+            event.preventDefault()
+            highlightLogical(ctx.logicalCollection.getLastEnabledIndex())
+            return
+          }
+
+          if (event.key === 'Enter' || (event.key === ' ' && !openTypeahead.isTyping)) {
+            event.preventDefault()
+            if (
+              currentLogical !== null &&
+              currentLogical >= 0 &&
+              !ctx.logicalCollection.isIndexDisabled(currentLogical)
+            ) {
+              const logical = ctx.logicalCollection.getItemAt(currentLogical)
+              if (logical) {
+                const mountedEl =
+                  ctx.logicalCollection.getMountedElementAt(currentLogical) ?? undefined
+                const details = createChangeEventDetails(REASONS.itemPress, event, mountedEl)
+                ctx.selectValue(logical.value, details)
+                if (!details.isCanceled && untrack(ctx.closeOnSelect)) {
+                  ctx.setOpen(false, createChangeEventDetails(REASONS.itemPress, event, mountedEl))
+                }
+              }
+            }
+            return
+          }
+        }
+
         const list = untrack(ctx.items)
         const currentId = untrack(ctx.highlightedId)
         const currentIndex = list.findIndex((item) => item.id === currentId)
 
         if (event.key === 'ArrowDown') {
           event.preventDefault()
-          const next = findNextEnabledIndex(list, currentIndex, 1, true, false)
+          const next = findNextEnabledIndex(list, currentIndex, 1, shouldLoop, false)
           if (next >= 0) {
             highlightByIndex(next, REASONS.keyboard, event)
           }
@@ -262,9 +339,21 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
 
         if (event.key === 'ArrowUp') {
           event.preventDefault()
-          const next = findNextEnabledIndex(list, currentIndex, -1, true, false)
+          const next = findNextEnabledIndex(list, currentIndex, -1, shouldLoop, false)
           if (next >= 0) {
             highlightByIndex(next, REASONS.keyboard, event)
+          }
+          return
+        }
+
+        if (event.key === 'PageDown' || event.key === 'PageUp') {
+          event.preventDefault()
+          if (list.length > 0) {
+            const delta = event.key === 'PageDown' ? 10 : -10
+            const base =
+              currentIndex >= 0 ? currentIndex : event.key === 'PageDown' ? 0 : list.length - 1
+            const target = Math.max(0, Math.min(list.length - 1, base + delta))
+            highlightByIndex(target, REASONS.keyboard, event)
           }
           return
         }
@@ -293,7 +382,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
           if (active && !active.disabled()) {
             const details = createChangeEventDetails(REASONS.itemPress, event, active.element())
             ctx.selectValue(active.value, details)
-            if (!details.isCanceled && !ctx.multiple()) {
+            if (!details.isCanceled && untrack(ctx.closeOnSelect)) {
               ctx.setOpen(
                 false,
                 createChangeEventDetails(REASONS.itemPress, event, active.element()),

@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import type { Accessor } from 'solid-js'
 
+import type { LogicalCollection } from '../../internals/collection'
 import { createContextProvider } from '../../internals/create-context-provider'
 import type {
   BaseUIChangeEventDetails,
@@ -66,6 +67,12 @@ export type SelectRootHighlightEventDetails = BaseUIHighlightEventDetails<
   }
 >
 
+export interface SelectLogicalItem {
+  value: unknown
+  label: string
+  disabled: boolean
+}
+
 export interface SelectRegisteredItem {
   id: string
   value: unknown
@@ -73,6 +80,7 @@ export interface SelectRegisteredItem {
   disabled: () => boolean
   element: () => HTMLElement | undefined
   textElement?: () => HTMLElement | undefined
+  index?: () => number | undefined
 }
 
 export interface SelectContextValue {
@@ -86,20 +94,34 @@ export interface SelectContextValue {
   readOnly: Accessor<boolean>
   required: Accessor<boolean>
   modal: Accessor<boolean>
+  virtualized: Accessor<boolean>
+  loopFocus: Accessor<boolean>
+  closeOnSelect: Accessor<boolean>
+  closeOnEscape: Accessor<boolean>
+  closeOnOutsidePress: Accessor<boolean>
   highlightItemOnHover: Accessor<boolean>
   hasValue: Accessor<boolean>
+  isItemDisabled: (itemValue: unknown) => boolean
   isValueSelected: (itemValue: unknown) => boolean
   selectValue: (itemValue: unknown, eventDetails: SelectRootChangeEventDetails) => void
   setOpen: (nextOpen: boolean, eventDetails: SelectRootChangeEventDetails) => void
   getLabelForValue: (itemValue: unknown) => JSX.Element | undefined
   highlightedId: Accessor<string | undefined>
+  highlightedIndex: Accessor<number | null>
   useItemHighlighted?: (getId: Accessor<string | undefined>) => Accessor<boolean>
+  useItemHighlightedByIndex?: (getIndex: Accessor<number | undefined>) => Accessor<boolean>
   setHighlightedId: (
     id: string | undefined,
     reason?: SelectRootHighlightEventReason,
     event?: Event,
   ) => void
+  setHighlightedIndex: (
+    index: number | null,
+    reason?: SelectRootHighlightEventReason,
+    event?: Event,
+  ) => void
   items: Accessor<Array<SelectRegisteredItem>>
+  logicalCollection: LogicalCollection<SelectLogicalItem, SelectRegisteredItem>
   registerItem: (item: SelectRegisteredItem) => () => void
   rootId: Accessor<string | undefined>
   triggerElement: Accessor<HTMLElement | undefined>

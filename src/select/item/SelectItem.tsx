@@ -54,6 +54,10 @@ export interface SelectItemProps<Value = unknown> extends BaseUIComponentProps<
    */
   disabled?: boolean | undefined
   /**
+   * Optional logical index of the item when rendered inside a virtualized list.
+   */
+  index?: number | undefined
+  /**
    * Whether the component renders a native `<button>` element.
    * @default false
    */
@@ -70,17 +74,45 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
   const groupCtx = useOptionalSelectGroupContext()
   const id = createId(() => props.id, 'select-item')
 
-  const disabled = (): boolean => ctx.disabled() || Boolean(props.disabled)
+  const disabled = (): boolean =>
+    ctx.disabled() || Boolean(props.disabled) || ctx.isItemDisabled(props.value)
   const selected = (): boolean => ctx.isValueSelected(props.value)
-  const highlighted = ctx.useItemHighlighted
+  const resolvedIndex = createMemo<number | undefined>(() => {
+    if (props.index !== undefined) {
+      return props.index
+    }
+    if (!ctx.virtualized()) {
+      return undefined
+    }
+    const idx = ctx.logicalCollection.findIndex((entry) => Object.is(entry.value, props.value))
+    return idx >= 0 ? idx : undefined
+  })
+  const highlightedById = ctx.useItemHighlighted
     ? ctx.useItemHighlighted(id)
     : () => ctx.highlightedId() === id()
+  const highlightedByIndex = ctx.useItemHighlightedByIndex?.(resolvedIndex)
+  const highlighted = (): boolean => {
+    if (ctx.virtualized()) {
+      const idx = resolvedIndex()
+      if (idx !== undefined) {
+        return highlightedByIndex ? highlightedByIndex() : ctx.highlightedIndex() === idx
+      }
+    }
+    return highlightedById()
+  }
 
   function highlightSelf(reason: SelectRootHighlightEventReason = REASONS.none, event?: Event) {
     if (!ctx.open() || disabled()) {
       return
     }
     if (!untrack(highlighted)) {
+      if (untrack(ctx.virtualized)) {
+        const idx = untrack(resolvedIndex)
+        if (idx !== undefined) {
+          ctx.setHighlightedIndex(idx, reason, event)
+          return
+        }
+      }
       ctx.setHighlightedId(id(), reason, event)
     }
   }
@@ -102,6 +134,7 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
     'value',
     'label',
     'disabled',
+    'index',
     'nativeButton',
     'ref',
     'id',
@@ -265,7 +298,7 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
       baseEvent.currentTarget as Element,
     )
     ctx.selectValue(props.value, details)
-    if (!details.isCanceled && !ctx.multiple()) {
+    if (!details.isCanceled && untrack(ctx.closeOnSelect)) {
       ctx.setOpen(
         false,
         createChangeEventDetails(REASONS.itemPress, baseEvent, baseEvent.currentTarget as Element),
@@ -309,6 +342,7 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
         disabled,
         element: () => elNode,
         textElement,
+        index: resolvedIndex,
       })
     }
 
@@ -397,6 +431,7 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
           disabled,
           element: () => el(),
           textElement: () => textElement(),
+          index: resolvedIndex,
         })
       },
     )
@@ -429,6 +464,16 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
           role="option"
           aria-selected={selected() ? 'true' : 'false'}
           aria-disabled={disabled() ? 'true' : undefined}
+          aria-posinset={
+            ctx.virtualized() && resolvedIndex() !== undefined
+              ? ctx.logicalCollection.getItemAriaPosition(resolvedIndex()!)?.['aria-posinset']
+              : undefined
+          }
+          aria-setsize={
+            ctx.virtualized() && resolvedIndex() !== undefined
+              ? ctx.logicalCollection.getItemAriaPosition(resolvedIndex()!)?.['aria-setsize']
+              : undefined
+          }
           tabindex={filterCtx ? -1 : highlighted() ? 0 : -1}
           data-selected={selected()}
           data-highlighted={highlighted()}
