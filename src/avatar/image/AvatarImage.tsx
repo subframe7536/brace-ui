@@ -33,6 +33,11 @@ export interface AvatarImageProps extends BaseUIComponentProps<'img', AvatarImag
  * The image to be displayed in the avatar.
  * Renders an `<img>` element.
  *
+ * Initial `imageLoadingStatus` is deterministic across SSR and hydration:
+ * - `'idle'` during SSR (and before the `<img>` ref attaches when `keepMounted` is `true`)
+ * - `'error'` when both `src` and `srcset` are omitted in preload mode
+ * - `'loading'` on the client while preloading or before the image completes
+ *
  * Documentation: [Base UI Avatar](https://base-ui.com/react/components/avatar)
  */
 export function AvatarImage(props: AvatarImageProps): JSX.Element {

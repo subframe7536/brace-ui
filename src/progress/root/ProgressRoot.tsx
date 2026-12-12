@@ -3,7 +3,7 @@ import { createMemo, createSignal, omit, onSettled } from 'solid-js'
 
 import { formatRangeValue } from '../../internals/number-format'
 import { Render } from '../../internals/render'
-import type { BaseUIComponentProps } from '../../internals/types'
+import type { BaseUIComponentProps, Orientation } from '../../internals/types'
 import { VISUALLY_HIDDEN_STYLE, clamp, valueToPercent } from '../../internals/utils'
 
 import { ProgressRootProvider } from './ProgressRootContext'
@@ -16,6 +16,14 @@ export interface ProgressRootState extends Record<string, unknown> {
    * The current status.
    */
   status: ProgressStatus
+  /**
+   * The component orientation.
+   */
+  orientation: Orientation
+  /**
+   * The normalized completion percentage (`0`–`100`), or `null` when indeterminate.
+   */
+  percentage: number | null
 }
 
 export interface ProgressRootProps extends BaseUIComponentProps<'div', ProgressRootState> {
@@ -48,6 +56,11 @@ export interface ProgressRootProps extends BaseUIComponentProps<'div', ProgressR
    */
   min?: number | undefined
   /**
+   * The component orientation.
+   * @default 'horizontal'
+   */
+  orientation?: Orientation | undefined
+  /**
    * The current value. The component is indeterminate when value is `null`.
    */
   value: number | null
@@ -69,6 +82,7 @@ export function ProgressRoot(props: ProgressRootProps): JSX.Element {
 
   const min = () => props.min ?? 0
   const max = () => props.max ?? 100
+  const orientation = (): Orientation => props.orientation ?? 'horizontal'
 
   const metrics = createMemo(() => {
     const value = props.value
@@ -110,6 +124,12 @@ export function ProgressRoot(props: ProgressRootProps): JSX.Element {
     get status() {
       return status()
     },
+    get orientation() {
+      return orientation()
+    },
+    get percentage() {
+      return metrics().percentageValue
+    },
   }
 
   const ariaValueText = (): string => {
@@ -129,6 +149,9 @@ export function ProgressRoot(props: ProgressRootProps): JSX.Element {
     get 'data-progressing'() {
       return status() === 'progressing'
     },
+    get 'data-orientation'() {
+      return orientation()
+    },
   }
 
   const contextValue: ProgressRootContextValue = {
@@ -136,6 +159,7 @@ export function ProgressRoot(props: ProgressRootProps): JSX.Element {
     value: () => props.value,
     formattedValue: () => metrics().formattedValue,
     status,
+    orientation,
     labelId,
     setLabelId,
     state,
@@ -149,6 +173,7 @@ export function ProgressRoot(props: ProgressRootProps): JSX.Element {
     'locale',
     'max',
     'min',
+    'orientation',
     'value',
     'children',
   )
@@ -166,6 +191,11 @@ export function ProgressRoot(props: ProgressRootProps): JSX.Element {
         aria-valuetext={ariaValueText()}
         {...dataAttrs}
         {...rest}
+        baseStyle={
+          metrics().percentageValue !== null
+            ? ({ '--progress-percentage': `${metrics().percentageValue}%` } as JSX.CSSProperties)
+            : undefined
+        }
       >
         {props.children}
         <span role="presentation" style={VISUALLY_HIDDEN_STYLE}>

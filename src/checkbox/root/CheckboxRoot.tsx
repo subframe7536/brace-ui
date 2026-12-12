@@ -18,6 +18,7 @@ import {
 import type { FieldRootState } from '../../internals/field-root-context'
 import { createFormResetListener } from '../../internals/form-reset'
 import { dispatchClickWithModifiers, HiddenInput } from '../../internals/hidden-input'
+import type { HiddenInputCustomProps } from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
   useLabelableContext,
@@ -142,6 +143,10 @@ export interface CheckboxRootProps extends Omit<
    * A ref to access the hidden `<input>` element.
    */
   inputRef?: JSX.Ref<HTMLInputElement> | undefined
+  /**
+   * Additional attributes forwarded safely to the hidden `<input>` element.
+   */
+  inputProps?: HiddenInputCustomProps | undefined
   /**
    * Whether the checkbox controls a group of child checkboxes.
    * Must be used in a CheckboxGroup.
@@ -546,6 +551,7 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     'required',
     'indeterminate',
     'inputRef',
+    'inputProps',
     'parent',
     'uncheckedValue',
     'value',
@@ -633,6 +639,7 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
         {...(props.value !== undefined
           ? { value: (groupContext ? checked() && props.value : props.value) || '' }
           : {})}
+        customProps={props.inputProps}
         ref={[props.inputRef, assignInputRef]}
         onChange={handleInputChange}
         onClick={handleInputClick}

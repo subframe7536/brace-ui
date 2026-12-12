@@ -225,6 +225,12 @@ export interface FileFieldRootProps extends Omit<
    */
   allowDuplicates?: boolean | undefined
   /**
+   * When `true`, evaluates all validation constraints per file and includes all matching reasons
+   * in `rejection.reasons` instead of stopping at the first failure.
+   * @default false
+   */
+  collectAllRejectionReasons?: boolean | undefined
+  /**
    * Customizes the live-region announcement text produced for `FileField.Announcement`
    * when files are added, rejected, removed, cleared, or reset.
    * Return `null` or `''` to suppress an announcement.
@@ -349,6 +355,7 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
       minSize: props.minSize,
       validate: props.validate,
       allowDuplicates: props.allowDuplicates,
+      collectAllRejectionReasons: props.collectAllRejectionReasons,
     })
 
     const eventDetails = createChangeEventDetails(reason, event, trigger)
@@ -554,6 +561,7 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
     'minSize',
     'validate',
     'allowDuplicates',
+    'collectAllRejectionReasons',
     'announcement',
     'disabled',
     'readOnly',

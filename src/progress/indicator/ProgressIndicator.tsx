@@ -25,11 +25,19 @@ export function ProgressIndicator(props: ProgressIndicatorProps): JSX.Element {
     const internalStyle: JSX.CSSProperties =
       pct === undefined || pct === null
         ? {}
-        : {
-            'inset-inline-start': 0,
-            height: 'inherit',
-            width: `${pct}%`,
-          }
+        : ctx.orientation() === 'vertical'
+          ? ({
+              '--progress-percentage': `${pct}%`,
+              'inset-block-end': 0,
+              width: 'inherit',
+              height: `${pct}%`,
+            } as JSX.CSSProperties)
+          : ({
+              '--progress-percentage': `${pct}%`,
+              'inset-inline-start': 0,
+              height: 'inherit',
+              width: `${pct}%`,
+            } as JSX.CSSProperties)
 
     return internalStyle
   }

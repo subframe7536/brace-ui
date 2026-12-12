@@ -16,6 +16,7 @@ import {
 import type { FieldRootState } from '../../internals/field-root-context'
 import { createFormResetListener } from '../../internals/form-reset'
 import { dispatchClickWithModifiers, HiddenInput } from '../../internals/hidden-input'
+import type { HiddenInputCustomProps } from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
   useLabelableContext,
@@ -89,6 +90,10 @@ export interface SwitchRootProps extends Omit<
    * A ref to access the hidden `<input>` element.
    */
   inputRef?: JSX.Ref<HTMLInputElement> | undefined
+  /**
+   * Additional attributes forwarded safely to the hidden `<input>` element.
+   */
+  inputProps?: HiddenInputCustomProps | undefined
   /**
    * Identifies the field when a form is submitted.
    */
@@ -342,6 +347,7 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
     'defaultChecked',
     'disabled',
     'inputRef',
+    'inputProps',
     'name',
     'form',
     'onCheckedChange',
@@ -428,6 +434,7 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
         aria-invalid={ariaInvalid()}
         aria-describedby={ariaDescribedBy()}
         {...(props.value !== undefined ? { value: props.value } : {})}
+        customProps={props.inputProps}
         ref={[props.inputRef, assignInputRef]}
         onChange={handleInputChange}
         onClick={handleInputClick}
