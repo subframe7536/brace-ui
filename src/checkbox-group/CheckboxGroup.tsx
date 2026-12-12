@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createSignal, omit, untrack } from 'solid-js'
+import { createEffect, createSignal, omit, untrack } from 'solid-js'
 
 import { isEligibleInput } from '../field/root/useFieldValidation'
 import { useFieldsetRootContext } from '../fieldset/root/FieldsetRootContext'
@@ -101,7 +101,16 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
   useLabelableId({ id: null })
 
   const id = createId(() => props.id, 'checkbox-group')
-  const [groupElement, setGroupElement] = createSignal<HTMLDivElement | null>(null)
+  const [groupElement, setGroupElement] = createSignal<HTMLElement | null>(null)
+
+  createEffect(
+    () => [groupElement(), disabled()] as const,
+    ([el, isDisabled]) => {
+      if (el && el.tagName === 'FIELDSET') {
+        ;(el as HTMLFieldSetElement).disabled = isDisabled
+      }
+    },
+  )
 
   const getFormValue = (): Array<string> => {
     const currentValue = untrack(value)
@@ -209,7 +218,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
         data-filled={state.filled}
         data-focused={state.focused}
         {...rest}
-        ref={[props.ref, (el) => setGroupElement(el as HTMLDivElement)]}
+        ref={[props.ref, (el) => setGroupElement(el as HTMLElement)]}
       />
     </CheckboxGroupContextProvider>
   )

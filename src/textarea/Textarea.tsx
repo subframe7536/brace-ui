@@ -42,19 +42,69 @@ function supportsFieldSizing(): boolean {
  * `value` writes, form resets, and width changes via `ResizeObserver`.
  * CSS `min-height` and `max-height` bound its height in both modes.
  */
-function fitTextareaContent(el: HTMLTextAreaElement): () => void {
+function computeMaxRowsHeight(
+  el: HTMLTextAreaElement,
+  maxRows: number | undefined,
+): number | undefined {
+  if (maxRows === undefined || !Number.isFinite(maxRows) || maxRows <= 0) {
+    return undefined
+  }
+  const win = el.ownerDocument.defaultView
+  const cs = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle(el) : null
+  const parsedLineHeight = cs ? Number.parseFloat(cs.lineHeight) : Number.NaN
+  const parsedFontSize = cs ? Number.parseFloat(cs.fontSize) : Number.NaN
+  const lineHeight = Number.isFinite(parsedLineHeight)
+    ? parsedLineHeight
+    : Number.isFinite(parsedFontSize)
+      ? parsedFontSize * 1.2
+      : 20
+  const paddingTop = cs ? Number.parseFloat(cs.paddingTop) || 0 : 0
+  const paddingBottom = cs ? Number.parseFloat(cs.paddingBottom) || 0 : 0
+  const borderTop = cs ? Number.parseFloat(cs.borderTopWidth) || 0 : 0
+  const borderBottom = cs ? Number.parseFloat(cs.borderBottomWidth) || 0 : 0
+  const contentHeight = lineHeight * maxRows
+  return cs?.boxSizing === 'border-box'
+    ? contentHeight + paddingTop + paddingBottom + borderTop + borderBottom
+    : contentHeight + paddingTop + paddingBottom
+}
+
+function fitTextareaContent(el: HTMLTextAreaElement, maxRows?: number | undefined): () => void {
+  const prevMaxHeight = el.style.maxHeight
+  const prevOverflowY = el.style.overflowY
+  const maxHeightPx = computeMaxRowsHeight(el, maxRows)
+
   if (supportsFieldSizing()) {
     el.style.setProperty('field-sizing', 'content')
+    if (maxHeightPx !== undefined) {
+      el.style.maxHeight = `${maxHeightPx}px`
+    }
     return () => {
       el.style.removeProperty('field-sizing')
+      if (maxHeightPx !== undefined) {
+        el.style.maxHeight = prevMaxHeight
+      }
     }
+  }
+
+  if (maxHeightPx !== undefined) {
+    el.style.maxHeight = `${maxHeightPx}px`
   }
 
   let width = -1
   const fit = (): void => {
     el.style.height = 'auto'
     const borders = el.offsetHeight - el.clientHeight
-    el.style.height = `${el.scrollHeight + borders}px`
+    const desired = el.scrollHeight + borders
+    const resolvedMax = computeMaxRowsHeight(el, maxRows)
+    if (resolvedMax !== undefined && desired > resolvedMax) {
+      el.style.height = `${resolvedMax}px`
+      el.style.overflowY = 'auto'
+    } else {
+      el.style.height = `${desired}px`
+      if (resolvedMax !== undefined) {
+        el.style.overflowY = prevOverflowY
+      }
+    }
   }
 
   fit()
@@ -131,6 +181,10 @@ function fitTextareaContent(el: HTMLTextAreaElement): () => void {
       }
     }
     el.style.removeProperty('height')
+    if (maxHeightPx !== undefined) {
+      el.style.maxHeight = prevMaxHeight
+      el.style.overflowY = prevOverflowY
+    }
   }
 }
 
@@ -160,6 +214,11 @@ export interface TextareaProps extends BaseUIComponentProps<'textarea', Textarea
    * @default false
    */
   autoResize?: boolean | undefined
+  /**
+   * Maximum number of visible text rows when `autoResize` is enabled.
+   * Past this limit, the textarea scrolls vertically.
+   */
+  maxRows?: number | undefined
 }
 
 /**
@@ -229,12 +288,12 @@ export function Textarea(props: TextareaProps): JSX.Element {
   )
 
   createEffect(
-    () => [Boolean(props.autoResize), textareaElement()] as const,
-    ([autoResize, el]) => {
+    () => [Boolean(props.autoResize), props.maxRows, textareaElement()] as const,
+    ([autoResize, maxRows, el]) => {
       if (!autoResize || !el) {
         return
       }
-      return fitTextareaContent(el)
+      return fitTextareaContent(el, maxRows)
     },
   )
 
@@ -419,6 +478,7 @@ export function Textarea(props: TextareaProps): JSX.Element {
     'children',
     'onValueChange',
     'autoResize',
+    'maxRows',
     'aria-invalid',
     'aria-describedby',
     'aria-labelledby',

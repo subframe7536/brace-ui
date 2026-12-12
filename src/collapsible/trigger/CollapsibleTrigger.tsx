@@ -59,7 +59,7 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps): JSX.Element 
       role={button.role()}
       tabindex={button.tabIndex()}
       aria-disabled={button.ariaDisabled()}
-      aria-controls={context.open() ? context.panelId() : undefined}
+      aria-controls={context.open() || context.panelMounted() ? context.panelId() : undefined}
       aria-expanded={context.open() ? 'true' : 'false'}
       data-panel-open={context.open()}
       data-disabled={button.dataDisabled()}

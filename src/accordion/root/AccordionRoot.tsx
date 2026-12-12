@@ -81,6 +81,11 @@ export interface AccordionRootProps<Value = any> extends BaseUIComponentProps<
    */
   multiple?: boolean | undefined
   /**
+   * Whether the last open accordion item can be collapsed so all items are closed.
+   * @default true
+   */
+  collapsible?: boolean | undefined
+  /**
    * The visual and keyboard navigation orientation of the accordion.
    * @default 'vertical'
    */
@@ -113,6 +118,7 @@ export function AccordionRoot<Value = any>(props: AccordionRootProps<Value>): JS
   const hiddenUntilFound = (): boolean => Boolean(props.hiddenUntilFound)
   const keepMounted = (): boolean => Boolean(props.keepMounted)
   const multiple = (): boolean => Boolean(props.multiple)
+  const collapsible = (): boolean => props.collapsible ?? true
   const loopFocus = (): boolean => props.loopFocus ?? true
   const orientation = (): Orientation => props.orientation ?? 'vertical'
 
@@ -176,6 +182,15 @@ export function AccordionRoot<Value = any>(props: AccordionRootProps<Value>): JS
       nextValue = currentValue.filter((v) => v !== newValue)
     }
 
+    if (
+      !nextOpen &&
+      !untrack(collapsible) &&
+      nextValue.length === 0 &&
+      currentValue.includes(newValue)
+    ) {
+      return
+    }
+
     setValue(nextValue, details)
   }
 
@@ -216,6 +231,7 @@ export function AccordionRoot<Value = any>(props: AccordionRootProps<Value>): JS
     'loopFocus',
     'onValueChange',
     'multiple',
+    'collapsible',
     'orientation',
   )
 

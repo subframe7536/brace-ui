@@ -373,7 +373,7 @@ describe('<Collapsible.Panel />', () => {
       ))
 
       const trigger = screen.getByRole('button', { name: 'Toggle' })
-      expect(trigger.getAttribute('aria-controls')).toBeNull()
+      expect(trigger.getAttribute('aria-controls')).toBe('kept-panel')
       fireEvent.click(trigger)
       expect(trigger.getAttribute('aria-controls')).toBe('kept-panel')
     })

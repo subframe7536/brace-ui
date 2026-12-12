@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { omit, untrack } from 'solid-js'
 
 import { createCompositeNavigation } from '../../internals/composite'
 import { useDirection } from '../../internals/direction-context'
@@ -43,7 +43,7 @@ export function StepperList(props: StepperListProps): JSX.Element {
     orientation: root.orientation,
     direction,
     loop: root.loopFocus,
-    manageFocus: () => true,
+    manageFocus: () => root.navigationMode() !== 'none',
     defaultActiveIndex: (items) => {
       const activeValue = root.value()
       return items.findIndex((item) => Object.is(item.value(), activeValue) && !item.disabled())
@@ -51,7 +51,7 @@ export function StepperList(props: StepperListProps): JSX.Element {
   })
 
   const handleKeyDown = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented) {
+    if (event.defaultPrevented || untrack(root.navigationMode) === 'none') {
       return
     }
     composite.handleKeyDown(event)

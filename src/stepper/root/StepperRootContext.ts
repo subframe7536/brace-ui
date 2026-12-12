@@ -4,6 +4,7 @@ import type { CompositeItem, DomCollection } from '../../internals/composite'
 import { createContextProvider } from '../../internals/create-context-provider'
 
 import type {
+  StepperNavigationMode,
   StepperRootChangeEventDetails,
   StepperRootOrientation,
   StepperStatus,
@@ -56,6 +57,10 @@ export interface StepperRootContextValue {
    * Whether focusing a step trigger automatically activates it.
    */
   activateOnFocus: Accessor<boolean>
+  /**
+   * Keyboard navigation mode across step triggers.
+   */
+  navigationMode: Accessor<StepperNavigationMode>
   /**
    * Returns whether a step is currently marked invalid by `Stepper.Root`'s `validateStep` callback.
    */

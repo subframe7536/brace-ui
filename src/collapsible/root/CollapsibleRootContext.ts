@@ -56,6 +56,14 @@ export interface CollapsibleRootContextValue {
    */
   mounted: Accessor<boolean>
   /**
+   * Whether the collapsible panel element is currently retained in the DOM (e.g. open, transitioning, `keepMounted`, or `hiddenUntilFound`).
+   */
+  panelMounted: Accessor<boolean>
+  /**
+   * Updates whether the collapsible panel element is currently rendered in the DOM.
+   */
+  setPanelMounted: (mounted: boolean) => void
+  /**
    * Whether the collapsible panel is currently open.
    */
   open: Accessor<boolean>
@@ -97,6 +105,7 @@ export function createCollapsibleRoot(
   })
 
   const transition = createTransitionStatus({ open })
+  const [panelMounted, setPanelMounted] = createSignal(false, { ownedWrite: true })
 
   const {
     defaultId: defaultPanelId,
@@ -134,6 +143,8 @@ export function createCollapsibleRoot(
     disabled: options.disabled,
     handleTrigger,
     mounted: transition.mounted,
+    panelMounted,
+    setPanelMounted,
     open,
     panelId,
     createPanelElementRef: transition.createElementRef,

@@ -104,7 +104,7 @@ export function StepperTrigger(props: StepperTriggerProps): JSX.Element {
     focusableWhenDisabled: () => true,
     tabIndex: () =>
       (props.tabindex === false ? undefined : props.tabindex) ??
-      list.getItemTabIndex(triggerRegistration),
+      (root.navigationMode() === 'none' ? 0 : list.getItemTabIndex(triggerRegistration)),
     type: () => props.type,
   })
 
