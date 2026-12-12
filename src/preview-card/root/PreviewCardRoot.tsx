@@ -45,6 +45,11 @@ export interface PreviewCardRootProps<Payload = unknown> {
    * To render a controlled preview card, use the `open` prop instead.
    * @default false
    */
+  /**
+   * Whether the preview card ignores user interaction on its triggers.
+   * @default false
+   */
+  disabled?: boolean | undefined
   defaultOpen?: boolean | undefined
   /**
    * Whether the preview card is currently open.
@@ -103,6 +108,7 @@ export function PreviewCardRoot<Payload = unknown>(
 ): JSX.Element {
   const parentCtx = useOptionalPreviewCardRootContext()
   const rootId = createId(undefined, 'preview-card-root')()
+  const disabled = createMemo(() => Boolean(props.disabled))
 
   const [instantType, setInstantType] = createSignal<PreviewCardInstantType>(undefined)
   const [previousTriggerRect, setPreviousTriggerRect] = createSignal<DOMRect | undefined>(undefined)
@@ -249,10 +255,11 @@ export function PreviewCardRoot<Payload = unknown>(
     ) {
       return
     }
+    // The pointer is no longer inside this trigger, popup, or any open descendant popup subtree.
+    pointerInPopup = false
+    pointerInTrigger = false
     if (!openedByHover) {
-      return
-    }
-    if (pointerInPopup || pointerInTrigger) {
+      parentCtx?.handleSubtreeMouseLeave(event)
       return
     }
     const delayMs = untrack(closeDelay)
@@ -290,11 +297,13 @@ export function PreviewCardRoot<Payload = unknown>(
     }
   }
 
-  // Clear timers and safe-polygon tracking when closed externally.
+  // Clear timers, pointer flags, and safe-polygon tracking when closed.
   createEffect(open, (isOpen) => {
     if (!isOpen) {
       hover.clearAll()
       openedByHover = false
+      pointerInPopup = false
+      pointerInTrigger = false
     }
   })
 
@@ -334,6 +343,7 @@ export function PreviewCardRoot<Payload = unknown>(
 
   const contextValue: PreviewCardContextValue<Payload> = {
     rootId,
+    disabled,
     open,
     mounted,
     transitionStatus,

@@ -3,6 +3,7 @@ import type { JSX } from '@solidjs/web'
 import { Show, createSignal, omit } from 'solid-js'
 
 import { createElementSetterRef } from '../../internals/element-ref'
+import type { FloatingPositionMetrics } from '../../internals/overlay/floating'
 import { InternalBackdrop } from '../../internals/overlay/internal-backdrop'
 import { useOverlayPositioner } from '../../internals/overlay/positioner'
 import { createTriggerSwitchTransition } from '../../internals/overlay/trigger-switch-transition'
@@ -111,6 +112,10 @@ export interface PopoverPositionerProps extends BaseUIComponentProps<
    * Determines how to handle collisions when positioning the popup.
    */
   collisionAvoidance?: CollisionAvoidance | undefined
+  /**
+   * Callback invoked whenever floating position metrics are computed.
+   */
+  onPositionChange?: ((metrics: FloatingPositionMetrics) => void) | undefined
 }
 
 export function PopoverPositioner(props: PopoverPositionerProps): JSX.Element {
@@ -139,6 +144,7 @@ export function PopoverPositioner(props: PopoverPositionerProps): JSX.Element {
     disableAnchorTracking: () => props.disableAnchorTracking,
     sticky: () => props.sticky,
     syncPositionerSizeVars: true,
+    onPositionChange: (metrics) => props.onPositionChange?.(metrics),
     onPlacementChange(s, a) {
       ctx.setSide(s)
       ctx.setAlign(a)
@@ -195,6 +201,7 @@ export function PopoverPositioner(props: PopoverPositionerProps): JSX.Element {
     'disableAnchorTracking',
     'ref',
     'collisionAvoidance',
+    'onPositionChange',
   )
 
   const isHidden = () => (!ctx.mounted() && portalCtx?.keepMounted() ? true : undefined)

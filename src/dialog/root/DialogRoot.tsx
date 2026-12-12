@@ -61,6 +61,24 @@ export interface DialogRootProps<Payload = unknown> {
    */
   disablePointerDismissal?: boolean | undefined
   /**
+   * Explicit scroll-lock override. Defaults to `modal === true` when omitted.
+   */
+  preventScroll?: boolean | undefined
+  /**
+   * Explicit focus-trap override. Defaults to `modal !== false` when omitted.
+   */
+  trapFocus?: boolean | undefined
+  /**
+   * Whether pressing Escape dismisses the dialog.
+   * @default true
+   */
+  closeOnEscape?: boolean | undefined
+  /**
+   * Whether pressing outside the dialog dismisses it.
+   * Overrides `disablePointerDismissal` when specified.
+   */
+  closeOnOutsidePress?: boolean | undefined
+  /**
    * The ARIA role of the dialog popup.
    * @default 'dialog'
    */
@@ -242,7 +260,14 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     },
   )
 
-  const overlayPolicy = resolveOverlayPolicy({ modal })
+  const overlayPolicy = resolveOverlayPolicy({
+    modal,
+    preventScroll: () => props.preventScroll,
+    trapFocus: () => props.trapFocus,
+    closeOnEscape: () => props.closeOnEscape,
+    closeOnOutsidePress: () => props.closeOnOutsidePress,
+    disablePointerDismissal,
+  })
   createOverlayModalEffects({
     active: open,
     popupElement,
@@ -325,7 +350,10 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     transitionStatus: transition.transitionStatus,
     transition,
     modal,
-    disablePointerDismissal,
+    disablePointerDismissal: () => !overlayPolicy.closeOnOutsidePress(),
+    closeOnEscape: overlayPolicy.closeOnEscape,
+    closeOnOutsidePress: overlayPolicy.closeOnOutsidePress,
+    shouldTrapFocus: overlayPolicy.shouldTrapFocus,
     role,
     nested,
     nestedOpenDialogCount,

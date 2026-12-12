@@ -179,6 +179,8 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
     open: ctx.open,
     enabled: () => Boolean(el()),
     layerEntry: ctx.layerEntry,
+    isEscapeEnabled: () => untrack(ctx.closeOnEscape),
+    isOutsidePressEnabled: () => untrack(ctx.closeOnOutsidePress),
     // If another trigger is pressed, don't close the popup; that trigger switches it instead.
     isInside: (target) =>
       isInsideOverlayLayer(ctx.layerEntry, target) || ctx.isInsideAnyTrigger(target),
@@ -223,6 +225,10 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
   )
 
   const trapsFocus = (): boolean => {
+    const explicit = ctx.trapFocusOverride()
+    if (explicit !== undefined) {
+      return explicit
+    }
     const modal = ctx.modal()
     return modal === 'trap-focus' || (modal === true && ctx.hasClosePart())
   }

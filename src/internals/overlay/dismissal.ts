@@ -49,6 +49,7 @@ export interface CreateOverlayDismissalOptions<
    */
   registerLayer?: Accessor<boolean>
   escapeKey?: boolean
+  isEscapeEnabled?: () => boolean
   outsidePress?: boolean
   /**
    * Whether document outside-press listeners attach in the capture phase.
@@ -82,6 +83,7 @@ export function createOverlayDismissal<
     layerEntry,
     registerLayer,
     escapeKey = true,
+    isEscapeEnabled = () => true,
     outsidePress = true,
     outsidePressCapture = true,
     isOutsidePressEnabled = () => isTopOverlay(layerEntry),
@@ -152,7 +154,7 @@ export function createOverlayDismissal<
       if (escapeKey) {
         cleanups.push(
           attachEventListener(doc, 'keydown', (event) => {
-            if (event.key !== 'Escape' || event.defaultPrevented) {
+            if (event.key !== 'Escape' || event.defaultPrevented || !isEscapeEnabled()) {
               return
             }
             if (!isTopOverlay(layerEntry)) {

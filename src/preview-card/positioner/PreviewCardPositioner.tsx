@@ -4,6 +4,7 @@ import { createSignal, omit } from 'solid-js'
 
 import { createElementSetterRef } from '../../internals/element-ref'
 import { composeHandlers } from '../../internals/events'
+import type { FloatingPositionMetrics } from '../../internals/overlay/floating'
 import { useOverlayPositioner } from '../../internals/overlay/positioner'
 import { Render } from '../../internals/render'
 import type { Align, BaseUIComponentProps, CollisionAvoidance, Side } from '../../internals/types'
@@ -114,6 +115,10 @@ export interface PreviewCardPositionerProps extends BaseUIComponentProps<
    * Determines how to handle collisions when positioning the popup.
    */
   collisionAvoidance?: CollisionAvoidance | undefined
+  /**
+   * Callback invoked whenever floating position metrics are computed.
+   */
+  onPositionChange?: ((metrics: FloatingPositionMetrics) => void) | undefined
 }
 
 export function PreviewCardPositioner(props: PreviewCardPositionerProps): JSX.Element {
@@ -143,6 +148,7 @@ export function PreviewCardPositioner(props: PreviewCardPositionerProps): JSX.El
     hideWhenDetached: () => props.hideWhenDetached,
     inline: ctx.inlineRectCoords,
     syncPositionerSizeVars: true,
+    onPositionChange: (metrics) => props.onPositionChange?.(metrics),
     onPlacementChange(s, a) {
       ctx.setSide(s)
       ctx.setAlign(a)
@@ -190,6 +196,7 @@ export function PreviewCardPositioner(props: PreviewCardPositionerProps): JSX.El
     'onMouseEnter',
     'onMouseLeave',
     'collisionAvoidance',
+    'onPositionChange',
   )
 
   const state: PreviewCardPositionerState = {

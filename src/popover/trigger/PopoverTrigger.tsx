@@ -93,7 +93,7 @@ export function PopoverTrigger<Payload = unknown>(
 
   const triggerId = createId(() => props.id, 'popover-trigger')
   let el: HTMLElement | undefined
-  const disabled = () => Boolean(props.disabled)
+  const disabled = () => Boolean(props.disabled || resolvedCtx()?.disabled())
   const openOnHover = () => Boolean(props.openOnHover)
   const delay = () => props.delay ?? OPEN_DELAY
   const closeDelay = () => props.closeDelay ?? 0

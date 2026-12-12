@@ -149,7 +149,7 @@ export function createDialogPopupBehavior(
       const doc = node.ownerDocument
 
       const releaseKeyDown = attachEventListener(doc, 'keydown', (event) => {
-        if (event.key !== 'Escape' || event.defaultPrevented) {
+        if (event.key !== 'Escape' || event.defaultPrevented || !untrack(ctx.closeOnEscape)) {
           return
         }
         if (!isTopOverlay(ctx.layerEntry)) {
@@ -169,7 +169,7 @@ export function createDialogPopupBehavior(
       const outsidePress = createOutsidePressHandlers({
         isEnabled: () =>
           (options.isOutsidePressEnabled ? options.isOutsidePressEnabled() : true) &&
-          !untrack(ctx.disablePointerDismissal) &&
+          untrack(ctx.closeOnOutsidePress) &&
           isTopOverlay(ctx.layerEntry),
         isInside: (target) =>
           options.isInside
@@ -230,7 +230,7 @@ export function createDialogPopupBehavior(
     if (COMPOSITE_KEYS.has(event.key)) {
       event.stopPropagation()
     }
-    if (event.key === 'Tab' && untrack(ctx.modal) !== false) {
+    if (event.key === 'Tab' && untrack(ctx.shouldTrapFocus)) {
       const node = untrack(el)
       if (node) {
         containFocusInContainer(event, node)

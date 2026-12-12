@@ -63,6 +63,10 @@ export interface PopoverContextValue<Payload = unknown> {
   transitionStatus: Accessor<TransitionStatus>
   transition: TransitionStatusController
   modal: Accessor<boolean | 'trap-focus'>
+  disabled: Accessor<boolean>
+  closeOnEscape: Accessor<boolean>
+  closeOnOutsidePress: Accessor<boolean>
+  trapFocusOverride: Accessor<boolean | undefined>
   openReason: Accessor<PopoverRootChangeEventReason | undefined>
   instantType: Accessor<PopoverInstantType>
   /**

@@ -68,6 +68,34 @@ export interface PopoverRootProps<Payload = unknown> {
    */
   modal?: boolean | 'trap-focus' | undefined
   /**
+   * Whether the popover ignores user interaction on its triggers.
+   * @default false
+   */
+  disabled?: boolean | undefined
+  /**
+   * Explicit scroll-lock override. Defaults to `modal === true` when omitted.
+   */
+  preventScroll?: boolean | undefined
+  /**
+   * Explicit focus-trap override.
+   */
+  trapFocus?: boolean | undefined
+  /**
+   * Whether pressing Escape dismisses the popover.
+   * @default true
+   */
+  closeOnEscape?: boolean | undefined
+  /**
+   * Whether pressing outside the popover dismisses it.
+   * Overrides `disablePointerDismissal` when specified.
+   */
+  closeOnOutsidePress?: boolean | undefined
+  /**
+   * Determines whether the popover should ignore outside pointer presses.
+   * @default false
+   */
+  disablePointerDismissal?: boolean | undefined
+  /**
    * ID of the trigger that the popover is associated with.
    * This is useful in conjunction with the `open` prop to create a controlled popover.
    */
@@ -95,6 +123,7 @@ export interface PopoverRootProps<Payload = unknown> {
  */
 export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>): JSX.Element {
   const modal = createMemo(() => props.modal ?? false)
+  const disabled = createMemo(() => Boolean(props.disabled))
 
   const defaultPopupId = createId(undefined, 'popover-popup')
   const [popupId, setPopupId] = createSignal(defaultPopupId())
@@ -227,6 +256,11 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
 
   const overlayPolicy = resolveOverlayPolicy({
     modal,
+    preventScroll: () => props.preventScroll,
+    trapFocus: () => props.trapFocus,
+    closeOnEscape: () => props.closeOnEscape,
+    closeOnOutsidePress: () => props.closeOnOutsidePress,
+    disablePointerDismissal: () => props.disablePointerDismissal,
     suspendModal: () => openReason() === REASONS.triggerHover,
   })
   createOverlayModalEffects({
@@ -300,6 +334,10 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     transitionStatus,
     transition,
     modal,
+    disabled,
+    closeOnEscape: overlayPolicy.closeOnEscape,
+    closeOnOutsidePress: overlayPolicy.closeOnOutsidePress,
+    trapFocusOverride: () => props.trapFocus,
     openReason,
     instantType,
     rawInstantType,
