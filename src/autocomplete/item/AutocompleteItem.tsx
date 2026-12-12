@@ -15,7 +15,7 @@ export interface AutocompleteItemState extends Record<string, unknown> {
 }
 
 export interface AutocompleteItemProps
-  extends NativeButtonProps, Omit<BaseUIComponentProps<'div', AutocompleteItemState>, 'id'> {
+  extends NativeButtonProps, BaseUIComponentProps<'div', AutocompleteItemState> {
   /**
    * The index of the item in the list. Improves performance when specified.
    */

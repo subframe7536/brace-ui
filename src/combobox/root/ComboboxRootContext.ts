@@ -86,6 +86,17 @@ export interface ComboboxRootContextValue {
   virtualized: Accessor<boolean>
   inline: Accessor<boolean>
   modal: Accessor<boolean>
+  closeOnSelect: Accessor<boolean>
+  closeOnEscape: Accessor<boolean>
+  closeOnOutsidePress: Accessor<boolean>
+  resetInputOnBlur: Accessor<boolean>
+  alwaysShow: Accessor<boolean>
+  searchMaxLength: Accessor<number | undefined>
+  tokenSeparators: Accessor<ReadonlyArray<string> | undefined>
+  maxValues: Accessor<number | undefined>
+  canCreateItem: Accessor<boolean>
+  handleCreateItem: (rawInput: string, event: Event) => boolean
+  handleTokenizeInput: (text: string, event: Event) => boolean
   openOnInputClick: Accessor<boolean>
   autoHighlight: Accessor<false | 'input-change' | 'always'>
   keepHighlight: Accessor<boolean>

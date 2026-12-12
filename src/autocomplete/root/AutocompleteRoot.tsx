@@ -78,6 +78,7 @@ export function AutocompleteRoot<ItemValue = any>(
   const other = omit(
     props,
     'openOnInputClick',
+    'fillInputOnItemPress',
     'value',
     'defaultValue',
     'onValueChange',
@@ -93,7 +94,7 @@ export function AutocompleteRoot<ItemValue = any>(
       itemToStringLabel={props.itemToStringValue}
       openOnInputClick={props.openOnInputClick ?? false}
       selectionMode="none"
-      fillInputOnItemPress
+      fillInputOnItemPress={props.fillInputOnItemPress ?? true}
       filter={staticItems() ? null : props.filter}
       filterQuery={mode() === 'both' ? resolvedQuery() : undefined}
       autoComplete={props.readOnly ? 'none' : mode()}
@@ -130,7 +131,6 @@ export interface AutocompleteRootProps<ItemValue = any> extends Omit<
   | 'selectedValue'
   | 'defaultSelectedValue'
   | 'onSelectedValueChange'
-  | 'fillInputOnItemPress'
   | 'itemToStringValue'
   | 'isItemEqualToValue'
   | 'inputValue'
