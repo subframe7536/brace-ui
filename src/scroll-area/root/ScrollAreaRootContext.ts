@@ -7,6 +7,7 @@ import type {
   HiddenState,
   OverflowEdges,
   ScrollAreaRootState,
+  ScrollAreaScrollbarMode,
   Size,
 } from './ScrollAreaRoot'
 
@@ -29,6 +30,8 @@ export interface ScrollAreaRootContextValue {
   setHovering: Setter<boolean>
   scrollingX: Accessor<boolean>
   scrollingY: Accessor<boolean>
+  dragging: Accessor<boolean>
+  scrollbarMode: Accessor<ScrollAreaScrollbarMode>
   getViewportElement: () => HTMLDivElement | null
   setViewportElement: (element: HTMLDivElement | null) => void
   getScrollbarYElement: () => HTMLDivElement | null

@@ -82,12 +82,26 @@ export type HiddenState = typeof DEFAULT_HIDDEN_STATE
 export type OverflowEdges = typeof DEFAULT_OVERFLOW_EDGES
 export type Size = typeof DEFAULT_SIZE
 export type Coords = typeof DEFAULT_COORDS
+export type ScrollAreaScrollbarMode = 'custom' | 'native'
+
+export interface ScrollAreaOverflowDetails {
+  hasOverflowX: boolean
+  hasOverflowY: boolean
+  overflowXStart: boolean
+  overflowXEnd: boolean
+  overflowYStart: boolean
+  overflowYEnd: boolean
+}
 
 export interface ScrollAreaRootState extends Record<string, unknown> {
   /**
    * Whether the scroll area is being scrolled.
    */
   scrolling: boolean
+  /**
+   * Whether a custom scrollbar thumb is currently being dragged.
+   */
+  dragging: boolean
   /**
    * Whether horizontal overflow is present.
    */
@@ -133,6 +147,20 @@ export interface ScrollAreaRootProps extends BaseUIComponentProps<'div', ScrollA
         yEnd: number
       }>
     | undefined
+  /**
+   * Controls whether custom scrollbars hide native scrollbars (`'custom'`) or leave native browser scrollbars enabled (`'native'`).
+   * @default 'custom'
+   */
+  scrollbarMode?: ScrollAreaScrollbarMode | undefined
+  /**
+   * Delay in milliseconds after scrolling stops before `data-scrolling` is cleared.
+   * @default 1000
+   */
+  scrollHideDelay?: number | undefined
+  /**
+   * Callback invoked whenever overflow presence or overflow edge states change.
+   */
+  onOverflowChange?: ((details: ScrollAreaOverflowDetails) => void) | undefined
 }
 
 function normalizeOverflowEdgeThreshold(
@@ -161,6 +189,8 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
   const overflowEdgeThreshold = createMemo(() =>
     normalizeOverflowEdgeThreshold(props.overflowEdgeThreshold),
   )
+  const scrollbarMode = (): ScrollAreaScrollbarMode => props.scrollbarMode ?? 'custom'
+  const scrollHideDelay = (): number => props.scrollHideDelay ?? SCROLL_TIMEOUT
 
   const rootId = createId()
   const scrollYTimeout = createTimeout()
@@ -170,6 +200,7 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
   const [hovering, setHovering] = createSignal(false)
   const [scrollingX, setScrollingX] = createSignal(false, { ownedWrite: true })
   const [scrollingY, setScrollingY] = createSignal(false, { ownedWrite: true })
+  const [dragging, setDragging] = createSignal(false)
   const [touchModality, setTouchModality] = createSignal(false)
   const [hasMeasuredScrollbar, setHasMeasuredScrollbar] = createSignal(false)
   const [cornerSize, setCornerSize] = createSignal<Size>(DEFAULT_SIZE)
@@ -226,7 +257,7 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
     const timeout = vertical ? scrollYTimeout : scrollXTimeout
 
     setScrolling(true)
-    timeout.start(SCROLL_TIMEOUT, () => {
+    timeout.start(scrollHideDelay(), () => {
       setScrolling(false)
     })
   }
@@ -267,6 +298,7 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
     }
 
     activePointerId = event.pointerId
+    setDragging(true)
     startY = event.clientY
     startX = event.clientX
     const currentTarget = event.currentTarget as Element | null
@@ -286,11 +318,16 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
     thumb?.setPointerCapture?.(event.pointerId)
   }
 
-  function resetPointerDrag(): void {
+  function cleanupPointerDrag(updateSignals: boolean): void {
     const pointerId = activePointerId
     activePointerId = null
+    if (updateSignals) {
+      setDragging(false)
+    }
     if (pointerId !== null) {
-      ;(currentOrientation === 'vertical' ? setScrollingY : setScrollingX)(false)
+      if (updateSignals) {
+        ;(currentOrientation === 'vertical' ? setScrollingY : setScrollingX)(false)
+      }
       const thumb = currentOrientation === 'vertical' ? thumbYNode : thumbXNode
       if (thumb?.hasPointerCapture?.(pointerId)) {
         thumb.releasePointerCapture?.(pointerId)
@@ -304,7 +341,11 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
     }
   }
 
-  onCleanup(resetPointerDrag)
+  function resetPointerDrag(): void {
+    cleanupPointerDrag(true)
+  }
+
+  onCleanup(() => cleanupPointerDrag(false))
 
   function handlePointerUp(event: PointerEvent): void {
     if (event.pointerId !== activePointerId) {
@@ -374,9 +415,37 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
 
   const scrolling = (): boolean => scrollingX() || scrollingY()
 
+  createEffect(
+    () => ({
+      measured: hasMeasuredScrollbar(),
+      hasOverflowX: !hiddenState().x,
+      hasOverflowY: !hiddenState().y,
+      overflowXStart: overflowEdges().xStart,
+      overflowXEnd: overflowEdges().xEnd,
+      overflowYStart: overflowEdges().yStart,
+      overflowYEnd: overflowEdges().yEnd,
+    }),
+    (details) => {
+      if (!details.measured) {
+        return
+      }
+      props.onOverflowChange?.({
+        hasOverflowX: details.hasOverflowX,
+        hasOverflowY: details.hasOverflowY,
+        overflowXStart: details.overflowXStart,
+        overflowXEnd: details.overflowXEnd,
+        overflowYStart: details.overflowYStart,
+        overflowYEnd: details.overflowYEnd,
+      })
+    },
+  )
+
   const state: ScrollAreaRootState = {
     get scrolling() {
       return scrolling()
+    },
+    get dragging() {
+      return dragging()
     },
     get hasOverflowX() {
       return !hiddenState().x
@@ -421,6 +490,8 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
     },
     scrollingX,
     scrollingY,
+    dragging,
+    scrollbarMode,
     hovering,
     setHovering,
     getViewportElement: () => viewportNode,
@@ -466,6 +537,9 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
     props,
     'ref',
     'overflowEdgeThreshold',
+    'scrollbarMode',
+    'scrollHideDelay',
+    'onOverflowChange',
     'onPointerEnter',
     'onPointerMove',
     'onPointerDown',
@@ -483,6 +557,8 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
         role="presentation"
         data-hovering={hovering()}
         data-scrolling={scrolling()}
+        data-dragging={dragging()}
+        data-scrollbar-mode={scrollbarMode()}
         data-has-overflow-x={!hiddenState().x}
         data-has-overflow-y={!hiddenState().y}
         data-overflow-x-start={overflowEdges().xStart}

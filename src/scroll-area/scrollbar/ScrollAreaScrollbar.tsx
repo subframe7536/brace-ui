@@ -63,7 +63,8 @@ export function ScrollAreaScrollbar(props: ScrollAreaScrollbarProps): JSX.Elemen
   const [scrollbarEl, setScrollbarEl] = createSignal<HTMLDivElement | null>(null)
 
   const hideTrackUntilMeasured = (): boolean => !root.hasMeasuredScrollbar() && !keepMounted()
-  const isHidden = (): boolean => (vertical() ? root.hiddenState().y : root.hiddenState().x)
+  const isHidden = (): boolean =>
+    root.scrollbarMode() === 'native' || (vertical() ? root.hiddenState().y : root.hiddenState().x)
   const shouldRender = (): boolean => keepMounted() || !isHidden()
   const scrolling = (): boolean => (vertical() ? root.scrollingY() : root.scrollingX())
 
@@ -115,16 +116,33 @@ export function ScrollAreaScrollbar(props: ScrollAreaScrollbarProps): JSX.Elemen
 
         const horizontal = !isVertical
         const scrollProperty = horizontal ? 'scrollLeft' : 'scrollTop'
-        const delta = horizontal ? event.deltaX : event.deltaY
-        if (delta === 0) {
+        const rawDelta = horizontal ? event.deltaX : event.deltaY
+        if (rawDelta === 0) {
           return
+        }
+
+        const effectiveDir =
+          dir === 'rtl'
+            ? 'rtl'
+            : viewportEl.ownerDocument?.defaultView?.getComputedStyle?.(viewportEl)?.direction ===
+                'rtl'
+              ? 'rtl'
+              : 'ltr'
+        let delta = rawDelta
+        if (event.deltaMode === 1) {
+          const fontSize = Number.parseFloat(
+            viewportEl.ownerDocument?.defaultView?.getComputedStyle?.(viewportEl)?.fontSize || '16',
+          )
+          delta = rawDelta * (Number.isFinite(fontSize) && fontSize > 0 ? fontSize : 16)
+        } else if (event.deltaMode === 2) {
+          delta = rawDelta * (horizontal ? viewportEl.clientWidth : viewportEl.clientHeight)
         }
 
         const maxScroll = horizontal
           ? viewportEl.scrollWidth - viewportEl.clientWidth
           : viewportEl.scrollHeight - viewportEl.clientHeight
-        const minScroll = horizontal && dir === 'rtl' ? -maxScroll : 0
-        const maxScrollValue = horizontal && dir === 'rtl' ? 0 : maxScroll
+        const minScroll = horizontal && effectiveDir === 'rtl' ? -maxScroll : 0
+        const maxScrollValue = horizontal && effectiveDir === 'rtl' ? 0 : maxScroll
         const scrollValue = viewportEl[scrollProperty]
 
         if (
@@ -194,7 +212,13 @@ export function ScrollAreaScrollbar(props: ScrollAreaScrollbarProps): JSX.Elemen
 
     const scrollRatio = clickPosition / maxThumbOffset
     const maxScrollDistance = scrollableSize - viewportSize
-    const dir = untrack(direction)
+    const contextDir = untrack(direction)
+    const dir =
+      contextDir === 'rtl'
+        ? 'rtl'
+        : viewportEl.ownerDocument?.defaultView?.getComputedStyle?.(viewportEl)?.direction === 'rtl'
+          ? 'rtl'
+          : 'ltr'
 
     root.disableViewportSnap()
 
@@ -269,6 +293,8 @@ export function ScrollAreaScrollbar(props: ScrollAreaScrollbarProps): JSX.Elemen
           aria-hidden="true"
           data-orientation={orientation()}
           data-hovering={root.hovering()}
+          hidden={keepMounted() && isHidden() ? true : undefined}
+          data-dragging={root.dragging()}
           data-scrolling={scrolling()}
           data-has-overflow-x={!root.hiddenState().x}
           data-has-overflow-y={!root.hiddenState().y}
