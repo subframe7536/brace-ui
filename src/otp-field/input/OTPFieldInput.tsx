@@ -127,10 +127,13 @@ export function OTPFieldInput(props: OTPFieldInputProps): JSX.Element {
     const currentIndex = untrack(index)
     const currentSlotValue = untrack(slotValue)
 
-    const [nextDigits, nextValue, didRejectCharacters] = root.normalizeInput(rawValue, currentIndex)
+    const [nextDigits, nextValue, didRejectCharacters, invalidReasons] = root.normalizeInput(
+      rawValue,
+      currentIndex,
+    )
 
     if (didRejectCharacters) {
-      root.reportValueInvalid(rawValue, createGenericEventDetails(reason, event))
+      root.reportValueInvalid(rawValue, createGenericEventDetails(reason, event, invalidReasons))
     }
 
     if (nextDigits === '') {

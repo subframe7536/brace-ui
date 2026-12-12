@@ -56,6 +56,14 @@ export interface SliderRootState extends FieldRootState, Record<string, unknown>
    */
   disabled: boolean
   /**
+   * Whether the user should be unable to change the slider value.
+   */
+  readOnly: boolean
+  /**
+   * Whether the slider direction is reversed.
+   */
+  reversed: boolean
+  /**
    * Whether the thumb is currently being dragged.
    */
   dragging: boolean
@@ -131,6 +139,16 @@ export interface SliderRootProps<
    */
   disabled?: boolean | undefined
   /**
+   * Whether the user should be unable to change the slider value while keeping it focusable.
+   * @default false
+   */
+  readOnly?: boolean | undefined
+  /**
+   * Whether the slider direction is reversed (high-to-low along the track).
+   * @default false
+   */
+  reversed?: boolean | undefined
+  /**
    * Options to format the value.
    */
   format?: Intl.NumberFormatOptions | undefined
@@ -177,7 +195,7 @@ export interface SliderRootProps<
    * We recommend (max - min) to be evenly divisible by the step.
    * @default 1
    */
-  step?: number | undefined
+  step?: number | 'any' | undefined
   /**
    * The granularity with which the slider can step through values when using Page Up/Page Down or Shift + Arrow Up/Arrow Down.
    * @default 10
@@ -246,7 +264,8 @@ export function SliderRoot<
 
   const min = (): number => props.min ?? 0
   const max = (): number => props.max ?? 100
-  const step = (): number => props.step ?? 1
+  const stepProp = (): number | 'any' => props.step ?? 1
+  const step = (): number => (stepProp() === 'any' ? 1 : (stepProp() as number))
   const largeStep = (): number => props.largeStep ?? 10
   const minStepsBetweenValues = (): number => props.minStepsBetweenValues ?? 0
   const orientation = (): Orientation => props.orientation ?? 'horizontal'
@@ -257,6 +276,8 @@ export function SliderRoot<
   const fieldset = useFieldsetRootContext(true)
   const disabled = (): boolean =>
     Boolean(fieldset?.disabled() || field.disabled() || props.disabled)
+  const readOnly = (): boolean => Boolean(props.readOnly)
+  const reversed = (): boolean => Boolean(props.reversed)
   const nameProp = (): string | undefined => props.name
   const name = (): string | undefined => field.name() ?? props.name
   const form = (): string | undefined => props.form
@@ -506,6 +527,12 @@ export function SliderRoot<
     get disabled() {
       return disabled()
     },
+    get readOnly() {
+      return readOnly()
+    },
+    get reversed() {
+      return reversed()
+    },
     get dragging() {
       return dragging()
     },
@@ -562,6 +589,7 @@ export function SliderRoot<
     setLabelId,
     setValue,
     state,
+    stepProp,
     thumbCollisionBehavior,
     thumbEntries,
     registerThumb,
@@ -579,6 +607,8 @@ export function SliderRoot<
     'aria-labelledby',
     'defaultValue',
     'disabled',
+    'readOnly',
+    'reversed',
     'id',
     'format',
     'largeStep',
@@ -610,6 +640,8 @@ export function SliderRoot<
         data-dragging={dragging()}
         data-orientation={orientation()}
         data-disabled={disabled()}
+        data-readonly={readOnly()}
+        data-reversed={reversed()}
         data-valid={state.valid === true}
         data-invalid={state.valid === false}
         data-touched={state.touched}

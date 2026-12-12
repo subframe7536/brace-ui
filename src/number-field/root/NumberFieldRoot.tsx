@@ -26,7 +26,11 @@ import { getActiveElement, isIOSPlatform } from '../../internals/overlay/dom'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { mergeGetterState } from '../../internals/utils'
-import { NUMBER_FIELD_REASONS } from '../utils/constants'
+import {
+  CHANGE_VALUE_TICK_DELAY,
+  NUMBER_FIELD_REASONS,
+  START_AUTO_CHANGE_DELAY,
+} from '../utils/constants'
 import {
   BASE_NON_NUMERIC_SYMBOLS,
   MINUS_SIGNS_WITH_ASCII,
@@ -241,9 +245,23 @@ export interface NumberFieldRootProps extends Omit<
    */
   locale?: Intl.LocalesArgument | undefined
   /**
+   * Delay in milliseconds before holding a stepper button begins auto-repeating.
+   * @default 400
+   */
+  stepDelay?: number | undefined
+  /**
+   * Interval in milliseconds between repeated ticks while holding a stepper button.
+   * @default 60
+   */
+  stepInterval?: number | undefined
+  /**
    * A ref to access the hidden input element.
    */
   inputRef?: JSX.Ref<HTMLInputElement> | undefined
+  /**
+   * A ref to access the visible `<NumberField.Input>` element.
+   */
+  visibleInputRef?: JSX.Ref<HTMLInputElement> | undefined
 }
 
 /**
@@ -273,6 +291,8 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
   const allowOutOfRange = (): boolean => Boolean(props.allowOutOfRange)
   const locale = (): Intl.LocalesArgument | undefined => props.locale
   const format = (): Intl.NumberFormatOptions | undefined => props.format
+  const stepDelay = (): number => props.stepDelay ?? START_AUTO_CHANGE_DELAY
+  const stepInterval = (): number => props.stepInterval ?? CHANGE_VALUE_TICK_DELAY
 
   const minWithDefault = (): number => min() ?? Number.MIN_SAFE_INTEGER
   const maxWithDefault = (): number => max() ?? Number.MAX_SAFE_INTEGER
@@ -481,10 +501,12 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
       return setValue(0, createChangeEventDetails(reason, event as never))
     }
 
+    const offset = amount * direction
     return setValue(
-      prevValue + amount * direction,
+      prevValue + offset,
       createChangeEventDetails(reason, event as never, undefined, {
         direction,
+        offset,
       }),
     )
   }
@@ -672,6 +694,9 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     setIsScrubbing,
     state,
     onValueCommitted,
+    stepDelay,
+    stepInterval,
+    visibleInputRef: () => props.visibleInputRef,
   }
 
   const handleHiddenInputChange = (
@@ -713,7 +738,10 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     'allowOutOfRange',
     'format',
     'locale',
+    'stepDelay',
+    'stepInterval',
     'inputRef',
+    'visibleInputRef',
     'children',
   )
 

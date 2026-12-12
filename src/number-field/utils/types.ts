@@ -11,6 +11,10 @@ export type DirectionalChangeReason =
 
 export interface ChangeEventCustomProperties {
   direction?: Direction | undefined
+  /**
+   * The signed step offset applied during directional changes.
+   */
+  offset?: number | undefined
 }
 
 export interface IncrementValueParameters {

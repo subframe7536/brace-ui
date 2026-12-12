@@ -9,12 +9,12 @@ export interface CreatePressAndHoldOptions {
    * Delay in milliseconds before auto-repeat begins.
    * @default 400
    */
-  initialDelayMs?: number
+  initialDelayMs?: number | (() => number)
   /**
    * Interval in milliseconds between repeated ticks.
    * @default 60
    */
-  repeatIntervalMs?: number
+  repeatIntervalMs?: number | (() => number)
   /**
    * Optional predicate checked before starting and before every tick.
    */
@@ -51,8 +51,14 @@ function handleContextMenu(event: Event): void {
 }
 
 export function createPressAndHold(options: CreatePressAndHoldOptions): PressAndHoldController {
-  const initialDelayMs = options.initialDelayMs ?? 400
-  const repeatIntervalMs = options.repeatIntervalMs ?? 60
+  const getInitialDelayMs = (): number =>
+    typeof options.initialDelayMs === 'function'
+      ? options.initialDelayMs()
+      : (options.initialDelayMs ?? 400)
+  const getRepeatIntervalMs = (): number =>
+    typeof options.repeatIntervalMs === 'function'
+      ? options.repeatIntervalMs()
+      : (options.repeatIntervalMs ?? 60)
 
   let state: PressAndHoldState = IDLE_STATE
 
@@ -149,10 +155,10 @@ export function createPressAndHold(options: CreatePressAndHoldOptions): PressAnd
           return
         }
         invokeStepSafely()
-      }, repeatIntervalMs)
+      }, getRepeatIntervalMs())
 
       state = { status: 'repeating', repeatTimer, releaseListeners: activeRelease }
-    }, initialDelayMs)
+    }, getInitialDelayMs())
 
     state = { status: 'delaying', delayTimer, releaseListeners }
   }

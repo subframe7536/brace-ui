@@ -498,6 +498,26 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
       autocorrect={props.autocorrect ?? 'off'}
       spellcheck={props.spellcheck ?? ('false' as unknown as boolean)}
       aria-roledescription={props['aria-roledescription'] ?? 'Number field'}
+      aria-valuemin={
+        props.role === 'spinbutton'
+          ? (props['aria-valuemin'] ?? root.min())
+          : props['aria-valuemin']
+      }
+      aria-valuemax={
+        props.role === 'spinbutton'
+          ? (props['aria-valuemax'] ?? root.max())
+          : props['aria-valuemax']
+      }
+      aria-valuenow={
+        props.role === 'spinbutton'
+          ? (props['aria-valuenow'] ?? root.state.value ?? undefined)
+          : props['aria-valuenow']
+      }
+      aria-valuetext={
+        props.role === 'spinbutton'
+          ? (props['aria-valuetext'] ?? (root.state.inputValue || undefined))
+          : props['aria-valuetext']
+      }
       aria-invalid={ariaInvalid()}
       aria-labelledby={props['aria-labelledby'] ?? labelable.labelId()}
       aria-describedby={ariaDescribedBy()}
@@ -512,7 +532,7 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
       data-filled={root.state.filled}
       data-focused={root.state.focused}
       {...rest}
-      ref={[props.ref, assignRef]}
+      ref={[props.ref, root.visibleInputRef(), assignRef]}
       onFocus={composeHandlers(props.onFocus as any, handleFocus)}
       onBlur={composeHandlers(props.onBlur as any, handleBlur)}
       onInput={composeHandlers(props.onInput as any, handleInput)}

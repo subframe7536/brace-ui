@@ -1,3 +1,4 @@
+import type { JSX } from '@solidjs/web'
 import type { Accessor, Setter } from 'solid-js'
 
 import { createContextProvider } from '../../internals/create-context-provider'
@@ -35,6 +36,9 @@ export interface NumberFieldRootContextValue {
   setIsScrubbing: Setter<boolean>
   state: NumberFieldRootState
   onValueCommitted: (value: number | null, eventDetails: NumberFieldRoot.CommitEventDetails) => void
+  stepDelay: Accessor<number>
+  stepInterval: Accessor<number>
+  visibleInputRef: () => JSX.Ref<HTMLInputElement> | undefined
 }
 
 export const [NumberFieldRootContextProvider, useNumberFieldRootContext] =

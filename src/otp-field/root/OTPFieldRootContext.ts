@@ -3,6 +3,7 @@ import type { Accessor, Setter } from 'solid-js'
 
 import type { CompositeItem } from '../../internals/composite'
 import { createContextProvider } from '../../internals/create-context-provider'
+import type { OTPInvalidReasons } from '../utils/otp'
 
 import type { OTPFieldRoot, OTPFieldRootState } from './OTPFieldRoot'
 
@@ -29,7 +30,12 @@ export interface OTPFieldRootContextValue {
   normalizeInput: (
     rawValue: string,
     replaceAtIndex?: number,
-  ) => readonly [normalizedDigits: string, nextValue: string, didRejectCharacters: boolean]
+  ) => readonly [
+    normalizedDigits: string,
+    nextValue: string,
+    didRejectCharacters: boolean,
+    invalidReasons: OTPInvalidReasons,
+  ]
   setFocused: Setter<boolean>
   setValue: (
     value: string,

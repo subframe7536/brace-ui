@@ -159,10 +159,13 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
       ? bottom - fingerY - controlOffset.end
       : (dir === 'rtl' ? right - fingerX : fingerX - left) - controlOffset.start
 
-    const valueRescaled = clamp((valueSize - insetThumbOffset) / controlSize, 0, 1)
+    const rawRescaled = clamp((valueSize - insetThumbOffset) / controlSize, 0, 1)
+    const valueRescaled = untrack(() => root.state.reversed) ? 1 - rawRescaled : rawRescaled
 
     let newValue = (currentMax - currentMin) * valueRescaled + currentMin
-    newValue = roundValueToStep(newValue, currentStep, currentMin)
+    if (untrack(root.stepProp) !== 'any') {
+      newValue = roundValueToStep(newValue, currentStep, currentMin)
+    }
     newValue = clamp(newValue, currentMin, currentMax)
 
     if (!isRange) {
@@ -378,7 +381,7 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
     const startedByPointer = pointerGesture
     pointerGesture = false
 
-    if (untrack(() => root.state.disabled)) {
+    if (untrack(() => root.state.disabled || root.state.readOnly)) {
       return
     }
 
@@ -479,7 +482,7 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
 
     if (
       !control ||
-      untrack(() => root.state.disabled) ||
+      untrack(() => root.state.disabled || root.state.readOnly) ||
       event.defaultPrevented ||
       !(target instanceof Element) ||
       event.button !== 0
@@ -549,6 +552,8 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
       data-dragging={root.state.dragging}
       data-orientation={root.state.orientation}
       data-disabled={root.state.disabled}
+      data-readonly={root.state.readOnly}
+      data-reversed={root.state.reversed}
       data-valid={root.state.valid === true}
       data-invalid={root.state.valid === false}
       data-touched={root.state.touched}

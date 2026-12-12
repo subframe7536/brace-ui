@@ -36,7 +36,7 @@ import {
   normalizeOTPValueWithDetails,
   replaceOTPValue,
 } from '../utils/otp'
-import type { OTPValidationType } from '../utils/otp'
+import type { OTPInvalidReasons, OTPValidationType } from '../utils/otp'
 
 import { OTPFieldRootContextProvider } from './OTPFieldRootContext'
 import type { OTPFieldRootContextValue, OTPFieldSlotItem } from './OTPFieldRootContext'
@@ -65,6 +65,10 @@ export interface OTPFieldRootState extends FieldRootState, Record<string, unknow
    * Whether the component should ignore user interaction.
    */
   disabled: boolean
+  /**
+   * The index of the currently focused slot, or `null` when no slot is focused.
+   */
+  focusedIndex: number | null
   /**
    * The number of OTP input slots.
    */
@@ -96,8 +100,10 @@ export type OTPFieldRootInvalidEventReason =
   | typeof REASONS.inputChange
   | typeof OTP_INPUT_PASTE_REASON
 
-export type OTPFieldRootInvalidEventDetails =
-  BaseUIGenericEventDetails<OTPFieldRoot.InvalidEventReason>
+export type OTPFieldRootInvalidEventDetails = BaseUIGenericEventDetails<
+  OTPFieldRoot.InvalidEventReason,
+  OTPInvalidReasons
+>
 
 export type OTPFieldRootCompleteEventReason =
   | typeof REASONS.inputChange
@@ -151,9 +157,16 @@ export interface OTPFieldRootProps extends Omit<
   inputMode?: JSX.InputHTMLAttributes<HTMLInputElement>['inputmode'] | undefined
   /**
    * The type of input validation to apply to the OTP value.
+   * Whitespace stripping is controlled independently by `stripWhitespace`.
    * @default 'numeric'
    */
   validationType?: OTPFieldRoot.ValidationType | undefined
+  /**
+   * Whether whitespace characters are stripped before validation and clamping.
+   * Applies independently of `validationType`.
+   * @default true
+   */
+  stripWhitespace?: boolean | undefined
   /**
    * Function that normalizes the OTP value after whitespace and `validationType` filtering.
    * It runs whenever OTP Field normalizes a value, including initial/default values, controlled
@@ -246,6 +259,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
   const autoSubmit = (): boolean => Boolean(props.autoSubmit)
   const autoComplete = (): string | undefined => props.autoComplete ?? 'one-time-code'
   const validationType = (): OTPValidationType => props.validationType ?? 'numeric'
+  const stripWhitespace = (): boolean => props.stripWhitespace ?? true
   const length = (): number => props.length
   const name = (): string | undefined => field.name() ?? props.name
   const form = (): string | undefined => props.form
@@ -259,7 +273,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
   const rawValue = (): string => (isControlled() ? (props.value ?? '') : uncontrolledValue())
 
   const value = createMemo<string>(() =>
-    normalizeOTPValue(rawValue(), length(), validationType(), normalizeValue()),
+    normalizeOTPValue(rawValue(), length(), validationType(), normalizeValue(), stripWhitespace()),
   )
   const filled = (): boolean => value() !== ''
   const complete = (): boolean => hasValidLength() && value().length === length()
@@ -482,6 +496,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
         untrack(length),
         untrack(validationType),
         untrack(normalizeValue),
+        untrack(stripWhitespace),
       )
       const currentVal = untrack(value)
 
@@ -504,15 +519,22 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
   const normalizeInput = (
     rawValue: string,
     replaceAtIndex?: number,
-  ): readonly [normalizedDigits: string, nextValue: string, didRejectCharacters: boolean] => {
+  ): readonly [
+    normalizedDigits: string,
+    nextValue: string,
+    didRejectCharacters: boolean,
+    invalidReasons: OTPInvalidReasons,
+  ] => {
     const currentLength = untrack(length)
     const currentValidationType = untrack(validationType)
     const currentNormalizeValue = untrack(normalizeValue)
-    const [nextDigits, didRejectCharacters] = normalizeOTPValueWithDetails(
+    const currentStripWhitespace = untrack(stripWhitespace)
+    const [nextDigits, didRejectCharacters, invalidReasons] = normalizeOTPValueWithDetails(
       rawValue,
       currentLength,
       currentValidationType,
       currentNormalizeValue,
+      currentStripWhitespace,
     )
     const nextValue =
       replaceAtIndex !== undefined && nextDigits !== ''
@@ -523,10 +545,11 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
             currentLength,
             currentValidationType,
             currentNormalizeValue,
+            currentStripWhitespace,
           )
         : nextDigits
 
-    return [nextDigits, nextValue, didRejectCharacters]
+    return [nextDigits, nextValue, didRejectCharacters, invalidReasons]
   }
 
   const setValue = (
@@ -541,6 +564,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
       currentLength,
       untrack(validationType),
       untrack(normalizeValue),
+      untrack(stripWhitespace),
     )
 
     const canComplete =
@@ -644,6 +668,9 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     get focused() {
       return focused()
     },
+    get focusedIndex() {
+      return focused() ? focusedIndex() : null
+    },
     get length() {
       return length()
     },
@@ -694,10 +721,10 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     }
 
     const raw = event.currentTarget.value
-    const [normalizedValue, , didRejectCharacters] = normalizeInput(raw)
+    const [normalizedValue, , didRejectCharacters, invalidReasons] = normalizeInput(raw)
 
     if (didRejectCharacters) {
-      reportValueInvalid(raw, createGenericEventDetails(REASONS.inputChange, event))
+      reportValueInvalid(raw, createGenericEventDetails(REASONS.inputChange, event, invalidReasons))
     }
 
     const committedValue = setValue(
@@ -737,6 +764,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     'mask',
     'inputMode',
     'validationType',
+    'stripWhitespace',
     'normalizeValue',
     'disabled',
     'readOnly',
