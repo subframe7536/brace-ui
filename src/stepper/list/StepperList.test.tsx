@@ -147,12 +147,12 @@ describe('<Stepper.List /> keyboard navigation', () => {
     expect(document.activeElement).toBe(t0)
   })
 
-  it('activates steps on focus with keyboard reason when activateOnFocus is true', () => {
+  it('activates steps on focus with keyboard reason when navigationMode is auto', () => {
     const onValueChange =
       vi.fn<(value: StepperValue, details: StepperRootChangeEventDetails) => void>()
 
     render(() => (
-      <Stepper.Root defaultValue={0} activateOnFocus onValueChange={onValueChange}>
+      <Stepper.Root defaultValue={0} navigationMode="auto" onValueChange={onValueChange}>
         <Stepper.List data-testid="list">
           <Stepper.Item value={0}>
             <Stepper.Trigger data-testid="t-0">Step 1</Stepper.Trigger>

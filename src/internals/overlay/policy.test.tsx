@@ -5,19 +5,15 @@ import { createOverlayModalEffects, resolveOverlayPolicy } from './policy'
 import type { OverlayModalMode } from './policy'
 
 describe('resolveOverlayPolicy & createOverlayModalEffects', () => {
-  it('derives backward-compatible defaults from modal mode and disablePointerDismissal', () => {
+  it('derives backward-compatible defaults from modal mode', () => {
     const [modal, setModal] = createSignal<OverlayModalMode>(false)
-    const [disablePointerDismissal, setDisablePointerDismissal] = createSignal(false)
 
-    const policy = resolveOverlayPolicy({ modal, disablePointerDismissal })
+    const policy = resolveOverlayPolicy({ modal })
 
     expect(policy.isFullModal()).toBe(false)
     expect(policy.shouldTrapFocus()).toBe(false)
     expect(policy.shouldLockScroll()).toBe(false)
     expect(policy.shouldAriaHide()).toBe(false)
-    expect(policy.closeOnEscape()).toBe(true)
-    expect(policy.closeOnOutsidePress()).toBe(true)
-    expect(policy.transitionEnabled()).toBe(true)
 
     setModal('trap-focus')
     flush()
@@ -32,52 +28,40 @@ describe('resolveOverlayPolicy & createOverlayModalEffects', () => {
     expect(policy.shouldTrapFocus()).toBe(true)
     expect(policy.shouldLockScroll()).toBe(true)
     expect(policy.shouldAriaHide()).toBe(true)
-
-    setDisablePointerDismissal(true)
-    flush()
-    expect(policy.closeOnOutsidePress()).toBe(false)
   })
 
-  it('supports independent preventScroll, ariaHideOutside, trapFocus, dismissal, and suspendModal overrides', () => {
+  it('supports independent preventScroll, ariaHideOutside, trapFocus, and suspendModal overrides', () => {
     const modal = (): OverlayModalMode => true
     const [preventScroll, setPreventScroll] = createSignal<boolean | undefined>(false)
     const [ariaHideOutside, setAriaHideOutside] = createSignal<boolean | undefined>(true)
-    const [closeOnEscape, setCloseOnEscape] = createSignal<boolean | undefined>(false)
-    const [closeOnOutsidePress, setCloseOnOutsidePress] = createSignal<boolean | undefined>(true)
+    const [trapFocus, setTrapFocus] = createSignal<boolean | undefined>(false)
     const [suspendModal, setSuspendModal] = createSignal(false)
 
     const policy = resolveOverlayPolicy({
       modal,
       preventScroll,
       ariaHideOutside,
-      closeOnEscape,
-      closeOnOutsidePress,
-      disablePointerDismissal: () => true,
+      trapFocus,
       suspendModal,
     })
 
     expect(policy.shouldLockScroll()).toBe(false)
     expect(policy.shouldAriaHide()).toBe(true)
-    expect(policy.closeOnEscape()).toBe(false)
-    expect(policy.closeOnOutsidePress()).toBe(true)
+    expect(policy.shouldTrapFocus()).toBe(false)
 
     setPreventScroll(true)
     setAriaHideOutside(false)
+    setTrapFocus(true)
     flush()
     expect(policy.shouldLockScroll()).toBe(true)
     expect(policy.shouldAriaHide()).toBe(false)
+    expect(policy.shouldTrapFocus()).toBe(true)
 
     setSuspendModal(true)
     flush()
     expect(policy.shouldLockScroll()).toBe(false)
     expect(policy.shouldAriaHide()).toBe(false)
     expect(policy.shouldTrapFocus()).toBe(false)
-
-    setCloseOnEscape(true)
-    setCloseOnOutsidePress(false)
-    flush()
-    expect(policy.closeOnEscape()).toBe(true)
-    expect(policy.closeOnOutsidePress()).toBe(false)
   })
 
   it('applies body scroll lock and aria-hide independently and cleans up on toggle', () => {

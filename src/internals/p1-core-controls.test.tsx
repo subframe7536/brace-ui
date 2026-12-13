@@ -13,9 +13,16 @@ import { Slider } from '../slider'
 
 describe('p1 Core Display & Form Controls', () => {
   describe('progress', () => {
-    it('supports vertical orientation and exposes percentage CSS variable while keeping NVDA span', () => {
+    it('exposes percentage state and CSS variable while keeping NVDA compatibility span', () => {
+      const percentages: Array<number | null> = []
       render(() => (
-        <Progress.Root value={40} orientation="vertical">
+        <Progress.Root
+          value={40}
+          class={(state) => {
+            percentages.push(state.percentage)
+            return 'progress-root'
+          }}
+        >
           <Progress.Track>
             <Progress.Indicator data-testid="indicator" />
           </Progress.Track>
@@ -25,10 +32,9 @@ describe('p1 Core Display & Form Controls', () => {
       const bar = screen.getByRole('progressbar')
       const indicator = screen.getByTestId('indicator')
 
-      expect(bar.getAttribute('data-orientation')).toBe('vertical')
+      expect(percentages.at(-1)).toBe(40)
       expect(bar.style.getPropertyValue('--progress-percentage')).toBe('40%')
-      expect(indicator.getAttribute('data-orientation')).toBe('vertical')
-      expect(indicator.style.height).toBe('40%')
+      expect(indicator.style.width).toBe('40%')
       expect(indicator.style.getPropertyValue('--progress-percentage')).toBe('40%')
       expect(bar.querySelector('span[role="presentation"]')).not.toBeNull()
     })
@@ -79,32 +85,33 @@ describe('p1 Core Display & Form Controls', () => {
   })
 
   describe('numberField', () => {
-    it('supports spinbutton ARIA attributes, offset metadata, data-active, step timing, and visibleInputRef', () => {
+    it('supports spinbutton ARIA attributes, offset metadata, data-active, and repeat timing/disable', () => {
       vi.useFakeTimers()
       try {
         const onValueChange = vi.fn<(...args: Array<any>) => void>()
         let visibleEl: HTMLInputElement | null = null
         let hiddenEl: HTMLInputElement | null = null
 
-        render(() => (
+        const first = render(() => (
           <NumberField.Root
             defaultValue={10}
             min={0}
             max={20}
             step={2}
-            stepDelay={100}
-            stepInterval={50}
+            repeat={{ delay: 100, interval: 50 }}
             onValueChange={onValueChange}
             inputRef={(el) => {
               hiddenEl = el
             }}
-            visibleInputRef={(el) => {
-              visibleEl = el
-            }}
           >
             <NumberField.Group>
               <NumberField.Decrement data-testid="dec">-</NumberField.Decrement>
-              <NumberField.Input role="spinbutton" />
+              <NumberField.Input
+                role="spinbutton"
+                ref={(el) => {
+                  visibleEl = el
+                }}
+              />
               <NumberField.Increment data-testid="inc">+</NumberField.Increment>
             </NumberField.Group>
           </NumberField.Root>
@@ -137,6 +144,34 @@ describe('p1 Core Display & Form Controls', () => {
         fireEvent.pointerUp(window)
         flush()
         expect(inc.hasAttribute('data-active')).toBe(false)
+        first.unmount()
+
+        // repeat={false} fires once on pointer down without auto-repeating while held
+        const onNoRepeatChange = vi.fn<(...args: Array<any>) => void>()
+        render(() => (
+          <NumberField.Root
+            defaultValue={5}
+            step={1}
+            repeat={false}
+            onValueChange={onNoRepeatChange}
+          >
+            <NumberField.Group>
+              <NumberField.Input />
+              <NumberField.Increment data-testid="no-repeat-inc">+</NumberField.Increment>
+            </NumberField.Group>
+          </NumberField.Root>
+        ))
+
+        const noRepeatInc = screen.getByTestId('no-repeat-inc')
+        fireEvent.pointerDown(noRepeatInc, { button: 0, pointerType: 'mouse' })
+        flush()
+        expect(onNoRepeatChange).toHaveBeenCalledTimes(1)
+        expect(onNoRepeatChange).toHaveBeenLastCalledWith(6, expect.anything())
+
+        vi.advanceTimersByTime(1000)
+        flush()
+        expect(onNoRepeatChange).toHaveBeenCalledTimes(1)
+        fireEvent.pointerUp(window)
       } finally {
         vi.useRealTimers()
       }
@@ -144,7 +179,7 @@ describe('p1 Core Display & Form Controls', () => {
   })
 
   describe('oTPField', () => {
-    it('reports structured invalid reasons (patternMismatch vs tooLong), focusedIndex state, and stripWhitespace', () => {
+    it('reports structured invalid reasons (patternMismatch vs tooLong) and focusedIndex state', () => {
       const onInvalid = vi.fn<(...args: Array<any>) => void>()
       const states: Array<number | null> = []
 
@@ -185,30 +220,6 @@ describe('p1 Core Display & Form Controls', () => {
         '123456',
         expect.objectContaining({ patternMismatch: false, tooLong: true }),
       )
-    })
-
-    it('preserves whitespace when stripWhitespace is false with validationType none', () => {
-      const onValueChange = vi.fn<(...args: Array<any>) => void>()
-      render(() => (
-        <OTPField.Root
-          length={4}
-          validationType="none"
-          stripWhitespace={false}
-          onValueChange={onValueChange}
-        >
-          <OTPField.Input data-testid="ws-slot-0" />
-          <OTPField.Input data-testid="ws-slot-1" />
-          <OTPField.Input data-testid="ws-slot-2" />
-          <OTPField.Input data-testid="ws-slot-3" />
-        </OTPField.Root>
-      ))
-
-      const slot0 = screen.getByTestId('ws-slot-0') as HTMLInputElement
-      fireEvent.paste(slot0, {
-        clipboardData: { getData: () => 'a b ' },
-      })
-      flush()
-      expect(onValueChange).toHaveBeenCalledWith('a b ', expect.anything())
     })
   })
 
@@ -280,10 +291,10 @@ describe('p1 Core Display & Form Controls', () => {
   })
 
   describe('fileField', () => {
-    it('supports multi-reason rejection reporting and nativeButton Dropzone semantics', () => {
+    it('supports nativeButton Dropzone semantics while preserving rejection contract', () => {
       const onReject = vi.fn<(...args: Array<any>) => void>()
       render(() => (
-        <FileField.Root accept="image/*" maxSize={5} collectAllRejectionReasons onReject={onReject}>
+        <FileField.Root accept="image/*" maxSize={5} onReject={onReject}>
           <FileField.Dropzone
             nativeButton
             render={(props) => <button {...props} data-testid="drop-btn" />}
@@ -308,9 +319,7 @@ describe('p1 Core Display & Form Controls', () => {
       flush()
 
       expect(onReject).toHaveBeenCalledTimes(1)
-      const [rejections] = onReject.mock.calls[0]!
-      expect(rejections[0].reason).toBe('file-invalid-type')
-      expect(rejections[0].reasons).toEqual(['file-invalid-type', 'file-too-large'])
+      expect(onReject.mock.calls[0]![0]).toEqual([{ file: badFile, reason: 'file-invalid-type' }])
     })
   })
 })

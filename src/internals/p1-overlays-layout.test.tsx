@@ -6,40 +6,34 @@ import { AlertDialog } from '../alert-dialog'
 import { Dialog } from '../dialog'
 import { Popover } from '../popover'
 import { PreviewCard } from '../preview-card'
-import { Resizable } from '../resizable'
 import { ScrollArea } from '../scroll-area'
 
 describe('p1 Overlays & Layout', () => {
   describe('dialog & AlertDialog overlay policy', () => {
-    it('supports independent closeOnEscape, closeOnOutsidePress, and preventScroll on Dialog', () => {
-      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+    it('supports independent preventScroll and trapFocus overrides on Dialog', () => {
       render(() => (
-        <Dialog.Root
-          defaultOpen
-          modal={false}
-          preventScroll
-          closeOnEscape={false}
-          closeOnOutsidePress={false}
-          onOpenChange={onOpenChange}
-        >
+        <Dialog.Root defaultOpen modal={false} preventScroll trapFocus>
           <Dialog.Portal>
             <Dialog.Popup data-testid="dialog-popup">
-              <button type="button">Inside</button>
+              <button type="button" data-testid="dlg-first">
+                First
+              </button>
+              <button type="button" data-testid="dlg-last">
+                Last
+              </button>
             </Dialog.Popup>
           </Dialog.Portal>
         </Dialog.Root>
       ))
+      flush()
 
       expect(screen.getByTestId('dialog-popup')).toBeTruthy()
-      fireEvent.keyDown(document, { key: 'Escape' })
-      flush()
-      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(document.body.style.overflow).toBe('hidden')
 
-      fireEvent.pointerDown(document.body)
-      fireEvent.pointerUp(document.body)
-      fireEvent.click(document.body)
-      flush()
-      expect(onOpenChange).not.toHaveBeenCalled()
+      const last = screen.getByTestId('dlg-last')
+      last.focus()
+      fireEvent.keyDown(last, { key: 'Tab' })
+      expect(document.activeElement).toBe(screen.getByTestId('dlg-first'))
     })
 
     it('keeps AlertDialog modal and non-dismissible by outside press', () => {
@@ -66,8 +60,8 @@ describe('p1 Overlays & Layout', () => {
     })
   })
 
-  describe('popover policy & disabled', () => {
-    it('respects root disabled, closeOnEscape={false}, and closeOnOutsidePress={false}', () => {
+  describe('popover disabled, preventScroll, and trapFocus', () => {
+    it('respects root disabled and supports preventScroll on Popover', () => {
       const onOpenChange = vi.fn<(...args: Array<any>) => void>()
       const first = render(() => (
         <Popover.Root disabled onOpenChange={onOpenChange}>
@@ -87,14 +81,8 @@ describe('p1 Overlays & Layout', () => {
       expect(onOpenChange).not.toHaveBeenCalled()
       first.unmount()
 
-      const onPolicyChange = vi.fn<(...args: Array<any>) => void>()
       render(() => (
-        <Popover.Root
-          defaultOpen
-          closeOnEscape={false}
-          closeOnOutsidePress={false}
-          onOpenChange={onPolicyChange}
-        >
+        <Popover.Root defaultOpen preventScroll>
           <Popover.Trigger>Open</Popover.Trigger>
           <Popover.Portal>
             <Popover.Positioner>
@@ -103,15 +91,10 @@ describe('p1 Overlays & Layout', () => {
           </Popover.Portal>
         </Popover.Root>
       ))
+      flush()
 
       expect(screen.getByTestId('policy-popover')).toBeTruthy()
-      fireEvent.keyDown(document, { key: 'Escape' })
-      flush()
-      fireEvent.pointerDown(document.body)
-      fireEvent.pointerUp(document.body)
-      fireEvent.click(document.body)
-      flush()
-      expect(onPolicyChange).not.toHaveBeenCalled()
+      expect(document.body.style.overflow).toBe('hidden')
     })
   })
 
@@ -196,7 +179,7 @@ describe('p1 Overlays & Layout', () => {
   })
 
   describe('scrollArea extensions', () => {
-    it('supports native scrollbarMode, corner keepMounted hidden, and custom scrollHideDelay', () => {
+    it('supports native scrollbarMode and custom scrollHideDelay while hiding custom corner', () => {
       render(() => (
         <ScrollArea.Root scrollbarMode="native" scrollHideDelay={50} data-testid="sa-root">
           <ScrollArea.Viewport data-testid="sa-viewport">
@@ -205,35 +188,18 @@ describe('p1 Overlays & Layout', () => {
           <ScrollArea.Scrollbar orientation="vertical" keepMounted data-testid="sa-bar">
             <ScrollArea.Thumb />
           </ScrollArea.Scrollbar>
-          <ScrollArea.Corner keepMounted data-testid="sa-corner" />
+          <ScrollArea.Corner data-testid="sa-corner" />
         </ScrollArea.Root>
       ))
 
       const root = screen.getByTestId('sa-root')
       const viewport = screen.getByTestId('sa-viewport')
       const bar = screen.getByTestId('sa-bar')
-      const corner = screen.getByTestId('sa-corner')
 
       expect(root.getAttribute('data-scrollbar-mode')).toBe('native')
       expect(viewport.style.overflow).toBe('auto')
       expect(bar.hidden).toBe(true)
-      expect(corner.hidden).toBe(true)
-    })
-  })
-
-  describe('resizable Handle extensions', () => {
-    it('supports Handle children render-function receiving live state', () => {
-      render(() => (
-        <Resizable.Root orientation="horizontal">
-          <Resizable.Panel>Left</Resizable.Panel>
-          <Resizable.Handle data-testid="rz-handle">
-            {(state) => <span data-testid="rz-label">{state.orientation}</span>}
-          </Resizable.Handle>
-          <Resizable.Panel>Right</Resizable.Panel>
-        </Resizable.Root>
-      ))
-
-      expect(screen.getByTestId('rz-label').textContent).toBe('horizontal')
+      expect(screen.queryByTestId('sa-corner')).toBeNull()
     })
   })
 })
