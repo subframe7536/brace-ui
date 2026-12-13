@@ -16,7 +16,8 @@ export interface AlertDialogRootProps<Payload = unknown> extends Omit<
   DialogRoot.Props<Payload>,
   | 'modal'
   | 'disablePointerDismissal'
-  | 'closeOnOutsidePress'
+  | 'preventScroll'
+  | 'trapFocus'
   | 'role'
   | 'onOpenChange'
   | 'actionsRef'
@@ -55,7 +56,6 @@ export function AlertDialogRoot<Payload = unknown>(
       {...(props as DialogRootProps<Payload>)}
       modal={true}
       disablePointerDismissal={true}
-      closeOnOutsidePress={false}
       role="alertdialog"
     />
   )

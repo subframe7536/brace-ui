@@ -84,21 +84,6 @@ export interface PopoverRootProps<Payload = unknown> {
    */
   trapFocus?: boolean | undefined
   /**
-   * Whether pressing Escape dismisses the popover.
-   * @default true
-   */
-  closeOnEscape?: boolean | undefined
-  /**
-   * Whether pressing outside the popover dismisses it.
-   * Overrides `disablePointerDismissal` when specified.
-   */
-  closeOnOutsidePress?: boolean | undefined
-  /**
-   * Determines whether the popover should ignore outside pointer presses.
-   * @default false
-   */
-  disablePointerDismissal?: boolean | undefined
-  /**
    * ID of the trigger that the popover is associated with.
    * This is useful in conjunction with the `open` prop to create a controlled popover.
    */
@@ -261,9 +246,6 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     modal,
     preventScroll: () => props.preventScroll,
     trapFocus: () => props.trapFocus,
-    closeOnEscape: () => props.closeOnEscape,
-    closeOnOutsidePress: () => props.closeOnOutsidePress,
-    disablePointerDismissal: () => props.disablePointerDismissal,
     suspendModal: () => openReason() === REASONS.triggerHover,
   })
   createOverlayModalEffects({
@@ -338,8 +320,6 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     transition,
     modal,
     disabled,
-    closeOnEscape: overlayPolicy.closeOnEscape,
-    closeOnOutsidePress: overlayPolicy.closeOnOutsidePress,
     trapFocusOverride: () => props.trapFocus,
     openReason,
     instantType,

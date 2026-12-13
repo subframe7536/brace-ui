@@ -149,7 +149,7 @@ export function createDialogPopupBehavior(
       const doc = node.ownerDocument
 
       const releaseKeyDown = attachEventListener(doc, 'keydown', (event) => {
-        if (event.key !== 'Escape' || event.defaultPrevented || !untrack(ctx.closeOnEscape)) {
+        if (event.key !== 'Escape' || event.defaultPrevented) {
           return
         }
         if (!isTopOverlay(ctx.layerEntry)) {
@@ -169,7 +169,7 @@ export function createDialogPopupBehavior(
       const outsidePress = createOutsidePressHandlers({
         isEnabled: () =>
           (options.isOutsidePressEnabled ? options.isOutsidePressEnabled() : true) &&
-          untrack(ctx.closeOnOutsidePress) &&
+          !untrack(ctx.disablePointerDismissal) &&
           isTopOverlay(ctx.layerEntry),
         isInside: (target) =>
           options.isInside

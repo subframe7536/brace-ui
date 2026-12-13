@@ -17,7 +17,7 @@ import type {
 
 import { resolvePortalMount } from './dom'
 import { getFloatingArrowStyles, useFloatingPosition } from './floating'
-import type { FloatingArrowData, FloatingPositionMetrics } from './floating'
+import type { FloatingArrowData } from './floating'
 import { parseFloatingPlacement, resolveFloatingPlacement } from './placement'
 
 /**
@@ -108,7 +108,6 @@ export interface UseOverlayPositionerOptions {
   skipTransform?: Accessor<boolean | undefined>
   sameWidth?: Accessor<boolean | undefined>
   onPlacementChange?: (side: Side, align: Align) => void
-  onPositionChange?: ((metrics: FloatingPositionMetrics) => void) | undefined
   onPositionedChange?: (positioned: boolean) => void
   syncPositionerSizeVars?: boolean
   positionVersion?: Accessor<unknown>
@@ -218,7 +217,6 @@ export function useOverlayPositioner(
     positionVersion: options.positionVersion,
     onAnchorHiddenChange: setAnchorHidden,
     onArrowPositionChange: setArrowData,
-    onPositionChange: options.onPositionChange,
     onPlacementChange(actualPlacement) {
       const parsed = parseFloatingPlacement(actualPlacement)
       setActualSide(parsed.side)

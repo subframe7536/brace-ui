@@ -107,19 +107,6 @@ export interface FloatingArrowData {
   centerOffset: number
 }
 
-export interface FloatingPositionMetrics {
-  x: number
-  y: number
-  placement: Placement
-  strategy: PositionMethod
-  referenceWidth: number
-  referenceHeight: number
-  availableWidth?: number | undefined
-  availableHeight?: number | undefined
-  transformOrigin: string
-  anchorHidden: boolean
-}
-
 export function getFloatingArrowStyles(data: FloatingArrowData | undefined): {
   position: 'absolute'
   left?: string
@@ -148,7 +135,6 @@ export interface FloatingPositionOptions {
   onAnchorHiddenChange?: (hidden: boolean) => void
   onArrowPositionChange?: (data: FloatingArrowData | undefined) => void
   onPlacementChange: (placement: Placement) => void
-  onPositionChange?: ((metrics: FloatingPositionMetrics) => void) | undefined
   onPositionedChange: (positioned: boolean) => void
   positionVersion?: Accessor<unknown>
   open: Accessor<boolean>
@@ -500,27 +486,11 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                 if (!isCurrent()) {
                   return
                 }
-                const transformOrigin = position.middlewareData.subfTransformOrigin.value
-                setStyleProperty(styleElement, '--transform-origin', transformOrigin)
-                if (options.onPositionChange) {
-                  const refRect = reference.getBoundingClientRect()
-                  const availWStr = styleElement.style.getPropertyValue('--available-width')
-                  const availHStr = styleElement.style.getPropertyValue('--available-height')
-                  const parsedAvailW = availWStr ? Number.parseFloat(availWStr) : Number.NaN
-                  const parsedAvailH = availHStr ? Number.parseFloat(availHStr) : Number.NaN
-                  options.onPositionChange({
-                    x: round(position.x),
-                    y: round(position.y),
-                    placement: position.placement,
-                    strategy: position.strategy,
-                    referenceWidth: refRect.width,
-                    referenceHeight: refRect.height,
-                    availableWidth: Number.isFinite(parsedAvailW) ? parsedAvailW : undefined,
-                    availableHeight: Number.isFinite(parsedAvailH) ? parsedAvailH : undefined,
-                    transformOrigin,
-                    anchorHidden: isAnchorHidden,
-                  })
-                }
+                setStyleProperty(
+                  styleElement,
+                  '--transform-origin',
+                  position.middlewareData.subfTransformOrigin.value,
+                )
 
                 // The first position of an open replaces the `0, 0` placeholder. Like upstream, which
                 // computes it before the popup is first shown, it must not animate: a consumer

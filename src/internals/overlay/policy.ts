@@ -15,14 +15,6 @@ export interface OverlayPolicyInput {
   ariaHideOutside?: Accessor<boolean | undefined>
   /** Explicit focus-trap override. Defaults to `modal === true || modal === 'trap-focus'` when omitted. */
   trapFocus?: Accessor<boolean | undefined>
-  /** Whether pressing Escape dismisses the overlay. @default true */
-  closeOnEscape?: Accessor<boolean | undefined>
-  /** Explicit outside-press dismissal override. Defaults to `!disablePointerDismissal` when omitted. */
-  closeOnOutsidePress?: Accessor<boolean | undefined>
-  /** Backward-compatible pointer dismissal disable flag. @default false */
-  disablePointerDismissal?: Accessor<boolean | undefined>
-  /** Whether exit/enter transition tracking is enabled. @default true */
-  transition?: Accessor<boolean | undefined>
   /** Temporarily suspends modal side effects (e.g. hover-opened popovers/menus). */
   suspendModal?: Accessor<boolean>
 }
@@ -33,13 +25,10 @@ export interface ResolvedOverlayPolicy {
   shouldTrapFocus: Accessor<boolean>
   shouldLockScroll: Accessor<boolean>
   shouldAriaHide: Accessor<boolean>
-  closeOnEscape: Accessor<boolean>
-  closeOnOutsidePress: Accessor<boolean>
-  transitionEnabled: Accessor<boolean>
 }
 
 /**
- * Resolves composable overlay modal, scroll-lock, focus, dismissal, and transition policies
+ * Resolves composable overlay modal, scroll-lock, aria-hide, and focus-trap policies
  * with backward-compatible defaults.
  */
 export function resolveOverlayPolicy(input: OverlayPolicyInput = {}): ResolvedOverlayPolicy {
@@ -72,27 +61,12 @@ export function resolveOverlayPolicy(input: OverlayPolicyInput = {}): ResolvedOv
     return isFullModal()
   }
 
-  const closeOnEscape = (): boolean => input.closeOnEscape?.() ?? true
-
-  const closeOnOutsidePress = (): boolean => {
-    const explicit = input.closeOnOutsidePress?.()
-    if (explicit !== undefined) {
-      return explicit
-    }
-    return !(input.disablePointerDismissal?.() ?? false)
-  }
-
-  const transitionEnabled = (): boolean => input.transition?.() ?? true
-
   return {
     modal,
     isFullModal,
     shouldTrapFocus,
     shouldLockScroll,
     shouldAriaHide,
-    closeOnEscape,
-    closeOnOutsidePress,
-    transitionEnabled,
   }
 }
 
