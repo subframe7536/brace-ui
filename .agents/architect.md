@@ -95,7 +95,8 @@ For upstream and Solid 2.0 reference inspection, **always check the local git su
 │   ├── docs/pages/{overview,handbook,utils}/  # Guides + DirectionProvider / CSPProvider pages
 │   ├── docs/src/nav.ts             # Sidebar registration (solid-file-router + @subf/unocss)
 │   ├── scripts/                    # check-parity.mjs, generate-docs-api.mjs, check-docs-console.mjs
-│   ├── .github/workflows/          # CI (qa + git diff + test), docs Pages (main + PR previews), Release
+│   ├── e2e/                        # Playwright cross-browser harness & specs (Chromium, Firefox, WebKit; pnpm run test:browser)
+│   ├── .github/workflows/          # CI (qa + git diff + test + browser matrix), docs Pages (main + PR previews), Release
 │   └── .agents/                    # architect.md (this file), skills/base-ui-parity/
 │
 └── Reference Submodules (ref/, read-only local checkouts — ignored by oxlint/oxfmt & tsdown)
@@ -235,9 +236,10 @@ Event contract: `composeHandlers(userHandler, internalHandler)` runs the user ha
 | `pnpm run check:parity`       | AST diff of `src/` + `docs/` against `ref/base-ui`: migrated modules, missing props/state fields, per-suite test-case coverage, docs example drift. Flags: `-c <component>`, `--all`, `--verbose`, `--json`. |
 | `pnpm run docs:generate`      | Regenerates `docs/pages/components/<c>/types.md` + `types.ts` API tables from TypeScript, JSDoc, `*DataAttributes.ts`, and `*CssVars.ts` (never hand-edit them). `docs:validate` checks they are up to date. |
 | `pnpm run docs:check-console` | Renders every docs route/demo and fails on console warnings/errors (runs as part of `pnpm run lint` / `qa`).                                                                                                 |
+| `pnpm run test:browser`       | Runs the Playwright cross-browser suite in `e2e/` across Chromium, Firefox, and WebKit (IME composition, overlays/focus, accessibility tree, SSR hydration).                                                 |
 
 Live state is whatever these commands report — do not hand-maintain counts in docs. Known standing items:
 
-- **Residual gaps**: `check:parity` currently reports all 41 / 41 modules migrated with 0 missing props/state fields and 0 docs example drift; the only `[GAPS]` are single upstream test cases not yet ported in a few suites (e.g. `AvatarImage`, `ContextMenuTrigger`, `FieldLabel`, `MenuList`, `Menubar`, `SelectItem`). Port them, or document why they are React-only, rather than weakening the check.
+- **Residual gaps**: `check:parity` currently reports all 41 / 41 upstream Base UI modules migrated with 0 missing props, 0 missing state fields, 0 docs example drift, and 0 test-case gaps.
 - **Intentional exclusions**: upstream internal / non-exported `SelectFilterRoot` and `useToastLabelPart`; React-only demo APIs (`Form.action`, `NavigationMenu.Link.render` element form, `useMediaQuery`) are ignored by the checker.
 - **Upstream sync**: bump `ref/base-ui` (`git submodule update --remote ref/base-ui`), rerun `check:parity`, then port the diff per component with the `base-ui-parity` skill.
