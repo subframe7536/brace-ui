@@ -714,4 +714,181 @@ describe('unified form-reset contract across controls', () => {
     expect(foreignInput.value).toBe('foreign-edited')
     expect(foreignInput.defaultValue).toBe('foreign-init')
   })
+
+  it('restores true default baselines on reject -> accept consecutive resets in the same task', async () => {
+    let cancelNext = false
+    const inputCalls: Array<string> = []
+    const omittedInputCalls: Array<string> = []
+    const textareaCalls: Array<string> = []
+    const checkboxCalls: Array<boolean> = []
+    const radioCalls: Array<unknown> = []
+
+    render(() => (
+      <form data-testid="seq-form">
+        <Input
+          name="explicit_txt"
+          defaultValue="initial"
+          onValueChange={(next, details) => {
+            inputCalls.push(next)
+            if (cancelNext) {
+              details.cancel()
+            }
+          }}
+          data-testid="seq-input"
+        />
+        <Input
+          name="omitted_txt"
+          onValueChange={(next, details) => {
+            omittedInputCalls.push(next)
+            if (cancelNext) {
+              details.cancel()
+            }
+          }}
+          data-testid="seq-omitted-input"
+        />
+        <Textarea
+          name="memo"
+          defaultValue="memo-init"
+          onValueChange={(next, details) => {
+            textareaCalls.push(next)
+            if (cancelNext) {
+              details.cancel()
+            }
+          }}
+          data-testid="seq-textarea"
+        />
+        <Checkbox.Root
+          name="agree"
+          value="yes"
+          defaultChecked={false}
+          onCheckedChange={(next, details) => {
+            checkboxCalls.push(next)
+            if (cancelNext) {
+              details.cancel()
+            }
+          }}
+          data-testid="seq-checkbox"
+        />
+        <RadioGroup
+          name="choice"
+          defaultValue="a"
+          onValueChange={(next, details) => {
+            radioCalls.push(next)
+            if (cancelNext) {
+              details.cancel()
+            }
+          }}
+        >
+          <Radio.Root value="a" data-testid="seq-ra" />
+          <Radio.Root value="b" data-testid="seq-rb" />
+        </RadioGroup>
+      </form>
+    ))
+    flush()
+
+    const form = screen.getByTestId('seq-form') as HTMLFormElement
+    const input = screen.getByTestId('seq-input') as HTMLInputElement
+    const omittedInput = screen.getByTestId('seq-omitted-input') as HTMLInputElement
+    const textarea = screen.getByTestId('seq-textarea') as HTMLTextAreaElement
+    const checkbox = screen.getByTestId('seq-checkbox')
+    const checkboxNative = form.querySelector(
+      'input[type="checkbox"][name="agree"]',
+    ) as HTMLInputElement
+    const radioA = screen.getByTestId('seq-ra')
+    const radioB = screen.getByTestId('seq-rb')
+    const radioANative = form.querySelector('input[type="radio"][value="a"]') as HTMLInputElement
+    const radioBNative = form.querySelector('input[type="radio"][value="b"]') as HTMLInputElement
+
+    // Establish native HTML default baseline on omitted-defaultValue Input, then mutate all controls
+    omittedInput.defaultValue = 'html-init'
+    omittedInput.value = 'html-init'
+
+    input.value = 'edited'
+    fireEvent.input(input)
+    omittedInput.value = 'omitted-edited'
+    fireEvent.input(omittedInput)
+    textarea.value = 'memo-edited'
+    fireEvent.input(textarea)
+    fireEvent.click(checkbox)
+    fireEvent.click(radioB)
+    flush()
+
+    // Clear setup callback calls so we only observe reset callbacks
+    inputCalls.length = 0
+    omittedInputCalls.length = 0
+    textareaCalls.length = 0
+    checkboxCalls.length = 0
+    radioCalls.length = 0
+
+    // 1st reset: rejected by component callbacks -> native values preserved
+    cancelNext = true
+    form.reset()
+    const afterRejectFd = new FormData(form)
+    expect(afterRejectFd.get('explicit_txt')).toBe('edited')
+    expect(afterRejectFd.get('omitted_txt')).toBe('omitted-edited')
+    expect(afterRejectFd.get('memo')).toBe('memo-edited')
+    expect(afterRejectFd.get('agree')).toBe('yes')
+    expect(afterRejectFd.get('choice')).toBe('b')
+
+    // 2nd reset in the SAME task (before microtasks): accepted -> must restore true original defaults
+    cancelNext = false
+    form.reset()
+    flush()
+
+    expect(inputCalls).toEqual(['initial', 'initial'])
+    expect(omittedInputCalls).toEqual(['html-init', 'html-init'])
+    expect(textareaCalls).toEqual(['memo-init', 'memo-init'])
+    expect(checkboxCalls).toEqual([false, false])
+    expect(radioCalls).toEqual(['a', 'a'])
+
+    // Immediate post-reset DOM, reactive state, default baselines, and FormData assertions
+    expect(input.value).toBe('initial')
+    expect(input.defaultValue).toBe('initial')
+    expect(omittedInput.value).toBe('html-init')
+    expect(omittedInput.defaultValue).toBe('html-init')
+    expect(textarea.value).toBe('memo-init')
+    expect(textarea.defaultValue).toBe('memo-init')
+    expect(checkbox.getAttribute('aria-checked')).toBe('false')
+    expect(checkboxNative.checked).toBe(false)
+    expect(checkboxNative.defaultChecked).toBe(false)
+    expect(radioA.getAttribute('aria-checked')).toBe('true')
+    expect(radioB.getAttribute('aria-checked')).toBe('false')
+    expect(radioANative.checked).toBe(true)
+    expect(radioANative.defaultChecked).toBe(true)
+    expect(radioBNative.checked).toBe(false)
+    expect(radioBNative.defaultChecked).toBe(false)
+
+    const immediateFd = new FormData(form)
+    expect(immediateFd.get('explicit_txt')).toBe('initial')
+    expect(immediateFd.get('omitted_txt')).toBe('html-init')
+    expect(immediateFd.get('memo')).toBe('memo-init')
+    expect(immediateFd.get('agree')).toBeNull()
+    expect(immediateFd.get('choice')).toBe('a')
+
+    // After microtasks run, invalidated preservation tasks must not disturb restored state
+    await Promise.resolve()
+    await Promise.resolve()
+    flush()
+
+    expect(input.value).toBe('initial')
+    expect(input.defaultValue).toBe('initial')
+    expect(omittedInput.value).toBe('html-init')
+    expect(omittedInput.defaultValue).toBe('html-init')
+    expect(textarea.value).toBe('memo-init')
+    expect(textarea.defaultValue).toBe('memo-init')
+    expect(checkbox.getAttribute('aria-checked')).toBe('false')
+    expect(checkboxNative.checked).toBe(false)
+    expect(checkboxNative.defaultChecked).toBe(false)
+    expect(radioANative.checked).toBe(true)
+    expect(radioANative.defaultChecked).toBe(true)
+    expect(radioBNative.checked).toBe(false)
+    expect(radioBNative.defaultChecked).toBe(false)
+
+    const postMicrotaskFd = new FormData(form)
+    expect(postMicrotaskFd.get('explicit_txt')).toBe('initial')
+    expect(postMicrotaskFd.get('omitted_txt')).toBe('html-init')
+    expect(postMicrotaskFd.get('memo')).toBe('memo-init')
+    expect(postMicrotaskFd.get('agree')).toBeNull()
+    expect(postMicrotaskFd.get('choice')).toBe('a')
+  })
 })

@@ -57,13 +57,103 @@ function isInputElement(node: unknown): node is HTMLInputElement {
 
 interface PendingResetPreservation {
   token: number
+  isChecked: boolean
+  keepValue: string | boolean
   origDefault: string | boolean
+  form: HTMLFormElement | null
 }
 
+interface PendingFormEntry {
+  controls: Set<HTMLInputElement | HTMLTextAreaElement>
+  stopCapture: () => void
+}
+
+let nextPreservationToken = 0
 const pendingResetMap = new WeakMap<
   HTMLInputElement | HTMLTextAreaElement,
   PendingResetPreservation
 >()
+const pendingControlsByForm = new WeakMap<HTMLFormElement, PendingFormEntry>()
+const flushedResetEvents = new WeakSet<Event>()
+
+function restorePendingControl(
+  element: HTMLInputElement | HTMLTextAreaElement,
+  expectedToken?: number,
+): void {
+  const pending = pendingResetMap.get(element)
+  if (!pending || (expectedToken !== undefined && pending.token !== expectedToken)) {
+    return
+  }
+  pendingResetMap.delete(element)
+  if (pending.form) {
+    const entry = pendingControlsByForm.get(pending.form)
+    if (entry) {
+      entry.controls.delete(element)
+      if (entry.controls.size === 0) {
+        entry.stopCapture()
+        pendingControlsByForm.delete(pending.form)
+      }
+    }
+  }
+  if (pending.isChecked && isInputElement(element)) {
+    const keepChecked = Boolean(pending.keepValue)
+    const origDefaultChecked = Boolean(pending.origDefault)
+    const currentChecked = element.checked
+    if (element.defaultChecked === keepChecked) {
+      element.defaultChecked = origDefaultChecked
+    }
+    if (element.checked !== currentChecked) {
+      element.checked = currentChecked
+    }
+    return
+  }
+  const keepValue = String(pending.keepValue)
+  const origDefaultValue = String(pending.origDefault)
+  const currentValue = element.value
+  if (element.defaultValue === keepValue) {
+    element.defaultValue = origDefaultValue
+  }
+  if (element.value !== currentValue) {
+    element.value = currentValue
+  }
+}
+
+function flushPendingPreservationsForForm(form: HTMLFormElement, event: Event): void {
+  if (flushedResetEvents.has(event)) {
+    return
+  }
+  flushedResetEvents.add(event)
+  const entry = pendingControlsByForm.get(form)
+  if (!entry) {
+    return
+  }
+  const controls = Array.from(entry.controls)
+  for (let i = 0; i < controls.length; i += 1) {
+    restorePendingControl(controls[i]!)
+  }
+}
+
+function trackPendingControlForForm(
+  form: HTMLFormElement | null,
+  element: HTMLInputElement | HTMLTextAreaElement,
+): void {
+  if (!form) {
+    return
+  }
+  let entry = pendingControlsByForm.get(form)
+  if (!entry) {
+    const onNextReset = (event: Event): void => {
+      flushPendingPreservationsForForm(form, event)
+    }
+    form.addEventListener('reset', onNextReset, true)
+    entry = {
+      controls: new Set(),
+      stopCapture: () => form.removeEventListener('reset', onNextReset, true),
+    }
+    pendingControlsByForm.set(form, entry)
+  }
+  entry.controls.add(element)
+}
 
 export function getResetFormFromEvent(event: Event | null | undefined): HTMLFormElement | null {
   if (!event) {
@@ -79,9 +169,10 @@ export function getResetFormFromEvent(event: Event | null | undefined): HTMLForm
  *
  * Temporarily aligns `defaultValue` / `defaultChecked` before the browser's synchronous native
  * reset runs so `new FormData(form)` immediately after `form.reset()` observes the retained
- * state, then restores the original default baseline in a microtask. Guards against stale
- * microtasks overwriting newer synchronous commits or interleaved consecutive resets, and skips
- * temporary patching when the native default baseline already matches the current state.
+ * state, then restores the original default baseline in a microtask (or synchronously before any
+ * subsequent reset on the same form). Guards against stale microtasks overwriting newer
+ * synchronous commits or interleaved consecutive resets, and skips temporary patching when the
+ * native default baseline already matches the current state.
  */
 export function preserveNativeControlOnReset(
   element: HTMLInputElement | HTMLTextAreaElement | null | undefined,
@@ -91,12 +182,15 @@ export function preserveNativeControlOnReset(
   if (!element) {
     return
   }
-  if (resetForm && getFormElement(element) !== resetForm) {
+  const ownerForm = getFormElement(element)
+  if (resetForm && ownerForm !== resetForm) {
     return
   }
   if (isInputElement(element) && element.type === 'file') {
     return
   }
+  const trackingForm = resetForm ?? ownerForm
+
   if (isInputElement(element) && (element.type === 'checkbox' || element.type === 'radio')) {
     const keepChecked = typeof expectedValue === 'boolean' ? expectedValue : element.checked
     const pending = pendingResetMap.get(element)
@@ -104,22 +198,19 @@ export function preserveNativeControlOnReset(
       return
     }
     const origDefaultChecked = pending ? Boolean(pending.origDefault) : element.defaultChecked
-    const token = (pending?.token ?? 0) + 1
-    pendingResetMap.set(element, { token, origDefault: origDefaultChecked })
+    const token = ++nextPreservationToken
+    pendingResetMap.set(element, {
+      token,
+      isChecked: true,
+      keepValue: keepChecked,
+      origDefault: origDefaultChecked,
+      form: trackingForm,
+    })
+    trackPendingControlForForm(trackingForm, element)
     element.defaultChecked = keepChecked
     element.checked = keepChecked
     queueMicrotask(() => {
-      if (pendingResetMap.get(element)?.token !== token) {
-        return
-      }
-      pendingResetMap.delete(element)
-      const stillMatches = element.checked === keepChecked
-      if (element.defaultChecked === keepChecked) {
-        element.defaultChecked = origDefaultChecked
-      }
-      if (stillMatches && element.checked !== keepChecked) {
-        element.checked = keepChecked
-      }
+      restorePendingControl(element, token)
     })
     return
   }
@@ -130,22 +221,19 @@ export function preserveNativeControlOnReset(
     return
   }
   const origDefaultValue = pending ? String(pending.origDefault) : element.defaultValue
-  const token = (pending?.token ?? 0) + 1
-  pendingResetMap.set(element, { token, origDefault: origDefaultValue })
+  const token = ++nextPreservationToken
+  pendingResetMap.set(element, {
+    token,
+    isChecked: false,
+    keepValue,
+    origDefault: origDefaultValue,
+    form: trackingForm,
+  })
+  trackPendingControlForForm(trackingForm, element)
   element.defaultValue = keepValue
   element.value = keepValue
   queueMicrotask(() => {
-    if (pendingResetMap.get(element)?.token !== token) {
-      return
-    }
-    pendingResetMap.delete(element)
-    const stillMatches = element.value === keepValue
-    if (element.defaultValue === keepValue) {
-      element.defaultValue = origDefaultValue
-    }
-    if (stillMatches && element.value !== keepValue) {
-      element.value = keepValue
-    }
+    restorePendingControl(element, token)
   })
 }
 
@@ -220,6 +308,7 @@ export function createFormResetListener(
           return
         }
         handledEvents.add(event)
+        flushPendingPreservationsForForm(form, event)
         untrack(() => onReset(event))
       }
 
