@@ -162,7 +162,6 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
     'disabled',
     'readonly',
     'required',
-    'maxlength',
     'id',
     'value',
     'name',
@@ -174,7 +173,6 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
     'onCompositionStart',
     'onCompositionEnd',
     'onKeyDown',
-    'onPaste',
     'onPointerDown',
     'onPointerUp',
     'onClick',
@@ -227,7 +225,6 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
         disabled={disabled()}
         readonly={readOnly()}
         required={required()}
-        maxlength={props.maxlength ?? ctx.searchMaxLength()}
         name={ctx.selectionMode() === 'none' ? (props.name ?? ctx.name()) : props.name}
         form={ctx.selectionMode() === 'none' ? (props.form ?? ctx.form()) : props.form}
         value={composingValue() ?? props.value ?? ctx.inputValue()}
@@ -278,15 +275,6 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
             }
             if (event.currentTarget.value !== untrack(ctx.inputValue)) {
               commitInput(event.currentTarget.value, event)
-            }
-          },
-        )}
-        onPaste={composeHandlers(
-          props.onPaste as JSX.EventHandlerUnion<HTMLInputElement, ClipboardEvent> | undefined,
-          (event) => {
-            const pasted = event.clipboardData?.getData('text')
-            if (pasted && ctx.handleTokenizeInput(pasted, event)) {
-              event.preventDefault()
             }
           },
         )}
@@ -341,26 +329,13 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
                 event.preventDefault()
                 event.stopPropagation()
                 clickHighlightedItem(ctx, activeIdx, event)
-                return
-              }
-            }
-            if (untrack(ctx.canCreateItem)) {
-              const raw = event.currentTarget.value
-              if (raw.trim().length > 0 && ctx.handleCreateItem(raw, event)) {
-                event.preventDefault()
-                event.stopPropagation()
               }
             }
             return
           }
 
           if (event.key === 'Escape') {
-            if (
-              isOpen &&
-              !untrack(ctx.inline) &&
-              !untrack(ctx.alwaysShow) &&
-              untrack(ctx.closeOnEscape)
-            ) {
+            if (isOpen && !untrack(ctx.inline)) {
               const details = createChangeEventDetails('escape-key', event)
               ctx.setOpen(false, details)
               if (!details.isCanceled && !details.isPropagationAllowed) {
@@ -446,7 +421,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
             )
 
             if (!insidePopup) {
-              if (untrack(ctx.open) && !untrack(ctx.inline) && !untrack(ctx.alwaysShow)) {
+              if (untrack(ctx.open) && !untrack(ctx.inline)) {
                 ctx.setOpen(false, createChangeEventDetails('focus-out', event))
               }
               if (untrack(ctx.selectionMode) === 'single' && untrack(ctx.resetInputOnBlur)) {

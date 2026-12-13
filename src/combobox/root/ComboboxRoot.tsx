@@ -66,6 +66,7 @@ export type ComboboxRootProps<
   | 'onInputValueChange'
   | 'isInputValueControlled'
   | 'onItemHighlighted'
+  | 'onItemSelect'
 > & {
   /**
    * Whether multiple items can be selected.

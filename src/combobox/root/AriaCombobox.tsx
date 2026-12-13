@@ -278,54 +278,10 @@ export interface AriaComboboxProps<
    */
   preventScroll?: boolean | undefined
   /**
-   * Whether selecting an item closes the popup.
-   * Defaults to `false` in multiple mode and `true` otherwise.
-   */
-  closeOnSelect?: boolean | undefined
-  /**
-   * Whether pressing Escape dismisses the popup.
-   * @default true
-   */
-  closeOnEscape?: boolean | undefined
-  /**
-   * Whether pressing outside the popup dismisses it.
-   * @default true
-   */
-  closeOnOutsidePress?: boolean | undefined
-  /**
    * Whether blurring the input in single-selection mode resets the input text to the selected item's label.
    * @default true
    */
   resetInputOnBlur?: boolean | undefined
-  /**
-   * Keeps suggestions persistently open when `open` is uncontrolled.
-   * @default false
-   */
-  alwaysShow?: boolean | undefined
-  /**
-   * Maximum character length accepted for search input.
-   */
-  searchMaxLength?: number | undefined
-  /**
-   * Maximum number of selected values allowed in `multiple` mode.
-   */
-  maxValues?: number | undefined
-  /**
-   * Delimiters used to split pasted text into multiple tokens/items in `multiple` mode.
-   * In single-select mode, paste falls back to native input behavior so remaining text is not discarded.
-   */
-  tokenSeparators?: ReadonlyArray<string> | undefined
-  /**
-   * Factory that turns free-form input text into a new item value when creating items on Enter or paste.
-   * When input matches an existing enabled option by label, that option is selected instead of calling `createItem`.
-   */
-  createItem?: ((inputValue: string) => Value | null | undefined) | undefined
-  /**
-   * Two-stage cancellable creation request callback fired after `createItem` returns a value and
-   * before selection is attempted. Calling `eventDetails.cancel()` aborts creation; otherwise
-   * selection proceeds through `onValueChange`, which may independently cancel selection.
-   */
-  onCreateItem?: ((item: Value, eventDetails: AriaComboboxChangeEventDetails) => void) | undefined
   /**
    * Callback fired when an item is selected (especially useful for command-palette autocomplete without filling the input).
    */
@@ -387,17 +343,7 @@ export function AriaCombobox<
   const virtualized = (): boolean => Boolean(props.virtualized)
   const inline = (): boolean => Boolean(props.inline)
   const modal = (): boolean => Boolean(props.modal)
-  const closeOnSelect = (): boolean => props.closeOnSelect ?? !multiple()
   const resetInputOnBlur = (): boolean => props.resetInputOnBlur ?? true
-  const alwaysShow = (): boolean => Boolean(props.alwaysShow)
-  const searchMaxLength = (): number | undefined =>
-    props.searchMaxLength !== undefined && props.searchMaxLength > 0
-      ? props.searchMaxLength
-      : undefined
-  const tokenSeparators = (): ReadonlyArray<string> | undefined => props.tokenSeparators
-  const maxValues = (): number | undefined =>
-    props.maxValues !== undefined && props.maxValues >= 0 ? props.maxValues : undefined
-  const canCreateItem = (): boolean => typeof props.createItem === 'function'
   const openOnInputClick = (): boolean => props.openOnInputClick ?? true
   const keepHighlight = (): boolean => Boolean(props.keepHighlight)
   const highlightItemOnHover = (): boolean => props.highlightItemOnHover ?? true
@@ -591,13 +537,8 @@ export function AriaCombobox<
 
   const [unmountPrevented, setUnmountPrevented] = createSignal(false)
 
-  const isAlwaysOpen = (): boolean => (alwaysShow() && props.open === undefined) || inline()
-
-  const effectiveOpen = (): boolean =>
-    (props.open !== undefined ? open() : open() || alwaysShow()) || inline()
-
   const transition = createTransitionStatus({
-    open: effectiveOpen,
+    open: () => open() || inline(),
     onOpenChangeComplete: (isOpen) => {
       if (!isOpen) {
         setCloseQuery(null)
@@ -629,7 +570,7 @@ export function AriaCombobox<
 
   createEffect(
     () => {
-      if (!effectiveOpen() || inline()) {
+      if (!open() || inline()) {
         return null
       }
       const hasAnchor = Boolean(
@@ -655,11 +596,9 @@ export function AriaCombobox<
   const overlayPolicy = resolveOverlayPolicy({
     modal,
     preventScroll: () => props.preventScroll,
-    closeOnEscape: () => (isAlwaysOpen() ? false : props.closeOnEscape),
-    closeOnOutsidePress: () => (isAlwaysOpen() ? false : props.closeOnOutsidePress),
   })
   createOverlayModalEffects({
-    active: () => effectiveOpen() && !inline(),
+    active: () => open() && !inline(),
     popupElement,
     shouldLockScroll: overlayPolicy.shouldLockScroll,
     shouldAriaHide: () => false,
@@ -711,10 +650,7 @@ export function AriaCombobox<
     if (untrack(disabled) && nextOpen) {
       return
     }
-    if (!nextOpen && untrack(isAlwaysOpen)) {
-      return
-    }
-    const currentOpen = untrack(effectiveOpen)
+    const currentOpen = untrack(open)
     if (currentOpen === nextOpen) {
       return
     }
@@ -755,20 +691,15 @@ export function AriaCombobox<
   }
 
   const setInputValue = (nextValue: string, eventDetails: ComboboxChangeEventDetails) => {
-    const maxLen = untrack(searchMaxLength)
-    const clampedValue =
-      maxLen !== undefined && eventDetails.reason === 'input-change' && nextValue.length > maxLen
-        ? nextValue.slice(0, maxLen)
-        : nextValue
-    if (eventDetails.reason === 'input-change' && clampedValue === untrack(inputValue)) {
+    if (eventDetails.reason === 'input-change' && nextValue === untrack(inputValue)) {
       return
     }
-    props.onInputValueChange?.(clampedValue, eventDetails)
+    props.onInputValueChange?.(nextValue, eventDetails)
     if (eventDetails.isCanceled) {
       return
     }
-    setInputValueInternal(clampedValue)
-    if (untrack(effectiveOpen)) {
+    setInputValueInternal(nextValue)
+    if (untrack(open)) {
       setQueryChangedAfterOpen(true)
     }
   }
@@ -1315,8 +1246,8 @@ export function AriaCombobox<
       return
     }
 
-    const resolvedItemValue = untrack(() => resolveItemValue(itemValue))
     const mode = untrack(selectionMode)
+    const resolvedItemValue = resolveItemValue(itemValue)
     const details = createChangeEventDetails(reason, event)
 
     if (mode === 'none') {
@@ -1329,7 +1260,7 @@ export function AriaCombobox<
         setInputValue(label, details)
       }
       if (!details.isCanceled) {
-        if (!untrack(inline) && untrack(closeOnSelect)) {
+        if (!untrack(inline)) {
           setOpen(false, createChangeEventDetails('item-press', event))
         }
         if (untrack(submitOnItemClick)) {
@@ -1343,23 +1274,13 @@ export function AriaCombobox<
       const current = Array.isArray(untrack(selectedValue)) ? untrack(selectedValue) : []
       const eq = untrack(isItemEqualToValue)
       const alreadySelected = selectedValueIncludes(current, resolvedItemValue, eq)
-      const limitCount = untrack(maxValues)
-      if (!alreadySelected && limitCount !== undefined && current.length >= limitCount) {
-        return
-      }
       const nextValues = alreadySelected
         ? removeItem(current, resolvedItemValue, eq)
         : [...current, resolvedItemValue]
 
       setSelectedValue(nextValues, details)
-      if (!details.isCanceled) {
-        props.onItemSelect?.(resolvedItemValue, details)
-        if (untrack(fillInputOnItemPress) && untrack(inputValue) !== '') {
-          setInputValue('', createChangeEventDetails('item-press', event))
-        }
-        if (!untrack(inline) && untrack(closeOnSelect)) {
-          setOpen(false, createChangeEventDetails('item-press', event))
-        }
+      if (!details.isCanceled && untrack(fillInputOnItemPress) && untrack(inputValue) !== '') {
+        setInputValue('', createChangeEventDetails('item-press', event))
       }
       return
     }
@@ -1367,191 +1288,14 @@ export function AriaCombobox<
     // Single selection mode
     setSelectedValue(resolvedItemValue, details)
     if (!details.isCanceled) {
-      props.onItemSelect?.(resolvedItemValue, details)
       if (untrack(fillInputOnItemPress) && props.selectedValue === undefined) {
         const label = stringifyValueLabel(resolvedItemValue)
         setInputValue(label, createChangeEventDetails('item-press', event))
       }
-      if (!untrack(inline) && untrack(closeOnSelect)) {
+      if (!untrack(inline)) {
         setOpen(false, createChangeEventDetails('item-press', event))
       }
     }
-  }
-
-  const handleCreateItem = (rawInput: string, event: Event): boolean => {
-    if (
-      untrack(disabled) ||
-      untrack(readOnly) ||
-      untrack(selectionMode) === 'none' ||
-      typeof props.createItem !== 'function'
-    ) {
-      return false
-    }
-    const trimmed = rawInput.trim()
-    if (!trimmed) {
-      return false
-    }
-
-    const isMultiple = untrack(multiple)
-    const current =
-      isMultiple && Array.isArray(untrack(selectedValue)) ? untrack(selectedValue) : []
-    const limitCount = untrack(maxValues)
-    if (isMultiple && limitCount !== undefined && current.length >= limitCount) {
-      return false
-    }
-
-    const labelFn = untrack(itemToStringLabel)
-    const eq = untrack(isItemEqualToValue)
-    const available = untrack(flatItems)
-    const matched = available.find(
-      (item) => stringifyAsLabel(item, labelFn).toLowerCase() === trimmed.toLowerCase(),
-    )
-    if (matched !== undefined) {
-      if (isOptionDisabled(matched)) {
-        return false
-      }
-      const resolvedMatched = resolveItemValue(matched)
-      if (isMultiple && selectedValueIncludes(current, resolvedMatched, eq)) {
-        return false
-      }
-      handleSelection(matched, event as KeyboardEvent, 'input-change')
-      return true
-    }
-
-    const created = props.createItem(trimmed)
-    if (created === null || created === undefined) {
-      return false
-    }
-    if (isMultiple && selectedValueIncludes(current, created, eq)) {
-      return false
-    }
-
-    const details = createChangeEventDetails('input-change', event)
-    props.onCreateItem?.(created, details)
-    if (details.isCanceled) {
-      return true
-    }
-    handleSelection(created, event as KeyboardEvent, 'input-change')
-    return true
-  }
-
-  const handleTokenizeInput = (text: string, event: Event): boolean => {
-    if (untrack(disabled) || untrack(readOnly) || !untrack(multiple)) {
-      return false
-    }
-    const separators = untrack(tokenSeparators)
-    if (!separators || separators.length === 0) {
-      return false
-    }
-    const activeSeparators = separators.filter((sep) => sep.length > 0)
-    const hasSep = activeSeparators.some((sep) => text.includes(sep))
-    if (!hasSep) {
-      return false
-    }
-    const escaped = activeSeparators.map((sep) =>
-      sep.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`),
-    )
-    if (escaped.length === 0) {
-      return false
-    }
-    const tokens = text
-      .split(new RegExp(escaped.join('|')))
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0)
-    if (tokens.length === 0) {
-      return false
-    }
-
-    const available = untrack(flatItems)
-    const labelFn = untrack(itemToStringLabel)
-    const eq = untrack(isItemEqualToValue)
-
-    if (untrack(multiple)) {
-      const current = Array.isArray(untrack(selectedValue)) ? [...untrack(selectedValue)] : []
-      const limitCount = untrack(maxValues)
-      const accepted: Array<any> = []
-      const unconsumed: Array<string> = []
-
-      for (const token of tokens) {
-        const atCapacity =
-          limitCount !== undefined && current.length + accepted.length >= limitCount
-        const matched = available.find(
-          (item) => stringifyAsLabel(item, labelFn).toLowerCase() === token.toLowerCase(),
-        )
-        if (matched !== undefined) {
-          if (isOptionDisabled(matched)) {
-            unconsumed.push(token)
-            continue
-          }
-          const resolvedVal = resolveItemValue(matched)
-          if (
-            selectedValueIncludes(current, resolvedVal, eq) ||
-            selectedValueIncludes(accepted, resolvedVal, eq)
-          ) {
-            continue
-          }
-          if (atCapacity) {
-            unconsumed.push(token)
-            continue
-          }
-          accepted.push(resolvedVal)
-        } else if (typeof props.createItem === 'function') {
-          if (atCapacity) {
-            unconsumed.push(token)
-            continue
-          }
-          const created = props.createItem(token)
-          if (created === null || created === undefined) {
-            unconsumed.push(token)
-            continue
-          }
-          if (
-            selectedValueIncludes(current, created, eq) ||
-            selectedValueIncludes(accepted, created, eq)
-          ) {
-            continue
-          }
-          const createDetails = createChangeEventDetails('input-change', event)
-          props.onCreateItem?.(created, createDetails)
-          if (createDetails.isCanceled) {
-            unconsumed.push(token)
-            continue
-          }
-          accepted.push(created)
-        } else {
-          unconsumed.push(token)
-        }
-      }
-
-      if (accepted.length === 0) {
-        // Nothing was accepted: fall back to native paste so user text is not discarded.
-        return false
-      }
-
-      const details = createChangeEventDetails('input-change', event)
-      setSelectedValue([...current, ...accepted], details)
-      if (details.isCanceled) {
-        return false
-      }
-
-      for (const item of accepted) {
-        props.onItemSelect?.(item, details)
-      }
-
-      if (unconsumed.length > 0) {
-        const joinSep = activeSeparators[0] === ' ' ? ' ' : `${activeSeparators[0]} `
-        setInputValue(unconsumed.join(joinSep), createChangeEventDetails('input-change', event))
-      } else if (untrack(fillInputOnItemPress)) {
-        setInputValue('', createChangeEventDetails('input-change', event))
-      }
-
-      if (!untrack(isAlwaysOpen) && untrack(closeOnSelect)) {
-        setOpen(false, createChangeEventDetails('input-change', event))
-      }
-      return true
-    }
-
-    return false
   }
 
   const handleClear = (event: MouseEvent | KeyboardEvent) => {
@@ -1596,7 +1340,7 @@ export function AriaCombobox<
     setLabelId,
     selectionMode,
     multiple,
-    open: effectiveOpen,
+    open: () => open() || inline(),
     mounted: () => transition.mounted() || unmountPrevented() || inline(),
     transitionStatus: transition.transitionStatus,
     transition,
@@ -1615,17 +1359,7 @@ export function AriaCombobox<
     virtualized,
     inline,
     modal,
-    closeOnSelect,
-    closeOnEscape: overlayPolicy.closeOnEscape,
-    closeOnOutsidePress: overlayPolicy.closeOnOutsidePress,
     resetInputOnBlur,
-    alwaysShow,
-    searchMaxLength,
-    tokenSeparators,
-    maxValues,
-    canCreateItem,
-    handleCreateItem,
-    handleTokenizeInput,
     openOnInputClick,
     autoHighlight,
     keepHighlight,

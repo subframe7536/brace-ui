@@ -137,11 +137,9 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
 
   // Escape key and outside-press dismissal
   createOverlayDismissal({
-    open: () => ctx.open() && !ctx.inline() && !ctx.alwaysShow(),
+    open: () => ctx.open() && !ctx.inline(),
     enabled: () => Boolean(el()),
     layerEntry: ctx.layerEntry,
-    isEscapeEnabled: () => untrack(ctx.closeOnEscape),
-    isOutsidePressEnabled: () => untrack(ctx.closeOnOutsidePress),
     isInside: (target) =>
       isInsideOverlayLayer(ctx.layerEntry, target) ||
       Boolean(target instanceof Node && untrack(ctx.clearElement)?.contains(target)) ||

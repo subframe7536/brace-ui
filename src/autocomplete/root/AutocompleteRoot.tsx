@@ -136,6 +136,7 @@ export interface AutocompleteRootProps<ItemValue = any> extends Omit<
   | 'inputValue'
   | 'defaultInputValue'
   | 'isInputValueControlled'
+  | 'resetInputOnBlur'
   | 'onInputValueChange'
   | 'autoComplete'
   | 'formAutoComplete'
