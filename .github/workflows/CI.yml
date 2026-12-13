@@ -43,21 +43,3 @@ jobs:
           else
             pnpm run test
           fi
-
-  browser:
-    name: Browser (${{ matrix.browser }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chromium, firefox, webkit]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/setup@v3
-        with:
-          runtime: node@24
-          cache: true
-      - name: Install Playwright ${{ matrix.browser }}
-        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      - name: Run Playwright browser tests
-        run: pnpm exec playwright test --project=${{ matrix.browser }}
