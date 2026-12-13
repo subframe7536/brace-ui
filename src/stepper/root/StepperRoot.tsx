@@ -124,16 +124,11 @@ export interface StepperRootProps extends BaseUIComponentProps<'div', StepperRoo
    */
   loopFocus?: boolean | undefined
   /**
-   * Whether to automatically activate a step when its trigger receives keyboard focus.
-   * Otherwise, steps are activated using `Enter`, `Space`, or pointer click.
-   * @default false
-   */
-  activateOnFocus?: boolean | undefined
-  /**
-   * Configures keyboard navigation behavior across step triggers:
+   * Configures keyboard navigation and activation behavior across step triggers:
    * - `'auto'`: arrow keys move focus and immediately activate the focused step.
    * - `'manual'`: arrow keys move focus without activating until `Enter`/`Space`/click.
    * - `'none'`: disables arrow-key/Home/End composite navigation across triggers.
+   * @default 'manual'
    */
   navigationMode?: StepperNavigationMode | undefined
 }
@@ -160,8 +155,7 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
   const disabled = (): boolean => Boolean(props.disabled)
   const linear = (): boolean => Boolean(props.linear)
   const loopFocus = (): boolean => props.loopFocus ?? true
-  const navigationMode = (): StepperNavigationMode =>
-    props.navigationMode ?? (props.activateOnFocus ? 'auto' : 'manual')
+  const navigationMode = (): StepperNavigationMode => props.navigationMode ?? 'manual'
   const activateOnFocus = (): boolean => navigationMode() === 'auto'
 
   const [value, setValue] = createControllableValue<StepperValue, StepperRootChangeEventDetails>({
@@ -457,7 +451,6 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
     'orientation',
     'disabled',
     'loopFocus',
-    'activateOnFocus',
     'navigationMode',
     'ref',
   )

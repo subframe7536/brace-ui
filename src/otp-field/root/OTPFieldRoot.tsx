@@ -161,16 +161,9 @@ export interface OTPFieldRootProps extends Omit<
   inputMode?: JSX.InputHTMLAttributes<HTMLInputElement>['inputmode'] | undefined
   /**
    * The type of input validation to apply to the OTP value.
-   * Whitespace stripping is controlled independently by `stripWhitespace`.
    * @default 'numeric'
    */
   validationType?: OTPFieldRoot.ValidationType | undefined
-  /**
-   * Whether whitespace characters are stripped before validation and clamping.
-   * Applies independently of `validationType`.
-   * @default true
-   */
-  stripWhitespace?: boolean | undefined
   /**
    * Function that normalizes the OTP value after whitespace and `validationType` filtering.
    * It runs whenever OTP Field normalizes a value, including initial/default values, controlled
@@ -263,7 +256,6 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
   const autoSubmit = (): boolean => Boolean(props.autoSubmit)
   const autoComplete = (): string | undefined => props.autoComplete ?? 'one-time-code'
   const validationType = (): OTPValidationType => props.validationType ?? 'numeric'
-  const stripWhitespace = (): boolean => props.stripWhitespace ?? true
   const length = (): number => props.length
   const name = (): string | undefined => field.name() ?? props.name
   const form = (): string | undefined => props.form
@@ -277,7 +269,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
   const rawValue = (): string => (isControlled() ? (props.value ?? '') : uncontrolledValue())
 
   const value = createMemo<string>(() =>
-    normalizeOTPValue(rawValue(), length(), validationType(), normalizeValue(), stripWhitespace()),
+    normalizeOTPValue(rawValue(), length(), validationType(), normalizeValue()),
   )
   const filled = (): boolean => value() !== ''
   const complete = (): boolean => hasValidLength() && value().length === length()
@@ -509,7 +501,6 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
         untrack(length),
         untrack(validationType),
         untrack(normalizeValue),
-        untrack(stripWhitespace),
       )
       const currentVal = untrack(value)
 
@@ -541,13 +532,11 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     const currentLength = untrack(length)
     const currentValidationType = untrack(validationType)
     const currentNormalizeValue = untrack(normalizeValue)
-    const currentStripWhitespace = untrack(stripWhitespace)
     const [nextDigits, didRejectCharacters, invalidReasons] = normalizeOTPValueWithDetails(
       rawValue,
       currentLength,
       currentValidationType,
       currentNormalizeValue,
-      currentStripWhitespace,
     )
     const nextValue =
       replaceAtIndex !== undefined && nextDigits !== ''
@@ -558,7 +547,6 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
             currentLength,
             currentValidationType,
             currentNormalizeValue,
-            currentStripWhitespace,
           )
         : nextDigits
 
@@ -577,7 +565,6 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
       currentLength,
       untrack(validationType),
       untrack(normalizeValue),
-      untrack(stripWhitespace),
     )
 
     const canComplete =
@@ -777,7 +764,6 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     'mask',
     'inputMode',
     'validationType',
-    'stripWhitespace',
     'normalizeValue',
     'disabled',
     'readOnly',

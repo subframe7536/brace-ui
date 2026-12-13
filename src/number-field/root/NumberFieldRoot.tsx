@@ -249,23 +249,15 @@ export interface NumberFieldRootProps extends Omit<
    */
   locale?: Intl.LocalesArgument | undefined
   /**
-   * Delay in milliseconds before holding a stepper button begins auto-repeating.
-   * @default 400
+   * Controls press-and-hold auto-repeat behavior on stepper buttons.
+   * Pass `false` to disable auto-repeat, or an object to customize `{ delay, interval }` in ms.
+   * @default true
    */
-  stepDelay?: number | undefined
-  /**
-   * Interval in milliseconds between repeated ticks while holding a stepper button.
-   * @default 60
-   */
-  stepInterval?: number | undefined
+  repeat?: boolean | { delay?: number | undefined; interval?: number | undefined } | undefined
   /**
    * A ref to access the hidden input element.
    */
   inputRef?: JSX.Ref<HTMLInputElement> | undefined
-  /**
-   * A ref to access the visible `<NumberField.Input>` element.
-   */
-  visibleInputRef?: JSX.Ref<HTMLInputElement> | undefined
 }
 
 /**
@@ -295,8 +287,15 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
   const allowOutOfRange = (): boolean => Boolean(props.allowOutOfRange)
   const locale = (): Intl.LocalesArgument | undefined => props.locale
   const format = (): Intl.NumberFormatOptions | undefined => props.format
-  const stepDelay = (): number => props.stepDelay ?? START_AUTO_CHANGE_DELAY
-  const stepInterval = (): number => props.stepInterval ?? CHANGE_VALUE_TICK_DELAY
+  const repeatEnabled = (): boolean => props.repeat !== false
+  const repeatDelay = (): number =>
+    typeof props.repeat === 'object' && props.repeat !== null && props.repeat.delay !== undefined
+      ? props.repeat.delay
+      : START_AUTO_CHANGE_DELAY
+  const repeatInterval = (): number =>
+    typeof props.repeat === 'object' && props.repeat !== null && props.repeat.interval !== undefined
+      ? props.repeat.interval
+      : CHANGE_VALUE_TICK_DELAY
 
   const minWithDefault = (): number => min() ?? Number.MIN_SAFE_INTEGER
   const maxWithDefault = (): number => max() ?? Number.MAX_SAFE_INTEGER
@@ -708,9 +707,9 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     setIsScrubbing,
     state,
     onValueCommitted,
-    stepDelay,
-    stepInterval,
-    visibleInputRef: () => props.visibleInputRef,
+    repeatEnabled,
+    repeatDelay,
+    repeatInterval,
   }
 
   const handleHiddenInputChange = (
@@ -752,10 +751,8 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     'allowOutOfRange',
     'format',
     'locale',
-    'stepDelay',
-    'stepInterval',
+    'repeat',
     'inputRef',
-    'visibleInputRef',
     'children',
   )
 

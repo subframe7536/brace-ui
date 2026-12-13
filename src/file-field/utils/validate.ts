@@ -12,14 +12,9 @@ export interface FileFieldRejection {
    */
   file: File
   /**
-   * The primary reason why the file was rejected.
+   * The reason why the file was rejected.
    */
   reason: FileFieldRejectionReason
-  /**
-   * All validation reasons that failed for this file.
-   * Contains a single entry unless `collectAllRejectionReasons` is enabled.
-   */
-  reasons?: ReadonlyArray<FileFieldRejectionReason> | undefined
   /**
    * Optional error message returned by a custom `validate` callback.
    */
@@ -35,12 +30,6 @@ export interface ValidateFilesOptions {
   minSize?: number | undefined
   validate?: ((file: File) => string | null | undefined) | undefined
   allowDuplicates?: boolean | undefined
-  /**
-   * When `true`, evaluates all validation rules for each file and populates `rejection.reasons`
-   * with every matching failure reason instead of stopping at the first failure.
-   * @default false
-   */
-  collectAllRejectionReasons?: boolean | undefined
 }
 
 export interface ValidateFilesResult {
@@ -204,45 +193,27 @@ export function validateFiles(
   const accepted: Array<File> = []
   const rejected: Array<FileFieldRejection> = []
 
-  const collectAll = Boolean(options.collectAllRejectionReasons)
-
   for (const file of incomingFiles) {
-    const reasons: Array<FileFieldRejectionReason> = []
-    let customMessage: string | undefined
-
     if (!matchesAccept(file, acceptTokens)) {
-      reasons.push('file-invalid-type')
-      if (!collectAll) {
-        rejected.push({ file, reason: 'file-invalid-type' })
-        continue
-      }
+      rejected.push({ file, reason: 'file-invalid-type' })
+      continue
     }
 
     if (options.minSize !== undefined && file.size < options.minSize) {
-      reasons.push('file-too-small')
-      if (!collectAll) {
-        rejected.push({ file, reason: 'file-too-small' })
-        continue
-      }
+      rejected.push({ file, reason: 'file-too-small' })
+      continue
     }
 
     if (options.maxSize !== undefined && file.size > options.maxSize) {
-      reasons.push('file-too-large')
-      if (!collectAll) {
-        rejected.push({ file, reason: 'file-too-large' })
-        continue
-      }
+      rejected.push({ file, reason: 'file-too-large' })
+      continue
     }
 
     if (options.validate) {
-      const message = options.validate(file)
-      if (typeof message === 'string' && message.length > 0) {
-        reasons.push('custom')
-        customMessage = message
-        if (!collectAll) {
-          rejected.push({ file, reason: 'custom', message })
-          continue
-        }
+      const customMessage = options.validate(file)
+      if (typeof customMessage === 'string' && customMessage.length > 0) {
+        rejected.push({ file, reason: 'custom', message: customMessage })
+        continue
       }
     }
 
@@ -251,31 +222,15 @@ export function validateFiles(
       (baseFiles.some((existing) => isDuplicateFile(existing, file)) ||
         accepted.some((existing) => isDuplicateFile(existing, file)))
     ) {
-      reasons.push('duplicate')
-      if (!collectAll) {
-        rejected.push({ file, reason: 'duplicate' })
-        continue
-      }
+      rejected.push({ file, reason: 'duplicate' })
+      continue
     }
 
     if (
       effectiveMaxFiles !== undefined &&
       baseFiles.length + accepted.length >= effectiveMaxFiles
     ) {
-      reasons.push('too-many-files')
-      if (!collectAll) {
-        rejected.push({ file, reason: 'too-many-files' })
-        continue
-      }
-    }
-
-    if (reasons.length > 0) {
-      rejected.push({
-        file,
-        reason: reasons[0]!,
-        reasons,
-        ...(customMessage !== undefined ? { message: customMessage } : {}),
-      })
+      rejected.push({ file, reason: 'too-many-files' })
       continue
     }
 

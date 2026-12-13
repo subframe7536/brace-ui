@@ -1,7 +1,6 @@
 import type { Accessor, Setter } from 'solid-js'
 
 import { createContextProvider } from '../../internals/create-context-provider'
-import type { Orientation } from '../../internals/types'
 
 import type { ProgressRootState, ProgressStatus } from './ProgressRoot'
 
@@ -9,7 +8,6 @@ export interface ProgressRootDataAttrs {
   readonly 'data-complete': boolean
   readonly 'data-indeterminate': boolean
   readonly 'data-progressing': boolean
-  readonly 'data-orientation': Orientation
 }
 
 export interface ProgressRootContextValue {
@@ -30,10 +28,6 @@ export interface ProgressRootContextValue {
    * The current status of the progress bar.
    */
   status: Accessor<ProgressStatus>
-  /**
-   * The component orientation.
-   */
-  orientation: Accessor<Orientation>
   /**
    * The `id` of the associated label element.
    */

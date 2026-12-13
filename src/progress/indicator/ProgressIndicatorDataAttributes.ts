@@ -10,7 +10,3 @@ export const indeterminate = 'data-indeterminate'
  * Present while the progress is progressing.
  */
 export const progressing = 'data-progressing'
-/**
- * Indicates the orientation of the progress bar.
- */
-export const orientation = 'data-orientation'

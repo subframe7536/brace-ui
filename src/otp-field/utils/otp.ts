@@ -68,9 +68,8 @@ export function normalizeOTPValueWithDetails(
   length: number,
   validationType: OTPValidationType,
   normalizeValue?: ((value: string) => string) | undefined,
-  stripWhitespace = true,
 ): readonly [value: string, didRejectCharacters: boolean, invalidReasons: OTPInvalidReasons] {
-  const baseValue = stripWhitespace ? stripOTPWhitespace(value) : (value ?? '')
+  const baseValue = stripOTPWhitespace(value)
   const validation = getOTPValidationConfig(validationType)
   let normalizedValue = applyOTPValidation(baseValue, validation)
   let patternMismatch = baseValue.length > normalizedValue.length
@@ -99,15 +98,8 @@ export function normalizeOTPValue(
   length: number,
   validationType: OTPValidationType,
   normalizeValue?: ((value: string) => string) | undefined,
-  stripWhitespace = true,
 ): string {
-  return normalizeOTPValueWithDetails(
-    value,
-    length,
-    validationType,
-    normalizeValue,
-    stripWhitespace,
-  )[0]
+  return normalizeOTPValueWithDetails(value, length, validationType, normalizeValue)[0]
 }
 
 /**
@@ -121,15 +113,8 @@ export function replaceOTPValue(
   length: number,
   validationType: OTPValidationType,
   normalizeValue?: ((value: string) => string) | undefined,
-  stripWhitespace = true,
 ): string {
-  const normalizedValue = normalizeOTPValue(
-    nextValue,
-    length,
-    validationType,
-    normalizeValue,
-    stripWhitespace,
-  )
+  const normalizedValue = normalizeOTPValue(nextValue, length, validationType, normalizeValue)
   const prefix = currentValue.slice(0, index)
   const suffix = currentValue.slice(index + normalizedValue.length)
 
@@ -138,7 +123,6 @@ export function replaceOTPValue(
     length,
     validationType,
     normalizeValue,
-    stripWhitespace,
   )
 }
 

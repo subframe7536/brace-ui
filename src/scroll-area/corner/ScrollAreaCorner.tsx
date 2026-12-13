@@ -7,13 +7,7 @@ import { useScrollAreaRootContext } from '../root/ScrollAreaRootContext'
 
 export interface ScrollAreaCornerState extends Record<string, unknown> {}
 
-export interface ScrollAreaCornerProps extends BaseUIComponentProps<'div', ScrollAreaCornerState> {
-  /**
-   * Whether to keep the corner element in the DOM when hidden.
-   * @default false
-   */
-  keepMounted?: boolean | undefined
-}
+export interface ScrollAreaCornerProps extends BaseUIComponentProps<'div', ScrollAreaCornerState> {}
 
 /**
  * A small rectangular area that appears at the intersection of horizontal and vertical scrollbars.
@@ -25,9 +19,8 @@ export function ScrollAreaCorner(props: ScrollAreaCornerProps): JSX.Element {
   const root = useScrollAreaRootContext()
 
   let cornerEl: HTMLDivElement | null = null
-  const keepMounted = (): boolean => Boolean(props.keepMounted)
-  const isHidden = (): boolean => root.scrollbarMode() === 'native' || root.hiddenState().corner
-  const shouldRender = (): boolean => keepMounted() || !isHidden()
+  const shouldRender = (): boolean =>
+    root.scrollbarMode() !== 'native' && !root.hiddenState().corner
 
   createEffect(shouldRender, (rendered) => {
     if (!rendered && cornerEl && root.getCornerElement() === cornerEl) {
@@ -53,14 +46,13 @@ export function ScrollAreaCorner(props: ScrollAreaCornerProps): JSX.Element {
     return baseStyle
   }
 
-  const rest = omit(props, 'ref', 'keepMounted')
+  const rest = omit(props, 'ref')
 
   return (
     <Show when={shouldRender()}>
       <Render
         defaultTag="div"
         aria-hidden="true"
-        hidden={keepMounted() && isHidden() ? true : undefined}
         {...rest}
         ref={[
           props.ref,

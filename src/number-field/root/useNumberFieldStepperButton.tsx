@@ -123,8 +123,8 @@ export function useNumberFieldStepperButton(
   }
 
   const pressAndHold = createPressAndHold({
-    initialDelayMs: () => untrack(root.stepDelay),
-    repeatIntervalMs: () => untrack(root.stepInterval),
+    initialDelayMs: () => untrack(root.repeatDelay),
+    repeatIntervalMs: () => untrack(root.repeatInterval),
     isDisabled: () => untrack(disabled) || untrack(readOnly),
     onStep: performStep,
   })
@@ -198,7 +198,11 @@ export function useNumberFieldStepperButton(
     win.addEventListener('pointerup', handlePointerRelease, true)
     win.addEventListener('pointercancel', handlePointerRelease, true)
 
-    pressAndHold.start(event)
+    if (untrack(root.repeatEnabled)) {
+      pressAndHold.start(event)
+    } else {
+      performStep()
+    }
   }
 
   const handleMouseLeave = (): void => {
@@ -218,13 +222,16 @@ export function useNumberFieldStepperButton(
     isPaused = false
     setActive(true)
     clearResumeTimer()
+    if (!untrack(root.repeatEnabled)) {
+      return
+    }
     resumeTimer = setInterval(() => {
       if (!isHolding || isPaused || untrack(disabled) || untrack(readOnly)) {
         clearResumeTimer()
         return
       }
       performStep()
-    }, untrack(root.stepInterval))
+    }, untrack(root.repeatInterval))
   }
 
   const handleClick = (

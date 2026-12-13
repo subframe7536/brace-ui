@@ -121,19 +121,7 @@ export interface ResizableHandleState extends Record<string, unknown> {
   collapsed: boolean
 }
 
-export interface ResizableIntersectionRenderProps {
-  edge: 'start' | 'end'
-  orientation: Orientation
-  props: JSX.HTMLAttributes<HTMLDivElement> & {
-    'data-resizable-start-target'?: '' | undefined
-    'data-resizable-end-target'?: '' | undefined
-  }
-}
-
-export interface ResizableHandleProps extends Omit<
-  BaseUIComponentProps<'div', ResizableHandle.State>,
-  'children'
-> {
+export interface ResizableHandleProps extends BaseUIComponentProps<'div', ResizableHandle.State> {
   /**
    * Extends the hit target to crossing handles of nested resizable groups
    * so the junction drags on both axes at once.
@@ -141,18 +129,10 @@ export interface ResizableHandleProps extends Omit<
    */
   intersection?: boolean | undefined
   /**
-   * Custom renderer for the start/end nested intersection hit targets.
-   */
-  renderIntersection?: ((details: ResizableIntersectionRenderProps) => JSX.Element) | undefined
-  /**
    * Whether this handle ignores user interaction.
    * @default false
    */
   disabled?: boolean | undefined
-  /**
-   * Handle content, or a render function receiving the reactive handle state.
-   */
-  children?: JSX.Element | ((state: ResizableHandle.State) => JSX.Element) | undefined
 }
 
 /**
@@ -450,7 +430,6 @@ export function ResizableHandle(props: ResizableHandleProps): JSX.Element {
   const elementProps = omit(
     props,
     'intersection',
-    'renderIntersection',
     'disabled',
     'ref',
     'onMouseEnter',
@@ -491,43 +470,21 @@ export function ResizableHandle(props: ResizableHandleProps): JSX.Element {
       onPointerDown={composeHandlers(props.onPointerDown, onInternalPointerDown)}
     >
       <Show when={startIntersectionVisible()}>
-        {(() => {
-          const intersectionProps: ResizableIntersectionRenderProps['props'] = {
-            'data-resizable-start-target': '',
-            style: getIntersectionTargetStyle(ctx.orientation(), 'start'),
-            onMouseEnter: () => onIntersectionMouseEnter('start'),
-            onMouseLeave: onIntersectionMouseLeave,
-          }
-          return (
-            <Show when={props.renderIntersection} fallback={<div {...intersectionProps} />}>
-              {props.renderIntersection?.({
-                edge: 'start',
-                orientation: ctx.orientation(),
-                props: intersectionProps,
-              })}
-            </Show>
-          )
-        })()}
+        <div
+          data-resizable-start-target=""
+          style={getIntersectionTargetStyle(ctx.orientation(), 'start')}
+          onMouseEnter={() => onIntersectionMouseEnter('start')}
+          onMouseLeave={onIntersectionMouseLeave}
+        />
       </Show>
-      {typeof props.children === 'function' ? props.children(state) : props.children}
+      {props.children}
       <Show when={endIntersectionVisible()}>
-        {(() => {
-          const intersectionProps: ResizableIntersectionRenderProps['props'] = {
-            'data-resizable-end-target': '',
-            style: getIntersectionTargetStyle(ctx.orientation(), 'end'),
-            onMouseEnter: () => onIntersectionMouseEnter('end'),
-            onMouseLeave: onIntersectionMouseLeave,
-          }
-          return (
-            <Show when={props.renderIntersection} fallback={<div {...intersectionProps} />}>
-              {props.renderIntersection?.({
-                edge: 'end',
-                orientation: ctx.orientation(),
-                props: intersectionProps,
-              })}
-            </Show>
-          )
-        })()}
+        <div
+          data-resizable-end-target=""
+          style={getIntersectionTargetStyle(ctx.orientation(), 'end')}
+          onMouseEnter={() => onIntersectionMouseEnter('end')}
+          onMouseLeave={onIntersectionMouseLeave}
+        />
       </Show>
     </Render>
   )

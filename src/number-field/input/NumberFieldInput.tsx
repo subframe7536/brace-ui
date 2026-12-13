@@ -532,7 +532,7 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
       data-filled={root.state.filled}
       data-focused={root.state.focused}
       {...rest}
-      ref={[props.ref, root.visibleInputRef(), assignRef]}
+      ref={[props.ref, assignRef]}
       onFocus={composeHandlers(props.onFocus as any, handleFocus)}
       onBlur={composeHandlers(props.onBlur as any, handleBlur)}
       onInput={composeHandlers(props.onInput as any, handleInput)}
