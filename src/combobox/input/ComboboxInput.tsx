@@ -309,6 +309,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
             performance.now() - compositionEndedAt < 50
           ) {
             compositionEndedAt = -1
+            event.preventDefault()
             return
           }
           compositionEndedAt = -1

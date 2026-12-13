@@ -534,5 +534,103 @@ describe('p1 Overlays & Layout', () => {
         vi.useRealTimers()
       }
     })
+
+    it('clears outside-press dismissal flags when close is canceled so a later programmatic close still restores focus', () => {
+      const [open, setOpen] = createSignal(false)
+      let cancelNextOutsidePress = true
+      render(() => (
+        <div>
+          <button type="button" data-testid="outside-focusable">
+            Outside Button
+          </button>
+          <Popover.Root
+            modal={false}
+            open={open()}
+            onOpenChange={(nextOpen, details) => {
+              if (!nextOpen && details.reason === 'outside-press' && cancelNextOutsidePress) {
+                details.cancel()
+                return
+              }
+              setOpen(nextOpen)
+            }}
+          >
+            <Popover.Trigger data-testid="pop-cancel-trigger">Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="pop-cancel-popup">
+                  <button type="button">Inside</button>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </div>
+      ))
+      flush()
+
+      const trigger = screen.getByTestId('pop-cancel-trigger')
+      fireEvent.click(trigger)
+      flush()
+      expect(screen.getByTestId('pop-cancel-popup')).toBeTruthy()
+
+      // Outside press on a focusable button is canceled; popup stays open and stale flags must reset.
+      fireEvent.pointerDown(screen.getByTestId('outside-focusable'))
+      flush()
+      expect(screen.getByTestId('pop-cancel-popup')).toBeTruthy()
+
+      // Subsequent programmatic close should restore focus to trigger rather than treating it as outside-press.
+      cancelNextOutsidePress = false
+      setOpen(false)
+      flush()
+      expect(screen.queryByTestId('pop-cancel-popup')).toBeNull()
+      expect(document.activeElement).toBe(trigger)
+    })
+
+    it('clears outside-press dismissal flags when controlled open stays true without cancel()', () => {
+      const [open, setOpen] = createSignal(false)
+      let rejectOutsidePress = true
+      render(() => (
+        <div>
+          <button type="button" data-testid="outside-focusable-ctrl">
+            Outside Button
+          </button>
+          <Popover.Root
+            modal={false}
+            open={open()}
+            onOpenChange={(nextOpen, details) => {
+              if (!nextOpen && details.reason === 'outside-press' && rejectOutsidePress) {
+                return
+              }
+              setOpen(nextOpen)
+            }}
+          >
+            <Popover.Trigger data-testid="pop-ctrl-stay-trigger">Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="pop-ctrl-stay-popup">
+                  <button type="button">Inside</button>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </div>
+      ))
+      flush()
+
+      const trigger = screen.getByTestId('pop-ctrl-stay-trigger')
+      fireEvent.click(trigger)
+      flush()
+      expect(screen.getByTestId('pop-ctrl-stay-popup')).toBeTruthy()
+
+      // Controlled onOpenChange ignores close without calling cancel(); flags must still reset.
+      fireEvent.pointerDown(screen.getByTestId('outside-focusable-ctrl'))
+      flush()
+      expect(screen.getByTestId('pop-ctrl-stay-popup')).toBeTruthy()
+
+      rejectOutsidePress = false
+      setOpen(false)
+      flush()
+      expect(screen.queryByTestId('pop-ctrl-stay-popup')).toBeNull()
+      expect(document.activeElement).toBe(trigger)
+    })
   })
 })

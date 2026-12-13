@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createSignal, omit, untrack } from 'solid-js'
+import { Show, createEffect, createSignal, flush, omit, untrack } from 'solid-js'
 
 import { createElementSetterRef } from '../../internals/element-ref'
 import { composeHandlers } from '../../internals/events'
@@ -236,6 +236,16 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
       dismissedToOutsideFocusable =
         isOutsidePress && getClosestFocusableElement(getEventTarget(event)) !== null
       ctx.setOpen(false, details)
+      if (details.isCanceled) {
+        dismissedByOutsidePress = false
+        dismissedToOutsideFocusable = false
+        return
+      }
+      flush()
+      if (untrack(ctx.open)) {
+        dismissedByOutsidePress = false
+        dismissedToOutsideFocusable = false
+      }
     },
   })
 
