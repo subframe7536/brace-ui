@@ -478,4 +478,46 @@ describe('overlay children lifecycle (renderOverlayChildren)', () => {
     expect(screen.getByTestId('inc-btn').textContent).toBe('Count: 1')
     expect(document.activeElement).toBe(incBtn)
   })
+
+  it('forwards payload callback children cleanly through a wrapper component while preserving DOM identity', () => {
+    const handle = Popover.createHandle<string>()
+
+    function WrappedPopover(props: {
+      handle: typeof handle
+      children: (ctx: { payload: string | undefined }) => any
+    }) {
+      return <Popover.Root handle={props.handle}>{props.children}</Popover.Root>
+    }
+
+    render(() => (
+      <div>
+        <Popover.Trigger handle={handle} id="w1" payload="Wrapped One">
+          W1
+        </Popover.Trigger>
+        <Popover.Trigger handle={handle} id="w2" payload="Wrapped Two">
+          W2
+        </Popover.Trigger>
+        <WrappedPopover handle={handle}>
+          {(ctx) => (
+            <Popover.Portal>
+              <Popover.Positioner data-testid="wrapped-pos">
+                <Popover.Popup data-testid="wrapped-pop">{ctx.payload}</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          )}
+        </WrappedPopover>
+      </div>
+    ))
+    flush()
+
+    handle.open('w1')
+    flush()
+    const initialPop = screen.getByTestId('wrapped-pop')
+    expect(initialPop.textContent).toBe('Wrapped One')
+
+    handle.open('w2')
+    flush()
+    expect(screen.getByTestId('wrapped-pop')).toBe(initialPop)
+    expect(initialPop.textContent).toBe('Wrapped Two')
+  })
 })
