@@ -130,6 +130,7 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
   let previouslyFocused: HTMLElement | undefined
   let dismissedToOutsideFocusable = false
   let dismissedByOutsidePress = false
+  let dismissedOutsideTarget: EventTarget | null = null
   let outsidePressFocusTimer: number | undefined
   const clearOutsidePressFocusTimer = () => {
     if (outsidePressFocusTimer !== undefined) {
@@ -146,6 +147,7 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
       clearOutsidePressFocusTimer()
       dismissedToOutsideFocusable = false
       dismissedByOutsidePress = false
+      dismissedOutsideTarget = null
       const doc = node.ownerDocument
       const activeEl = getActiveElement(doc)
       previouslyFocused = isHTMLElement(activeEl) ? activeEl : undefined
@@ -163,8 +165,10 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
         clearOutsidePressFocusTimer()
         const skipRestoreForOutsideTarget = dismissedToOutsideFocusable
         const wasOutsidePress = dismissedByOutsidePress
+        const outsideTarget = dismissedOutsideTarget
         dismissedToOutsideFocusable = false
         dismissedByOutsidePress = false
+        dismissedOutsideTarget = null
         const resolvedFinal = resolveFocusTarget(props.finalFocus)
         if (resolvedFinal === false) {
           return
@@ -188,8 +192,29 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
         }
         if (isHTMLElement(resolvedFinal)) {
           focusWithoutScrolling(resolvedFinal)
+          const outsideFocusable = getClosestFocusableElement(outsideTarget)
           schedulePostPointerFocus(() => {
-            if (resolvedFinal.isConnected && getActiveElement(doc) !== resolvedFinal) {
+            if (!resolvedFinal.isConnected) {
+              return
+            }
+            const current = getActiveElement(doc)
+            if (current === resolvedFinal) {
+              return
+            }
+            // Only re-apply explicit finalFocus if focus fell back to body/null or stayed on the
+            // outside element pressed to dismiss; do not steal focus from a later interaction.
+            const isBodyOrNull = !current || current === doc.body
+            const isDismissedOutsideTarget =
+              current !== null &&
+              ((outsideFocusable !== null &&
+                (current === outsideFocusable ||
+                  current.contains(outsideFocusable) ||
+                  outsideFocusable.contains(current))) ||
+                (outsideTarget instanceof Node &&
+                  (current === outsideTarget ||
+                    current.contains(outsideTarget) ||
+                    outsideTarget.contains(current))))
+            if (isBodyOrNull || isDismissedOutsideTarget) {
               focusWithoutScrolling(resolvedFinal)
             }
           }, false)
@@ -233,18 +258,21 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
     onDismiss: (reason, event, details) => {
       const isOutsidePress = reason === REASONS.outsidePress && !event.defaultPrevented
       dismissedByOutsidePress = isOutsidePress
+      dismissedOutsideTarget = isOutsidePress ? getEventTarget(event) : null
       dismissedToOutsideFocusable =
-        isOutsidePress && getClosestFocusableElement(getEventTarget(event)) !== null
+        isOutsidePress && getClosestFocusableElement(dismissedOutsideTarget) !== null
       ctx.setOpen(false, details)
       if (details.isCanceled) {
         dismissedByOutsidePress = false
         dismissedToOutsideFocusable = false
+        dismissedOutsideTarget = null
         return
       }
       flush()
       if (untrack(ctx.open)) {
         dismissedByOutsidePress = false
         dismissedToOutsideFocusable = false
+        dismissedOutsideTarget = null
       }
     },
   })

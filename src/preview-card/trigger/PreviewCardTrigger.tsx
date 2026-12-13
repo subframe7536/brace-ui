@@ -317,7 +317,7 @@ export function PreviewCardTrigger<Payload = unknown>(
     if (isTouchPointer()) {
       return
     }
-    if (lastPointerType === 'mouse') {
+    if (lastPointerType === 'mouse' || lastPointerType === 'pen') {
       const el = untrack(triggerEl)
       let isFocusVisible = false
       if (el) {
@@ -359,6 +359,7 @@ export function PreviewCardTrigger<Payload = unknown>(
   }
 
   const handleBlur = (event: FocusEvent) => {
+    lastPointerType = undefined
     const ctx = untrack(resolvedCtx)
     if (!ctx) {
       return
