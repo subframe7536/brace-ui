@@ -753,5 +753,42 @@ describe('p1 Overlays & Layout', () => {
       flush()
       expect(screen.getByTestId('pc-mod-popup')).toBeTruthy()
     })
+
+    it('re-applies Dialog trigger focus after sloppy trap-focus pointerdown dismissal blurs to body', () => {
+      vi.useFakeTimers()
+      try {
+        render(() => (
+          <div>
+            <div data-testid="dlg-outside-div">Outside</div>
+            <Dialog.Root modal="trap-focus">
+              <Dialog.Trigger data-testid="dlg-trap-trigger">Open</Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Popup data-testid="dlg-trap-popup">
+                  <button type="button">Inside</button>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </div>
+        ))
+        flush()
+
+        const trigger = screen.getByTestId('dlg-trap-trigger')
+        fireEvent.click(trigger)
+        flush()
+        expect(screen.getByTestId('dlg-trap-popup')).toBeTruthy()
+
+        fireEvent.pointerDown(screen.getByTestId('dlg-outside-div'), { button: 0 })
+        flush()
+        expect(screen.queryByTestId('dlg-trap-popup')).toBeNull()
+        expect(document.activeElement).toBe(trigger)
+
+        trigger.blur()
+        expect(document.activeElement).toBe(document.body)
+        vi.advanceTimersByTime(0)
+        expect(document.activeElement).toBe(trigger)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })

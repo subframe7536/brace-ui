@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, onCleanup, onSettled, untrack } from 'solid-js'
+import { createEffect, createMemo, onCleanup, onSettled, untrack } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
 import { createContextProvider } from './create-context-provider'
@@ -243,6 +243,11 @@ export const DEFAULT_FIELD_VALIDITY_DATA: FieldValidityData = {
   initialValue: null,
 }
 
+export interface FieldValueSyncRegistration {
+  dirty: Accessor<boolean>
+  filled?: Accessor<boolean> | undefined
+}
+
 /**
  * Reactive context value provided by `<Field.Root>` to all descendant field parts and form controls.
  */
@@ -275,6 +280,15 @@ export interface FieldRootContextValue {
    * Updates whether the field value is dirty.
    */
   setDirty: FieldStateSetter<boolean>
+  /**
+   * Marks the field as having been dirtied at least once for validation gating.
+   */
+  markDirty?: (() => void) | undefined
+  /**
+   * Registers derived `dirty` and `filled` accessors from the active form control so state updates
+   * propagate synchronously without effect relay tearing.
+   */
+  registerValueSync?: ((sync: FieldValueSyncRegistration) => () => void) | undefined
   /**
    * Updates whether the field has a value.
    */
@@ -603,7 +617,55 @@ export function createFieldValueSync<T>(options: CreateFieldValueSyncOptions<T>)
     return
   }
 
+  const initialSnapshot = untrack(options.value)
+  const equals = options.equals ?? Object.is
+
+  let lastEnabledFilled = false
+  let derivedFilled: (() => boolean) | undefined
   if (options.isFilled) {
+    const filledMemo = createMemo(() => {
+      const isEnabled = options.enabled ? options.enabled() : true
+      if (!isEnabled) {
+        return lastEnabledFilled
+      }
+      lastEnabledFilled = options.isFilled!(options.value())
+      return lastEnabledFilled
+    })
+    derivedFilled = filledMemo
+  }
+
+  let hasChangedFromInitial = false
+  let lastEnabledDirty = false
+  const derivedDirty = createMemo(() => {
+    const isEnabled = options.enabled ? options.enabled() : true
+    const nextValue = options.value()
+    if (!isEnabled) {
+      return lastEnabledDirty
+    }
+    if (!hasChangedFromInitial && equals(initialSnapshot, nextValue)) {
+      return false
+    }
+    hasChangedFromInitial = true
+    const vdInit = field.validityData().initialValue
+    const init = vdInit !== null && vdInit !== undefined ? vdInit : initialSnapshot
+    lastEnabledDirty = options.isDirty(nextValue, init)
+    return lastEnabledDirty
+  })
+
+  if (field.registerValueSync) {
+    createEffect(
+      () => (options.enabled ? options.enabled() : true),
+      (isEnabled) => {
+        if (!isEnabled) {
+          return
+        }
+        return field.registerValueSync!({
+          dirty: derivedDirty,
+          filled: derivedFilled,
+        })
+      },
+    )
+  } else if (options.isFilled) {
     createEffect(
       () => [options.value(), options.enabled ? options.enabled() : true] as const,
       ([val, isEnabled]) => {
@@ -614,8 +676,7 @@ export function createFieldValueSync<T>(options: CreateFieldValueSyncOptions<T>)
     )
   }
 
-  const equals = options.equals ?? Object.is
-  let previousValue = untrack(options.value)
+  let previousValue = initialSnapshot
   createEffect(options.value, (nextValue) => {
     if (equals(previousValue, nextValue)) {
       return
@@ -626,7 +687,13 @@ export function createFieldValueSync<T>(options: CreateFieldValueSyncOptions<T>)
       return
     }
     form.clearErrors(untrack(options.name))
-    field.setDirty(options.isDirty(nextValue, untrack(field.validityData).initialValue))
+    if (field.registerValueSync) {
+      if (untrack(derivedDirty)) {
+        field.markDirty?.()
+      }
+    } else {
+      field.setDirty(options.isDirty(nextValue, untrack(field.validityData).initialValue))
+    }
     ;(options.validation ?? field.validation).change(nextValue)
   })
 }

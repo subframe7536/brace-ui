@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit, untrack } from 'solid-js'
+import { createEffect, createSignal, flush, omit, untrack } from 'solid-js'
 
 import {
   findBoundaryEnabledIndex,
@@ -10,7 +10,12 @@ import { createElementSetterRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
 import { createOverlayDismissal } from '../../internals/overlay/dismissal'
-import { focusTrigger, focusWithoutScrolling } from '../../internals/overlay/focus'
+import { getActiveElement, getEventTarget, isHTMLElement } from '../../internals/overlay/dom'
+import {
+  focusTrigger,
+  focusWithoutScrolling,
+  getClosestFocusableElement,
+} from '../../internals/overlay/focus'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
@@ -128,26 +133,106 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
     },
   )
 
-  createEffect(ctx.open, (isOpen) => {
-    if (!isOpen) {
-      return
+  let dismissedToOutsideFocusable = false
+  let dismissedByOutsidePress = false
+  let dismissedOutsideTarget: EventTarget | null = null
+  let outsidePressFocusTimer: number | undefined
+  const clearOutsidePressFocusTimer = () => {
+    if (outsidePressFocusTimer !== undefined) {
+      clearTimeout(outsidePressFocusTimer)
+      outsidePressFocusTimer = undefined
     }
-    return () => {
-      const finalFocus = untrack(() => props.finalFocus)
-      if (finalFocus === false) {
+  }
+
+  createEffect(
+    () => ({ isOpen: ctx.open(), node: el() }),
+    ({ isOpen, node }) => {
+      if (!isOpen || !node) {
         return
       }
-      const target =
-        typeof finalFocus === 'function'
-          ? finalFocus()
-          : finalFocus instanceof HTMLElement
-            ? finalFocus
-            : untrack(ctx.triggerElement)
-      if (target) {
-        focusTrigger(target)
+      clearOutsidePressFocusTimer()
+      dismissedToOutsideFocusable = false
+      dismissedByOutsidePress = false
+      dismissedOutsideTarget = null
+      const doc = node.ownerDocument
+
+      return () => {
+        clearOutsidePressFocusTimer()
+        const skipRestoreForOutsideTarget = dismissedToOutsideFocusable
+        const wasOutsidePress = dismissedByOutsidePress
+        const outsideTarget = dismissedOutsideTarget
+        dismissedToOutsideFocusable = false
+        dismissedByOutsidePress = false
+        dismissedOutsideTarget = null
+
+        const finalFocus = untrack(() => props.finalFocus)
+        if (finalFocus === false) {
+          return
+        }
+
+        const resolvedFinal = typeof finalFocus === 'function' ? finalFocus() : finalFocus
+
+        const schedulePostPointerFocus = (restore: () => void, onlyIfBodyFocused: boolean) => {
+          if (!wasOutsidePress) {
+            return
+          }
+          const win = doc.defaultView ?? window
+          outsidePressFocusTimer = win.setTimeout(() => {
+            outsidePressFocusTimer = undefined
+            if (untrack(ctx.open)) {
+              return
+            }
+            const current = getActiveElement(doc)
+            if (onlyIfBodyFocused && current && current !== doc.body) {
+              return
+            }
+            restore()
+          }, 0)
+        }
+
+        if (isHTMLElement(resolvedFinal)) {
+          focusWithoutScrolling(resolvedFinal)
+          schedulePostPointerFocus(() => {
+            if (!resolvedFinal.isConnected) {
+              return
+            }
+            const current = getActiveElement(doc)
+            if (current === resolvedFinal) {
+              return
+            }
+            // Only re-apply explicit finalFocus if focus fell back to body/null or stayed on the
+            // resolved outside focusable target pressed to dismiss; do not steal focus from a later
+            // interaction (including another element inside a clicked ancestor container).
+            const outsideFocusable = getClosestFocusableElement(outsideTarget)
+            const isBodyOrNull = !current || current === doc.body
+            const isDismissedOutsideFocusable =
+              outsideFocusable !== null && current === outsideFocusable
+            if (isBodyOrNull || isDismissedOutsideFocusable) {
+              focusWithoutScrolling(resolvedFinal)
+            }
+          }, false)
+          return
+        }
+
+        if (finalFocus !== undefined && finalFocus !== true) {
+          return
+        }
+
+        if (skipRestoreForOutsideTarget) {
+          return
+        }
+
+        const trigger = untrack(ctx.triggerElement)
+        if (trigger && focusTrigger(trigger)) {
+          schedulePostPointerFocus(() => {
+            if (trigger.isConnected) {
+              focusTrigger(trigger)
+            }
+          }, true)
+        }
       }
-    }
-  })
+    },
+  )
 
   createEffect(ctx.mounted, (isMounted) => {
     if (!isMounted) {
@@ -168,8 +253,27 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
         event as KeyboardEvent | PointerEvent,
         untrack(ctx.triggerElement),
       ),
-    onDismiss(_reason, _event, details) {
+    onDismiss(reason, event, details) {
+      const isOutsidePress = reason === REASONS.outsidePress && !event.defaultPrevented
+      dismissedByOutsidePress = isOutsidePress
+      dismissedOutsideTarget = isOutsidePress ? getEventTarget(event) : null
+      dismissedToOutsideFocusable =
+        isOutsidePress &&
+        !untrack(ctx.modal) &&
+        getClosestFocusableElement(dismissedOutsideTarget) !== null
       ctx.setOpen(false, details)
+      if (details.isCanceled) {
+        dismissedByOutsidePress = false
+        dismissedToOutsideFocusable = false
+        dismissedOutsideTarget = null
+        return
+      }
+      flush()
+      if (untrack(ctx.open)) {
+        dismissedByOutsidePress = false
+        dismissedToOutsideFocusable = false
+        dismissedOutsideTarget = null
+      }
     },
   })
 

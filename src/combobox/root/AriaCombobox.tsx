@@ -1218,19 +1218,30 @@ export function AriaCombobox<
   createEffect(
     () => {
       const isOpen = open() || inline()
-      const idx = activeIndex()
-      if (!isOpen || idx === null) {
+      if (!isOpen) {
         return false
       }
       logicalDisabledItems()
+      const idx = untrack(activeIndex)
       if (isLogicalVirtualized()) {
-        const item = flatFilteredItems()[idx]
+        const flat = flatFilteredItems()
+        if (idx === null) {
+          return false
+        }
+        const item = flat[idx]
         if (item === undefined) {
           return true
         }
         return isOptionDisabled(item)
       }
-      const entry = registeredItems()[idx]
+      const list = registeredItems()
+      for (const entry of list) {
+        entry.disabled()
+      }
+      if (idx === null) {
+        return false
+      }
+      const entry = list[idx]
       if (!entry) {
         return true
       }
