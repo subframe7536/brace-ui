@@ -24,6 +24,6 @@
     },
     "types": ["vite/client", "node", "vitest/globals"]
   },
-  "include": ["src", "*.config.ts"],
+  "include": ["src", "e2e", "*.config.ts"],
   "exclude": ["**/dist", "**/node_modules", "ref/**"]
 }
