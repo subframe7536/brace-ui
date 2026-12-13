@@ -60,6 +60,7 @@ export function SelectList(props: SelectListProps): JSX.Element {
       aria-multiselectable={ctx.multiple() ? 'true' : undefined}
       aria-readonly={ctx.readOnly() ? 'true' : undefined}
       aria-labelledby={props['aria-labelledby'] ?? ctx.labelId()}
+      aria-activedescendant={ctx.virtualized() && !ctx.filter ? ctx.highlightedId() : undefined}
       {...rest}
       ref={[props.ref, listRef]}
       baseStyle={baseStyle()}

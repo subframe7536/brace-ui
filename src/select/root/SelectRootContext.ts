@@ -102,6 +102,7 @@ export interface SelectContextValue {
   highlightItemOnHover: Accessor<boolean>
   hasValue: Accessor<boolean>
   isItemDisabled: (itemValue: unknown) => boolean
+  isItemEqualToValue: (a: unknown, b: unknown) => boolean
   isValueSelected: (itemValue: unknown) => boolean
   selectValue: (itemValue: unknown, eventDetails: SelectRootChangeEventDetails) => void
   setOpen: (nextOpen: boolean, eventDetails: SelectRootChangeEventDetails) => void
@@ -121,6 +122,7 @@ export interface SelectContextValue {
     event?: Event,
   ) => void
   items: Accessor<Array<SelectRegisteredItem>>
+  logicalItems: Accessor<ReadonlyArray<SelectLogicalItem>>
   logicalCollection: LogicalCollection<SelectLogicalItem, SelectRegisteredItem>
   registerItem: (item: SelectRegisteredItem) => () => void
   rootId: Accessor<string | undefined>

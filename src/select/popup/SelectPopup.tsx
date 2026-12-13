@@ -78,31 +78,66 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
     })
   }
 
+  const isLogicalMode = (): boolean => ctx.virtualized() && ctx.logicalCollection.count() > 0
+
+  function highlightLogical(
+    nextIdx: number,
+    reason: 'keyboard' | 'pointer' | 'none' = REASONS.none,
+    event?: Event,
+  ) {
+    if (nextIdx < 0) {
+      return
+    }
+    ctx.setHighlightedIndex(nextIdx, reason, event)
+    const mountedEl = ctx.logicalCollection.getMountedElementAt(nextIdx)
+    const scrollContainer = untrack(ctx.listElement) ?? untrack(el)
+    if (mountedEl && scrollContainer) {
+      scrollIntoViewWithin(mountedEl, scrollContainer)
+    }
+  }
+
   let focusedInputForOpen = false
+  let focusedVirtualPopupForOpen = false
   createEffect(
     () => {
       const isOpen = ctx.open()
       const node = el()
-      const list = ctx.items()
+      const logical = isLogicalMode()
+      const list = logical ? [] : ctx.items()
+      const logicalCount = logical ? ctx.logicalCollection.count() : 0
       const input = filterCtx?.inputElement()
       let initialIndex = -1
-      if (isOpen && node && !filterCtx && list.length > 0 && !untrack(ctx.highlightedId)) {
-        const selectedIdx = list.findIndex(
-          (item) => !item.disabled() && ctx.isValueSelected(item.value),
-        )
-        initialIndex = selectedIdx >= 0 ? selectedIdx : findBoundaryEnabledIndex(list, false, false)
+      if (isOpen && node && !filterCtx) {
+        if (logical) {
+          if (untrack(ctx.highlightedIndex) === null && logicalCount > 0) {
+            const selectedIdx = ctx.logicalCollection.findIndex(
+              (entry, idx) =>
+                !ctx.logicalCollection.isIndexDisabled(idx) && ctx.isValueSelected(entry.value),
+            )
+            initialIndex =
+              selectedIdx >= 0 ? selectedIdx : ctx.logicalCollection.getFirstEnabledIndex()
+          }
+        } else if (list.length > 0 && !untrack(ctx.highlightedId)) {
+          const selectedIdx = list.findIndex(
+            (item) => !item.disabled() && ctx.isValueSelected(item.value),
+          )
+          initialIndex =
+            selectedIdx >= 0 ? selectedIdx : findBoundaryEnabledIndex(list, false, false)
+        }
       }
       return {
         isOpen,
         node,
-        count: list.length,
+        logical,
+        count: logical ? logicalCount : list.length,
         input,
         initialIndex,
       }
     },
-    ({ isOpen, node, count, input, initialIndex }) => {
+    ({ isOpen, node, logical, count, input, initialIndex }) => {
       if (!isOpen) {
         focusedInputForOpen = false
+        focusedVirtualPopupForOpen = false
         return
       }
       if (!node) {
@@ -117,9 +152,21 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
         }
         return
       }
+      if (logical) {
+        // In virtualized mode the popup container owns stable DOM focus and exposes
+        // `aria-activedescendant` so unmounting scrolled items never drops focus.
+        if (!focusedVirtualPopupForOpen) {
+          focusedVirtualPopupForOpen = true
+          focusWithoutScrolling(node)
+        }
+        if (count > 0 && untrack(ctx.highlightedIndex) === null && initialIndex >= 0) {
+          highlightLogical(initialIndex)
+        }
+        return
+      }
       if (count > 0 && !untrack(ctx.highlightedId)) {
         if (initialIndex >= 0) {
-          highlightByIndex(initialIndex)
+          untrack(() => highlightByIndex(initialIndex))
         } else {
           focusWithoutScrolling(node)
         }
@@ -189,6 +236,16 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
     },
   })
 
+  const logicalTypeahead = createTypeahead({
+    items: () => [...ctx.logicalItems()],
+    getText: (item) => item.label,
+    isDisabled: (item) => item.disabled || ctx.isItemDisabled(item.value),
+    getActiveIndex: () => untrack(ctx.highlightedIndex) ?? -1,
+    onMatch(_item, index) {
+      highlightLogical(index, REASONS.keyboard)
+    },
+  })
+
   const renderedSide = (): Side | 'none' => (ctx.alignItemWithTriggerActive() ? 'none' : ctx.side())
 
   const state: SelectPopupState = {
@@ -242,6 +299,9 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
             ? (props['aria-labelledby'] ?? ctx.labelId())
             : undefined
       }
+      aria-activedescendant={
+        !filterCtx && !ctx.hasExplicitList() && ctx.virtualized() ? ctx.highlightedId() : undefined
+      }
       tabindex={-1}
       {...ctx.transition.dataAttrs}
       data-side={renderedSide()}
@@ -251,24 +311,10 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       baseStyle={baseStyle()}
       onKeyDown={composeHandlers(props.onKeyDown, (event) => {
         const shouldLoop = untrack(ctx.loopFocus)
-        const isLogical = untrack(ctx.virtualized) && ctx.logicalCollection.count() > 0
+        const isLogical = untrack(isLogicalMode)
 
         if (isLogical) {
           const currentLogical = untrack(ctx.highlightedIndex)
-          const highlightLogical = (nextIdx: number) => {
-            if (nextIdx < 0) {
-              return
-            }
-            ctx.setHighlightedIndex(nextIdx, REASONS.keyboard, event)
-            const mountedEl = ctx.logicalCollection.getMountedElementAt(nextIdx)
-            const scrollContainer = untrack(ctx.listElement) ?? untrack(el)
-            if (mountedEl && scrollContainer) {
-              scrollIntoViewWithin(mountedEl, scrollContainer)
-            }
-            if (mountedEl && !filterCtx) {
-              focusWithoutScrolling(mountedEl)
-            }
-          }
 
           if (event.key === 'ArrowDown' || event.key === 'PageDown') {
             event.preventDefault()
@@ -276,7 +322,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
               loop: event.key === 'ArrowDown' ? shouldLoop : false,
               step: event.key === 'PageDown' ? 10 : 1,
             })
-            highlightLogical(next)
+            highlightLogical(next, REASONS.keyboard, event)
             return
           }
 
@@ -286,23 +332,23 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
               loop: event.key === 'ArrowUp' ? shouldLoop : false,
               step: event.key === 'PageUp' ? 10 : 1,
             })
-            highlightLogical(next)
+            highlightLogical(next, REASONS.keyboard, event)
             return
           }
 
           if (event.key === 'Home') {
             event.preventDefault()
-            highlightLogical(ctx.logicalCollection.getFirstEnabledIndex())
+            highlightLogical(ctx.logicalCollection.getFirstEnabledIndex(), REASONS.keyboard, event)
             return
           }
 
           if (event.key === 'End') {
             event.preventDefault()
-            highlightLogical(ctx.logicalCollection.getLastEnabledIndex())
+            highlightLogical(ctx.logicalCollection.getLastEnabledIndex(), REASONS.keyboard, event)
             return
           }
 
-          if (event.key === 'Enter' || (event.key === ' ' && !openTypeahead.isTyping)) {
+          if (event.key === 'Enter' || (event.key === ' ' && !logicalTypeahead.isTyping)) {
             event.preventDefault()
             if (
               currentLogical !== null &&
@@ -322,6 +368,11 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
             }
             return
           }
+
+          if (!filterCtx) {
+            logicalTypeahead.handleKeyDown(event)
+          }
+          return
         }
 
         const list = untrack(ctx.items)

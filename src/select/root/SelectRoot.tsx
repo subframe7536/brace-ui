@@ -264,7 +264,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const loopFocus = () => props.loopFocus ?? true
   const closeOnSelect = () => props.closeOnSelect ?? !multiple()
   const highlightItemOnHover = () => props.highlightItemOnHover ?? true
-  const isItemDisabled = (itemValue: unknown): boolean =>
+  const isItemDisabledPredicate = (itemValue: unknown): boolean =>
     Boolean(props.isItemDisabled?.(itemValue as Value))
   const rootId = () => props.id
 
@@ -370,16 +370,25 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     }))
   })
 
+  const isItemDisabled = (itemValue: unknown): boolean => {
+    if (isItemDisabledPredicate(itemValue)) {
+      return true
+    }
+    const logical = logicalItems()
+    for (let i = 0; i < logical.length; i += 1) {
+      const entry = logical[i]!
+      if (entry.disabled && itemEquals(entry.value, itemValue)) {
+        return true
+      }
+    }
+    return false
+  }
+
   const logicalCollection = createLogicalCollection<SelectLogicalItem, SelectRegisteredItem>({
     items: logicalItems,
-    isItemDisabled: (entry) => entry.disabled || isItemDisabled(entry.value),
+    isItemDisabled: (entry) => entry.disabled || isItemDisabledPredicate(entry.value),
     getItemText: (entry) => entry.label,
     isItemEqual: (a, b) => itemEquals(a.value, b.value),
-    onMountIndex: (idx, item) => {
-      if (untrack(virtualized) && untrack(highlightedIndex) === idx) {
-        highlightProjection.setActive(item.id)
-      }
-    },
   })
 
   const registeredItemsList = createMemo(() => {
@@ -405,7 +414,9 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
       const details = createGenericEventDetails(reason, event as never, {
         index: nextIndex ?? -1,
       }) as SelectRootHighlightEventDetails
-      props.onItemHighlighted(logical ? (logical.value as Value) : undefined, details)
+      untrack(() =>
+        props.onItemHighlighted?.(logical ? (logical.value as Value) : undefined, details),
+      )
     }
   }
 
@@ -430,7 +441,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
       const details = createGenericEventDetails(reason, event as never, {
         index,
       }) as SelectRootHighlightEventDetails
-      props.onItemHighlighted(item ? (item.value as Value) : undefined, details)
+      untrack(() => props.onItemHighlighted?.(item ? (item.value as Value) : undefined, details))
     }
   }
 
@@ -757,6 +768,18 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     return props.itemToStringValue ? props.itemToStringValue(current as Value) : String(current)
   })
 
+  const resolvedHighlightedId = createMemo(() => {
+    if (virtualized()) {
+      registeredItemsVersion()
+      const idx = highlightedIndex()
+      if (idx === null || idx < 0) {
+        return undefined
+      }
+      return logicalCollection.getMountedAt(idx)?.id
+    }
+    return highlightedId()
+  })
+
   const contextValue: SelectContextValue = {
     open,
     mounted,
@@ -776,17 +799,19 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     highlightItemOnHover,
     hasValue,
     isItemDisabled,
+    isItemEqualToValue: itemEquals,
     isValueSelected,
     selectValue,
     setOpen,
     getLabelForValue,
-    highlightedId,
+    highlightedId: resolvedHighlightedId,
     highlightedIndex,
     useItemHighlighted: highlightProjection.useHighlighted,
     useItemHighlightedByIndex: indexHighlightProjection.useHighlighted,
     setHighlightedId,
     setHighlightedIndex,
     items,
+    logicalItems,
     logicalCollection,
     registerItem,
     rootId,
@@ -860,7 +885,6 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     const details = createChangeEventDetails(REASONS.none, event)
     setValueState(defaultVal, details)
     if (details.isCanceled) {
-      event.preventDefault()
       return
     }
     field.setDirty(false)

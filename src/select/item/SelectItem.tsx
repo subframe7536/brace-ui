@@ -74,8 +74,6 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
   const groupCtx = useOptionalSelectGroupContext()
   const id = createId(() => props.id, 'select-item')
 
-  const disabled = (): boolean =>
-    ctx.disabled() || Boolean(props.disabled) || ctx.isItemDisabled(props.value)
   const selected = (): boolean => ctx.isValueSelected(props.value)
   const resolvedIndex = createMemo<number | undefined>(() => {
     if (props.index !== undefined) {
@@ -84,9 +82,24 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
     if (!ctx.virtualized()) {
       return undefined
     }
-    const idx = ctx.logicalCollection.findIndex((entry) => Object.is(entry.value, props.value))
+    const idx = ctx.logicalCollection.findIndex((entry) =>
+      ctx.isItemEqualToValue(entry.value, props.value),
+    )
     return idx >= 0 ? idx : undefined
   })
+  const disabled = (): boolean => {
+    if (ctx.disabled() || Boolean(props.disabled)) {
+      return true
+    }
+    const idx = resolvedIndex()
+    if (idx !== undefined) {
+      const logical = ctx.logicalCollection.getItemAt(idx)
+      if (logical && ctx.isItemEqualToValue(logical.value, props.value) && logical.disabled) {
+        return true
+      }
+    }
+    return ctx.isItemDisabled(props.value)
+  }
   const highlightedById = ctx.useItemHighlighted
     ? ctx.useItemHighlighted(id)
     : () => ctx.highlightedId() === id()
@@ -154,8 +167,9 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
     if (baseEvent.baseUIHandlerPrevented) {
       return
     }
-    if (filterCtx) {
-      // In a filterable select, the input holds real focus; prevent stealing it on click.
+    if (filterCtx || untrack(ctx.virtualized)) {
+      // In filterable or virtualized select, the input or listbox container holds stable focus;
+      // prevent stealing focus onto an ephemeral item element on click.
       baseEvent.preventDefault()
     }
   }
@@ -315,6 +329,7 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
   if (!filterCtx) {
     let elNode: HTMLElement | undefined
     let registeredId: string | undefined
+    let registeredIndex: number | undefined
     let unregisterItem: (() => void) | undefined
     const [textElement, setTextElement] = createSignal<HTMLElement | undefined>(undefined)
 
@@ -330,9 +345,14 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
       return measured || String(props.value)
     }
 
-    const registerCurrent = (node: HTMLElement, itemId: string): void => {
+    const registerCurrent = (
+      node: HTMLElement,
+      itemId: string,
+      itemIndex: number | undefined,
+    ): void => {
       unregisterItem?.()
       registeredId = itemId
+      registeredIndex = itemIndex
       unregisterItem = ctx.registerItem({
         id: itemId,
         get value() {
@@ -342,25 +362,37 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
         disabled,
         element: () => elNode,
         textElement,
-        index: resolvedIndex,
+        index: itemIndex !== undefined ? () => itemIndex : resolvedIndex,
       })
     }
 
     bindRef = (node: HTMLElement): void => {
       const currentId = untrack(id)
-      if (elNode === node && registeredId === currentId && unregisterItem) {
+      const currentIdx = untrack(ctx.virtualized) ? untrack(resolvedIndex) : undefined
+      if (
+        elNode === node &&
+        registeredId === currentId &&
+        registeredIndex === currentIdx &&
+        unregisterItem
+      ) {
         return
       }
       elNode = node
-      registerCurrent(node, currentId)
+      registerCurrent(node, currentId, currentIdx)
     }
 
-    createEffect(id, (nextId) => {
-      if (!elNode || nextId === registeredId) {
-        return
-      }
-      registerCurrent(elNode, nextId)
-    })
+    createEffect(
+      () => ({
+        itemId: id(),
+        itemIndex: ctx.virtualized() ? resolvedIndex() : undefined,
+      }),
+      ({ itemId, itemIndex }) => {
+        if (!elNode || (itemId === registeredId && itemIndex === registeredIndex)) {
+          return
+        }
+        registerCurrent(elNode, itemId, itemIndex)
+      },
+    )
 
     onCleanup(() => {
       unregisterItem?.()
@@ -419,8 +451,14 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
     const resolvedLabel = () => itemText() ?? el()?.textContent?.trim() ?? String(props.value)
 
     createEffect(
-      () => ({ itemId: id(), value: props.value, node: el(), isVisible: itemVisible() }),
-      ({ itemId, value, node, isVisible }) => {
+      () => ({
+        itemId: id(),
+        value: props.value,
+        node: el(),
+        isVisible: itemVisible(),
+        itemIndex: ctx.virtualized() ? resolvedIndex() : undefined,
+      }),
+      ({ itemId, value, node, isVisible, itemIndex }) => {
         if (!node || !isVisible) {
           return
         }
@@ -431,7 +469,7 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
           disabled,
           element: () => el(),
           textElement: () => textElement(),
-          index: resolvedIndex,
+          index: itemIndex !== undefined ? () => itemIndex : resolvedIndex,
         })
       },
     )
@@ -474,7 +512,7 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
               ? ctx.logicalCollection.getItemAriaPosition(resolvedIndex()!)?.['aria-setsize']
               : undefined
           }
-          tabindex={filterCtx ? -1 : highlighted() ? 0 : -1}
+          tabindex={filterCtx || ctx.virtualized() ? -1 : highlighted() ? 0 : -1}
           data-selected={selected()}
           data-highlighted={highlighted()}
           data-disabled={disabled()}
