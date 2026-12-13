@@ -60,4 +60,4 @@ jobs:
       - name: Install Playwright ${{ matrix.browser }}
         run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - name: Run Playwright browser tests
-        run: pnpm run test:browser -- --project=${{ matrix.browser }}
+        run: pnpm exec playwright test --project=${{ matrix.browser }}
