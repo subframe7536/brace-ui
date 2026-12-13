@@ -632,5 +632,126 @@ describe('p1 Overlays & Layout', () => {
       expect(screen.queryByTestId('pop-ctrl-stay-popup')).toBeNull()
       expect(document.activeElement).toBe(trigger)
     })
+
+    it('re-applies explicit finalFocus when outside-press lands on the dismissed target, but does not steal focus from a later third-element focus', () => {
+      vi.useFakeTimers()
+      try {
+        let finalTarget!: HTMLButtonElement
+        let laterTarget!: HTMLButtonElement
+        render(() => (
+          <div>
+            <button type="button" data-testid="outside-dismiss-btn">
+              Outside Dismiss
+            </button>
+            <button type="button" ref={finalTarget} data-testid="explicit-final-btn">
+              Explicit Final
+            </button>
+            <button type="button" ref={laterTarget} data-testid="later-focus-btn">
+              Later Focus
+            </button>
+            <Popover.Root modal={false}>
+              <Popover.Trigger data-testid="pop-final-trigger">Open</Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup data-testid="pop-final-popup" finalFocus={() => finalTarget}>
+                    <button type="button">Inside</button>
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          </div>
+        ))
+        flush()
+
+        const trigger = screen.getByTestId('pop-final-trigger')
+        const outsideBtn = screen.getByTestId('outside-dismiss-btn')
+
+        // Case 1: outside press on outsideBtn, then native mousedown focuses outsideBtn -> explicit finalFocus wins.
+        fireEvent.click(trigger)
+        flush()
+        fireEvent.pointerDown(outsideBtn)
+        flush()
+        outsideBtn.focus()
+        expect(document.activeElement).toBe(outsideBtn)
+        vi.advanceTimersByTime(10)
+        expect(document.activeElement).toBe(finalTarget)
+
+        // Case 2: outside press closes popover, then a later interaction focuses laterTarget before 0ms task -> do NOT steal focus.
+        fireEvent.click(trigger)
+        flush()
+        fireEvent.pointerDown(outsideBtn)
+        flush()
+        laterTarget.focus()
+        expect(document.activeElement).toBe(laterTarget)
+        vi.advanceTimersByTime(10)
+        expect(document.activeElement).toBe(laterTarget)
+
+        // Case 3: outside press on an ancestor container (e.g. document.body), then a later interaction focuses a descendant element -> do NOT steal focus.
+        fireEvent.click(trigger)
+        flush()
+        fireEvent.pointerDown(document.body)
+        flush()
+        laterTarget.focus()
+        expect(document.activeElement).toBe(laterTarget)
+        vi.advanceTimersByTime(10)
+        expect(document.activeElement).toBe(laterTarget)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('suppresses PreviewCard pen-tap focus without :focus-visible and resets touch pointer state on blur for subsequent keyboard focus', () => {
+      render(() => (
+        <PreviewCard.Root>
+          <PreviewCard.Trigger href="#pc" delay={0} closeDelay={0} data-testid="pc-mod-trigger">
+            Hover or Focus
+          </PreviewCard.Trigger>
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner>
+              <PreviewCard.Popup data-testid="pc-mod-popup">Preview Content</PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      ))
+      flush()
+
+      const trigger = screen.getByTestId('pc-mod-trigger')
+      const origMatches = trigger.matches.bind(trigger)
+      let focusVisible = false
+      vi.spyOn(trigger, 'matches').mockImplementation((sel: string) =>
+        sel === ':focus-visible' ? focusVisible : origMatches(sel),
+      )
+
+      // Pen tap without :focus-visible should not open.
+      fireEvent.pointerDown(trigger, { pointerType: 'pen' })
+      fireEvent.focus(trigger)
+      flush()
+      expect(screen.queryByTestId('pc-mod-popup')).toBeNull()
+
+      // Touch tap followed by blur must clear touch pointer state so subsequent keyboard focus opens.
+      fireEvent.pointerDown(trigger, { pointerType: 'touch' })
+      fireEvent.focus(trigger)
+      flush()
+      expect(screen.queryByTestId('pc-mod-popup')).toBeNull()
+
+      fireEvent.blur(trigger)
+      flush()
+      focusVisible = true
+      fireEvent.focus(trigger)
+      flush()
+      expect(screen.getByTestId('pc-mod-popup')).toBeTruthy()
+
+      // Close and simulate a touch tap that never produces focus/blur; subsequent keyboard Tab must still open.
+      fireEvent.blur(trigger)
+      flush()
+      expect(screen.queryByTestId('pc-mod-popup')).toBeNull()
+
+      fireEvent.pointerDown(trigger, { pointerType: 'touch' })
+      fireEvent.keyDown(document, { key: 'Tab' })
+      focusVisible = true
+      fireEvent.focus(trigger)
+      flush()
+      expect(screen.getByTestId('pc-mod-popup')).toBeTruthy()
+    })
   })
 })

@@ -310,7 +310,7 @@ export function useNumberFieldStepperButton(
       state={buttonState}
       type={buttonBehavior.type()}
       role={buttonBehavior.role()}
-      disabled={isNative() ? disabled() || readOnly() : undefined}
+      disabled={buttonBehavior.disabled()}
       aria-disabled={buttonBehavior.ariaDisabled()}
       aria-label={props['aria-label'] ?? (isIncrement ? 'Increase' : 'Decrease')}
       aria-controls={root.id()}

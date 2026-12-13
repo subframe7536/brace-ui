@@ -10,6 +10,7 @@ import { Progress } from '../progress'
 import { Radio } from '../radio'
 import { RadioGroup } from '../radio-group'
 import { Slider } from '../slider'
+import { Switch } from '../switch'
 
 describe('p1 Core Display & Form Controls', () => {
   describe('progress', () => {
@@ -515,6 +516,29 @@ describe('p1 Core Display & Form Controls', () => {
       const fd = new FormData(form)
       expect(fd.get('uncontrolled')).toBe('25')
       expect(fd.get('controlled')).toBe('72')
+    })
+  })
+
+  describe('switch Enter-key form behavior', () => {
+    it('toggles Switch on Enter inside a form without triggering implicit form submission', () => {
+      const onSubmit = vi.fn<(e: SubmitEvent) => void>((e) => e.preventDefault())
+      render(() => (
+        <form onSubmit={onSubmit}>
+          <Switch.Root aria-label="Notifications" />
+          <button type="submit">Submit</button>
+        </form>
+      ))
+      flush()
+
+      const sw = screen.getByRole('switch', { name: 'Notifications' })
+      expect(sw.getAttribute('aria-checked')).toBe('false')
+
+      const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      sw.dispatchEvent(ev)
+      flush()
+      expect(ev.defaultPrevented).toBe(true)
+      expect(sw.getAttribute('aria-checked')).toBe('true')
+      expect(onSubmit).not.toHaveBeenCalled()
     })
   })
 })
