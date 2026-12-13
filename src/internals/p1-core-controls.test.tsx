@@ -533,8 +533,10 @@ describe('p1 Core Display & Form Controls', () => {
       const sw = screen.getByRole('switch', { name: 'Notifications' })
       expect(sw.getAttribute('aria-checked')).toBe('false')
 
-      fireEvent.keyDown(sw, { key: 'Enter' })
+      const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      sw.dispatchEvent(ev)
       flush()
+      expect(ev.defaultPrevented).toBe(true)
       expect(sw.getAttribute('aria-checked')).toBe('true')
       expect(onSubmit).not.toHaveBeenCalled()
     })

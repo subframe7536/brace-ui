@@ -202,19 +202,12 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
               return
             }
             // Only re-apply explicit finalFocus if focus fell back to body/null or stayed on the
-            // outside element pressed to dismiss; do not steal focus from a later interaction.
+            // resolved outside focusable target pressed to dismiss; do not steal focus from a later
+            // interaction (including another element inside a clicked ancestor container).
             const isBodyOrNull = !current || current === doc.body
-            const isDismissedOutsideTarget =
-              current !== null &&
-              ((outsideFocusable !== null &&
-                (current === outsideFocusable ||
-                  current.contains(outsideFocusable) ||
-                  outsideFocusable.contains(current))) ||
-                (outsideTarget instanceof Node &&
-                  (current === outsideTarget ||
-                    current.contains(outsideTarget) ||
-                    outsideTarget.contains(current))))
-            if (isBodyOrNull || isDismissedOutsideTarget) {
+            const isDismissedOutsideFocusable =
+              outsideFocusable !== null && current === outsideFocusable
+            if (isBodyOrNull || isDismissedOutsideFocusable) {
               focusWithoutScrolling(resolvedFinal)
             }
           }, false)

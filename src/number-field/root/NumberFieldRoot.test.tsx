@@ -825,12 +825,14 @@ describe('<NumberField.Root />', () => {
 
       expect(screen.getByTestId('root').getAttribute('data-disabled')).toBe('')
       expect((screen.getByRole('textbox') as HTMLInputElement).disabled).toBe(true)
-      expect((screen.getByRole('button', { name: 'Increase' }) as HTMLButtonElement).disabled).toBe(
-        true,
-      )
-      expect((screen.getByRole('button', { name: 'Decrease' }) as HTMLButtonElement).disabled).toBe(
-        true,
-      )
+      const inc = screen.getByRole('button', { name: 'Increase' }) as HTMLButtonElement
+      const dec = screen.getByRole('button', { name: 'Decrease' }) as HTMLButtonElement
+      expect(inc.disabled).toBe(false)
+      expect(inc.getAttribute('aria-disabled')).toBe('true')
+      expect(inc.getAttribute('data-disabled')).toBe('')
+      expect(dec.disabled).toBe(false)
+      expect(dec.getAttribute('aria-disabled')).toBe('true')
+      expect(dec.getAttribute('data-disabled')).toBe('')
     })
 
     it('blocks keyboard stepping when disabled', () => {
@@ -1075,9 +1077,11 @@ describe('<NumberField.Root />', () => {
       ))
 
       const dec = screen.getByRole('button', { name: 'Decrease' }) as HTMLButtonElement
-      expect(dec.disabled).toBe(false)
+      expect(dec.getAttribute('aria-disabled')).toBeNull()
       fireEvent.click(dec)
-      expect(dec.disabled).toBe(true)
+      expect(dec.disabled).toBe(false)
+      expect(dec.getAttribute('aria-disabled')).toBe('true')
+      expect(dec.getAttribute('data-disabled')).toBe('')
     })
 
     it('forwards min attribute to the hidden input', () => {
@@ -1152,9 +1156,11 @@ describe('<NumberField.Root />', () => {
       ))
 
       const inc = screen.getByRole('button', { name: 'Increase' }) as HTMLButtonElement
-      expect(inc.disabled).toBe(false)
+      expect(inc.getAttribute('aria-disabled')).toBeNull()
       fireEvent.click(inc)
-      expect(inc.disabled).toBe(true)
+      expect(inc.disabled).toBe(false)
+      expect(inc.getAttribute('aria-disabled')).toBe('true')
+      expect(inc.getAttribute('data-disabled')).toBe('')
     })
 
     it('forwards max attribute to the hidden input', () => {
@@ -1179,9 +1185,9 @@ describe('<NumberField.Root />', () => {
       const input = screen.getByRole('textbox') as HTMLInputElement
       fireEvent.click(screen.getByRole('button', { name: 'Increase' }))
       expect(input.value).toBe('-5')
-      expect((screen.getByRole('button', { name: 'Increase' }) as HTMLButtonElement).disabled).toBe(
-        true,
-      )
+      const inc = screen.getByRole('button', { name: 'Increase' }) as HTMLButtonElement
+      expect(inc.disabled).toBe(false)
+      expect(inc.getAttribute('aria-disabled')).toBe('true')
     })
   })
 

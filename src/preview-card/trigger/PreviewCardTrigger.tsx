@@ -101,24 +101,31 @@ export function PreviewCardTrigger<Payload = unknown>(
     return ctx.triggerElement() === triggerEl() || ctx.triggerElement() === undefined
   })
 
+  const onDocumentKeyDown = () => {
+    lastPointerType = undefined
+  }
+
   // Track window blur while this trigger is activeElement so returning to the window does not
-  // unexpectedly reopen a dismissed preview card.
+  // unexpectedly reopen a dismissed preview card, and clear touch pointer state on keyboard input.
   createEffect(triggerEl, (node) => {
     if (!node) {
       return
     }
-    const win = node.ownerDocument.defaultView
+    const doc = node.ownerDocument
+    const win = doc.defaultView
     if (!win) {
       return
     }
     const onWindowBlur = () => {
-      if (node.ownerDocument.activeElement === node) {
+      if (doc.activeElement === node) {
         windowBlurredWhileActive = true
       }
     }
     win.addEventListener('blur', onWindowBlur)
+    doc.addEventListener('keydown', onDocumentKeyDown, true)
     return () => {
       win.removeEventListener('blur', onWindowBlur)
+      doc.removeEventListener('keydown', onDocumentKeyDown, true)
     }
   })
 

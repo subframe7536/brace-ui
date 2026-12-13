@@ -685,6 +685,16 @@ describe('p1 Overlays & Layout', () => {
         expect(document.activeElement).toBe(laterTarget)
         vi.advanceTimersByTime(10)
         expect(document.activeElement).toBe(laterTarget)
+
+        // Case 3: outside press on an ancestor container (e.g. document.body), then a later interaction focuses a descendant element -> do NOT steal focus.
+        fireEvent.click(trigger)
+        flush()
+        fireEvent.pointerDown(document.body)
+        flush()
+        laterTarget.focus()
+        expect(document.activeElement).toBe(laterTarget)
+        vi.advanceTimersByTime(10)
+        expect(document.activeElement).toBe(laterTarget)
       } finally {
         vi.useRealTimers()
       }
@@ -726,6 +736,18 @@ describe('p1 Overlays & Layout', () => {
 
       fireEvent.blur(trigger)
       flush()
+      focusVisible = true
+      fireEvent.focus(trigger)
+      flush()
+      expect(screen.getByTestId('pc-mod-popup')).toBeTruthy()
+
+      // Close and simulate a touch tap that never produces focus/blur; subsequent keyboard Tab must still open.
+      fireEvent.blur(trigger)
+      flush()
+      expect(screen.queryByTestId('pc-mod-popup')).toBeNull()
+
+      fireEvent.pointerDown(trigger, { pointerType: 'touch' })
+      fireEvent.keyDown(document, { key: 'Tab' })
       focusVisible = true
       fireEvent.focus(trigger)
       flush()

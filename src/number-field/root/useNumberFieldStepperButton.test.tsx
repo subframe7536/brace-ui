@@ -663,7 +663,11 @@ describe('useNumberFieldStepperButton', () => {
 
           const input = screen.getByRole('textbox') as HTMLInputElement
           const button = screen.getByRole('button') as HTMLButtonElement
-          expect(button.disabled).toBe(true)
+          expect(button.disabled).toBe(false)
+          expect(button.getAttribute('aria-disabled')).toBe('true')
+          expect(button.getAttribute('tabindex')).toBe('-1')
+          button.focus()
+          expect(document.activeElement).toBe(button)
           expect(input.value).toBe('0')
 
           fireEvent.pointerDown(button, { button: 0, pointerType: 'mouse' })

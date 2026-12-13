@@ -41,8 +41,11 @@ describe('<NumberField.Increment />', () => {
     ))
 
     const button = screen.getByRole('button', { name: 'Increase' }) as HTMLButtonElement
-    expect(button.disabled).toBe(true)
+    expect(button.disabled).toBe(false)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(button.getAttribute('data-disabled')).toBe('')
+    button.focus()
+    expect(document.activeElement).toBe(button)
   })
 
   it('does not change value when readOnly', () => {
