@@ -23,7 +23,10 @@ import {
   calculateRelativePosition,
   getActivationDirection,
 } from '../../internals/overlay/popup-viewport'
-import { renderOverlayChildren } from '../../internals/overlay/root-state'
+import {
+  hasDirectFunctionChildren,
+  renderOverlayChildren,
+} from '../../internals/overlay/root-state'
 import type { Point } from '../../internals/overlay/safe-polygon'
 import { acquireBodyScrollLock } from '../../internals/overlay/scroll-lock'
 import { REASONS } from '../../internals/reasons'
@@ -1331,7 +1334,7 @@ export function MenuRootInternal<Payload = unknown>(
   return (
     <MenuFilterProviderContextProvider value={{ options: null }}>
       <MenuRootProvider value={contextValue as MenuRootContextValue}>
-        {renderOverlayChildren(props.children, payload)}
+        {renderOverlayChildren(props.children, payload, true, hasDirectFunctionChildren(props))}
       </MenuRootProvider>
     </MenuFilterProviderContextProvider>
   )

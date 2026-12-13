@@ -10,7 +10,10 @@ import { containsComposed } from '../../internals/overlay/dom'
 import { createHoverController } from '../../internals/overlay/hover'
 import { isInsideOverlayLayer, isTopOverlay } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
-import { createDetachedOverlayRoot } from '../../internals/overlay/root-state'
+import {
+  createDetachedOverlayRoot,
+  hasDirectFunctionChildren,
+} from '../../internals/overlay/root-state'
 import { REASONS } from '../../internals/reasons'
 import type { Align, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
@@ -403,7 +406,7 @@ export function PreviewCardRoot<Payload = unknown>(
 
   return (
     <PreviewCardRootProvider value={contextValue as unknown as PreviewCardContextValue}>
-      {root.renderChildren(props.children, payload)}
+      {root.renderChildren(props.children, payload, hasDirectFunctionChildren(props))}
     </PreviewCardRootProvider>
   )
 }

@@ -8,7 +8,10 @@ import { useOverlayHandle } from '../../internals/overlay/handle'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
-import { renderOverlayChildren } from '../../internals/overlay/root-state'
+import {
+  hasDirectFunctionChildren,
+  renderOverlayChildren,
+} from '../../internals/overlay/root-state'
 import { REASONS } from '../../internals/reasons'
 import { createTransitionStatus } from '../../internals/transition-status'
 import { createId } from '../../internals/utils'
@@ -393,7 +396,7 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
 
   return (
     <DialogProvider value={contextValue}>
-      {renderOverlayChildren(props.children, payload)}
+      {renderOverlayChildren(props.children, payload, true, hasDirectFunctionChildren(props))}
     </DialogProvider>
   )
 }

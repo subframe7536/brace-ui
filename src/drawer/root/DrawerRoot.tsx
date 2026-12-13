@@ -7,7 +7,10 @@ import { useDialogContext } from '../../dialog/root/DialogRootContext'
 import { createChangeEventDetails } from '../../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../../internals/event-details'
 import { attachEventListener } from '../../internals/event-listener'
-import { renderOverlayChildren } from '../../internals/overlay/root-state'
+import {
+  hasDirectFunctionChildren,
+  renderOverlayChildren,
+} from '../../internals/overlay/root-state'
 import { REASONS } from '../../internals/reasons'
 import type { DrawerHandle } from '../handle'
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext'
@@ -418,7 +421,12 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRootProps<Payload>): 
   const renderChildren = (payloadProps: { payload: Payload | undefined }): JSX.Element => (
     <>
       <DrawerProviderReporter parentDrawerCtx={parentDrawerRootContext} />
-      {renderOverlayChildren(props.children, () => payloadProps.payload)}
+      {renderOverlayChildren(
+        props.children,
+        () => payloadProps.payload,
+        true,
+        hasDirectFunctionChildren(props),
+      )}
     </>
   )
 

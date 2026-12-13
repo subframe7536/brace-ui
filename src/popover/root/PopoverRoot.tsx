@@ -10,7 +10,10 @@ import {
   calculateRelativePosition,
   getActivationDirection,
 } from '../../internals/overlay/popup-viewport'
-import { createDetachedOverlayRoot } from '../../internals/overlay/root-state'
+import {
+  createDetachedOverlayRoot,
+  hasDirectFunctionChildren,
+} from '../../internals/overlay/root-state'
 import type { Point } from '../../internals/overlay/safe-polygon'
 import { REASONS } from '../../internals/reasons'
 import type { Align, Side } from '../../internals/types'
@@ -383,7 +386,9 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
   root.registerHandle(contextValue)
 
   return (
-    <PopoverProvider value={contextValue}>{root.renderChildren(props.children)}</PopoverProvider>
+    <PopoverProvider value={contextValue}>
+      {root.renderChildren(props.children, undefined, hasDirectFunctionChildren(props))}
+    </PopoverProvider>
   )
 }
 

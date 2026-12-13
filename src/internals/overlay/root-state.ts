@@ -19,24 +19,36 @@ export type OverlayChildren<Payload = unknown> =
   | ((props: { payload: Payload | undefined }) => JSX.Element)
 
 /**
- * Renders overlay children while stabilizing child setup under SolidJS 2.0:
- * - Plain JSX children pass through directly so component setup remains untracked by Solid's
- *   `createComponent` while conditional JSX expressions stay reactive.
- * - Payload render functions execute inside `untrack()` so arbitrary signal reads during child
- *   setup do not remount the overlay subtree. The `payload` property stays a reactive getter; if
- *   a caller eagerly destructures `({ payload }) => ...` during invocation, the outer boundary
- *   subscribes only to `resolvedPayload()` so destructured payloads remain reactive as well.
+ * Detects whether `props.children` was passed directly as a function prop (e.g.
+ * `<Root>{(ctx) => ...}</Root>` or `<Root>{({ payload = 'x' } = {}) => ...}</Root>`) rather
+ * than produced by a Solid JSX getter (such as `<Show>`, `<For>`, or `<Switch>`).
+ */
+export function hasDirectFunctionChildren(props: { children?: unknown }): boolean {
+  const desc = Object.getOwnPropertyDescriptor(props, 'children')
+  return Boolean(desc && !desc.get && typeof desc.value === 'function')
+}
+
+/**
+ * Renders overlay children with a Solid-native reactivity contract:
+ * - Plain JSX and Solid control-flow accessors (`<Show>`, `<For>`, `<Switch>`) pass through
+ *   directly so conditional JSX expressions stay reactive.
+ * - Payload render callbacks execute inside an isolated child slot with `untrack()` so
+ *   arbitrary signal reads during child setup never remount the overlay subtree and the
+ *   enclosing Root render boundary is never subscribed to `resolvedPayload()`.
+ * - Reading `ctx.payload` lazily inside JSX keeps Popup/Positioner identity, focus, and local
+ *   state intact across trigger/payload changes; eagerly destructuring `({ payload }) => ...`
+ *   intentionally re-evaluates only the isolated callback slot when `resolvedPayload()` changes.
  */
 export function renderOverlayChildren<Payload>(
   children: OverlayChildren<Payload>,
   resolvedPayload: Accessor<Payload | undefined>,
   untrackSetup = true,
+  isDirectFunction = false,
 ): JSX.Element {
-  // In SolidJS, 0-arg functions in `children` are reactive JSX accessors/memos (e.g., `<Show>`,
-  // `<For>`, `<Switch>`, or single-child `<Portal>` returning `<Show>`). Never invoke those inside
-  // `untrack()` — pass them through so Solid tracks them normally. Only invoke payload render
-  // functions that accept the `{ payload }` argument (`children.length > 0`).
-  if (typeof children !== 'function' || children.length === 0) {
+  if (typeof children !== 'function') {
+    return children as JSX.Element
+  }
+  if (!isDirectFunction && children.length === 0) {
     return children as JSX.Element
   }
   const renderFn = children as (props: { payload: Payload | undefined }) => JSX.Element
@@ -47,26 +59,28 @@ export function renderOverlayChildren<Payload>(
       },
     })
   }
-  let invoking = true
-  let readPayloadSynchronously = false
-  const payloadProps = {
-    get payload() {
-      if (invoking) {
-        readPayloadSynchronously = true
-      }
-      return resolvedPayload()
-    },
-  }
-  let result: JSX.Element
-  try {
-    result = untrack(() => renderFn(payloadProps))
-  } finally {
-    invoking = false
-  }
-  if (readPayloadSynchronously) {
-    resolvedPayload()
-  }
-  return result
+  return createMemo(() => {
+    let invoking = true
+    let snapshottedPayload = false
+    const payloadProps = {
+      get payload() {
+        if (invoking) {
+          snapshottedPayload = true
+        }
+        return resolvedPayload()
+      },
+    }
+    let result: JSX.Element
+    try {
+      result = untrack(() => renderFn(payloadProps))
+    } finally {
+      invoking = false
+    }
+    if (snapshottedPayload) {
+      resolvedPayload()
+    }
+    return result
+  }) as unknown as JSX.Element
 }
 
 export interface DetachedRootActions {
@@ -141,6 +155,7 @@ export interface DetachedOverlayRootController<
   renderChildren: (
     children: JSX.Element | ((props: { payload: Payload | undefined }) => JSX.Element),
     resolvedPayload?: Accessor<Payload | undefined>,
+    isDirectFunction?: boolean,
   ) => JSX.Element
 }
 
@@ -506,8 +521,14 @@ export function createDetachedOverlayRoot<
   function renderChildren(
     children: OverlayChildren<Payload>,
     resolvedPayload: Accessor<Payload | undefined> = payloadState,
+    isDirectFunction = false,
   ): JSX.Element {
-    return renderOverlayChildren(children, resolvedPayload, options.untrackChildren !== false)
+    return renderOverlayChildren(
+      children,
+      resolvedPayload,
+      options.untrackChildren !== false,
+      isDirectFunction,
+    )
   }
 
   return {

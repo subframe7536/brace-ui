@@ -7,7 +7,10 @@ import {
 } from '../../internals/overlay/dismissal'
 import { createHoverController } from '../../internals/overlay/hover'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
-import { createDetachedOverlayRoot } from '../../internals/overlay/root-state'
+import {
+  createDetachedOverlayRoot,
+  hasDirectFunctionChildren,
+} from '../../internals/overlay/root-state'
 import { REASONS } from '../../internals/reasons'
 import type { Align, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
@@ -361,7 +364,7 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
 
   return (
     <TooltipRootProvider value={contextValue as unknown as TooltipContextValue}>
-      {root.renderChildren(props.children)}
+      {root.renderChildren(props.children, undefined, hasDirectFunctionChildren(props))}
     </TooltipRootProvider>
   )
 }

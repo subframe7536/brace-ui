@@ -390,4 +390,92 @@ describe('overlay children lifecycle (renderOverlayChildren)', () => {
     expect(screen.getByTestId('extra').textContent).toBe('Extra')
     expect(triggerMounts).toBe(1)
   })
+
+  it('supports payload callbacks with default parameters (function.length === 0)', () => {
+    const handle = Popover.createHandle<string>()
+    render(() => (
+      <div>
+        <Popover.Trigger handle={handle} id="t1" payload="Custom">
+          Open
+        </Popover.Trigger>
+        <Popover.Root handle={handle}>
+          {({ payload = 'Fallback' } = { payload: undefined }) => (
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="default-param-popup">{payload}</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          )}
+        </Popover.Root>
+      </div>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    flush()
+    expect(screen.getByTestId('default-param-popup').textContent).toBe('Custom')
+  })
+
+  it('preserves Popup, Positioner identity, focus, and local state across trigger/payload switches when using reactive ctx.payload', () => {
+    const handle = Popover.createHandle<string>()
+
+    function LocalCounter(props: { label: string | undefined }) {
+      const [count, setCount] = createSignal(0)
+      return (
+        <div>
+          <span data-testid="payload-text">{props.label}</span>
+          <button type="button" data-testid="inc-btn" onClick={() => setCount((c) => c + 1)}>
+            Count: {count()}
+          </button>
+        </div>
+      )
+    }
+
+    render(() => (
+      <div>
+        <Popover.Trigger handle={handle} id="t1" payload="First">
+          Trigger 1
+        </Popover.Trigger>
+        <Popover.Trigger handle={handle} id="t2" payload="Second">
+          Trigger 2
+        </Popover.Trigger>
+        <Popover.Root handle={handle}>
+          {(ctx) => (
+            <Popover.Portal>
+              <Popover.Positioner data-testid="pos">
+                <Popover.Popup data-testid="pop">
+                  <LocalCounter label={ctx.payload} />
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          )}
+        </Popover.Root>
+      </div>
+    ))
+    flush()
+
+    handle.open('t1')
+    flush()
+
+    const initialPos = screen.getByTestId('pos')
+    const initialPop = screen.getByTestId('pop')
+    const incBtn = screen.getByTestId('inc-btn')
+    incBtn.focus()
+    fireEvent.click(incBtn)
+    flush()
+
+    expect(screen.getByTestId('payload-text').textContent).toBe('First')
+    expect(incBtn.textContent).toBe('Count: 1')
+    expect(document.activeElement).toBe(incBtn)
+
+    // Switch to trigger 2 with a different payload while open
+    handle.open('t2')
+    flush()
+
+    expect(screen.getByTestId('payload-text').textContent).toBe('Second')
+    expect(screen.getByTestId('pos')).toBe(initialPos)
+    expect(screen.getByTestId('pop')).toBe(initialPop)
+    expect(screen.getByTestId('inc-btn').textContent).toBe('Count: 1')
+    expect(document.activeElement).toBe(incBtn)
+  })
 })
