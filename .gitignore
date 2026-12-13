@@ -5,3 +5,5 @@ dist
 coverage
 docs/routes.d.ts
 docs/pages/**/types.md
+playwright-report
+test-results

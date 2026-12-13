@@ -189,9 +189,6 @@ importers:
         specifier: ^1.8.0
         version: 1.8.0
     devDependencies:
-      '@solidjs/compiler':
-        specifier: ^2.0.4
-        version: 2.0.4
       '@solidjs/testing-library':
         specifier: ^1.0.0-rc.2
         version: 1.0.0-rc.2(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)

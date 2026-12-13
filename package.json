@@ -471,6 +471,7 @@
     "dev": "pnpm --filter @subf/ui-docs dev",
     "build": "tsdown",
     "test": "vitest run",
+    "test:browser": "playwright test",
     "lint": "oxlint --disable-nested-config --fix --max-warnings 0 --report-unused-disable-directives",
     "format": "oxfmt --disable-nested-config",
     "typecheck": "tsrs --noEmit --fast",
@@ -489,7 +490,6 @@
     "@floating-ui/dom": "^1.8.0"
   },
   "devDependencies": {
-    "@solidjs/compiler": "^2.0.4",
     "@solidjs/testing-library": "^1.0.0-rc.2",
     "@solidjs/vite-plugin": "^3.0.1",
     "@solidjs/web": "^2.0.5",

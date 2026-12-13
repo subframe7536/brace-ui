@@ -3,6 +3,7 @@ import { createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Avatar } from '../avatar'
+import { Field } from '../field'
 import { FileField } from '../file-field'
 import { NumberField } from '../number-field'
 import { OTPField } from '../otp-field'
@@ -539,6 +540,46 @@ describe('p1 Core Display & Form Controls', () => {
       expect(ev.defaultPrevented).toBe(true)
       expect(sw.getAttribute('aria-checked')).toBe('true')
       expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('updates Switch inside Field.Root synchronously with zero EFFECT_RELAY_TEAR warnings', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      try {
+        render(() => (
+          <Field.Root name="notifications" data-testid="switch-field">
+            <Field.Label>Notifications</Field.Label>
+            <Switch.Root data-testid="field-switch" />
+          </Field.Root>
+        ))
+        flush()
+
+        const field = screen.getByTestId('switch-field')
+        const sw = screen.getByTestId('field-switch')
+
+        expect(sw.hasAttribute('data-checked')).toBe(false)
+        expect(field.hasAttribute('data-dirty')).toBe(false)
+        expect(field.hasAttribute('data-filled')).toBe(false)
+
+        fireEvent.click(sw)
+        flush()
+
+        expect(sw.hasAttribute('data-checked')).toBe(true)
+        expect(field.hasAttribute('data-dirty')).toBe(true)
+        expect(field.hasAttribute('data-filled')).toBe(true)
+
+        const warningText = [
+          ...warnSpy.mock.calls.flat().map(String),
+          ...errorSpy.mock.calls.flat().map(String),
+        ].join('\n')
+        expect(warningText).not.toContain('EFFECT_RELAY_TEAR')
+        expect(warnSpy).not.toHaveBeenCalled()
+        expect(errorSpy).not.toHaveBeenCalled()
+      } finally {
+        warnSpy.mockRestore()
+        errorSpy.mockRestore()
+      }
     })
   })
 })

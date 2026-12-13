@@ -13,6 +13,7 @@ import type {
   FieldRootContextValue,
   FieldRootState as BaseFieldRootState,
   FieldValidityData,
+  FieldValueSyncRegistration,
 } from '../../internals/field-root-context'
 import { useFormContext } from '../../internals/form-context'
 import type { FormValidationMode } from '../../internals/form-context'
@@ -82,7 +83,8 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
   const { errors, fields, validationMode: formMode, getSubmitCount } = useFormContext()
   const [touchedState, setTouchedState] = createSignal(false)
   const [dirtyState, setDirtyState] = createSignal(false)
-  const [filled, setFilled] = createSignal(false)
+  const [filledState, setFilledState] = createSignal(false)
+  const [valueSync, setValueSync] = createSignal<FieldValueSyncRegistration | undefined>(undefined)
   const [focused, setFocused] = createSignal(false)
   const [regName, setRegName] = createSignal<string | undefined>(undefined)
   const [validityData, setValidityData] = createSignal<FieldValidityData>({
@@ -97,7 +99,8 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
   let registeredFieldId: string | undefined
   const fieldset = useFieldsetRootContext(true)
   const disabled = () => Boolean(fieldset?.disabled() || props.disabled)
-  const dirty = () => props.dirty ?? dirtyState()
+  const dirty = () => props.dirty ?? valueSync()?.dirty() ?? dirtyState()
+  const filled = () => valueSync()?.filled?.() ?? filledState()
   const touched = () => props.touched ?? touchedState()
   const effectiveName = () => props.name ?? regName()
   const validationMode = (): FormValidationMode => props.validationMode ?? formMode()
@@ -115,6 +118,17 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
       markedDirty = true
     }
     setDirtyState(next)
+  }
+  const markDirty = (): void => {
+    if (props.dirty === undefined) {
+      markedDirty = true
+    }
+  }
+  const registerValueSync = (sync: FieldValueSyncRegistration): (() => void) => {
+    setValueSync(() => sync)
+    return () => {
+      setValueSync((prev) => (prev === sync ? undefined : prev))
+    }
   }
   const setTouched: FieldRootContextValue['setTouched'] = (v) => {
     if (props.touched === undefined) {
@@ -248,7 +262,9 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     disabled,
     setTouched,
     setDirty,
-    setFilled,
+    markDirty,
+    registerValueSync,
+    setFilled: setFilledState,
     setFocused,
     getFocusOwner: () => focusOwner,
     setFocusOwner: (owner) => {

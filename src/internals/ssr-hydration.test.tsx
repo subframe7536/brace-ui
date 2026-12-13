@@ -1,23 +1,45 @@
 import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
 
 import { hydrate } from '@solidjs/web'
 import { createSignal, flush } from 'solid-js'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   InputTextareaFixture,
+  MODULE_SSR_FIXTURES,
   OTPFieldFixture,
   PortalFixture,
   ScrollAreaFixture,
 } from './ssr-hydration.fixtures'
 
+interface SSRModuleSnapshot {
+  html: string
+  ssrIssues: Array<string>
+}
+
 interface SSRRenderedSnapshots {
   isServer: boolean
+  hyScript: string
   inputTextarea: string
   otpField: string
   scrollAreaNonced: string
   scrollAreaDisabled: string
   portal: string
+  modules: Record<string, SSRModuleSnapshot>
+}
+
+function getExportedModuleNames(): Array<string> {
+  const indexContent = fs.readFileSync(path.resolve(process.cwd(), 'src/index.ts'), 'utf8')
+  const names: Array<string> = []
+  for (const match of indexContent.matchAll(/export \* from '\.\/([^']+)'/g)) {
+    const name = match[1]
+    if (name && name !== 'types') {
+      names.push(name)
+    }
+  }
+  return names.sort()
 }
 
 function renderFixturesInNodeSSR(): SSRRenderedSnapshots {
@@ -30,35 +52,59 @@ function renderFixturesInNodeSSR(): SSRRenderedSnapshots {
       plugins: [solid({ solid: { generate: 'ssr', hydratable: true } })],
       ssr: { noExternal: ['@solidjs/web', 'solid-js'] },
     })
+    const origWarn = console.warn
+    const origError = console.error
     try {
       const web = await server.ssrLoadModule('@solidjs/web')
       const fixtures = await server.ssrLoadModule('/src/internals/ssr-hydration.fixtures.tsx')
+      const modules = {}
+      for (const [name, Fixture] of Object.entries(fixtures.MODULE_SSR_FIXTURES)) {
+        const ssrIssues = []
+        console.warn = (...args) => ssrIssues.push('[warn] ' + args.map(String).join(' '))
+        console.error = (...args) => ssrIssues.push('[error] ' + args.map(String).join(' '))
+        try {
+          const html = await web.renderToString(() => Fixture())
+          modules[name] = { html, ssrIssues }
+        } catch (error) {
+          ssrIssues.push('[throw] ' + String(error))
+          modules[name] = { html: '', ssrIssues }
+        } finally {
+          console.warn = origWarn
+          console.error = origError
+        }
+      }
       const out = {
         isServer: web.isServer,
+        hyScript: web.generateHydrationScript(),
         inputTextarea: web.renderToString(() => fixtures.InputTextareaFixture()),
         otpField: web.renderToString(() => fixtures.OTPFieldFixture({})),
         scrollAreaNonced: web.renderToString(() => fixtures.ScrollAreaFixture({ nonce: 'ssr-nonce' })),
         scrollAreaDisabled: web.renderToString(() => fixtures.ScrollAreaFixture({ disableStyleElements: true })),
         portal: web.renderToString(() => fixtures.PortalFixture()),
+        modules,
       }
       process.stdout.write(JSON.stringify(out))
     } finally {
+      console.warn = origWarn
+      console.error = origError
       await server.close()
     }
   `
   const raw = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
     cwd: process.cwd(),
     encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
   })
   return JSON.parse(raw) as SSRRenderedSnapshots
 }
 
 describe('real SSR and client hydration', () => {
   let snapshots!: SSRRenderedSnapshots
+  const exportedModules = getExportedModuleNames()
 
   beforeAll(() => {
     snapshots = renderFixturesInNodeSSR()
-  }, 30_000)
+  }, 60_000)
 
   beforeEach(() => {
     ;(globalThis as Record<string, unknown>)._$HY = {
@@ -67,6 +113,11 @@ describe('real SSR and client hydration', () => {
       r: {},
       done: false,
     }
+  })
+
+  it('covers all 52 public modules exported from src/index.ts', () => {
+    expect(exportedModules).toHaveLength(52)
+    expect(Object.keys(MODULE_SSR_FIXTURES).sort()).toEqual(exportedModules)
   })
 
   it('serializes Input and Textarea initial HTML on SSR, preserves pre-hydration edits, and resets properly', () => {
@@ -186,4 +237,80 @@ describe('real SSR and client hydration', () => {
     dispose()
     container.remove()
   })
+
+  it.each(exportedModules)(
+    'sSR renders and hydrates %s cleanly with zero warnings, preserved DOM nodes, and valid label IDs',
+    (moduleName) => {
+      const ssrEntry = snapshots.modules[moduleName]
+      expect(ssrEntry).toBeDefined()
+      expect(ssrEntry!.ssrIssues).toEqual([])
+      expect(ssrEntry!.html.length).toBeGreaterThan(0)
+
+      const hyBlocks = Array.from(
+        snapshots.hyScript.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g),
+      ).map((match) => match[1] ?? '')
+
+      ;(window as unknown as Record<string, unknown>)._$HY = undefined
+      for (const code of hyBlocks) {
+        // Initialize SolidJS hydration bootstrap state per module fixture.
+        // oxlint-disable-next-line no-eval
+        ;(0, eval)(code)
+      }
+
+      const clientIssues: Array<string> = []
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args) => {
+        clientIssues.push(`[warn] ${args.map(String).join(' ')}`)
+      })
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation((...args) => {
+        clientIssues.push(`[error] ${args.map(String).join(' ')}`)
+      })
+
+      const container = document.createElement('div')
+      container.innerHTML = ssrEntry!.html
+      document.body.append(container)
+
+      const preHydrateFirstChild = container.firstElementChild
+      const Fixture = MODULE_SSR_FIXTURES[moduleName]!
+      let dispose: (() => void) | undefined
+
+      try {
+        dispose = hydrate(() => Fixture(), container)
+        flush()
+
+        expect(clientIssues).toEqual([])
+        expect(container.firstElementChild).toBe(preHydrateFirstChild)
+
+        // Verify all rendered aria-labelledby and label[for] references resolve in the document.
+        const missingRefs: Array<string> = []
+        const labelledElements = container.querySelectorAll('[aria-labelledby]')
+        for (const el of labelledElements) {
+          const ids = (el.getAttribute('aria-labelledby') ?? '').trim().split(/\s+/).filter(Boolean)
+          for (const id of ids) {
+            if (document.getElementById(id) === null) {
+              missingRefs.push(`${moduleName} missing aria-labelledby #${id}`)
+            }
+          }
+        }
+        const labels = container.querySelectorAll('label[for]')
+        for (const label of labels) {
+          const forId = label.getAttribute('for')
+          if (forId && document.getElementById(forId) === null) {
+            missingRefs.push(`${moduleName} missing label[for="${forId}"]`)
+          }
+        }
+        expect(missingRefs).toEqual([])
+      } finally {
+        try {
+          dispose?.()
+          flush()
+        } finally {
+          container.remove()
+          warnSpy.mockRestore()
+          errorSpy.mockRestore()
+        }
+      }
+
+      expect(clientIssues).toEqual([])
+    },
+  )
 })

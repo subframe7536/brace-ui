@@ -594,5 +594,273 @@ describe('p1 Complex Collections', () => {
       expect(acceptedEvent.defaultPrevented).toBe(true)
       expect(screen.getByTestId('sel-ctrl-accept-popup')).toBeTruthy()
     })
+
+    it('prevents native form submission on post-compositionend Enter with keyCode 229 in Combobox.Input', () => {
+      vi.useFakeTimers()
+      try {
+        const onSubmit = vi.fn<(e: SubmitEvent) => void>((e) => e.preventDefault())
+        const onValueChange = vi.fn<(value: string | null) => void>()
+        render(() => (
+          <form onSubmit={onSubmit}>
+            <Combobox.Root items={['Alpha', 'Beta']} onValueChange={onValueChange}>
+              <Combobox.Input data-testid="cb-ime-229-input" />
+              <Combobox.Portal>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      <Combobox.Item value="Alpha">Alpha</Combobox.Item>
+                      <Combobox.Item value="Beta">Beta</Combobox.Item>
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          </form>
+        ))
+        flush()
+
+        const input = screen.getByTestId('cb-ime-229-input') as HTMLInputElement
+        fireEvent.keyDown(input, { key: 'ArrowDown' })
+        flush()
+        fireEvent.keyDown(input, { key: 'ArrowDown' })
+        flush()
+
+        fireEvent.compositionStart(input)
+        fireEvent.compositionEnd(input)
+        onValueChange.mockClear()
+        const imeEnter229 = new KeyboardEvent('keydown', {
+          key: 'Enter',
+          keyCode: 229,
+          bubbles: true,
+          cancelable: true,
+        })
+        input.dispatchEvent(imeEnter229)
+        flush()
+
+        expect(imeEnter229.defaultPrevented).toBe(true)
+        expect(onValueChange).not.toHaveBeenCalled()
+        expect(onSubmit).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('re-applies Select trigger and explicit finalFocus after outside-press blur, and resets flags on canceled close', () => {
+      vi.useFakeTimers()
+      try {
+        let finalTarget!: HTMLButtonElement
+        let laterTarget!: HTMLButtonElement
+        render(() => (
+          <div>
+            <div data-testid="sel-outside-div">Outside</div>
+            <button type="button" data-testid="sel-outside-btn">
+              Outside Button
+            </button>
+            <button type="button" ref={finalTarget} data-testid="sel-explicit-final">
+              Explicit Final
+            </button>
+            <button type="button" ref={laterTarget} data-testid="sel-later-focus">
+              Later Focus
+            </button>
+            <Select.Root>
+              <Select.Trigger data-testid="sel-default-final-trigger">
+                <Select.Value placeholder="Pick" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup data-testid="sel-default-final-popup">
+                    <Select.Item value="a">Alpha</Select.Item>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+            <Select.Root>
+              <Select.Trigger data-testid="sel-explicit-final-trigger">
+                <Select.Value placeholder="Pick 2" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup
+                    data-testid="sel-explicit-final-popup"
+                    finalFocus={() => finalTarget}
+                  >
+                    <Select.Item value="a">Alpha</Select.Item>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </div>
+        ))
+        flush()
+
+        // 1. Default trigger focus restoration survives native mousedown blur back to body.
+        const defaultTrigger = screen.getByTestId('sel-default-final-trigger')
+        fireEvent.click(defaultTrigger)
+        flush()
+        fireEvent.pointerDown(screen.getByTestId('sel-outside-div'))
+        flush()
+        expect(document.activeElement).toBe(defaultTrigger)
+        defaultTrigger.blur()
+        expect(document.activeElement).toBe(document.body)
+        vi.advanceTimersByTime(0)
+        expect(document.activeElement).toBe(defaultTrigger)
+
+        // 2. Explicit finalFocus re-applies over outside-press target without stealing later third-element focus.
+        const explicitTrigger = screen.getByTestId('sel-explicit-final-trigger')
+        const outsideBtn = screen.getByTestId('sel-outside-btn')
+        fireEvent.click(explicitTrigger)
+        flush()
+        fireEvent.pointerDown(outsideBtn)
+        flush()
+        outsideBtn.focus()
+        expect(document.activeElement).toBe(outsideBtn)
+        vi.advanceTimersByTime(0)
+        expect(document.activeElement).toBe(finalTarget)
+
+        fireEvent.click(explicitTrigger)
+        flush()
+        fireEvent.pointerDown(outsideBtn)
+        flush()
+        laterTarget.focus()
+        vi.advanceTimersByTime(0)
+        expect(document.activeElement).toBe(laterTarget)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('resets Select outside-press dismissal flags when close is canceled or rejected by controlled open', () => {
+      const [open, setOpen] = createSignal(false)
+      let blockClose = true
+      let useCancel = true
+      render(() => (
+        <div>
+          <button type="button" data-testid="sel-cancel-outside">
+            Outside
+          </button>
+          <Select.Root
+            modal={false}
+            open={open()}
+            onOpenChange={(nextOpen, details) => {
+              if (!nextOpen && details.reason === 'outside-press' && blockClose) {
+                if (useCancel) {
+                  details.cancel()
+                }
+                return
+              }
+              setOpen(nextOpen)
+            }}
+          >
+            <Select.Trigger data-testid="sel-cancel-trigger">
+              <Select.Value placeholder="Pick" />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup data-testid="sel-cancel-popup">
+                  <Select.Item value="a">Alpha</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </div>
+      ))
+      flush()
+
+      const trigger = screen.getByTestId('sel-cancel-trigger')
+      const outside = screen.getByTestId('sel-cancel-outside')
+
+      // Canceled outside-press must not mark subsequent programmatic close as outside-to-focusable.
+      fireEvent.click(trigger)
+      flush()
+      fireEvent.pointerDown(outside)
+      flush()
+      expect(screen.getByTestId('sel-cancel-popup')).toBeTruthy()
+      blockClose = false
+      setOpen(false)
+      flush()
+      expect(document.activeElement).toBe(trigger)
+
+      // Controlled rejection without cancel() must also clear flags.
+      blockClose = true
+      useCancel = false
+      fireEvent.click(trigger)
+      flush()
+      fireEvent.pointerDown(outside)
+      flush()
+      expect(screen.getByTestId('sel-cancel-popup')).toBeTruthy()
+      blockClose = false
+      setOpen(false)
+      flush()
+      expect(document.activeElement).toBe(trigger)
+    })
+  })
+
+  describe('combobox DOM stability and activeIndex reactivity', () => {
+    it('inserts Combobox.InternalDismissButton without removing focused <input> and emits zero activeIndex warnings', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      try {
+        render(() => (
+          <Combobox.Root items={['Alpha', 'Beta', 'Gamma']} defaultValue="Alpha">
+            <Combobox.Input aria-label="Combobox items" data-testid="combo-input" />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item value={item} disabled={item === 'Beta'}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        ))
+        flush()
+
+        const input = screen.getByTestId('combo-input') as HTMLInputElement
+        const parent = input.parentNode!
+        const removedNodes: Array<Node> = []
+        const observer = new MutationObserver((records) => {
+          for (const record of records) {
+            removedNodes.push(...Array.from(record.removedNodes))
+          }
+        })
+        observer.observe(parent, { childList: true })
+
+        input.focus()
+        expect(document.activeElement).toBe(input)
+
+        fireEvent.keyDown(input, { key: 'ArrowDown' })
+        flush()
+        await Promise.resolve()
+
+        expect(input.previousElementSibling?.getAttribute('role')).toBe('button')
+        expect(input.previousElementSibling?.getAttribute('aria-label')).toBe('Dismiss')
+        expect(removedNodes).not.toContain(input)
+        expect(document.activeElement).toBe(input)
+
+        fireEvent.input(input, { target: { value: 'Ga' } })
+        flush()
+        fireEvent.keyDown(input, { key: 'Escape' })
+        flush()
+
+        observer.disconnect()
+
+        const warningText = [
+          ...warnSpy.mock.calls.flat().map(String),
+          ...errorSpy.mock.calls.flat().map(String),
+        ].join('\n')
+        expect(warningText).not.toContain('EFFECT_WRITES_OWN_SOURCE')
+        expect(warnSpy).not.toHaveBeenCalled()
+        expect(errorSpy).not.toHaveBeenCalled()
+      } finally {
+        warnSpy.mockRestore()
+        errorSpy.mockRestore()
+      }
+    })
   })
 })
