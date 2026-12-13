@@ -48,12 +48,12 @@ export interface PreviewCardRootProps<Payload = unknown> {
    * To render a controlled preview card, use the `open` prop instead.
    * @default false
    */
+  defaultOpen?: boolean | undefined
   /**
    * Whether the preview card ignores user interaction on its triggers.
    * @default false
    */
   disabled?: boolean | undefined
-  defaultOpen?: boolean | undefined
   /**
    * Whether the preview card is currently open.
    */
@@ -128,7 +128,29 @@ export function PreviewCardRoot<Payload = unknown>(
   let pointerInTrigger = false
 
   const hover = createHoverController()
+  let pendingOpenTriggerId: string | null = null
   const childRoots = new Set<PreviewCardContextValue>()
+
+  function scheduleOpen(delay: number, fn: () => void, ownerTriggerId?: string) {
+    if (untrack(disabled)) {
+      return
+    }
+    pendingOpenTriggerId = ownerTriggerId ?? null
+    hover.scheduleOpen(delay, () => {
+      pendingOpenTriggerId = null
+      if (untrack(disabled)) {
+        return
+      }
+      fn()
+    })
+  }
+
+  function cancelPendingOpen(ownerTriggerId?: string) {
+    if (ownerTriggerId === undefined || pendingOpenTriggerId === ownerTriggerId) {
+      pendingOpenTriggerId = null
+      hover.cancelOpen()
+    }
+  }
 
   function capturePreviousTriggerRect() {
     const el = untrack(triggerElement)
@@ -303,10 +325,17 @@ export function PreviewCardRoot<Payload = unknown>(
   // Clear timers, pointer flags, and safe-polygon tracking when closed.
   createEffect(open, (isOpen) => {
     if (!isOpen) {
+      pendingOpenTriggerId = null
       hover.clearAll()
       openedByHover = false
       pointerInPopup = false
       pointerInTrigger = false
+    }
+  })
+
+  createEffect(disabled, (isDisabled) => {
+    if (isDisabled) {
+      cancelPendingOpen()
     }
   })
 
@@ -389,8 +418,8 @@ export function PreviewCardRoot<Payload = unknown>(
     notifyAncestorPointerEnter,
     handleSubtreeMouseLeave,
     setOpen,
-    scheduleOpen: hover.scheduleOpen,
-    cancelPendingOpen: hover.cancelOpen,
+    scheduleOpen,
+    cancelPendingOpen,
     scheduleClose: hover.scheduleClose,
     cancelPendingClose: hover.cancelClose,
     startSafePolygonTracking,

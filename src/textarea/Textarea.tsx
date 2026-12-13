@@ -46,13 +46,16 @@ function supportsFieldSizing(): boolean {
  * `value` writes, form resets, and width changes via `ResizeObserver`.
  * CSS `min-height` and `max-height` bound its height in both modes.
  */
-function computeMaxRowsHeight(
-  el: HTMLTextAreaElement,
-  maxRows: number | undefined,
-): number | undefined {
-  if (maxRows === undefined || !Number.isFinite(maxRows) || maxRows <= 0) {
-    return undefined
-  }
+interface TextareaBoxMetrics {
+  isBorderBox: boolean
+  lineHeight: number
+  paddingTop: number
+  paddingBottom: number
+  borderTop: number
+  borderBottom: number
+}
+
+function getTextareaBoxMetrics(el: HTMLTextAreaElement): TextareaBoxMetrics {
   const win = el.ownerDocument.defaultView
   const cs = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle(el) : null
   const parsedLineHeight = cs ? Number.parseFloat(cs.lineHeight) : Number.NaN
@@ -62,44 +65,68 @@ function computeMaxRowsHeight(
     : Number.isFinite(parsedFontSize)
       ? parsedFontSize * 1.2
       : 20
-  const paddingTop = cs ? Number.parseFloat(cs.paddingTop) || 0 : 0
-  const paddingBottom = cs ? Number.parseFloat(cs.paddingBottom) || 0 : 0
-  const borderTop = cs ? Number.parseFloat(cs.borderTopWidth) || 0 : 0
-  const borderBottom = cs ? Number.parseFloat(cs.borderBottomWidth) || 0 : 0
-  const contentHeight = lineHeight * maxRows
-  return cs?.boxSizing === 'border-box'
-    ? contentHeight + paddingTop + paddingBottom + borderTop + borderBottom
-    : contentHeight + paddingTop + paddingBottom
+  return {
+    isBorderBox: cs?.boxSizing === 'border-box',
+    lineHeight,
+    paddingTop: cs ? Number.parseFloat(cs.paddingTop) || 0 : 0,
+    paddingBottom: cs ? Number.parseFloat(cs.paddingBottom) || 0 : 0,
+    borderTop: cs ? Number.parseFloat(cs.borderTopWidth) || 0 : 0,
+    borderBottom: cs ? Number.parseFloat(cs.borderBottomWidth) || 0 : 0,
+  }
+}
+
+function computeMaxRowsHeight(
+  el: HTMLTextAreaElement,
+  maxRows: number | undefined,
+  metrics: TextareaBoxMetrics = getTextareaBoxMetrics(el),
+): number | undefined {
+  if (maxRows === undefined || !Number.isFinite(maxRows) || maxRows <= 0) {
+    return undefined
+  }
+  const contentHeight = metrics.lineHeight * maxRows
+  return metrics.isBorderBox
+    ? contentHeight +
+        metrics.paddingTop +
+        metrics.paddingBottom +
+        metrics.borderTop +
+        metrics.borderBottom
+    : contentHeight
 }
 
 function fitTextareaContent(el: HTMLTextAreaElement, maxRows?: number | undefined): () => void {
   const prevMaxHeight = el.style.maxHeight
   const prevOverflowY = el.style.overflowY
   const maxHeightPx = computeMaxRowsHeight(el, maxRows)
+  let appliedMaxHeight = false
 
   if (supportsFieldSizing()) {
     el.style.setProperty('field-sizing', 'content')
     if (maxHeightPx !== undefined) {
       el.style.maxHeight = `${maxHeightPx}px`
+      appliedMaxHeight = true
     }
     return () => {
       el.style.removeProperty('field-sizing')
-      if (maxHeightPx !== undefined) {
+      if (appliedMaxHeight) {
         el.style.maxHeight = prevMaxHeight
       }
     }
   }
 
-  if (maxHeightPx !== undefined) {
-    el.style.maxHeight = `${maxHeightPx}px`
-  }
-
   let width = -1
   const fit = (): void => {
     el.style.height = 'auto'
-    const borders = el.offsetHeight - el.clientHeight
-    const desired = el.scrollHeight + borders
-    const resolvedMax = computeMaxRowsHeight(el, maxRows)
+    const metrics = getTextareaBoxMetrics(el)
+    const measuredBorders = Math.max(0, el.offsetHeight - el.clientHeight)
+    const borders = measuredBorders > 0 ? measuredBorders : metrics.borderTop + metrics.borderBottom
+    const desired = metrics.isBorderBox
+      ? el.scrollHeight + borders
+      : Math.max(0, el.scrollHeight - metrics.paddingTop - metrics.paddingBottom)
+    const resolvedMax = computeMaxRowsHeight(el, maxRows, metrics)
+    if (resolvedMax !== undefined) {
+      el.style.maxHeight = `${resolvedMax}px`
+      appliedMaxHeight = true
+    }
     if (resolvedMax !== undefined && desired > resolvedMax) {
       el.style.height = `${resolvedMax}px`
       el.style.overflowY = 'auto'
@@ -185,7 +212,7 @@ function fitTextareaContent(el: HTMLTextAreaElement, maxRows?: number | undefine
       }
     }
     el.style.removeProperty('height')
-    if (maxHeightPx !== undefined) {
+    if (appliedMaxHeight) {
       el.style.maxHeight = prevMaxHeight
       el.style.overflowY = prevOverflowY
     }

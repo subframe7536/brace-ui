@@ -217,18 +217,33 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
   }
 
   const hover = createHoverController()
+  let pendingHoverOpenTriggerId: string | null = null
 
   function cancelHoverClose() {
     hover.cancelClose()
   }
 
+  function cancelHoverOpen(ownerTriggerId?: string) {
+    if (ownerTriggerId === undefined || pendingHoverOpenTriggerId === ownerTriggerId) {
+      pendingHoverOpenTriggerId = null
+      hover.cancelOpen()
+    }
+  }
+
   function cancelHoverTimers() {
+    pendingHoverOpenTriggerId = null
     hover.clearAll()
   }
 
   createEffect(open, (isOpen) => {
     if (!isOpen) {
       cancelHoverTimers()
+    }
+  })
+
+  createEffect(disabled, (isDisabled) => {
+    if (isDisabled) {
+      cancelHoverOpen()
     }
   })
 
@@ -241,6 +256,17 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
       return pushOverlayLayer(layerEntry)
     },
   )
+
+  const trapsFocus = createMemo(() => {
+    if (openReason() === REASONS.triggerHover) {
+      return false
+    }
+    if (props.trapFocus !== undefined) {
+      return props.trapFocus
+    }
+    const currentModal = modal()
+    return currentModal === 'trap-focus' || (currentModal === true && hasClosePart())
+  })
 
   const overlayPolicy = resolveOverlayPolicy({
     modal,
@@ -262,8 +288,17 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     hoverConfig: PopoverHoverConfig,
     delay: number,
     event: MouseEvent,
+    isTriggerDisabled?: () => boolean,
   ) {
+    if (untrack(disabled) || isTriggerDisabled?.() || !triggerEl.isConnected) {
+      return
+    }
+    pendingHoverOpenTriggerId = triggerId
     hover.scheduleOpen(delay, () => {
+      pendingHoverOpenTriggerId = null
+      if (untrack(disabled) || isTriggerDisabled?.() || !triggerEl.isConnected) {
+        return
+      }
       setActiveTriggerId(triggerId)
       setTriggerElement(triggerEl)
       setActiveHoverConfig(hoverConfig)
@@ -320,7 +355,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     transition,
     modal,
     disabled,
-    trapFocusOverride: () => props.trapFocus,
+    trapsFocus,
     openReason,
     instantType,
     rawInstantType,
@@ -358,6 +393,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     stickIfOpen,
     setStickIfOpen,
     scheduleHoverOpen,
+    cancelHoverOpen,
     scheduleHoverClose,
     cancelHoverTimers,
     cancelHoverClose,

@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createMemo, omit, onSettled, untrack } from 'solid-js'
+import { Show, createEffect, createMemo, omit, onCleanup, onSettled, untrack } from 'solid-js'
 
 import { composeHandlers } from '../../internals/events'
 import { containsComposed, isNode } from '../../internals/overlay/dom'
@@ -175,9 +175,17 @@ export function PopoverTrigger<Payload = unknown>(
     if (!ctx || !isTriggerOpen()) {
       return false
     }
-    const modal = ctx.modal()
-    const trapsFocus = modal === 'trap-focus' || (modal === true && ctx.hasClosePart())
-    return !trapsFocus && ctx.openReason() !== REASONS.triggerHover
+    return !ctx.trapsFocus() && ctx.openReason() !== REASONS.triggerHover
+  })
+
+  createEffect(disabled, (isDisabled) => {
+    if (isDisabled) {
+      untrack(resolvedCtx)?.cancelHoverOpen(untrack(triggerId))
+    }
+  })
+
+  onCleanup(() => {
+    untrack(resolvedCtx)?.cancelHoverOpen(untrack(triggerId))
   })
 
   const focusGuards = createTriggerFocusGuards({
@@ -311,11 +319,16 @@ export function PopoverTrigger<Payload = unknown>(
             { openOnHover: true, closeDelay: closeDelay() },
             delay(),
             event,
+            () => untrack(disabled),
           )
         })}
         onMouseLeave={composeHandlers(props.onMouseLeave, (event) => {
           const ctx = resolvedCtx()
-          if (!ctx || disabled() || !openOnHover()) {
+          if (!ctx) {
+            return
+          }
+          ctx.cancelHoverOpen(untrack(triggerId))
+          if (disabled() || !openOnHover()) {
             return
           }
           const popupEl = untrack(ctx.popupElement)

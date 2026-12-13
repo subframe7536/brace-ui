@@ -135,6 +135,7 @@ export function useNumberFieldStepperButton(
     }
     attachedReleaseWindow.removeEventListener('pointerup', handlePointerRelease, true)
     attachedReleaseWindow.removeEventListener('pointercancel', handlePointerRelease, true)
+    attachedReleaseWindow.removeEventListener('blur', cancelHold)
     attachedReleaseWindow = undefined
   }
 
@@ -162,6 +163,16 @@ export function useNumberFieldStepperButton(
     (isInactive) => {
       if (isInactive && isHolding) {
         cancelHold()
+      }
+    },
+  )
+
+  createEffect(
+    () => root.repeatEnabled(),
+    (enabled) => {
+      if (!enabled && isHolding) {
+        clearResumeTimer()
+        pressAndHold.stop()
       }
     },
   )
@@ -197,6 +208,7 @@ export function useNumberFieldStepperButton(
     attachedReleaseWindow = win
     win.addEventListener('pointerup', handlePointerRelease, true)
     win.addEventListener('pointercancel', handlePointerRelease, true)
+    win.addEventListener('blur', cancelHold)
 
     if (untrack(root.repeatEnabled)) {
       pressAndHold.start(event)
@@ -226,7 +238,13 @@ export function useNumberFieldStepperButton(
       return
     }
     resumeTimer = setInterval(() => {
-      if (!isHolding || isPaused || untrack(disabled) || untrack(readOnly)) {
+      if (
+        !isHolding ||
+        isPaused ||
+        !untrack(root.repeatEnabled) ||
+        untrack(disabled) ||
+        untrack(readOnly)
+      ) {
         clearResumeTimer()
         return
       }

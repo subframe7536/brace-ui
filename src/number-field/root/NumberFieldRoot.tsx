@@ -288,14 +288,20 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
   const locale = (): Intl.LocalesArgument | undefined => props.locale
   const format = (): Intl.NumberFormatOptions | undefined => props.format
   const repeatEnabled = (): boolean => props.repeat !== false
-  const repeatDelay = (): number =>
-    typeof props.repeat === 'object' && props.repeat !== null && props.repeat.delay !== undefined
-      ? props.repeat.delay
+  const repeatDelay = (): number => {
+    const delay =
+      typeof props.repeat === 'object' && props.repeat !== null ? props.repeat.delay : undefined
+    return typeof delay === 'number' && Number.isFinite(delay) && delay >= 0
+      ? delay
       : START_AUTO_CHANGE_DELAY
-  const repeatInterval = (): number =>
-    typeof props.repeat === 'object' && props.repeat !== null && props.repeat.interval !== undefined
-      ? props.repeat.interval
+  }
+  const repeatInterval = (): number => {
+    const interval =
+      typeof props.repeat === 'object' && props.repeat !== null ? props.repeat.interval : undefined
+    return typeof interval === 'number' && Number.isFinite(interval) && interval >= 0
+      ? interval
       : CHANGE_VALUE_TICK_DELAY
+  }
 
   const minWithDefault = (): number => min() ?? Number.MIN_SAFE_INTEGER
   const maxWithDefault = (): number => max() ?? Number.MAX_SAFE_INTEGER

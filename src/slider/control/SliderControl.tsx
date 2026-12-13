@@ -87,6 +87,7 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
   const [controlElement, setControlElement] = createSignal<HTMLDivElement | null>(null)
   let styles: CSSStyleDeclaration | null = null
   let touchId: number | null = null
+  let activePointerId: number | null = null
   let moveCount = 0
   let insetThumbOffset = 0
   let currentInteractionValue: number | Array<number> | null = null
@@ -256,6 +257,10 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
     reason: typeof SLIDER_REASONS.trackPress | typeof SLIDER_REASONS.drag,
     nativeEvent: TouchEvent | PointerEvent,
   ): boolean {
+    if (untrack(() => root.state.disabled || root.state.readOnly)) {
+      return false
+    }
+
     const applied = root.setValue(
       finger.value,
       createChangeEventDetails(reason, nativeEvent as never, undefined, {
@@ -277,9 +282,13 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
   }
 
   const stopListening = (): void => {
-    const doc =
-      root.getControlElement()?.ownerDocument ??
-      (typeof document !== 'undefined' ? document : undefined)
+    const control = root.getControlElement()
+    if (activePointerId !== null && control?.hasPointerCapture?.(activePointerId)) {
+      safelyChangePointerCapture(control, activePointerId, 'releasePointerCapture')
+    }
+    activePointerId = null
+
+    const doc = control?.ownerDocument ?? (typeof document !== 'undefined' ? document : undefined)
     if (doc) {
       doc.removeEventListener('pointermove', handleTouchMove)
       doc.removeEventListener('pointerup', handleTouchEnd)
@@ -299,6 +308,11 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
   }
 
   const handleTouchEnd = (nativeEvent: TouchEvent | PointerEvent): void => {
+    if (untrack(() => root.state.disabled || root.state.readOnly)) {
+      resetDragState()
+      return
+    }
+
     if (getFingerCoords(nativeEvent, touchId) === null) {
       return
     }
@@ -339,6 +353,11 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
   }
 
   const handleTouchMove = (nativeEvent: TouchEvent | PointerEvent): void => {
+    if (untrack(() => root.state.disabled || root.state.readOnly)) {
+      resetDragState()
+      return
+    }
+
     const fingerCoords = getFingerCoords(nativeEvent, touchId)
     if (fingerCoords === undefined || fingerCoords === null) {
       return
@@ -448,12 +467,10 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
   }
 
   createEffect(
-    () => root.state.disabled,
-    (isDisabled) => {
-      if (isDisabled) {
-        stopListening()
-        root.setPressedThumbIndex(-1)
-        root.setPressedThumbCenterOffset(null)
+    () => root.state.disabled || root.state.readOnly,
+    (isNonInteractive) => {
+      if (isNonInteractive) {
+        resetDragState()
       }
     },
   )
@@ -533,6 +550,7 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
     }
 
     if (typeof event.pointerId === 'number') {
+      activePointerId = event.pointerId
       safelyChangePointerCapture(control, event.pointerId, 'setPointerCapture')
     }
 

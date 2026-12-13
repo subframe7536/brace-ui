@@ -1214,6 +1214,49 @@ export function AriaCombobox<
     },
   )
 
+  // Reconcile activeIndex when dynamic item disabled metadata or mounted disabled state changes.
+  createEffect(
+    () => {
+      const isOpen = open() || inline()
+      const idx = activeIndex()
+      if (!isOpen || idx === null) {
+        return false
+      }
+      logicalDisabledItems()
+      if (isLogicalVirtualized()) {
+        const item = flatFilteredItems()[idx]
+        if (item === undefined) {
+          return true
+        }
+        return isOptionDisabled(item)
+      }
+      const entry = registeredItems()[idx]
+      if (!entry) {
+        return true
+      }
+      return entry.disabled() || isLogicalItemDisabled(entry.value)
+    },
+    (isCurrentInvalidOrDisabled) => {
+      if (!isCurrentInvalidOrDisabled) {
+        return
+      }
+      const mode = untrack(autoHighlight)
+      const shouldAutoHighlight =
+        mode === 'always' || (mode === 'input-change' && untrack(queryChangedAfterOpen))
+      if (shouldAutoHighlight) {
+        const firstEnabled = untrack(isLogicalVirtualized)
+          ? logicalCollection.getFirstEnabledIndex()
+          : untrack(registeredItems).findIndex(
+              (item) =>
+                !untrack(item.disabled) && !untrack(() => isLogicalItemDisabled(item.value)),
+            )
+        setActiveIndex(firstEnabled >= 0 ? firstEnabled : null, 'none')
+      } else {
+        setActiveIndex(null, 'none')
+      }
+    },
+  )
+
   const navigateList = (direction: 'next' | 'prev' | 'first' | 'last', event: KeyboardEvent) => {
     if (untrack(isLogicalVirtualized)) {
       if (logicalCollection.count() === 0) {

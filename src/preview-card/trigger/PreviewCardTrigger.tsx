@@ -167,11 +167,14 @@ export function PreviewCardTrigger<Payload = unknown>(
     },
   )
 
-  onCleanup(() => {
-    const ctx = untrack(resolvedCtx)
-    if (ctx && untrack(ctx.activeTriggerId) === untrack(triggerId)) {
-      ctx.cancelPendingOpen()
+  createEffect(disabled, (isDisabled) => {
+    if (isDisabled) {
+      untrack(resolvedCtx)?.cancelPendingOpen(untrack(triggerId))
     }
+  })
+
+  onCleanup(() => {
+    untrack(resolvedCtx)?.cancelPendingOpen(untrack(triggerId))
   })
 
   function isTouchPointer(): boolean {
@@ -184,7 +187,7 @@ export function PreviewCardTrigger<Payload = unknown>(
   ) {
     const ctx = untrack(resolvedCtx)
     const el = untrack(triggerEl)
-    if (!ctx || !el) {
+    if (!ctx || !el || !el.isConnected || untrack(disabled)) {
       return
     }
     const id = untrack(triggerId)
@@ -241,11 +244,13 @@ export function PreviewCardTrigger<Payload = unknown>(
     if (openDelay <= 0) {
       activateAndOpen(REASONS.triggerHover, event)
     } else {
-      ctx.scheduleOpen(openDelay, () => {
-        if (untrack(triggerEl)?.isConnected) {
+      ctx.scheduleOpen(
+        openDelay,
+        () => {
           activateAndOpen(REASONS.triggerHover, event)
-        }
-      })
+        },
+        untrack(triggerId),
+      )
     }
   }
 
@@ -266,7 +271,7 @@ export function PreviewCardTrigger<Payload = unknown>(
       return
     }
     ctx.setIsPointerInTrigger(false)
-    ctx.cancelPendingOpen()
+    ctx.cancelPendingOpen(untrack(triggerId))
 
     if (!untrack(isOpenedByThisTrigger)) {
       return

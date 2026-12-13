@@ -82,8 +82,8 @@ export interface PreviewCardContextValue<Payload = unknown> {
   notifyAncestorPointerEnter: () => void
   handleSubtreeMouseLeave: (event: MouseEvent) => void
   setOpen: (nextOpen: boolean, eventDetails: PreviewCardRootChangeEventDetails) => void
-  scheduleOpen: (delay: number, fn: () => void) => void
-  cancelPendingOpen: () => void
+  scheduleOpen: (delay: number, fn: () => void, ownerTriggerId?: string) => void
+  cancelPendingOpen: (ownerTriggerId?: string) => void
   scheduleClose: (delay: number, fn: () => void) => void
   cancelPendingClose: () => void
   startSafePolygonTracking: (origin: readonly [number, number], closeDelayMs: number) => void
