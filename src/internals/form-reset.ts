@@ -46,6 +46,225 @@ function getResetDispatchRoot(form: HTMLFormElement): EventTarget {
   return rootNode
 }
 
+function isInputElement(node: unknown): node is HTMLInputElement {
+  return (
+    typeof node === 'object' &&
+    node !== null &&
+    (node as Node).nodeType === 1 &&
+    (node as Element).localName === 'input'
+  )
+}
+
+interface PendingResetPreservation {
+  token: number
+  isChecked: boolean
+  keepValue: string | boolean
+  origDefault: string | boolean
+  form: HTMLFormElement | null
+}
+
+interface PendingFormEntry {
+  controls: Set<HTMLInputElement | HTMLTextAreaElement>
+  stopCapture: () => void
+}
+
+let nextPreservationToken = 0
+const pendingResetMap = new WeakMap<
+  HTMLInputElement | HTMLTextAreaElement,
+  PendingResetPreservation
+>()
+const pendingControlsByForm = new WeakMap<HTMLFormElement, PendingFormEntry>()
+const flushedResetEvents = new WeakSet<Event>()
+
+function restorePendingControl(
+  element: HTMLInputElement | HTMLTextAreaElement,
+  expectedToken?: number,
+): void {
+  const pending = pendingResetMap.get(element)
+  if (!pending || (expectedToken !== undefined && pending.token !== expectedToken)) {
+    return
+  }
+  pendingResetMap.delete(element)
+  if (pending.form) {
+    const entry = pendingControlsByForm.get(pending.form)
+    if (entry) {
+      entry.controls.delete(element)
+      if (entry.controls.size === 0) {
+        entry.stopCapture()
+        pendingControlsByForm.delete(pending.form)
+      }
+    }
+  }
+  if (pending.isChecked && isInputElement(element)) {
+    const keepChecked = Boolean(pending.keepValue)
+    const origDefaultChecked = Boolean(pending.origDefault)
+    const currentChecked = element.checked
+    if (element.defaultChecked === keepChecked) {
+      element.defaultChecked = origDefaultChecked
+    }
+    if (element.checked !== currentChecked) {
+      element.checked = currentChecked
+    }
+    return
+  }
+  const keepValue = String(pending.keepValue)
+  const origDefaultValue = String(pending.origDefault)
+  const currentValue = element.value
+  if (element.defaultValue === keepValue) {
+    element.defaultValue = origDefaultValue
+  }
+  if (element.value !== currentValue) {
+    element.value = currentValue
+  }
+}
+
+function flushPendingPreservationsForForm(form: HTMLFormElement, event: Event): void {
+  if (flushedResetEvents.has(event)) {
+    return
+  }
+  flushedResetEvents.add(event)
+  const entry = pendingControlsByForm.get(form)
+  if (!entry) {
+    return
+  }
+  const controls = Array.from(entry.controls)
+  for (let i = 0; i < controls.length; i += 1) {
+    restorePendingControl(controls[i]!)
+  }
+}
+
+function trackPendingControlForForm(
+  form: HTMLFormElement | null,
+  element: HTMLInputElement | HTMLTextAreaElement,
+): void {
+  if (!form) {
+    return
+  }
+  let entry = pendingControlsByForm.get(form)
+  if (!entry) {
+    const onNextReset = (event: Event): void => {
+      flushPendingPreservationsForForm(form, event)
+    }
+    form.addEventListener('reset', onNextReset, true)
+    entry = {
+      controls: new Set(),
+      stopCapture: () => form.removeEventListener('reset', onNextReset, true),
+    }
+    pendingControlsByForm.set(form, entry)
+  }
+  entry.controls.add(element)
+}
+
+export function getResetFormFromEvent(event: Event | null | undefined): HTMLFormElement | null {
+  if (!event) {
+    return null
+  }
+  return isHtmlFormElement(event.target) ? event.target : null
+}
+
+/**
+ * Preserves a native form control's current value or checked state across an uncanceled native
+ * `form.reset()` without calling `event.preventDefault()` (which would abort reset for sibling
+ * controls in the same form).
+ *
+ * Temporarily aligns `defaultValue` / `defaultChecked` before the browser's synchronous native
+ * reset runs so `new FormData(form)` immediately after `form.reset()` observes the retained
+ * state, then restores the original default baseline in a microtask (or synchronously before any
+ * subsequent reset on the same form). Guards against stale microtasks overwriting newer
+ * synchronous commits or interleaved consecutive resets, and skips temporary patching when the
+ * native default baseline already matches the current state.
+ */
+export function preserveNativeControlOnReset(
+  element: HTMLInputElement | HTMLTextAreaElement | null | undefined,
+  expectedValue?: string | boolean,
+  resetForm?: HTMLFormElement | null,
+): void {
+  if (!element) {
+    return
+  }
+  const ownerForm = getFormElement(element)
+  if (resetForm && ownerForm !== resetForm) {
+    return
+  }
+  if (isInputElement(element) && element.type === 'file') {
+    return
+  }
+  const trackingForm = resetForm ?? ownerForm
+
+  if (isInputElement(element) && (element.type === 'checkbox' || element.type === 'radio')) {
+    const keepChecked = typeof expectedValue === 'boolean' ? expectedValue : element.checked
+    const pending = pendingResetMap.get(element)
+    if (!pending && element.defaultChecked === keepChecked && element.checked === keepChecked) {
+      return
+    }
+    const origDefaultChecked = pending ? Boolean(pending.origDefault) : element.defaultChecked
+    const token = ++nextPreservationToken
+    pendingResetMap.set(element, {
+      token,
+      isChecked: true,
+      keepValue: keepChecked,
+      origDefault: origDefaultChecked,
+      form: trackingForm,
+    })
+    trackPendingControlForForm(trackingForm, element)
+    element.defaultChecked = keepChecked
+    element.checked = keepChecked
+    queueMicrotask(() => {
+      restorePendingControl(element, token)
+    })
+    return
+  }
+
+  const keepValue = typeof expectedValue === 'string' ? expectedValue : element.value
+  const pending = pendingResetMap.get(element)
+  if (!pending && element.defaultValue === keepValue && element.value === keepValue) {
+    return
+  }
+  const origDefaultValue = pending ? String(pending.origDefault) : element.defaultValue
+  const token = ++nextPreservationToken
+  pendingResetMap.set(element, {
+    token,
+    isChecked: false,
+    keepValue,
+    origDefault: origDefaultValue,
+    form: trackingForm,
+  })
+  trackPendingControlForForm(trackingForm, element)
+  element.defaultValue = keepValue
+  element.value = keepValue
+  queueMicrotask(() => {
+    restorePendingControl(element, token)
+  })
+}
+
+export interface PreserveContainerResetOptions {
+  /** Only preserve controls associated with this resetting form. */
+  resetForm?: HTMLFormElement | null | undefined
+  /** Optional ownership predicate to exclude controls belonging to nested independent groups. */
+  isOwned?: ((control: HTMLInputElement | HTMLTextAreaElement) => boolean) | undefined
+}
+
+/**
+ * Preserves matching native inputs owned by a container across an uncanceled native
+ * `form.reset()` without canceling the form-level reset event.
+ */
+export function preserveNativeControlsInContainerOnReset(
+  container: Element | null | undefined,
+  selector = 'input, textarea',
+  options?: PreserveContainerResetOptions,
+): void {
+  if (!container) {
+    return
+  }
+  const controls = container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(selector)
+  for (const control of controls) {
+    if (options?.isOwned && !options.isOwned(control)) {
+      continue
+    }
+    preserveNativeControlOnReset(control, undefined, options?.resetForm)
+  }
+}
+
 /**
  * Listens for native `<form>` `reset` events on the form associated with `getElement()`
  * (via the element's `.form` property, `form` attribute, or nearest ancestor `<form>`)
@@ -55,6 +274,10 @@ function getResetDispatchRoot(form: HTMLFormElement): EventTarget {
  * cancellation via `event.preventDefault()` from late-registered form listeners or ancestor
  * bubble listeners is honored while keeping normal resets synchronous before `form.reset()`
  * returns.
+ *
+ * Per-control cancellation via `details.cancel()` must stay local to the affected component
+ * (using `preserveNativeControlOnReset` to keep its native DOM control synchronized) rather than
+ * calling `event.preventDefault()` on the form-level reset event.
  *
  * Limitations: when a listener calls `event.stopPropagation()` without `preventDefault()` (or
  * dispatches a non-bubbling synthetic `reset` event), headless-state reconciliation falls back
@@ -85,6 +308,7 @@ export function createFormResetListener(
           return
         }
         handledEvents.add(event)
+        flushPendingPreservationsForForm(form, event)
         untrack(() => onReset(event))
       }
 

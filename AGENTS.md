@@ -2,7 +2,7 @@
 
 Definitive engineering guidelines for coding agents working on **@subf/ui** (`subframe7536/ui`) — a SolidJS 2.0 native headless primitive library and the foundation of [Moraine](https://github.com/subframe7536/moraine).
 
-**Project scope:** [Base UI](https://base-ui.com) is the compatibility baseline for component APIs, accessibility, keyboard interactions, DOM contracts, `data-*` attributes, file structure, and default behavior—not the upper bound of functionality. Generic downstream requirements justify extensions: preserve Base UI defaults where practical, document intentional deviations, and avoid Moraine-specific abstractions.
+**Project scope:** [Base UI](https://base-ui.com) is the compatibility baseline for component APIs, accessibility, keyboard interactions, DOM contracts, `data-*` attributes, file structure, and default behavior—not the upper bound of functionality. Extend the public API only for reusable primitive-level behavior that cannot reasonably be composed using existing public APIs. Downstream convenience alone does not justify additional props. Preserve Base UI defaults where practical, document intentional deviations, and avoid Moraine-specific abstractions.
 
 Current stage: **pre-1.0, parity maintenance & foundation hardening**. All 41 upstream public modules (39 components + 2 providers) are shipped. Work focuses on keeping `src/`, tests, and docs in sync with upstream `ref/base-ui`, fixing SolidJS 2.0 reactivity/SSR/overlay/form foundations, adding well-scoped generic capabilities, and closing residual gaps reported by `pnpm run check:parity`. Keep strict `mui/base-ui` structural & export parity for side-by-side auditing, paired with pure SolidJS 2.0 native JSX & reactivity internally.
 

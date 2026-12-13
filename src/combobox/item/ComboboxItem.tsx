@@ -27,7 +27,7 @@ export interface ComboboxItemState extends Record<string, unknown> {
 }
 
 export interface ComboboxItemProps
-  extends NativeButtonProps, Omit<BaseUIComponentProps<'div', ComboboxItemState>, 'id'> {
+  extends NativeButtonProps, BaseUIComponentProps<'div', ComboboxItemState> {
   /**
    * A unique value that identifies this item.
    * @default null
@@ -53,11 +53,13 @@ export interface ComboboxItemProps
 export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
   const ctx = useComboboxRootContext()
   const isRow = useComboboxRowContext()
-  const id = createId(undefined, 'combobox-item')
+  const id = createId(() => props.id, 'combobox-item')
   const [el, setEl] = createSignal<HTMLElement>()
 
   const itemValue = () => (props.value !== undefined ? props.value : null)
-  const disabled = () => ctx.disabled() || Boolean(props.disabled)
+  // Honor root disabled, explicit item disabled prop, and logical item `{ disabled: true }` metadata.
+  const disabled = () =>
+    ctx.disabled() || Boolean(props.disabled) || ctx.isItemDisabled(itemValue())
   const selected = createMemo(() => ctx.isValueSelected(itemValue()))
   const resolvedIndex = createMemo<number | undefined>(() => {
     if (props.index !== undefined) {
@@ -87,13 +89,13 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
   }
 
   createEffect(
-    () => ({ node: el(), val: itemValue(), idx: resolvedIndex() }),
-    ({ node, val, idx }) => {
+    () => ({ node: el(), itemId: id(), val: itemValue(), idx: resolvedIndex() }),
+    ({ node, itemId, val, idx }) => {
       if (!node) {
         return
       }
       return ctx.registerItem({
-        id: untrack(id),
+        id: itemId,
         value: val,
         disabled,
         element: el,
@@ -116,6 +118,7 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
 
   const rest = omit(
     props,
+    'id',
     'nativeButton',
     'value',
     'index',

@@ -18,7 +18,11 @@ import { attachEventListener } from '../../internals/event-listener'
 import { useFieldRootContext } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
 import { useFormContext } from '../../internals/form-context'
-import { createFormResetListener } from '../../internals/form-reset'
+import {
+  createFormResetListener,
+  getResetFormFromEvent,
+  preserveNativeControlOnReset,
+} from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
 import { useLabelableId } from '../../internals/labelable-provider'
 import { formatNumber } from '../../internals/number-format'
@@ -26,7 +30,11 @@ import { getActiveElement, isIOSPlatform } from '../../internals/overlay/dom'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { mergeGetterState } from '../../internals/utils'
-import { NUMBER_FIELD_REASONS } from '../utils/constants'
+import {
+  CHANGE_VALUE_TICK_DELAY,
+  NUMBER_FIELD_REASONS,
+  START_AUTO_CHANGE_DELAY,
+} from '../utils/constants'
 import {
   BASE_NON_NUMERIC_SYMBOLS,
   MINUS_SIGNS_WITH_ASCII,
@@ -241,6 +249,12 @@ export interface NumberFieldRootProps extends Omit<
    */
   locale?: Intl.LocalesArgument | undefined
   /**
+   * Controls press-and-hold auto-repeat behavior on stepper buttons.
+   * Pass `false` to disable auto-repeat, or an object to customize `{ delay, interval }` in ms.
+   * @default true
+   */
+  repeat?: boolean | { delay?: number | undefined; interval?: number | undefined } | undefined
+  /**
    * A ref to access the hidden input element.
    */
   inputRef?: JSX.Ref<HTMLInputElement> | undefined
@@ -273,6 +287,21 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
   const allowOutOfRange = (): boolean => Boolean(props.allowOutOfRange)
   const locale = (): Intl.LocalesArgument | undefined => props.locale
   const format = (): Intl.NumberFormatOptions | undefined => props.format
+  const repeatEnabled = (): boolean => props.repeat !== false
+  const repeatDelay = (): number => {
+    const delay =
+      typeof props.repeat === 'object' && props.repeat !== null ? props.repeat.delay : undefined
+    return typeof delay === 'number' && Number.isFinite(delay) && delay >= 0
+      ? delay
+      : START_AUTO_CHANGE_DELAY
+  }
+  const repeatInterval = (): number => {
+    const interval =
+      typeof props.repeat === 'object' && props.repeat !== null ? props.repeat.interval : undefined
+    return typeof interval === 'number' && Number.isFinite(interval) && interval >= 0
+      ? interval
+      : CHANGE_VALUE_TICK_DELAY
+  }
 
   const minWithDefault = (): number => min() ?? Number.MIN_SAFE_INTEGER
   const maxWithDefault = (): number => max() ?? Number.MAX_SAFE_INTEGER
@@ -481,10 +510,12 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
       return setValue(0, createChangeEventDetails(reason, event as never))
     }
 
+    const offset = amount * direction
     return setValue(
-      prevValue + amount * direction,
+      prevValue + offset,
       createChangeEventDetails(reason, event as never, undefined, {
         direction,
+        offset,
       }),
     )
   }
@@ -536,7 +567,17 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     props.onValueChange?.(resetValue, details)
 
     if (details.isCanceled) {
-      event.preventDefault()
+      preserveNativeControlOnReset(
+        untrack(inputElement),
+        untrack(inputValue),
+        getResetFormFromEvent(event),
+      )
+      const currentVal = untrack(value)
+      preserveNativeControlOnReset(
+        hiddenInputEl,
+        currentVal === null ? '' : String(currentVal),
+        getResetFormFromEvent(event),
+      )
       return
     }
 
@@ -672,6 +713,9 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     setIsScrubbing,
     state,
     onValueCommitted,
+    repeatEnabled,
+    repeatDelay,
+    repeatInterval,
   }
 
   const handleHiddenInputChange = (
@@ -713,6 +757,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     'allowOutOfRange',
     'format',
     'locale',
+    'repeat',
     'inputRef',
     'children',
   )

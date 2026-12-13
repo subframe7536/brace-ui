@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, omit, onCleanup, untrack } from 'solid-js'
+import { createEffect, createSignal, omit, onCleanup, untrack } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
@@ -8,11 +8,7 @@ import { createPressAndHold } from '../../internals/press-and-hold'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types'
 import { mergeGetterState } from '../../internals/utils'
-import {
-  CHANGE_VALUE_TICK_DELAY,
-  NUMBER_FIELD_REASONS,
-  START_AUTO_CHANGE_DELAY,
-} from '../utils/constants'
+import { NUMBER_FIELD_REASONS } from '../utils/constants'
 import { parseNumber } from '../utils/parse'
 import type { EventWithOptionalKeyState } from '../utils/types'
 
@@ -28,8 +24,15 @@ function isTouchLikePointerType(pointerType: string | undefined): boolean {
   return pointerType === 'touch' || pointerType === 'pen'
 }
 
+export interface StepperButtonState extends NumberFieldRootState {
+  /**
+   * Whether the stepper button is currently pressed.
+   */
+  active: boolean
+}
+
 export type StepperButtonProps = NativeButtonProps &
-  BaseUIComponentProps<'button', NumberFieldRootState>
+  BaseUIComponentProps<'button', StepperButtonState>
 
 /**
  * Shared implementation for the increment and decrement stepper buttons. They differ only in the
@@ -69,6 +72,7 @@ export function useNumberFieldStepperButton(
   let pendingRawValue: number | null = null
   let skipNextClick = false
   let attachedReleaseWindow: Window | undefined
+  const [active, setActive] = createSignal(false)
   let isHolding = false
   let isPaused = false
   let resumeTimer: ReturnType<typeof setInterval> | undefined
@@ -119,8 +123,8 @@ export function useNumberFieldStepperButton(
   }
 
   const pressAndHold = createPressAndHold({
-    initialDelayMs: START_AUTO_CHANGE_DELAY,
-    repeatIntervalMs: CHANGE_VALUE_TICK_DELAY,
+    initialDelayMs: () => untrack(root.repeatDelay),
+    repeatIntervalMs: () => untrack(root.repeatInterval),
     isDisabled: () => untrack(disabled) || untrack(readOnly),
     onStep: performStep,
   })
@@ -131,15 +135,21 @@ export function useNumberFieldStepperButton(
     }
     attachedReleaseWindow.removeEventListener('pointerup', handlePointerRelease, true)
     attachedReleaseWindow.removeEventListener('pointercancel', handlePointerRelease, true)
+    attachedReleaseWindow.removeEventListener('blur', cancelHold)
     attachedReleaseWindow = undefined
   }
 
-  const cancelHold = (): void => {
+  const stopHold = (): void => {
     isHolding = false
     isPaused = false
     clearResumeTimer()
     detachReleaseListeners()
     pressAndHold.stop()
+  }
+
+  const cancelHold = (): void => {
+    stopHold()
+    setActive(false)
   }
 
   const handlePointerRelease = (nativeEvent: PointerEvent): void => {
@@ -157,7 +167,17 @@ export function useNumberFieldStepperButton(
     },
   )
 
-  onCleanup(cancelHold)
+  createEffect(
+    () => root.repeatEnabled(),
+    (enabled) => {
+      if (!enabled && isHolding) {
+        clearResumeTimer()
+        pressAndHold.stop()
+      }
+    },
+  )
+
+  onCleanup(stopHold)
 
   const handlePointerDown = (
     event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element },
@@ -180,6 +200,7 @@ export function useNumberFieldStepperButton(
     skipNextClick = true
     isHolding = true
     isPaused = false
+    setActive(true)
     clearResumeTimer()
 
     const win = event.currentTarget.ownerDocument?.defaultView ?? window
@@ -187,8 +208,13 @@ export function useNumberFieldStepperButton(
     attachedReleaseWindow = win
     win.addEventListener('pointerup', handlePointerRelease, true)
     win.addEventListener('pointercancel', handlePointerRelease, true)
+    win.addEventListener('blur', cancelHold)
 
-    pressAndHold.start(event)
+    if (untrack(root.repeatEnabled)) {
+      pressAndHold.start(event)
+    } else {
+      performStep()
+    }
   }
 
   const handleMouseLeave = (): void => {
@@ -196,6 +222,7 @@ export function useNumberFieldStepperButton(
       return
     }
     isPaused = true
+    setActive(false)
     clearResumeTimer()
     pressAndHold.stop()
   }
@@ -205,14 +232,24 @@ export function useNumberFieldStepperButton(
       return
     }
     isPaused = false
+    setActive(true)
     clearResumeTimer()
+    if (!untrack(root.repeatEnabled)) {
+      return
+    }
     resumeTimer = setInterval(() => {
-      if (!isHolding || isPaused || untrack(disabled) || untrack(readOnly)) {
+      if (
+        !isHolding ||
+        isPaused ||
+        !untrack(root.repeatEnabled) ||
+        untrack(disabled) ||
+        untrack(readOnly)
+      ) {
         clearResumeTimer()
         return
       }
       performStep()
-    }, CHANGE_VALUE_TICK_DELAY)
+    }, untrack(root.repeatInterval))
   }
 
   const handleClick = (
@@ -244,9 +281,12 @@ export function useNumberFieldStepperButton(
     }
   }
 
-  const buttonState: NumberFieldRootState = mergeGetterState(root.state, {
+  const buttonState: StepperButtonState = mergeGetterState(root.state, {
     get disabled() {
       return disabled()
+    },
+    get active() {
+      return active()
     },
   })
 
@@ -275,6 +315,7 @@ export function useNumberFieldStepperButton(
       aria-label={props['aria-label'] ?? (isIncrement ? 'Increase' : 'Decrease')}
       aria-controls={root.id()}
       tabindex={props.tabindex ?? -1}
+      data-active={active()}
       data-scrubbing={buttonState.scrubbing}
       data-disabled={disabled()}
       data-readonly={readOnly()}

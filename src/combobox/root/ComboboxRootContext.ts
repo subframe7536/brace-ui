@@ -86,6 +86,7 @@ export interface ComboboxRootContextValue {
   virtualized: Accessor<boolean>
   inline: Accessor<boolean>
   modal: Accessor<boolean>
+  resetInputOnBlur: Accessor<boolean>
   openOnInputClick: Accessor<boolean>
   autoHighlight: Accessor<false | 'input-change' | 'always'>
   keepHighlight: Accessor<boolean>
@@ -99,6 +100,8 @@ export interface ComboboxRootContextValue {
   itemToStringValue: Accessor<((itemValue: any) => string) | undefined>
   isItemEqualToValue: Accessor<ItemEqualityComparer>
   isValueSelected: (value: any) => boolean
+  /** Checks logical item disabled metadata without reading mounted item accessors. */
+  isItemDisabled: (value: unknown) => boolean
   hasNullItemLabel: Accessor<boolean>
   hasSelectionChips: Accessor<boolean>
   // Active / highlighted item management

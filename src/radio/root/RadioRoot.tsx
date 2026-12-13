@@ -255,7 +255,9 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
 
   const assignInputRef = (el: HTMLInputElement): void => {
     inputEl = el
-    el.checked = untrack(checked)
+    const initialChecked = untrack(checked)
+    el.defaultChecked = initialChecked
+    el.checked = initialChecked
     setInputElement(el)
     invokeUserRef(props.inputRef, el)
   }

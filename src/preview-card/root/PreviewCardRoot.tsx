@@ -10,7 +10,10 @@ import { containsComposed } from '../../internals/overlay/dom'
 import { createHoverController } from '../../internals/overlay/hover'
 import { isInsideOverlayLayer, isTopOverlay } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
-import { createDetachedOverlayRoot } from '../../internals/overlay/root-state'
+import {
+  createDetachedOverlayRoot,
+  hasDirectFunctionChildren,
+} from '../../internals/overlay/root-state'
 import { REASONS } from '../../internals/reasons'
 import type { Align, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
@@ -46,6 +49,11 @@ export interface PreviewCardRootProps<Payload = unknown> {
    * @default false
    */
   defaultOpen?: boolean | undefined
+  /**
+   * Whether the preview card ignores user interaction on its triggers.
+   * @default false
+   */
+  disabled?: boolean | undefined
   /**
    * Whether the preview card is currently open.
    */
@@ -103,6 +111,7 @@ export function PreviewCardRoot<Payload = unknown>(
 ): JSX.Element {
   const parentCtx = useOptionalPreviewCardRootContext()
   const rootId = createId(undefined, 'preview-card-root')()
+  const disabled = createMemo(() => Boolean(props.disabled))
 
   const [instantType, setInstantType] = createSignal<PreviewCardInstantType>(undefined)
   const [previousTriggerRect, setPreviousTriggerRect] = createSignal<DOMRect | undefined>(undefined)
@@ -119,7 +128,29 @@ export function PreviewCardRoot<Payload = unknown>(
   let pointerInTrigger = false
 
   const hover = createHoverController()
+  let pendingOpenTriggerId: string | null = null
   const childRoots = new Set<PreviewCardContextValue>()
+
+  function scheduleOpen(delay: number, fn: () => void, ownerTriggerId?: string) {
+    if (untrack(disabled)) {
+      return
+    }
+    pendingOpenTriggerId = ownerTriggerId ?? null
+    hover.scheduleOpen(delay, () => {
+      pendingOpenTriggerId = null
+      if (untrack(disabled)) {
+        return
+      }
+      fn()
+    })
+  }
+
+  function cancelPendingOpen(ownerTriggerId?: string) {
+    if (ownerTriggerId === undefined || pendingOpenTriggerId === ownerTriggerId) {
+      pendingOpenTriggerId = null
+      hover.cancelOpen()
+    }
+  }
 
   function capturePreviousTriggerRect() {
     const el = untrack(triggerElement)
@@ -141,7 +172,6 @@ export function PreviewCardRoot<Payload = unknown>(
     actionsRef: () => props.actionsRef,
     resetTriggerOnOpenWithPayload: false,
     notifyOnTriggerSwitchWhileOpen: true,
-    untrackChildren: true,
     onOpenChange: (nextOpen, eventDetails) => props.onOpenChange?.(nextOpen, eventDetails),
     onOpenChangeComplete: (nextOpen) => props.onOpenChangeComplete?.(nextOpen),
     onBeforeImperativeOpen() {
@@ -250,10 +280,11 @@ export function PreviewCardRoot<Payload = unknown>(
     ) {
       return
     }
+    // The pointer is no longer inside this trigger, popup, or any open descendant popup subtree.
+    pointerInPopup = false
+    pointerInTrigger = false
     if (!openedByHover) {
-      return
-    }
-    if (pointerInPopup || pointerInTrigger) {
+      parentCtx?.handleSubtreeMouseLeave(event)
       return
     }
     const delayMs = untrack(closeDelay)
@@ -291,11 +322,20 @@ export function PreviewCardRoot<Payload = unknown>(
     }
   }
 
-  // Clear timers and safe-polygon tracking when closed externally.
+  // Clear timers, pointer flags, and safe-polygon tracking when closed.
   createEffect(open, (isOpen) => {
     if (!isOpen) {
+      pendingOpenTriggerId = null
       hover.clearAll()
       openedByHover = false
+      pointerInPopup = false
+      pointerInTrigger = false
+    }
+  })
+
+  createEffect(disabled, (isDisabled) => {
+    if (isDisabled) {
+      cancelPendingOpen()
     }
   })
 
@@ -335,6 +375,7 @@ export function PreviewCardRoot<Payload = unknown>(
 
   const contextValue: PreviewCardContextValue<Payload> = {
     rootId,
+    disabled,
     open,
     mounted,
     transitionStatus,
@@ -377,8 +418,8 @@ export function PreviewCardRoot<Payload = unknown>(
     notifyAncestorPointerEnter,
     handleSubtreeMouseLeave,
     setOpen,
-    scheduleOpen: hover.scheduleOpen,
-    cancelPendingOpen: hover.cancelOpen,
+    scheduleOpen,
+    cancelPendingOpen,
     scheduleClose: hover.scheduleClose,
     cancelPendingClose: hover.cancelClose,
     startSafePolygonTracking,
@@ -394,7 +435,7 @@ export function PreviewCardRoot<Payload = unknown>(
 
   return (
     <PreviewCardRootProvider value={contextValue as unknown as PreviewCardContextValue}>
-      {root.renderChildren(props.children, payload)}
+      {root.renderChildren(props.children, payload, hasDirectFunctionChildren(props))}
     </PreviewCardRootProvider>
   )
 }

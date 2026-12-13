@@ -35,6 +35,9 @@ export interface NumberFieldRootContextValue {
   setIsScrubbing: Setter<boolean>
   state: NumberFieldRootState
   onValueCommitted: (value: number | null, eventDetails: NumberFieldRoot.CommitEventDetails) => void
+  repeatEnabled: Accessor<boolean>
+  repeatDelay: Accessor<number>
+  repeatInterval: Accessor<number>
 }
 
 export const [NumberFieldRootContextProvider, useNumberFieldRootContext] =

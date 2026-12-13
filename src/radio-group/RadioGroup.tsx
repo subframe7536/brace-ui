@@ -17,7 +17,11 @@ import {
 } from '../internals/field-root-context'
 import type { FieldRootState } from '../internals/field-root-context'
 import { useFormContext } from '../internals/form-context'
-import { createFormResetListener } from '../internals/form-reset'
+import {
+  createFormResetListener,
+  getResetFormFromEvent,
+  preserveNativeControlsInContainerOnReset,
+} from '../internals/form-reset'
 import { useLabelableContext, useLabelableId } from '../internals/labelable-provider'
 import { REASONS } from '../internals/reasons'
 import { Render } from '../internals/render'
@@ -39,6 +43,8 @@ function assignRef<T>(ref: JSX.Ref<T> | undefined, value: T): void {
   }
 }
 
+export type RadioGroupOrientation = 'horizontal' | 'vertical' | 'both'
+
 export interface RadioGroupState extends FieldRootState, Record<string, unknown> {
   /**
    * Whether the user should be unable to select a different radio button in the group.
@@ -48,6 +54,10 @@ export interface RadioGroupState extends FieldRootState, Record<string, unknown>
    * Whether the user must tick a radio button within the group before submitting a form.
    */
   required: boolean
+  /**
+   * The keyboard navigation orientation of the radio group.
+   */
+  orientation: RadioGroupOrientation
 }
 
 export type RadioGroupChangeEventReason = typeof REASONS.none
@@ -100,6 +110,16 @@ export interface RadioGroupProps<Value = any> extends Omit<
    * A ref to access the hidden input element.
    */
   inputRef?: JSX.Ref<HTMLInputElement> | undefined
+  /**
+   * The keyboard navigation orientation of the radio group.
+   * @default 'both'
+   */
+  orientation?: RadioGroupOrientation | undefined
+  /**
+   * Whether keyboard navigation loops from the last radio item back to the first and vice versa.
+   * @default true
+   */
+  loop?: boolean | undefined
 }
 
 /**
@@ -119,6 +139,8 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     Boolean(field.disabled() || fieldset?.disabled() || props.disabled)
   const readOnly = (): boolean => Boolean(props.readOnly)
   const required = (): boolean => Boolean(props.required)
+  const orientation = (): RadioGroupOrientation => props.orientation ?? 'both'
+  const loop = (): boolean => props.loop ?? true
   const name = (): string | undefined => field.name() ?? props.name
   const formAttr = (): string | undefined => props.form
 
@@ -289,23 +311,34 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
   })
 
   createFormResetListener(groupElement, (event) => {
+    const groupEl = untrack(groupElement)
+    const resetForm = getResetFormFromEvent(event)
+    const preserveOwned = () =>
+      preserveNativeControlsInContainerOnReset(groupEl, 'input[type="radio"]', {
+        resetForm,
+        isOwned: (el) => el.closest('[role="radiogroup"]') === groupEl,
+      })
     if (untrack(() => props.value !== undefined)) {
+      preserveOwned()
       return
     }
     const resetValue = untrack(() => props.defaultValue)
+    if (Object.is(untrack(checkedValue), resetValue)) {
+      return
+    }
     const details = createChangeEventDetails(REASONS.none, event)
     setCheckedValueState(resetValue, details)
     if (details.isCanceled) {
-      event.preventDefault()
+      preserveOwned()
     }
   })
 
   const [focusWithin, setFocusWithin] = createSignal(false)
 
   const composite = createCompositeNavigation<RadioCompositeItem>({
-    orientation: () => 'both',
+    orientation,
     direction,
-    loop: () => true,
+    loop,
     manageFocus: () => true,
     defaultActiveIndex: (items) => {
       const current = checkedValue()
@@ -359,6 +392,9 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     },
     get required() {
       return required()
+    },
+    get orientation() {
+      return orientation()
     },
   })
 
@@ -416,6 +452,8 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     'defaultValue',
     'onValueChange',
     'inputRef',
+    'orientation',
+    'loop',
     'aria-labelledby',
     'aria-describedby',
     'aria-invalid',
@@ -430,12 +468,20 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
         state={state}
         id={props.id}
         role="radiogroup"
+        aria-orientation={
+          orientation() === 'horizontal'
+            ? 'horizontal'
+            : orientation() === 'vertical'
+              ? 'vertical'
+              : undefined
+        }
         aria-required={required() ? 'true' : undefined}
         aria-disabled={disabled() ? 'true' : undefined}
         aria-readonly={readOnly() ? 'true' : undefined}
         aria-labelledby={props['aria-labelledby'] ?? labelable.labelId() ?? fieldset?.legendId()}
         aria-describedby={ariaDescribedBy()}
         aria-invalid={ariaInvalid()}
+        data-orientation={orientation()}
         data-disabled={disabled()}
         data-readonly={readOnly()}
         data-required={required()}

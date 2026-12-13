@@ -16,6 +16,10 @@ export interface ProgressRootState extends Record<string, unknown> {
    * The current status.
    */
   status: ProgressStatus
+  /**
+   * The normalized completion percentage (`0`–`100`), or `null` when indeterminate.
+   */
+  percentage: number | null
 }
 
 export interface ProgressRootProps extends BaseUIComponentProps<'div', ProgressRootState> {
@@ -110,6 +114,9 @@ export function ProgressRoot(props: ProgressRootProps): JSX.Element {
     get status() {
       return status()
     },
+    get percentage() {
+      return metrics().percentageValue
+    },
   }
 
   const ariaValueText = (): string => {
@@ -166,6 +173,11 @@ export function ProgressRoot(props: ProgressRootProps): JSX.Element {
         aria-valuetext={ariaValueText()}
         {...dataAttrs}
         {...rest}
+        baseStyle={
+          metrics().percentageValue !== null
+            ? ({ '--progress-percentage': `${metrics().percentageValue}%` } as JSX.CSSProperties)
+            : undefined
+        }
       >
         {props.children}
         <span role="presentation" style={VISUALLY_HIDDEN_STYLE}>

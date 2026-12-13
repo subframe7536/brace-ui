@@ -18,6 +18,10 @@ export interface PreviewCardTriggerState extends Record<string, unknown> {
    * Whether the preview card is currently open and was opened by this trigger.
    */
   open: boolean
+  /**
+   * Whether the trigger or its preview card is currently disabled.
+   */
+  disabled: boolean
 }
 
 export interface PreviewCardTriggerProps<Payload = unknown> extends BaseUIComponentProps<
@@ -42,6 +46,11 @@ export interface PreviewCardTriggerProps<Payload = unknown> extends BaseUICompon
    * @default 300
    */
   closeDelay?: number | undefined
+  /**
+   * Whether the trigger should ignore user interaction.
+   * @default false
+   */
+  disabled?: boolean | undefined
 }
 
 /**
@@ -75,6 +84,7 @@ export function PreviewCardTrigger<Payload = unknown>(
   let lastPointerType: string | undefined
   let windowBlurredWhileActive = false
 
+  const disabled = createMemo(() => Boolean(props.disabled || resolvedCtx()?.disabled()))
   const resolvedDelay = createMemo(() => props.delay ?? OPEN_DELAY)
   const resolvedCloseDelay = createMemo(() => props.closeDelay ?? CLOSE_DELAY)
 
@@ -157,11 +167,14 @@ export function PreviewCardTrigger<Payload = unknown>(
     },
   )
 
-  onCleanup(() => {
-    const ctx = untrack(resolvedCtx)
-    if (ctx && untrack(ctx.activeTriggerId) === untrack(triggerId)) {
-      ctx.cancelPendingOpen()
+  createEffect(disabled, (isDisabled) => {
+    if (isDisabled) {
+      untrack(resolvedCtx)?.cancelPendingOpen(untrack(triggerId))
     }
+  })
+
+  onCleanup(() => {
+    untrack(resolvedCtx)?.cancelPendingOpen(untrack(triggerId))
   })
 
   function isTouchPointer(): boolean {
@@ -174,7 +187,7 @@ export function PreviewCardTrigger<Payload = unknown>(
   ) {
     const ctx = untrack(resolvedCtx)
     const el = untrack(triggerEl)
-    if (!ctx || !el) {
+    if (!ctx || !el || !el.isConnected || untrack(disabled)) {
       return
     }
     const id = untrack(triggerId)
@@ -203,7 +216,7 @@ export function PreviewCardTrigger<Payload = unknown>(
   }
 
   const handleMouseEnter = (event: MouseEvent) => {
-    if (isTouchPointer()) {
+    if (untrack(disabled) || isTouchPointer()) {
       return
     }
     const ctx = untrack(resolvedCtx)
@@ -231,11 +244,13 @@ export function PreviewCardTrigger<Payload = unknown>(
     if (openDelay <= 0) {
       activateAndOpen(REASONS.triggerHover, event)
     } else {
-      ctx.scheduleOpen(openDelay, () => {
-        if (untrack(triggerEl)?.isConnected) {
+      ctx.scheduleOpen(
+        openDelay,
+        () => {
           activateAndOpen(REASONS.triggerHover, event)
-        }
-      })
+        },
+        untrack(triggerId),
+      )
     }
   }
 
@@ -256,7 +271,7 @@ export function PreviewCardTrigger<Payload = unknown>(
       return
     }
     ctx.setIsPointerInTrigger(false)
-    ctx.cancelPendingOpen()
+    ctx.cancelPendingOpen(untrack(triggerId))
 
     if (!untrack(isOpenedByThisTrigger)) {
       return
@@ -292,9 +307,29 @@ export function PreviewCardTrigger<Payload = unknown>(
   }
 
   const handleFocus = (event: FocusEvent) => {
+    if (untrack(disabled)) {
+      return
+    }
     if (windowBlurredWhileActive) {
       windowBlurredWhileActive = false
       return
+    }
+    if (isTouchPointer()) {
+      return
+    }
+    if (lastPointerType === 'mouse') {
+      const el = untrack(triggerEl)
+      let isFocusVisible = false
+      if (el) {
+        try {
+          isFocusVisible = el.matches(':focus-visible')
+        } catch {
+          isFocusVisible = false
+        }
+      }
+      if (!isFocusVisible) {
+        return
+      }
     }
     const ctx = untrack(resolvedCtx)
     if (!ctx) {
@@ -354,6 +389,7 @@ export function PreviewCardTrigger<Payload = unknown>(
     'payload',
     'delay',
     'closeDelay',
+    'disabled',
     'id',
     'onPointerEnter',
     'onPointerDown',
@@ -368,6 +404,9 @@ export function PreviewCardTrigger<Payload = unknown>(
     get open() {
       return isOpenedByThisTrigger()
     },
+    get disabled() {
+      return disabled()
+    },
   }
 
   return (
@@ -375,6 +414,8 @@ export function PreviewCardTrigger<Payload = unknown>(
       defaultTag="a"
       state={state}
       id={triggerId()}
+      aria-disabled={disabled() ? 'true' : undefined}
+      data-disabled={disabled()}
       data-popup-open={isOpenedByThisTrigger()}
       {...rest}
       ref={[props.ref, (node) => setTriggerEl(node)]}

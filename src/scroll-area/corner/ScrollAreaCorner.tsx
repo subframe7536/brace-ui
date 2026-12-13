@@ -19,7 +19,8 @@ export function ScrollAreaCorner(props: ScrollAreaCornerProps): JSX.Element {
   const root = useScrollAreaRootContext()
 
   let cornerEl: HTMLDivElement | null = null
-  const shouldRender = (): boolean => !root.hiddenState().corner
+  const shouldRender = (): boolean =>
+    root.scrollbarMode() !== 'native' && !root.hiddenState().corner
 
   createEffect(shouldRender, (rendered) => {
     if (!rendered && cornerEl && root.getCornerElement() === cornerEl) {

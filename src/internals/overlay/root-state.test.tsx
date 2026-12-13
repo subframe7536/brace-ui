@@ -1,6 +1,10 @@
-import { createRoot, createSignal, flush } from 'solid-js'
+import { fireEvent, render, screen } from '@solidjs/testing-library'
+import { createRoot, createSignal, flush, Show } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
+import { Dialog } from '../../dialog'
+import { Popover } from '../../popover'
+import { PreviewCard } from '../../preview-card'
 import { REASONS } from '../reasons'
 
 import { createDetachedOverlayRoot } from './root-state'
@@ -243,5 +247,277 @@ describe('createDetachedOverlayRoot controlled commit contract', () => {
     expect(ctx.onOpenChangeComplete).toHaveBeenCalledTimes(1)
     expect(ctx.onOpenChangeComplete).toHaveBeenCalledWith(false)
     ctx.dispose()
+  })
+})
+
+describe('overlay children lifecycle (renderOverlayChildren)', () => {
+  it('does not remount overlay subtree when a payload render function reads an unrelated signal during setup', () => {
+    const [unrelated, setUnrelated] = createSignal(0)
+    const [payloadVal, setPayloadVal] = createSignal('initial')
+    const handle = Popover.createHandle<string>()
+    let mountCount = 0
+
+    function Probe(props: { label: string | undefined }) {
+      mountCount += 1
+      return <span data-testid="probe">{props.label}</span>
+    }
+
+    render(() => (
+      <div>
+        <Popover.Trigger handle={handle} id="t1" payload={payloadVal()}>
+          Open
+        </Popover.Trigger>
+        <Popover.Root handle={handle}>
+          {(ctx) => {
+            // Read an unrelated signal synchronously during render function setup.
+            const initialUnrelated = unrelated()
+            return (
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup data-initial={String(initialUnrelated)}>
+                    <Probe label={ctx.payload} />
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            )
+          }}
+        </Popover.Root>
+      </div>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    flush()
+
+    const initialProbe = screen.getByTestId('probe')
+    expect(initialProbe.textContent).toBe('initial')
+    expect(mountCount).toBe(1)
+
+    // Updating the unrelated signal must NOT remount the overlay subtree.
+    setUnrelated(1)
+    flush()
+    expect(mountCount).toBe(1)
+    expect(screen.getByTestId('probe')).toBe(initialProbe)
+
+    // Updating payload via reactive getter keeps DOM identity intact while updating content.
+    setPayloadVal('updated')
+    flush()
+    expect(mountCount).toBe(1)
+    expect(screen.getByTestId('probe')).toBe(initialProbe)
+    expect(screen.getByTestId('probe').textContent).toBe('updated')
+  })
+
+  it('keeps destructured payload reactive in PreviewCard while ignoring unrelated setup signals', () => {
+    const [unrelated, setUnrelated] = createSignal(0)
+    const [label, setLabel] = createSignal('Alpha')
+    const handle = PreviewCard.createHandle<string>()
+    let setupRuns = 0
+
+    render(() => (
+      <div>
+        <PreviewCard.Trigger handle={handle} id="t1" href="#" payload={label()}>
+          Link
+        </PreviewCard.Trigger>
+        <PreviewCard.Root handle={handle}>
+          {({ payload }) => {
+            setupRuns += 1
+            void unrelated()
+            return (
+              <PreviewCard.Portal>
+                <PreviewCard.Positioner>
+                  <PreviewCard.Popup data-testid="pc-popup">{payload}</PreviewCard.Popup>
+                </PreviewCard.Positioner>
+              </PreviewCard.Portal>
+            )
+          }}
+        </PreviewCard.Root>
+      </div>
+    ))
+    flush()
+
+    handle.open('t1')
+    flush()
+    expect(screen.getByTestId('pc-popup').textContent).toBe('Alpha')
+    const runsAfterOpen = setupRuns
+
+    // Unrelated setup signal must not trigger re-invocation even when payload was destructured.
+    setUnrelated(1)
+    flush()
+    expect(setupRuns).toBe(runsAfterOpen)
+
+    // Updating destructured payload still propagates reactively.
+    setLabel('Beta')
+    flush()
+    expect(screen.getByTestId('pc-popup').textContent).toBe('Beta')
+  })
+
+  it('preserves reactive conditional JSX children while keeping Dialog child setup stable', () => {
+    const [showExtra, setShowExtra] = createSignal(false)
+    const [setupSignal, setSetupSignal] = createSignal('a')
+    let triggerMounts = 0
+
+    function StableTrigger() {
+      triggerMounts += 1
+      return (
+        <Dialog.Trigger data-testid="stable-trigger" data-sig={setupSignal()}>
+          Open
+        </Dialog.Trigger>
+      )
+    }
+
+    render(() => (
+      <Dialog.Root>
+        <StableTrigger />
+        <Show when={showExtra()}>
+          <span data-testid="extra">Extra</span>
+        </Show>
+        <Dialog.Portal>
+          <Dialog.Popup data-testid="dlg-popup">Body</Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+    flush()
+
+    expect(triggerMounts).toBe(1)
+    expect(screen.queryByTestId('extra')).toBeNull()
+
+    setSetupSignal('b')
+    flush()
+    expect(triggerMounts).toBe(1)
+
+    setShowExtra(true)
+    flush()
+    expect(screen.getByTestId('extra').textContent).toBe('Extra')
+    expect(triggerMounts).toBe(1)
+  })
+
+  it('supports payload callbacks with default parameters (function.length === 0)', () => {
+    const handle = Popover.createHandle<string>()
+    render(() => (
+      <div>
+        <Popover.Trigger handle={handle} id="t1" payload="Custom">
+          Open
+        </Popover.Trigger>
+        <Popover.Root handle={handle}>
+          {({ payload = 'Fallback' } = { payload: undefined }) => (
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="default-param-popup">{payload}</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          )}
+        </Popover.Root>
+      </div>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    flush()
+    expect(screen.getByTestId('default-param-popup').textContent).toBe('Custom')
+  })
+
+  it('preserves Popup, Positioner identity, focus, and local state across trigger/payload switches when using reactive ctx.payload', () => {
+    const handle = Popover.createHandle<string>()
+
+    function LocalCounter(props: { label: string | undefined }) {
+      const [count, setCount] = createSignal(0)
+      return (
+        <div>
+          <span data-testid="payload-text">{props.label}</span>
+          <button type="button" data-testid="inc-btn" onClick={() => setCount((c) => c + 1)}>
+            Count: {count()}
+          </button>
+        </div>
+      )
+    }
+
+    render(() => (
+      <div>
+        <Popover.Trigger handle={handle} id="t1" payload="First">
+          Trigger 1
+        </Popover.Trigger>
+        <Popover.Trigger handle={handle} id="t2" payload="Second">
+          Trigger 2
+        </Popover.Trigger>
+        <Popover.Root handle={handle}>
+          {(ctx) => (
+            <Popover.Portal>
+              <Popover.Positioner data-testid="pos">
+                <Popover.Popup data-testid="pop">
+                  <LocalCounter label={ctx.payload} />
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          )}
+        </Popover.Root>
+      </div>
+    ))
+    flush()
+
+    handle.open('t1')
+    flush()
+
+    const initialPos = screen.getByTestId('pos')
+    const initialPop = screen.getByTestId('pop')
+    const incBtn = screen.getByTestId('inc-btn')
+    incBtn.focus()
+    fireEvent.click(incBtn)
+    flush()
+
+    expect(screen.getByTestId('payload-text').textContent).toBe('First')
+    expect(incBtn.textContent).toBe('Count: 1')
+    expect(document.activeElement).toBe(incBtn)
+
+    // Switch to trigger 2 with a different payload while open
+    handle.open('t2')
+    flush()
+
+    expect(screen.getByTestId('payload-text').textContent).toBe('Second')
+    expect(screen.getByTestId('pos')).toBe(initialPos)
+    expect(screen.getByTestId('pop')).toBe(initialPop)
+    expect(screen.getByTestId('inc-btn').textContent).toBe('Count: 1')
+    expect(document.activeElement).toBe(incBtn)
+  })
+
+  it('forwards payload callback children cleanly through a wrapper component while preserving DOM identity', () => {
+    const handle = Popover.createHandle<string>()
+
+    function WrappedPopover(props: {
+      handle: typeof handle
+      children: (ctx: { payload: string | undefined }) => any
+    }) {
+      return <Popover.Root handle={props.handle}>{props.children}</Popover.Root>
+    }
+
+    render(() => (
+      <div>
+        <Popover.Trigger handle={handle} id="w1" payload="Wrapped One">
+          W1
+        </Popover.Trigger>
+        <Popover.Trigger handle={handle} id="w2" payload="Wrapped Two">
+          W2
+        </Popover.Trigger>
+        <WrappedPopover handle={handle}>
+          {(ctx) => (
+            <Popover.Portal>
+              <Popover.Positioner data-testid="wrapped-pos">
+                <Popover.Popup data-testid="wrapped-pop">{ctx.payload}</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          )}
+        </WrappedPopover>
+      </div>
+    ))
+    flush()
+
+    handle.open('w1')
+    flush()
+    const initialPop = screen.getByTestId('wrapped-pop')
+    expect(initialPop.textContent).toBe('Wrapped One')
+
+    handle.open('w2')
+    flush()
+    expect(screen.getByTestId('wrapped-pop')).toBe(initialPop)
+    expect(initialPop.textContent).toBe('Wrapped Two')
   })
 })

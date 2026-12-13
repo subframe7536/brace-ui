@@ -154,19 +154,30 @@ export function ScrollAreaViewport(props: ScrollAreaViewportProps): JSX.Element 
       root.setHasMeasuredScrollbar(true)
     }
 
-    if (scrollableContentHeight === 0 || scrollableContentWidth === 0) {
+    if (scrollableContentHeight === 0 && scrollableContentWidth === 0) {
+      root.setHiddenState((prev) => pickState(prev, { x: true, y: true, corner: true }))
+      root.setOverflowEdges((prev) =>
+        pickState(prev, { xStart: false, xEnd: false, yStart: false, yEnd: false }),
+      )
       return
     }
 
-    const dir = untrack(direction)
+    const contextDir = untrack(direction)
+    const computedDir =
+      contextDir === 'rtl'
+        ? 'rtl'
+        : viewport.ownerDocument?.defaultView?.getComputedStyle?.(viewport)?.direction === 'rtl'
+          ? 'rtl'
+          : 'ltr'
+    const dir = computedDir
     const cornerSize = untrack(root.cornerSize)
     const threshold = untrack(root.overflowEdgeThreshold)
 
     const nextHiddenState = getHiddenState(viewport)
     const scrollbarYHidden = nextHiddenState.y
     const scrollbarXHidden = nextHiddenState.x
-    const ratioX = viewportWidth / scrollableContentWidth
-    const ratioY = viewportHeight / scrollableContentHeight
+    const ratioX = scrollableContentWidth > 0 ? viewportWidth / scrollableContentWidth : 1
+    const ratioY = scrollableContentHeight > 0 ? viewportHeight / scrollableContentHeight : 1
     const maxScrollLeft = Math.max(0, scrollableContentWidth - viewportWidth)
     const maxScrollTop = Math.max(0, scrollableContentHeight - viewportHeight)
 
@@ -433,8 +444,8 @@ export function ScrollAreaViewport(props: ScrollAreaViewportProps): JSX.Element 
         onPointerMove={composeHandlers(props.onPointerMove, handleUserInteraction)}
         onPointerEnter={composeHandlers(props.onPointerEnter, handleUserInteraction)}
         onKeyDown={composeHandlers(props.onKeyDown, handleUserInteraction)}
-        baseClass={DISABLE_SCROLLBAR_CLASS_NAME}
-        baseStyle={{ overflow: 'scroll' }}
+        baseClass={root.scrollbarMode() === 'custom' ? DISABLE_SCROLLBAR_CLASS_NAME : undefined}
+        baseStyle={{ overflow: root.scrollbarMode() === 'native' ? 'auto' : 'scroll' }}
       />
     </ScrollAreaViewportContextProvider>
   )

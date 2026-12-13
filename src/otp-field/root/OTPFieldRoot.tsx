@@ -18,7 +18,11 @@ import type {
 import { useFieldRootContext, useRegisterFieldControl } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
 import { useFormContext } from '../../internals/form-context'
-import { createFormResetListener } from '../../internals/form-reset'
+import {
+  createFormResetListener,
+  getResetFormFromEvent,
+  preserveNativeControlOnReset,
+} from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
@@ -36,7 +40,7 @@ import {
   normalizeOTPValueWithDetails,
   replaceOTPValue,
 } from '../utils/otp'
-import type { OTPValidationType } from '../utils/otp'
+import type { OTPInvalidReasons, OTPValidationType } from '../utils/otp'
 
 import { OTPFieldRootContextProvider } from './OTPFieldRootContext'
 import type { OTPFieldRootContextValue, OTPFieldSlotItem } from './OTPFieldRootContext'
@@ -65,6 +69,10 @@ export interface OTPFieldRootState extends FieldRootState, Record<string, unknow
    * Whether the component should ignore user interaction.
    */
   disabled: boolean
+  /**
+   * The index of the currently focused slot, or `null` when no slot is focused.
+   */
+  focusedIndex: number | null
   /**
    * The number of OTP input slots.
    */
@@ -96,8 +104,10 @@ export type OTPFieldRootInvalidEventReason =
   | typeof REASONS.inputChange
   | typeof OTP_INPUT_PASTE_REASON
 
-export type OTPFieldRootInvalidEventDetails =
-  BaseUIGenericEventDetails<OTPFieldRoot.InvalidEventReason>
+export type OTPFieldRootInvalidEventDetails = BaseUIGenericEventDetails<
+  OTPFieldRoot.InvalidEventReason,
+  OTPInvalidReasons
+>
 
 export type OTPFieldRootCompleteEventReason =
   | typeof REASONS.inputChange
@@ -473,7 +483,16 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
   createFormResetListener(
     () => hiddenInputElement() ?? firstInputElement() ?? rootElement(),
     (event) => {
+      const resetForm = getResetFormFromEvent(event)
+      const preserveOwnedInputs = (expectedValue: string) => {
+        for (const item of untrack(collection.items)) {
+          preserveNativeControlOnReset(untrack(item.element), undefined, resetForm)
+        }
+        preserveNativeControlOnReset(untrack(hiddenInputElement), expectedValue, resetForm)
+      }
+
       if (untrack(isControlled)) {
+        preserveOwnedInputs(untrack(value))
         return
       }
 
@@ -489,7 +508,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
         const details = createChangeEventDetails(REASONS.inputClear, event)
         props.onValueChange?.(resetValue, details)
         if (details.isCanceled) {
-          event.preventDefault()
+          preserveOwnedInputs(currentVal)
           return
         }
       }
@@ -504,11 +523,16 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
   const normalizeInput = (
     rawValue: string,
     replaceAtIndex?: number,
-  ): readonly [normalizedDigits: string, nextValue: string, didRejectCharacters: boolean] => {
+  ): readonly [
+    normalizedDigits: string,
+    nextValue: string,
+    didRejectCharacters: boolean,
+    invalidReasons: OTPInvalidReasons,
+  ] => {
     const currentLength = untrack(length)
     const currentValidationType = untrack(validationType)
     const currentNormalizeValue = untrack(normalizeValue)
-    const [nextDigits, didRejectCharacters] = normalizeOTPValueWithDetails(
+    const [nextDigits, didRejectCharacters, invalidReasons] = normalizeOTPValueWithDetails(
       rawValue,
       currentLength,
       currentValidationType,
@@ -526,7 +550,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
           )
         : nextDigits
 
-    return [nextDigits, nextValue, didRejectCharacters]
+    return [nextDigits, nextValue, didRejectCharacters, invalidReasons]
   }
 
   const setValue = (
@@ -644,6 +668,9 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     get focused() {
       return focused()
     },
+    get focusedIndex() {
+      return focused() ? focusedIndex() : null
+    },
     get length() {
       return length()
     },
@@ -694,10 +721,10 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     }
 
     const raw = event.currentTarget.value
-    const [normalizedValue, , didRejectCharacters] = normalizeInput(raw)
+    const [normalizedValue, , didRejectCharacters, invalidReasons] = normalizeInput(raw)
 
     if (didRejectCharacters) {
-      reportValueInvalid(raw, createGenericEventDetails(REASONS.inputChange, event))
+      reportValueInvalid(raw, createGenericEventDetails(REASONS.inputChange, event, invalidReasons))
     }
 
     const committedValue = setValue(

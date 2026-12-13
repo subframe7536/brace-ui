@@ -16,6 +16,11 @@ export interface AvatarFallbackProps extends BaseUIComponentProps<'span', Avatar
    * @default 0
    */
   delay?: number | undefined
+  /**
+   * Whether to keep the fallback element in the DOM when hidden.
+   * @default false
+   */
+  keepMounted?: boolean | undefined
 }
 
 /**
@@ -52,11 +57,17 @@ export function AvatarFallback(props: AvatarFallbackProps): JSX.Element {
 
   const shouldRender = () => imageLoadingStatus() !== 'loaded' && (delay() === 0 || delayPassed())
 
-  const rest = omit(props, 'delay')
+  const keepMounted = () => Boolean(props.keepMounted)
+  const rest = omit(props, 'delay', 'keepMounted')
 
   return (
-    <Show when={shouldRender()}>
-      <Render defaultTag="span" state={state} {...rest} />
+    <Show when={keepMounted() || shouldRender()}>
+      <Render
+        defaultTag="span"
+        state={state}
+        hidden={keepMounted() && !shouldRender() ? true : undefined}
+        {...rest}
+      />
     </Show>
   )
 }

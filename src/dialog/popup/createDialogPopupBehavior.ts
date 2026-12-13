@@ -230,7 +230,7 @@ export function createDialogPopupBehavior(
     if (COMPOSITE_KEYS.has(event.key)) {
       event.stopPropagation()
     }
-    if (event.key === 'Tab' && untrack(ctx.modal) !== false) {
+    if (event.key === 'Tab' && untrack(ctx.shouldTrapFocus)) {
       const node = untrack(el)
       if (node) {
         containFocusInContainer(event, node)

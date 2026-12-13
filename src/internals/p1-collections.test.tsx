@@ -1,0 +1,384 @@
+import { fireEvent, render, screen } from '@solidjs/testing-library'
+import { For, createMemo, createSignal, flush } from 'solid-js'
+import { describe, expect, it, vi } from 'vitest'
+
+import { Autocomplete } from '../autocomplete'
+import { Combobox } from '../combobox'
+import { Tree } from '../tree'
+
+describe('p1 Complex Collections', () => {
+  describe('tree external control via actionsRef', () => {
+    it('supports external reactive reads, expansion/selection/checking, and virtualized flattened-item access', () => {
+      interface FileNode {
+        id: string
+        label: string
+        children?: Array<FileNode>
+      }
+
+      const data: Array<FileNode> = [
+        {
+          id: 'src',
+          label: 'src',
+          children: [
+            { id: 'index', label: 'index.ts' },
+            { id: 'utils', label: 'utils.ts' },
+          ],
+        },
+        { id: 'readme', label: 'README.md' },
+      ]
+
+      const [tree, setTree] = createSignal<Tree.Root.Actions<FileNode>>()
+      const visibleValues = createMemo(() =>
+        (tree()?.getFlattenedItems() ?? []).map((item) => item.value),
+      )
+      const expandedValues = createMemo(() => tree()?.getExpandedValue() ?? [])
+      const selectedValues = createMemo(() => tree()?.getValue() ?? [])
+      const checkedValues = createMemo(() => tree()?.getCheckedValue() ?? [])
+
+      function VirtualSlice() {
+        const items = createMemo(() => Tree.useFlattenedItems<FileNode>().slice(0, 2))
+        return (
+          <For each={items()}>
+            {(item) => (
+              <Tree.Item item={item}>
+                <Tree.ItemRow>
+                  <Tree.ItemLabel />
+                </Tree.ItemRow>
+              </Tree.Item>
+            )}
+          </For>
+        )
+      }
+
+      const mounted = render(() => (
+        <Tree.Root
+          virtualized
+          checkable
+          selectionMode="multiple"
+          items={data}
+          defaultExpandedValue={['src']}
+          defaultValue={['index']}
+          actionsRef={setTree}
+          data-testid="tree-root"
+        >
+          <VirtualSlice />
+        </Tree.Root>
+      ))
+      flush()
+
+      expect(screen.getByTestId('tree-root')).toBeTruthy()
+      // Only 2 rows are mounted by the virtual slice, while actionsRef exposes all 4 flattened items reactively.
+      expect(screen.getAllByRole('treeitem')).toHaveLength(2)
+      expect(visibleValues()).toEqual(['src', 'index', 'utils', 'readme'])
+      expect(expandedValues()).toEqual(['src'])
+      expect(selectedValues()).toEqual(['index'])
+      expect(checkedValues()).toEqual([])
+      expect(tree()?.getItem('utils')?.label).toBe('utils.ts')
+
+      tree()?.select('readme')
+      tree()?.check('index')
+      tree()?.collapse('src')
+      flush()
+
+      expect(visibleValues()).toEqual(['src', 'readme'])
+      expect(expandedValues()).toEqual([])
+      expect(selectedValues()).toEqual(['index', 'readme'])
+      expect(checkedValues()).toEqual(['index'])
+
+      tree()?.expandAll()
+      flush()
+      expect(visibleValues()).toEqual(['src', 'index', 'utils', 'readme'])
+
+      mounted.unmount()
+    })
+  })
+
+  describe('combobox retained extensions and virtualized disabled regression', () => {
+    it('supports resetInputOnBlur={false}, preventScroll, and custom Combobox.Item id', () => {
+      render(() => (
+        <Combobox.Root
+          items={['Apple', 'Banana']}
+          defaultValue="Apple"
+          defaultOpen
+          preventScroll
+          resetInputOnBlur={false}
+        >
+          <Combobox.Input data-testid="cb-blur-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item id={`opt-${item.toLowerCase()}`} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ))
+      flush()
+
+      expect(document.body.style.overflow).toBe('hidden')
+
+      const input = screen.getByTestId('cb-blur-input') as HTMLInputElement
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      expect(input.getAttribute('aria-activedescendant')).toBe('opt-apple')
+
+      input.value = 'Custom draft'
+      fireEvent.input(input)
+      fireEvent.blur(input)
+      flush()
+      expect(input.value).toBe('Custom draft')
+    })
+
+    it('reconciles active highlight and aria-activedescendant when highlighted item becomes disabled dynamically', () => {
+      type Opt = { value: string; label: string; disabled?: boolean }
+      const [opts, setOpts] = createSignal<Array<Opt>>([
+        { value: 'a', label: 'Alpha' },
+        { value: 'b', label: 'Beta' },
+      ])
+
+      render(() => (
+        <Combobox.Root
+          defaultOpen
+          items={opts()}
+          itemToStringLabel={(item) => item.label}
+          itemToStringValue={(item) => item.value}
+          isItemEqualToValue={(a, b) => a.value === b.value}
+        >
+          <Combobox.Input data-testid="cb-dyn-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: Opt) => (
+                    <Combobox.Item id={`dyn-${item.value}`} value={item}>
+                      {item.label}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ))
+      flush()
+
+      const input = screen.getByTestId('cb-dyn-input') as HTMLInputElement
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      expect(input.getAttribute('aria-activedescendant')).toBe('dyn-a')
+      expect(document.getElementById('dyn-a')?.hasAttribute('data-highlighted')).toBe(true)
+
+      // Dynamically disable the currently highlighted item via metadata
+      setOpts([
+        { value: 'a', label: 'Alpha', disabled: true },
+        { value: 'b', label: 'Beta' },
+      ])
+      flush()
+      expect(input.getAttribute('aria-activedescendant')).toBeNull()
+      expect(document.getElementById('dyn-a')?.hasAttribute('data-highlighted')).toBe(false)
+      expect(document.getElementById('dyn-a')?.getAttribute('aria-disabled')).toBe('true')
+    })
+
+    it('skips unmounted disabled options during virtualized Combobox keyboard navigation', () => {
+      const virtOnChange = vi.fn<(...args: Array<any>) => void>()
+      const virtItems = Array.from({ length: 6 }, (_, i) => ({
+        value: `v-${i}`,
+        label: `Opt ${i}`,
+        disabled: i === 5,
+      }))
+      render(() => (
+        <Combobox.Root
+          virtualized
+          defaultOpen
+          items={virtItems}
+          itemToStringLabel={(item) => item.label}
+          itemToStringValue={(item) => item.value}
+          isItemEqualToValue={(a, b) => a.value === b.value}
+          onValueChange={virtOnChange}
+        >
+          <Combobox.Input data-testid="cb-virt-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {/* Only mount the first 2 options so index 5 (disabled) is unmounted */}
+                  <For each={virtItems.slice(0, 2)}>
+                    {(item, idx) => (
+                      <Combobox.Item value={item} index={idx()} disabled={item.disabled}>
+                        {item.label}
+                      </Combobox.Item>
+                    )}
+                  </For>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ))
+      flush()
+
+      const virtInput = screen.getByTestId('cb-virt-input') as HTMLInputElement
+      // End must skip unmounted disabled index 5 and land on index 4
+      fireEvent.keyDown(virtInput, { key: 'End' })
+      flush()
+      fireEvent.keyDown(virtInput, { key: 'Enter' })
+      flush()
+      expect(virtOnChange).toHaveBeenCalledWith(
+        expect.objectContaining({ value: 'v-4' }),
+        expect.anything(),
+      )
+    })
+
+    it('keeps logical disabled metadata consistent with mounted Item ARIA, state, pointer highlight, and offscreen/mounted transitions', () => {
+      type OptionItem = { value: string; label: string; disabled?: boolean }
+      const options: Array<OptionItem> = [
+        { value: 'v-0', label: 'Opt 0' },
+        { value: 'v-1', label: 'Opt 1' }, // explicitly disabled on Item only
+        { value: 'v-2', label: 'Opt 2', disabled: true }, // metadata-only disabled (no Item disabled prop)
+        { value: 'v-3', label: 'Opt 3' },
+      ]
+      const onValueChange = vi.fn<(...args: Array<any>) => void>()
+      const [windowStart, setWindowStart] = createSignal(0)
+      const disabledStates: Record<string, boolean> = {}
+
+      render(() => (
+        <Combobox.Root
+          virtualized
+          defaultOpen
+          items={options}
+          itemToStringLabel={(item) => item.label}
+          itemToStringValue={(item) => item.value}
+          isItemEqualToValue={(a, b) => a.value === b.value}
+          onValueChange={onValueChange}
+        >
+          <Combobox.Input data-testid="cb-meta-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {/* Mount a 2-item window so v-2 starts offscreen, then scrolls into view */}
+                  <For each={options.slice(windowStart(), windowStart() + 2)}>
+                    {(item, idx) => (
+                      <Combobox.Item
+                        // Pass fresh cloned object without disabled on v-2 to also verify items/equality lookup
+                        value={
+                          item.value === 'v-2' ? { value: item.value, label: item.label } : item
+                        }
+                        index={windowStart() + idx()}
+                        disabled={item.value === 'v-1' ? true : undefined}
+                        class={(state) => {
+                          disabledStates[item.value] = state.disabled
+                          return ''
+                        }}
+                        data-testid={`meta-${item.value}`}
+                      >
+                        {item.label}
+                      </Combobox.Item>
+                    )}
+                  </For>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ))
+      flush()
+
+      const input = screen.getByTestId('cb-meta-input') as HTMLInputElement
+
+      // Initially mounted: v-0 (enabled) and v-1 (explicit disabled prop)
+      expect(screen.getByTestId('meta-v-1').getAttribute('aria-disabled')).toBe('true')
+      expect(screen.getByTestId('meta-v-1').hasAttribute('data-disabled')).toBe(true)
+      expect(disabledStates['v-1']).toBe(true)
+
+      // ArrowDown from null -> v-0; ArrowDown again skips explicit-disabled v-1 AND offscreen metadata-disabled v-2 -> lands on v-3
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      fireEvent.keyDown(input, { key: 'Enter' })
+      flush()
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ value: 'v-3' }),
+        expect.anything(),
+      )
+      onValueChange.mockClear()
+
+      // Reopen popup and transition v-2 from offscreen to mounted (window [2, 4])
+      setWindowStart(2)
+      fireEvent.click(input)
+      flush()
+
+      const opt2 = screen.getByTestId('meta-v-2')
+      expect(opt2.getAttribute('aria-disabled')).toBe('true')
+      expect(opt2.hasAttribute('data-disabled')).toBe(true)
+      expect(disabledStates['v-2']).toBe(true)
+
+      // Pointer hover must not highlight metadata-disabled mounted item, and click must not select it
+      fireEvent.mouseMove(opt2)
+      flush()
+      expect(opt2.hasAttribute('data-highlighted')).toBe(false)
+
+      fireEvent.click(opt2)
+      flush()
+      expect(onValueChange).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('autocomplete command selection and custom item id', () => {
+    it('supports onItemSelect without filling input and custom item id', () => {
+      const onItemSelect = vi.fn<(...args: Array<any>) => void>()
+      const items = [
+        { id: 'cmd-open', label: 'Open File' },
+        { id: 'cmd-save', label: 'Save File' },
+      ]
+
+      render(() => (
+        <Autocomplete.Root
+          defaultOpen
+          items={items}
+          itemToStringValue={(item) => item.label}
+          fillInputOnItemPress={false}
+          onItemSelect={onItemSelect}
+        >
+          <Autocomplete.Input data-testid="ac-input" />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup data-testid="ac-popup">
+                <Autocomplete.List>
+                  {(item: (typeof items)[number]) => (
+                    <Autocomplete.Item id={item.id} value={item} data-testid={item.id}>
+                      {item.label}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      ))
+      flush()
+
+      const input = screen.getByTestId('ac-input') as HTMLInputElement
+      expect(screen.getByTestId('ac-popup')).toBeTruthy()
+
+      // Custom item id is rendered and matches aria-activedescendant
+      expect(screen.getByTestId('cmd-open').id).toBe('cmd-open')
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      expect(input.getAttribute('aria-activedescendant')).toBe('cmd-open')
+
+      // Selecting via Enter triggers onItemSelect without overwriting input
+      fireEvent.keyDown(input, { key: 'Enter' })
+      flush()
+      expect(onItemSelect).toHaveBeenCalledWith(items[0], expect.anything())
+      expect(input.value).toBe('')
+    })
+  })
+})

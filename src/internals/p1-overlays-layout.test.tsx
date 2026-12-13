@@ -1,0 +1,488 @@
+import { fireEvent, render, screen } from '@solidjs/testing-library'
+import { Show, createSignal, flush } from 'solid-js'
+import { describe, expect, it, vi } from 'vitest'
+
+import { AlertDialog } from '../alert-dialog'
+import { Dialog } from '../dialog'
+import { Popover } from '../popover'
+import { PreviewCard } from '../preview-card'
+import { ScrollArea } from '../scroll-area'
+
+describe('p1 Overlays & Layout', () => {
+  describe('dialog & AlertDialog overlay policy', () => {
+    it('supports independent preventScroll and trapFocus overrides on Dialog', () => {
+      render(() => (
+        <Dialog.Root defaultOpen modal={false} preventScroll trapFocus>
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="dialog-popup">
+              <button type="button" data-testid="dlg-first">
+                First
+              </button>
+              <button type="button" data-testid="dlg-last">
+                Last
+              </button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ))
+      flush()
+
+      expect(screen.getByTestId('dialog-popup')).toBeTruthy()
+      expect(document.body.style.overflow).toBe('hidden')
+
+      const last = screen.getByTestId('dlg-last')
+      last.focus()
+      fireEvent.keyDown(last, { key: 'Tab' })
+      expect(document.activeElement).toBe(screen.getByTestId('dlg-first'))
+    })
+
+    it('keeps AlertDialog modal and non-dismissible by outside press', () => {
+      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+      render(() => (
+        <AlertDialog.Root defaultOpen onOpenChange={onOpenChange}>
+          <AlertDialog.Portal>
+            <AlertDialog.Popup data-testid="alert-popup">
+              <AlertDialog.Title>Confirm</AlertDialog.Title>
+            </AlertDialog.Popup>
+          </AlertDialog.Portal>
+        </AlertDialog.Root>
+      ))
+
+      const popup = screen.getByTestId('alert-popup')
+      expect(popup.getAttribute('role')).toBe('alertdialog')
+      expect(popup.getAttribute('aria-modal')).toBe('true')
+
+      fireEvent.pointerDown(document.body)
+      fireEvent.pointerUp(document.body)
+      fireEvent.click(document.body)
+      flush()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('popover disabled, preventScroll, and trapFocus', () => {
+    it('respects root disabled and supports preventScroll on Popover', () => {
+      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+      const first = render(() => (
+        <Popover.Root disabled onOpenChange={onOpenChange}>
+          <Popover.Trigger data-testid="disabled-trigger">Open</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>Body</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ))
+
+      const trigger = screen.getByTestId('disabled-trigger') as HTMLButtonElement
+      expect(trigger.disabled).toBe(true)
+      fireEvent.click(trigger)
+      flush()
+      expect(onOpenChange).not.toHaveBeenCalled()
+      first.unmount()
+
+      render(() => (
+        <Popover.Root defaultOpen preventScroll>
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="policy-popover">Body</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ))
+      flush()
+
+      expect(screen.getByTestId('policy-popover')).toBeTruthy()
+      expect(document.body.style.overflow).toBe('hidden')
+    })
+
+    it('unifies trapFocus override across Popup Tab trapping and Trigger focus guards while preserving hover-open exception', () => {
+      // 1. modal={false} with explicit trapFocus={true}: traps Tab in Popup and omits Trigger focus guards.
+      const m1 = render(() => (
+        <div data-testid="wrap-1">
+          <Popover.Root modal={false} trapFocus>
+            <Popover.Trigger data-testid="trig-1">Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="pop-1">
+                  <button type="button" data-testid="pop-1-first">
+                    First
+                  </button>
+                  <button type="button" data-testid="pop-1-last">
+                    Last
+                  </button>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </div>
+      ))
+
+      fireEvent.click(screen.getByTestId('trig-1'))
+      flush()
+      expect(
+        screen.getByTestId('wrap-1').querySelectorAll('[data-base-ui-focus-guard]'),
+      ).toHaveLength(0)
+      const pop1Last = screen.getByTestId('pop-1-last')
+      pop1Last.focus()
+      fireEvent.keyDown(pop1Last, { key: 'Tab' })
+      expect(document.activeElement).toBe(screen.getByTestId('pop-1-first'))
+      m1.unmount()
+
+      // 2. modal="trap-focus" with explicit trapFocus={false}: renders Trigger focus guards and does not trap Tab.
+      const m2 = render(() => (
+        <div data-testid="wrap-2">
+          <Popover.Root modal="trap-focus" trapFocus={false}>
+            <Popover.Trigger data-testid="trig-2">Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="pop-2">
+                  <button type="button" data-testid="pop-2-first">
+                    First
+                  </button>
+                  <button type="button" data-testid="pop-2-last">
+                    Last
+                  </button>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </div>
+      ))
+
+      fireEvent.click(screen.getByTestId('trig-2'))
+      flush()
+      expect(
+        screen.getByTestId('wrap-2').querySelectorAll('[data-base-ui-focus-guard]'),
+      ).toHaveLength(2)
+      const pop2Last = screen.getByTestId('pop-2-last')
+      pop2Last.focus()
+      const tabEv2 = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      pop2Last.dispatchEvent(tabEv2)
+      expect(tabEv2.defaultPrevented).toBe(false)
+      m2.unmount()
+
+      // 3. modal={true} with Close part and explicit trapFocus={false}: renders Trigger focus guards and does not trap Tab.
+      const m3 = render(() => (
+        <div data-testid="wrap-3">
+          <Popover.Root modal trapFocus={false}>
+            <Popover.Trigger data-testid="trig-3">Open</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="pop-3">
+                  <Popover.Close data-testid="pop-3-close">Close</Popover.Close>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </div>
+      ))
+
+      fireEvent.click(screen.getByTestId('trig-3'))
+      flush()
+      expect(
+        screen.getByTestId('wrap-3').querySelectorAll('[data-base-ui-focus-guard]'),
+      ).toHaveLength(2)
+      const pop3Close = screen.getByTestId('pop-3-close')
+      pop3Close.focus()
+      const tabEv3 = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      pop3Close.dispatchEvent(tabEv3)
+      expect(tabEv3.defaultPrevented).toBe(false)
+      m3.unmount()
+
+      // 4. Hover-open with trapFocus={true} preserves the hover-open exception (no focus guards, no Tab trap).
+      const m4 = render(() => (
+        <div data-testid="wrap-4">
+          <Popover.Root modal={false} trapFocus>
+            <Popover.Trigger openOnHover delay={0} data-testid="trig-4">
+              Hover
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="pop-4">
+                  <button type="button" data-testid="pop-4-btn">
+                    Inside
+                  </button>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </div>
+      ))
+
+      fireEvent.mouseEnter(screen.getByTestId('trig-4'))
+      flush()
+      expect(screen.getByTestId('pop-4')).toBeTruthy()
+      expect(
+        screen.getByTestId('wrap-4').querySelectorAll('[data-base-ui-focus-guard]'),
+      ).toHaveLength(0)
+      const pop4Btn = screen.getByTestId('pop-4-btn')
+      pop4Btn.focus()
+      const tabEv4 = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      pop4Btn.dispatchEvent(tabEv4)
+      expect(tabEv4.defaultPrevented).toBe(false)
+      m4.unmount()
+    })
+
+    it('cancels pending delayed hover open when Popover root or trigger becomes disabled or unmounts', () => {
+      vi.useFakeTimers()
+      try {
+        const [rootDisabled, setRootDisabled] = createSignal(false)
+        const [triggerDisabled, setTriggerDisabled] = createSignal(false)
+        const [showTrigger, setShowTrigger] = createSignal(true)
+        const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+
+        render(() => (
+          <Popover.Root disabled={rootDisabled()} onOpenChange={onOpenChange}>
+            <Show when={showTrigger()}>
+              <Popover.Trigger
+                openOnHover
+                delay={100}
+                disabled={triggerDisabled()}
+                data-testid="pop-hover-trig"
+              >
+                Hover
+              </Popover.Trigger>
+            </Show>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="pop-hover-body">Body</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        ))
+
+        const trig = screen.getByTestId('pop-hover-trig')
+
+        // Root becomes disabled mid-delay
+        fireEvent.mouseEnter(trig)
+        setRootDisabled(true)
+        flush()
+        vi.advanceTimersByTime(150)
+        flush()
+        expect(onOpenChange).not.toHaveBeenCalled()
+
+        // Re-enabling root does not fire stale timer
+        setRootDisabled(false)
+        flush()
+        vi.advanceTimersByTime(150)
+        flush()
+        expect(onOpenChange).not.toHaveBeenCalled()
+
+        // Trigger becomes disabled mid-delay
+        fireEvent.mouseEnter(trig)
+        setTriggerDisabled(true)
+        flush()
+        vi.advanceTimersByTime(150)
+        flush()
+        expect(onOpenChange).not.toHaveBeenCalled()
+
+        // Re-enabling trigger and unmounting mid-delay
+        setTriggerDisabled(false)
+        flush()
+        fireEvent.mouseEnter(trig)
+        setShowTrigger(false)
+        flush()
+        vi.advanceTimersByTime(150)
+        flush()
+        expect(onOpenChange).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
+  describe('previewCard disabled & nested hover/leave', () => {
+    it('ignores hover and focus when disabled on root', () => {
+      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+      render(() => (
+        <PreviewCard.Root disabled onOpenChange={onOpenChange}>
+          <PreviewCard.Trigger href="#a" delay={0} data-testid="pc-trigger">
+            Link
+          </PreviewCard.Trigger>
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner>
+              <PreviewCard.Popup>Card</PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      ))
+
+      const trigger = screen.getByTestId('pc-trigger')
+      expect(trigger.hasAttribute('data-disabled')).toBe(true)
+      fireEvent.mouseEnter(trigger)
+      fireEvent.focus(trigger)
+      flush()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+
+    it('closes both nested child and parent PreviewCard when leaving nested child popup to outside', () => {
+      const onParentOpen = vi.fn<(...args: Array<any>) => void>()
+      const onChildOpen = vi.fn<(...args: Array<any>) => void>()
+
+      render(() => (
+        <PreviewCard.Root onOpenChange={onParentOpen}>
+          <PreviewCard.Trigger href="#p" delay={0} closeDelay={0} data-testid="parent-trigger">
+            Parent
+          </PreviewCard.Trigger>
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner data-testid="parent-pos">
+              <PreviewCard.Popup data-testid="parent-popup">
+                <PreviewCard.Root onOpenChange={onChildOpen}>
+                  <PreviewCard.Trigger
+                    href="#c"
+                    delay={0}
+                    closeDelay={0}
+                    data-testid="child-trigger"
+                  >
+                    Child
+                  </PreviewCard.Trigger>
+                  <PreviewCard.Portal>
+                    <PreviewCard.Positioner data-testid="child-pos">
+                      <PreviewCard.Popup data-testid="child-popup">Nested</PreviewCard.Popup>
+                    </PreviewCard.Positioner>
+                  </PreviewCard.Portal>
+                </PreviewCard.Root>
+              </PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      ))
+
+      const parentTrigger = screen.getByTestId('parent-trigger')
+      fireEvent.mouseEnter(parentTrigger)
+      flush()
+      expect(onParentOpen).toHaveBeenLastCalledWith(true, expect.anything())
+
+      const parentPos = screen.getByTestId('parent-pos')
+      fireEvent.mouseEnter(parentPos)
+      const childTrigger = screen.getByTestId('child-trigger')
+      fireEvent.mouseEnter(childTrigger)
+      flush()
+      expect(onChildOpen).toHaveBeenLastCalledWith(true, expect.anything())
+
+      const childPos = screen.getByTestId('child-pos')
+      fireEvent.mouseEnter(childPos)
+      // Leave nested child popup directly to document.body without separately leaving parentPos
+      fireEvent.mouseLeave(childPos, { relatedTarget: document.body })
+      flush()
+
+      expect(onChildOpen).toHaveBeenLastCalledWith(false, expect.anything())
+      expect(onParentOpen).toHaveBeenLastCalledWith(false, expect.anything())
+    })
+
+    it('cancels pending delayed hover open when PreviewCard root or trigger becomes disabled or unmounts without cancelling another trigger', () => {
+      vi.useFakeTimers()
+      try {
+        const [rootDisabled, setRootDisabled] = createSignal(false)
+        const [trig1Disabled, setTrig1Disabled] = createSignal(false)
+        const [trig2Disabled, setTrig2Disabled] = createSignal(false)
+        const [showTrig1, setShowTrig1] = createSignal(true)
+        const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+
+        render(() => (
+          <PreviewCard.Root disabled={rootDisabled()} onOpenChange={onOpenChange}>
+            <Show when={showTrig1()}>
+              <PreviewCard.Trigger
+                href="#1"
+                delay={100}
+                disabled={trig1Disabled()}
+                data-testid="pc-trig-1"
+              >
+                One
+              </PreviewCard.Trigger>
+            </Show>
+            <PreviewCard.Trigger
+              href="#2"
+              delay={100}
+              disabled={trig2Disabled()}
+              data-testid="pc-trig-2"
+            >
+              Two
+            </PreviewCard.Trigger>
+            <PreviewCard.Portal>
+              <PreviewCard.Positioner>
+                <PreviewCard.Popup>Card</PreviewCard.Popup>
+              </PreviewCard.Positioner>
+            </PreviewCard.Portal>
+          </PreviewCard.Root>
+        ))
+
+        const trig1 = screen.getByTestId('pc-trig-1')
+
+        // Root becomes disabled mid-delay
+        fireEvent.mouseEnter(trig1)
+        setRootDisabled(true)
+        flush()
+        vi.advanceTimersByTime(150)
+        flush()
+        expect(onOpenChange).not.toHaveBeenCalled()
+
+        // Re-enabling root does not open from stale timer
+        setRootDisabled(false)
+        flush()
+        vi.advanceTimersByTime(150)
+        flush()
+        expect(onOpenChange).not.toHaveBeenCalled()
+
+        // Trigger 1 becomes disabled mid-delay
+        fireEvent.mouseEnter(trig1)
+        setTrig1Disabled(true)
+        flush()
+        vi.advanceTimersByTime(150)
+        flush()
+        expect(onOpenChange).not.toHaveBeenCalled()
+        setTrig1Disabled(false)
+        flush()
+
+        // Unrelated trigger 2 becoming disabled must NOT cancel trigger 1's pending open
+        fireEvent.mouseEnter(trig1)
+        setTrig2Disabled(true)
+        flush()
+        vi.advanceTimersByTime(100)
+        flush()
+        expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
+
+        // Reset via leave + unmount while pending
+        fireEvent.mouseLeave(trig1, { relatedTarget: document.body })
+        vi.advanceTimersByTime(400)
+        flush()
+        const countBeforeUnmount = onOpenChange.mock.calls.length
+        fireEvent.mouseEnter(trig1)
+        setShowTrig1(false)
+        flush()
+        vi.advanceTimersByTime(150)
+        flush()
+        expect(onOpenChange).toHaveBeenCalledTimes(countBeforeUnmount)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
+  describe('scrollArea extensions', () => {
+    it('supports native scrollbarMode and custom scrollHideDelay while hiding custom corner', () => {
+      render(() => (
+        <ScrollArea.Root scrollbarMode="native" scrollHideDelay={50} data-testid="sa-root">
+          <ScrollArea.Viewport data-testid="sa-viewport">
+            <ScrollArea.Content>Hello</ScrollArea.Content>
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar orientation="vertical" keepMounted data-testid="sa-bar">
+            <ScrollArea.Thumb />
+          </ScrollArea.Scrollbar>
+          <ScrollArea.Corner data-testid="sa-corner" />
+        </ScrollArea.Root>
+      ))
+
+      const root = screen.getByTestId('sa-root')
+      const viewport = screen.getByTestId('sa-viewport')
+      const bar = screen.getByTestId('sa-bar')
+
+      expect(root.getAttribute('data-scrollbar-mode')).toBe('native')
+      expect(viewport.style.overflow).toBe('auto')
+      expect(bar.hidden).toBe(true)
+      expect(screen.queryByTestId('sa-corner')).toBeNull()
+    })
+  })
+})

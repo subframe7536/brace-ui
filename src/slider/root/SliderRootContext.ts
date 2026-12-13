@@ -65,6 +65,7 @@ export interface SliderRootContextValue {
    */
   setValue: (newValue: number | Array<number>, details: SliderRoot.ChangeEventDetails) => boolean
   state: SliderRootState
+  stepProp: Accessor<number | 'any'>
   thumbCollisionBehavior: Accessor<ThumbCollisionBehavior>
   thumbEntries: Accessor<Array<RegisteredThumb>>
   registerThumb: (entry: RegisteredThumb) => void

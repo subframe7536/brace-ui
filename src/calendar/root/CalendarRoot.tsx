@@ -1517,8 +1517,19 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
   createFormResetListener(
     () => hiddenInputElement() ?? rootElement(),
     (event) => {
+      if (untrack(() => props.value !== undefined)) {
+        return
+      }
+      const nextDefault = resolvedDefaultValue()
+      const currentVal = untrack(value)
+      if (Object.is(currentVal, nextDefault)) {
+        return
+      }
       const details = createChangeEventDetails(REASONS.none, event)
-      setValue(resolvedDefaultValue(), details)
+      setValue(nextDefault, details)
+      if (details.isCanceled) {
+        return
+      }
       setHoveredDate(null)
     },
     () => props.form,

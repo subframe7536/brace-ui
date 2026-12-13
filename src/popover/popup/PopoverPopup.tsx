@@ -222,10 +222,7 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
     'onMouseLeave',
   )
 
-  const trapsFocus = (): boolean => {
-    const modal = ctx.modal()
-    return modal === 'trap-focus' || (modal === true && ctx.hasClosePart())
-  }
+  const trapsFocus = ctx.trapsFocus
   // A hover-opened popover leaves focus alone, so it renders no guards.
   const hasFocusGuards = (): boolean => ctx.open() && ctx.openReason() !== REASONS.triggerHover
 
@@ -301,9 +298,7 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
         {...rest}
         ref={[props.ref, transitionRef, popupRef, (node) => setEl(node)]}
         onKeyDown={composeHandlers(props.onKeyDown, (event) => {
-          const modal = ctx.modal()
-          const shouldTrapFocus = modal === 'trap-focus' || (modal === true && ctx.hasClosePart())
-          if (event.key === 'Tab' && shouldTrapFocus) {
+          if (event.key === 'Tab' && untrack(trapsFocus)) {
             const node = el()
             if (node) {
               containFocusInContainer(event, node)

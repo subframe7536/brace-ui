@@ -424,7 +424,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
               if (untrack(ctx.open) && !untrack(ctx.inline)) {
                 ctx.setOpen(false, createChangeEventDetails('focus-out', event))
               }
-              if (untrack(ctx.selectionMode) === 'single') {
+              if (untrack(ctx.selectionMode) === 'single' && untrack(ctx.resetInputOnBlur)) {
                 const sel = untrack(ctx.selectedValue)
                 const expectedLabel =
                   sel !== undefined && sel !== null

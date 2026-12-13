@@ -88,7 +88,9 @@ export function AccordionTrigger(props: AccordionTriggerProps): JSX.Element {
       role={button.role()}
       tabindex={button.tabIndex()}
       aria-disabled={button.ariaDisabled()}
-      aria-controls={collapsible.open() ? collapsible.panelId() : undefined}
+      aria-controls={
+        collapsible.open() || collapsible.panelMounted() ? collapsible.panelId() : undefined
+      }
       aria-expanded={collapsible.open() ? 'true' : 'false'}
       data-panel-open={collapsible.open()}
       data-disabled={button.dataDisabled()}

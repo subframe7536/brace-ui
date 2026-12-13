@@ -4,8 +4,8 @@ import { omit } from 'solid-js'
 import { VISUALLY_HIDDEN_INPUT_STYLE } from './utils'
 
 export interface HiddenInputProps extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'style'> {
-  style?: JSX.CSSProperties
-  visuallyHidden?: boolean
+  style?: JSX.CSSProperties | undefined
+  visuallyHidden?: boolean | undefined
 }
 
 export function dispatchClickWithModifiers(input: HTMLInputElement, event: MouseEvent): void {

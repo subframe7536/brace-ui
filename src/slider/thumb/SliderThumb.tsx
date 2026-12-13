@@ -137,6 +137,8 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   const thumbSymbol = Symbol('slider-thumb')
   const [thumbElement, setThumbElement] = createSignal<HTMLDivElement | null>(null)
   const [inputElement, setInputElement] = createSignal<HTMLInputElement | null>(null)
+  const [focusVisible, setFocusVisible] = createSignal(false)
+  let pointerDownOnThumb = false
   let thumbEl: HTMLDivElement | null = null
   let inputEl: HTMLInputElement | null = null
 
@@ -254,7 +256,14 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
 
     const isVertical = vertical()
     const isRtl = rtl()
-    const startEdge = isVertical ? 'bottom' : 'inset-inline-start'
+    const isReversed = root.state.reversed
+    const startEdge = isVertical
+      ? isReversed
+        ? 'top'
+        : 'bottom'
+      : isReversed
+        ? 'inset-inline-end'
+        : 'inset-inline-start'
     const crossEdge = isVertical ? 'left' : 'top'
     const idx = index()
     const activeIdx = root.state.activeThumbIndex
@@ -272,11 +281,14 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
       zIndex = 1
     }
 
+    const translateXSign = isVertical ? -1 : isRtl !== isReversed ? 1 : -1
+    const translateYSign = isVertical ? (isReversed ? -1 : 1) : -1
     const base: JSX.CSSProperties & Record<string, unknown> = {
       position: 'absolute',
+      '--slider-thumb-percentage': `${percent}%`,
       [startEdge]: isInset ? 'var(--position)' : `${percent}%`,
       [crossEdge]: '50%',
-      translate: `${(isVertical || !isRtl ? -1 : 1) * 50}% ${(isVertical ? 1 : -1) * 50}%`,
+      translate: `${translateXSign * 50}% ${translateYSign * 50}%`,
       'z-index': zIndex,
     }
 
@@ -329,7 +341,8 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   const handleThumbPointerDown = (
     event: PointerEvent & { currentTarget: HTMLDivElement; target: Element },
   ): void => {
-    if (untrack(disabled)) {
+    pointerDownOnThumb = true
+    if (untrack(disabled) || untrack(() => root.state.readOnly)) {
       return
     }
     root.setPressedThumbIndex(untrack(index))
@@ -338,21 +351,52 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
     root.setPressedThumbCenterOffset((isVertical ? event.clientY : event.clientX) - midpoint)
   }
 
+  const restoreReadOnlyInputValue = (target: HTMLInputElement): void => {
+    const expected = String(untrack(thumbValue))
+    if (target.value !== expected) {
+      target.value = expected
+    }
+  }
+
+  const handleRangeInput = (
+    event: Event & { currentTarget: HTMLInputElement; target: Element },
+  ): void => {
+    if (untrack(() => root.state.readOnly)) {
+      restoreReadOnlyInputValue(event.currentTarget)
+    }
+  }
+
   const handleRangeChange = (
     event: Event & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
+    if (untrack(() => root.state.readOnly)) {
+      restoreReadOnlyInputValue(event.currentTarget)
+      return
+    }
     root.handleInputChange(event.currentTarget.valueAsNumber, untrack(index), event)
   }
 
-  const handleInputFocus = (): void => {
+  const handleInputFocus = (
+    event: FocusEvent & { currentTarget: HTMLInputElement; target: Element },
+  ): void => {
     root.setActive(untrack(index))
     setFocused(true)
+    const wasPointer = pointerDownOnThumb
+    pointerDownOnThumb = false
+    let isFocusVisible = !wasPointer
+    try {
+      isFocusVisible = event.currentTarget.matches(':focus-visible')
+    } catch {
+      // jsdom or environments without :focus-visible support fall back to non-pointer heuristic.
+    }
+    setFocusVisible(isFocusVisible)
   }
 
   const handleInputBlur = (
     event: FocusEvent & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
     root.setActive(-1)
+    setFocusVisible(false)
 
     const relatedTarget = event.relatedTarget as Node | null
     if (relatedTarget && root.getThumbElements().some((thumb) => thumb?.contains(relatedTarget))) {
@@ -383,6 +427,12 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
       return
     }
     if (!ALL_KEYS.has(event.key)) {
+      return
+    }
+    if (untrack(() => root.state.readOnly)) {
+      // Native <input type="range"> ignores the HTML `readonly` attribute, so block its default
+      // value-changing key action while keeping the input focusable.
+      event.preventDefault()
       return
     }
     if (COMPOSITE_KEYS.has(event.key)) {
@@ -442,7 +492,8 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
     }
 
     if (dir !== 0) {
-      newValue = getNewValue(roundedValue, increment, dir, currentMin, currentMax)
+      const effectiveDir = untrack(() => root.state.reversed) ? -dir : dir
+      newValue = getNewValue(roundedValue, increment, effectiveDir, currentMin, currentMax)
     }
 
     if (newValue !== null) {
@@ -489,6 +540,9 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
       data-dragging={thumbState.dragging}
       data-orientation={thumbState.orientation}
       data-disabled={disabled()}
+      data-readonly={thumbState.readOnly}
+      data-reversed={thumbState.reversed}
+      data-focus-visible={focusVisible()}
       data-valid={thumbState.valid === true}
       data-invalid={thumbState.valid === false}
       data-touched={thumbState.touched}
@@ -508,7 +562,7 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
         form={root.form()}
         min={root.state.min}
         max={root.state.max}
-        step={root.state.step}
+        step={root.stepProp()}
         value={thumbValue()}
         disabled={disabled()}
         tabindex={props.tabIndex ?? props.tabindex}
@@ -519,10 +573,48 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
         }
         aria-describedby={props['aria-describedby']}
         aria-orientation={root.state.orientation}
+        aria-readonly={root.state.readOnly ? 'true' : undefined}
+        aria-valuemin={(() => {
+          const idx = index()
+          const vals = root.state.values
+          if (
+            range() &&
+            idx > 0 &&
+            (root.thumbCollisionBehavior() === 'none' || root.state.minStepsBetweenValues > 0)
+          ) {
+            const prev = vals[idx - 1]
+            if (prev !== undefined) {
+              return Math.max(
+                root.state.min,
+                prev + root.state.step * root.state.minStepsBetweenValues,
+              )
+            }
+          }
+          return root.state.min
+        })()}
+        aria-valuemax={(() => {
+          const idx = index()
+          const vals = root.state.values
+          if (
+            range() &&
+            idx < vals.length - 1 &&
+            (root.thumbCollisionBehavior() === 'none' || root.state.minStepsBetweenValues > 0)
+          ) {
+            const next = vals[idx + 1]
+            if (next !== undefined) {
+              return Math.min(
+                root.state.max,
+                next - root.state.step * root.state.minStepsBetweenValues,
+              )
+            }
+          }
+          return root.state.max
+        })()}
         aria-valuenow={thumbValue()}
         aria-valuetext={ariaValueText()}
         aria-invalid={!disabled() && field.invalid() ? 'true' : undefined}
         style={inputStyle()}
+        onInput={handleRangeInput}
         onChange={handleRangeChange}
         onFocus={(event) => invokeHandlers(event, props.onFocus, handleInputFocus)}
         onBlur={(event) => invokeHandlers(event, props.onBlur, handleInputBlur)}

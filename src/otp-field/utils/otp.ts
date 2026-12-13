@@ -9,6 +9,17 @@ export interface OTPValidationConfig {
 
 export type OTPValidationType = 'numeric' | 'alpha' | 'alphanumeric' | 'none'
 
+export interface OTPInvalidReasons {
+  /**
+   * Whether one or more characters failed `validationType` or `normalizeValue` filtering.
+   */
+  patternMismatch: boolean
+  /**
+   * Whether the normalized input exceeded the configured OTP `length`.
+   */
+  tooLong: boolean
+}
+
 const OTP_VALIDATION_CONFIG: Record<Exclude<OTPValidationType, 'none'>, OTPValidationConfig> = {
   numeric: {
     slotPattern: String.raw`\d{1}`,
@@ -57,26 +68,28 @@ export function normalizeOTPValueWithDetails(
   length: number,
   validationType: OTPValidationType,
   normalizeValue?: ((value: string) => string) | undefined,
-): readonly [value: string, didRejectCharacters: boolean] {
-  const strippedValue = stripOTPWhitespace(value)
+): readonly [value: string, didRejectCharacters: boolean, invalidReasons: OTPInvalidReasons] {
+  const baseValue = stripOTPWhitespace(value)
   const validation = getOTPValidationConfig(validationType)
-  let normalizedValue = applyOTPValidation(strippedValue, validation)
-  let didRejectCharacters = strippedValue.length > normalizedValue.length
+  let normalizedValue = applyOTPValidation(baseValue, validation)
+  let patternMismatch = baseValue.length > normalizedValue.length
 
   if (normalizeValue) {
     const customNormalizedValue = normalizeValue(normalizedValue)
-    didRejectCharacters ||= normalizedValue.length > customNormalizedValue.length
+    patternMismatch ||= normalizedValue.length > customNormalizedValue.length
     normalizedValue = applyOTPValidation(customNormalizedValue, validation)
-    didRejectCharacters ||= customNormalizedValue.length > normalizedValue.length
+    patternMismatch ||= customNormalizedValue.length > normalizedValue.length
   }
 
   // Slice by Unicode code points so multi-byte characters do not split across OTP slots.
   const maxLength = length < 0 ? 0 : length
   const normalizedCharacters = Array.from(normalizedValue)
+  const tooLong = normalizedCharacters.length > maxLength
 
   return [
     normalizedCharacters.slice(0, maxLength).join(''),
-    didRejectCharacters || normalizedCharacters.length > maxLength,
+    patternMismatch || tooLong,
+    { patternMismatch, tooLong },
   ]
 }
 

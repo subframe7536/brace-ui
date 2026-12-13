@@ -8,6 +8,7 @@ import { Form } from '../form'
 import { Textarea, TextareaDataAttributes } from './index'
 
 function mockTextareaMetrics(el: HTMLTextAreaElement): void {
+  el.style.boxSizing = 'border-box'
   Object.defineProperties(el, {
     scrollHeight: {
       configurable: true,
@@ -310,6 +311,7 @@ describe('<Textarea />', () => {
           autoResize
           defaultValue="One"
           ref={(el) => {
+            el.style.boxSizing = 'border-box'
             Object.defineProperties(el, {
               scrollHeight: {
                 configurable: true,

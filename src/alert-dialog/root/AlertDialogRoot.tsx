@@ -14,7 +14,14 @@ export type AlertDialogRootChangeEventDetails = DialogRoot.ChangeEventDetails
 
 export interface AlertDialogRootProps<Payload = unknown> extends Omit<
   DialogRoot.Props<Payload>,
-  'modal' | 'disablePointerDismissal' | 'role' | 'onOpenChange' | 'actionsRef' | 'handle'
+  | 'modal'
+  | 'disablePointerDismissal'
+  | 'preventScroll'
+  | 'trapFocus'
+  | 'role'
+  | 'onOpenChange'
+  | 'actionsRef'
+  | 'handle'
 > {
   /**
    * Event handler called when the alert dialog is opened or closed.

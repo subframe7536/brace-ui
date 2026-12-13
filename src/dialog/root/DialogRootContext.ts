@@ -38,6 +38,7 @@ export interface DialogContextValue<Payload = unknown> {
   transition: TransitionStatusController
   modal: Accessor<boolean | 'trap-focus'>
   disablePointerDismissal: Accessor<boolean>
+  shouldTrapFocus: Accessor<boolean>
   role: Accessor<'dialog' | 'alertdialog'>
   nested: Accessor<boolean>
   nestedOpenDialogCount: Accessor<number>

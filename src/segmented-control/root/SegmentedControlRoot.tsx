@@ -347,9 +347,6 @@ export function SegmentedControlRoot<T extends string = string>(
         event,
       )
       setRawValue(resetValue, details)
-      if (details.isCanceled) {
-        event.preventDefault()
-      }
     },
     formAttr,
   )

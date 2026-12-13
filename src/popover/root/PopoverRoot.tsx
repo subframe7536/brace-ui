@@ -1,18 +1,20 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
-import { acquireAriaHideOutside } from '../../internals/overlay/aria-hide'
 import { containsComposed } from '../../internals/overlay/dom'
 import { createHoverController } from '../../internals/overlay/hover'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
+import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
 import {
   calculateRelativePosition,
   getActivationDirection,
 } from '../../internals/overlay/popup-viewport'
-import { createDetachedOverlayRoot } from '../../internals/overlay/root-state'
+import {
+  createDetachedOverlayRoot,
+  hasDirectFunctionChildren,
+} from '../../internals/overlay/root-state'
 import type { Point } from '../../internals/overlay/safe-polygon'
-import { acquireBodyScrollLock } from '../../internals/overlay/scroll-lock'
 import { REASONS } from '../../internals/reasons'
 import type { Align, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
@@ -69,6 +71,19 @@ export interface PopoverRootProps<Payload = unknown> {
    */
   modal?: boolean | 'trap-focus' | undefined
   /**
+   * Whether the popover ignores user interaction on its triggers.
+   * @default false
+   */
+  disabled?: boolean | undefined
+  /**
+   * Explicit scroll-lock override. Defaults to `modal === true` when omitted.
+   */
+  preventScroll?: boolean | undefined
+  /**
+   * Explicit focus-trap override.
+   */
+  trapFocus?: boolean | undefined
+  /**
    * ID of the trigger that the popover is associated with.
    * This is useful in conjunction with the `open` prop to create a controlled popover.
    */
@@ -96,6 +111,7 @@ export interface PopoverRootProps<Payload = unknown> {
  */
 export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>): JSX.Element {
   const modal = createMemo(() => props.modal ?? false)
+  const disabled = createMemo(() => Boolean(props.disabled))
 
   const defaultPopupId = createId(undefined, 'popover-popup')
   const [popupId, setPopupId] = createSignal(defaultPopupId())
@@ -201,18 +217,33 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
   }
 
   const hover = createHoverController()
+  let pendingHoverOpenTriggerId: string | null = null
 
   function cancelHoverClose() {
     hover.cancelClose()
   }
 
+  function cancelHoverOpen(ownerTriggerId?: string) {
+    if (ownerTriggerId === undefined || pendingHoverOpenTriggerId === ownerTriggerId) {
+      pendingHoverOpenTriggerId = null
+      hover.cancelOpen()
+    }
+  }
+
   function cancelHoverTimers() {
+    pendingHoverOpenTriggerId = null
     hover.clearAll()
   }
 
   createEffect(open, (isOpen) => {
     if (!isOpen) {
       cancelHoverTimers()
+    }
+  })
+
+  createEffect(disabled, (isDisabled) => {
+    if (isDisabled) {
+      cancelHoverOpen()
     }
   })
 
@@ -226,24 +257,29 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     },
   )
 
-  createEffect(
-    () => ({
-      isOpen: open(),
-      isTrueModalNonHover: modal() === true && openReason() !== REASONS.triggerHover,
-      popup: popupElement(),
-    }),
-    ({ isOpen, isTrueModalNonHover, popup }) => {
-      if (!isOpen || !isTrueModalNonHover || !popup) {
-        return
-      }
-      const releaseScroll = acquireBodyScrollLock(popup)
-      const releaseAria = acquireAriaHideOutside(popup)
-      return () => {
-        releaseAria()
-        releaseScroll()
-      }
-    },
-  )
+  const trapsFocus = createMemo(() => {
+    if (openReason() === REASONS.triggerHover) {
+      return false
+    }
+    if (props.trapFocus !== undefined) {
+      return props.trapFocus
+    }
+    const currentModal = modal()
+    return currentModal === 'trap-focus' || (currentModal === true && hasClosePart())
+  })
+
+  const overlayPolicy = resolveOverlayPolicy({
+    modal,
+    preventScroll: () => props.preventScroll,
+    trapFocus: () => props.trapFocus,
+    suspendModal: () => openReason() === REASONS.triggerHover,
+  })
+  createOverlayModalEffects({
+    active: open,
+    popupElement,
+    shouldLockScroll: overlayPolicy.shouldLockScroll,
+    shouldAriaHide: overlayPolicy.shouldAriaHide,
+  })
 
   function scheduleHoverOpen(
     triggerId: string,
@@ -252,8 +288,17 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     hoverConfig: PopoverHoverConfig,
     delay: number,
     event: MouseEvent,
+    isTriggerDisabled?: () => boolean,
   ) {
+    if (untrack(disabled) || isTriggerDisabled?.() || !triggerEl.isConnected) {
+      return
+    }
+    pendingHoverOpenTriggerId = triggerId
     hover.scheduleOpen(delay, () => {
+      pendingHoverOpenTriggerId = null
+      if (untrack(disabled) || isTriggerDisabled?.() || !triggerEl.isConnected) {
+        return
+      }
       setActiveTriggerId(triggerId)
       setTriggerElement(triggerEl)
       setActiveHoverConfig(hoverConfig)
@@ -309,6 +354,8 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     transitionStatus,
     transition,
     modal,
+    disabled,
+    trapsFocus,
     openReason,
     instantType,
     rawInstantType,
@@ -346,6 +393,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     stickIfOpen,
     setStickIfOpen,
     scheduleHoverOpen,
+    cancelHoverOpen,
     scheduleHoverClose,
     cancelHoverTimers,
     cancelHoverClose,
@@ -354,7 +402,9 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
   root.registerHandle(contextValue)
 
   return (
-    <PopoverProvider value={contextValue}>{root.renderChildren(props.children)}</PopoverProvider>
+    <PopoverProvider value={contextValue}>
+      {root.renderChildren(props.children, undefined, hasDirectFunctionChildren(props))}
+    </PopoverProvider>
   )
 }
 

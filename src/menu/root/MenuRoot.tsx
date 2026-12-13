@@ -23,6 +23,10 @@ import {
   calculateRelativePosition,
   getActivationDirection,
 } from '../../internals/overlay/popup-viewport'
+import {
+  hasDirectFunctionChildren,
+  renderOverlayChildren,
+} from '../../internals/overlay/root-state'
 import type { Point } from '../../internals/overlay/safe-polygon'
 import { acquireBodyScrollLock } from '../../internals/overlay/scroll-lock'
 import { REASONS } from '../../internals/reasons'
@@ -1327,25 +1331,10 @@ export function MenuRootInternal<Payload = unknown>(
       }
     : null
 
-  // `payload` is a getter so it is only read where the children use it. Reading it here would rerun
-  // this for every trigger switch and rebuild the whole portal, including the positioner, which then
-  // animates in from its initial position instead of moving from the previous trigger.
-  const renderChildren = (): JSX.Element => {
-    const c = props.children
-    if (typeof c === 'function') {
-      return c({
-        get payload() {
-          return payload()
-        },
-      })
-    }
-    return c
-  }
-
   return (
     <MenuFilterProviderContextProvider value={{ options: null }}>
       <MenuRootProvider value={contextValue as MenuRootContextValue}>
-        {renderChildren()}
+        {renderOverlayChildren(props.children, payload, true, hasDirectFunctionChildren(props))}
       </MenuRootProvider>
     </MenuFilterProviderContextProvider>
   )

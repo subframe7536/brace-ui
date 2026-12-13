@@ -13,7 +13,11 @@ import {
 } from '../internals/field-root-context'
 import type { FieldRootState } from '../internals/field-root-context'
 import { useFormContext } from '../internals/form-context'
-import { createFormResetListener } from '../internals/form-reset'
+import {
+  createFormResetListener,
+  getResetFormFromEvent,
+  preserveNativeControlOnReset,
+} from '../internals/form-reset'
 import { useLabelableContext, useLabelableId } from '../internals/labelable-provider'
 import { REASONS } from '../internals/reasons'
 import { Render } from '../internals/render'
@@ -42,19 +46,96 @@ function supportsFieldSizing(): boolean {
  * `value` writes, form resets, and width changes via `ResizeObserver`.
  * CSS `min-height` and `max-height` bound its height in both modes.
  */
-function fitTextareaContent(el: HTMLTextAreaElement): () => void {
+interface TextareaBoxMetrics {
+  isBorderBox: boolean
+  lineHeight: number
+  paddingTop: number
+  paddingBottom: number
+  borderTop: number
+  borderBottom: number
+}
+
+function getTextareaBoxMetrics(el: HTMLTextAreaElement): TextareaBoxMetrics {
+  const win = el.ownerDocument.defaultView
+  const cs = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle(el) : null
+  const parsedLineHeight = cs ? Number.parseFloat(cs.lineHeight) : Number.NaN
+  const parsedFontSize = cs ? Number.parseFloat(cs.fontSize) : Number.NaN
+  const lineHeight = Number.isFinite(parsedLineHeight)
+    ? parsedLineHeight
+    : Number.isFinite(parsedFontSize)
+      ? parsedFontSize * 1.2
+      : 20
+  return {
+    isBorderBox: cs?.boxSizing === 'border-box',
+    lineHeight,
+    paddingTop: cs ? Number.parseFloat(cs.paddingTop) || 0 : 0,
+    paddingBottom: cs ? Number.parseFloat(cs.paddingBottom) || 0 : 0,
+    borderTop: cs ? Number.parseFloat(cs.borderTopWidth) || 0 : 0,
+    borderBottom: cs ? Number.parseFloat(cs.borderBottomWidth) || 0 : 0,
+  }
+}
+
+function computeMaxRowsHeight(
+  el: HTMLTextAreaElement,
+  maxRows: number | undefined,
+  metrics: TextareaBoxMetrics = getTextareaBoxMetrics(el),
+): number | undefined {
+  if (maxRows === undefined || !Number.isFinite(maxRows) || maxRows <= 0) {
+    return undefined
+  }
+  const contentHeight = metrics.lineHeight * maxRows
+  return metrics.isBorderBox
+    ? contentHeight +
+        metrics.paddingTop +
+        metrics.paddingBottom +
+        metrics.borderTop +
+        metrics.borderBottom
+    : contentHeight
+}
+
+function fitTextareaContent(el: HTMLTextAreaElement, maxRows?: number | undefined): () => void {
+  const prevMaxHeight = el.style.maxHeight
+  const prevOverflowY = el.style.overflowY
+  const maxHeightPx = computeMaxRowsHeight(el, maxRows)
+  let appliedMaxHeight = false
+
   if (supportsFieldSizing()) {
     el.style.setProperty('field-sizing', 'content')
+    if (maxHeightPx !== undefined) {
+      el.style.maxHeight = `${maxHeightPx}px`
+      appliedMaxHeight = true
+    }
     return () => {
       el.style.removeProperty('field-sizing')
+      if (appliedMaxHeight) {
+        el.style.maxHeight = prevMaxHeight
+      }
     }
   }
 
   let width = -1
   const fit = (): void => {
     el.style.height = 'auto'
-    const borders = el.offsetHeight - el.clientHeight
-    el.style.height = `${el.scrollHeight + borders}px`
+    const metrics = getTextareaBoxMetrics(el)
+    const measuredBorders = Math.max(0, el.offsetHeight - el.clientHeight)
+    const borders = measuredBorders > 0 ? measuredBorders : metrics.borderTop + metrics.borderBottom
+    const desired = metrics.isBorderBox
+      ? el.scrollHeight + borders
+      : Math.max(0, el.scrollHeight - metrics.paddingTop - metrics.paddingBottom)
+    const resolvedMax = computeMaxRowsHeight(el, maxRows, metrics)
+    if (resolvedMax !== undefined) {
+      el.style.maxHeight = `${resolvedMax}px`
+      appliedMaxHeight = true
+    }
+    if (resolvedMax !== undefined && desired > resolvedMax) {
+      el.style.height = `${resolvedMax}px`
+      el.style.overflowY = 'auto'
+    } else {
+      el.style.height = `${desired}px`
+      if (resolvedMax !== undefined) {
+        el.style.overflowY = prevOverflowY
+      }
+    }
   }
 
   fit()
@@ -131,6 +212,10 @@ function fitTextareaContent(el: HTMLTextAreaElement): () => void {
       }
     }
     el.style.removeProperty('height')
+    if (appliedMaxHeight) {
+      el.style.maxHeight = prevMaxHeight
+      el.style.overflowY = prevOverflowY
+    }
   }
 }
 
@@ -160,6 +245,11 @@ export interface TextareaProps extends BaseUIComponentProps<'textarea', Textarea
    * @default false
    */
   autoResize?: boolean | undefined
+  /**
+   * Maximum number of visible text rows when `autoResize` is enabled.
+   * Past this limit, the textarea scrolls vertically.
+   */
+  maxRows?: number | undefined
 }
 
 /**
@@ -229,12 +319,12 @@ export function Textarea(props: TextareaProps): JSX.Element {
   )
 
   createEffect(
-    () => [Boolean(props.autoResize), textareaElement()] as const,
-    ([autoResize, el]) => {
+    () => [Boolean(props.autoResize), props.maxRows, textareaElement()] as const,
+    ([autoResize, maxRows, el]) => {
       if (!autoResize || !el) {
         return
       }
-      return fitTextareaContent(el)
+      return fitTextareaContent(el, maxRows)
     },
   )
 
@@ -276,10 +366,11 @@ export function Textarea(props: TextareaProps): JSX.Element {
 
   createFormResetListener(textareaElement, (event) => {
     if (untrack(isControlled)) {
-      const el = untrack(textareaElement)
-      if (el) {
-        el.defaultValue = untrack(serializedValue) ?? ''
-      }
+      preserveNativeControlOnReset(
+        untrack(textareaElement),
+        untrack(serializedValue) ?? '',
+        getResetFormFromEvent(event),
+      )
       return
     }
 
@@ -289,7 +380,7 @@ export function Textarea(props: TextareaProps): JSX.Element {
     props.onValueChange?.(resetValue, details)
 
     if (details.isCanceled) {
-      event.preventDefault()
+      preserveNativeControlOnReset(el, uncontrolledValue, getResetFormFromEvent(event))
       return
     }
 
@@ -419,6 +510,7 @@ export function Textarea(props: TextareaProps): JSX.Element {
     'children',
     'onValueChange',
     'autoResize',
+    'maxRows',
     'aria-invalid',
     'aria-describedby',
     'aria-labelledby',

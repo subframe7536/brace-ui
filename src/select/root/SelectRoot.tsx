@@ -728,13 +728,26 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   })
 
   createFormResetListener(triggerElement, (event) => {
-    if (props.value !== undefined) {
+    if (untrack(() => props.value !== undefined)) {
       return
     }
-    const defaultVal =
-      props.defaultValue !== undefined ? props.defaultValue : untrack(multiple) ? [] : null
+    const defaultVal = untrack(() =>
+      props.defaultValue !== undefined ? props.defaultValue : untrack(multiple) ? [] : null,
+    )
+    const currentVal = untrack(value)
+    const isUnchanged =
+      Array.isArray(defaultVal) && Array.isArray(currentVal)
+        ? defaultVal.length === currentVal.length &&
+          defaultVal.every((v, i) => itemEquals(v, currentVal[i]))
+        : itemEquals(defaultVal, currentVal)
+    if (isUnchanged) {
+      return
+    }
     const details = createChangeEventDetails(REASONS.none, event)
     setValueState(defaultVal, details)
+    if (details.isCanceled) {
+      return
+    }
     field.setDirty(false)
     form.clearErrors(untrack(effectiveName))
   })

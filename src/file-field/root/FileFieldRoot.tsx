@@ -457,19 +457,30 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
   createFormResetListener(
     () => inputElement() ?? rootElement(),
     (event) => {
+      if (untrack(() => props.value !== undefined)) {
+        return
+      }
+      const currentFiles = untrack(files)
+      if (
+        currentFiles.length === initialFiles.length &&
+        currentFiles.every((f, i) => f === initialFiles[i])
+      ) {
+        return
+      }
       const eventDetails = createChangeEventDetails('form-reset', event)
       const resetFiles = [...initialFiles]
       setFiles(resetFiles, eventDetails)
-      if (!eventDetails.isCanceled) {
-        formContext.clearErrors(untrack(name))
-        field.setDirty(false)
-        field.setTouched(false)
-        announce({
-          type: 'reset',
-          files: resetFiles,
-          reason: 'form-reset',
-        })
+      if (eventDetails.isCanceled) {
+        return
       }
+      formContext.clearErrors(untrack(name))
+      field.setDirty(false)
+      field.setTouched(false)
+      announce({
+        type: 'reset',
+        files: resetFiles,
+        reason: 'form-reset',
+      })
     },
     form,
   )

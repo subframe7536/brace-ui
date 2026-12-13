@@ -14,7 +14,11 @@ import {
   useSetFieldFocused,
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
-import { createFormResetListener } from '../../internals/form-reset'
+import {
+  createFormResetListener,
+  getResetFormFromEvent,
+  preserveNativeControlOnReset,
+} from '../../internals/form-reset'
 import { dispatchClickWithModifiers, HiddenInput } from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
@@ -211,9 +215,15 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
   })
 
   createEffect(
-    () => [checked(), inputElement()] as const,
-    ([isChecked, el]) => {
-      if (el && el.checked !== isChecked) {
+    () => [checked(), inputElement(), props.checked !== undefined] as const,
+    ([isChecked, el, isControlled]) => {
+      if (!el) {
+        return
+      }
+      if (isControlled && el.defaultChecked !== isChecked) {
+        el.defaultChecked = isChecked
+      }
+      if (el.checked !== isChecked) {
         el.checked = isChecked
       }
     },
@@ -229,13 +239,25 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
 
   createFormResetListener(inputElement, (event) => {
     if (untrack(() => props.checked) !== undefined) {
+      preserveNativeControlOnReset(
+        untrack(inputElement),
+        untrack(checked),
+        getResetFormFromEvent(event),
+      )
       return
     }
     const defaultVal = Boolean(untrack(() => props.defaultChecked))
+    if (defaultVal === untrack(checked)) {
+      return
+    }
     const details = createChangeEventDetails(REASONS.none, event)
     setCheckedState(defaultVal, details)
     if (details.isCanceled) {
-      event.preventDefault()
+      preserveNativeControlOnReset(
+        untrack(inputElement),
+        untrack(checked),
+        getResetFormFromEvent(event),
+      )
       return
     }
     const el = untrack(inputElement)

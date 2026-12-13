@@ -63,6 +63,8 @@ export interface PopoverContextValue<Payload = unknown> {
   transitionStatus: Accessor<TransitionStatus>
   transition: TransitionStatusController
   modal: Accessor<boolean | 'trap-focus'>
+  disabled: Accessor<boolean>
+  trapsFocus: Accessor<boolean>
   openReason: Accessor<PopoverRootChangeEventReason | undefined>
   instantType: Accessor<PopoverInstantType>
   /**
@@ -118,7 +120,9 @@ export interface PopoverContextValue<Payload = unknown> {
     hoverConfig: PopoverHoverConfig,
     delay: number,
     event: MouseEvent,
+    isTriggerDisabled?: () => boolean,
   ) => void
+  cancelHoverOpen: (ownerTriggerId?: string) => void
   scheduleHoverClose: (delay: number, event?: MouseEvent, leaveOrigin?: Point) => void
   cancelHoverTimers: () => void
   cancelHoverClose: () => void

@@ -23,6 +23,8 @@ export type StepperStatus = 'completed' | 'active' | 'incomplete'
 
 export type StepperRootOrientation = BaseOrientation
 
+export type StepperNavigationMode = 'auto' | 'manual' | 'none'
+
 export type StepperRootChangeEventReason =
   | typeof REASONS.triggerPress
   | typeof REASONS.keyboard
@@ -122,11 +124,13 @@ export interface StepperRootProps extends BaseUIComponentProps<'div', StepperRoo
    */
   loopFocus?: boolean | undefined
   /**
-   * Whether to automatically activate a step when its trigger receives keyboard focus.
-   * Otherwise, steps are activated using `Enter`, `Space`, or pointer click.
-   * @default false
+   * Configures keyboard navigation and activation behavior across step triggers:
+   * - `'auto'`: arrow keys move focus and immediately activate the focused step.
+   * - `'manual'`: arrow keys move focus without activating until `Enter`/`Space`/click.
+   * - `'none'`: disables arrow-key/Home/End composite navigation across triggers.
+   * @default 'manual'
    */
-  activateOnFocus?: boolean | undefined
+  navigationMode?: StepperNavigationMode | undefined
 }
 
 function isPromiseLike<T>(value: T | PromiseLike<T>): value is PromiseLike<T> {
@@ -151,7 +155,8 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
   const disabled = (): boolean => Boolean(props.disabled)
   const linear = (): boolean => Boolean(props.linear)
   const loopFocus = (): boolean => props.loopFocus ?? true
-  const activateOnFocus = (): boolean => Boolean(props.activateOnFocus)
+  const navigationMode = (): StepperNavigationMode => props.navigationMode ?? 'manual'
+  const activateOnFocus = (): boolean => navigationMode() === 'auto'
 
   const [value, setValue] = createControllableValue<StepperValue, StepperRootChangeEventDetails>({
     value: () => props.value,
@@ -399,6 +404,7 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
     linear,
     loopFocus,
     activateOnFocus,
+    navigationMode,
     isStepInvalid,
     isStepSkippable,
     items: itemsCollection.items,
@@ -445,7 +451,7 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
     'orientation',
     'disabled',
     'loopFocus',
-    'activateOnFocus',
+    'navigationMode',
     'ref',
   )
 
@@ -474,6 +480,7 @@ export namespace StepperRoot {
   export type Value = StepperValue
   export type Status = StepperStatus
   export type Orientation = StepperRootOrientation
+  export type NavigationMode = StepperNavigationMode
   export type ChangeEventReason = StepperRootChangeEventReason
   export type ChangeEventDetails = StepperRootChangeEventDetails
   export type State = StepperRootState

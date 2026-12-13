@@ -178,6 +178,12 @@ export interface FileFieldDropzoneProps extends BaseUIComponentProps<
    * @default false
    */
   allowPaste?: boolean | undefined
+  /**
+   * Whether the dropzone renders a native `<button>` element via `render`.
+   * When `true`, omits redundant `role="button"`, `tabindex`, and `aria-disabled` attributes.
+   * @default false
+   */
+  nativeButton?: boolean | undefined
 }
 
 /**
@@ -202,6 +208,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
   const noClick = (): boolean => Boolean(props.noClick)
   const noDrag = (): boolean => Boolean(props.noDrag)
   const allowPaste = (): boolean => Boolean(props.allowPaste)
+  const isNativeButton = (): boolean => Boolean(props.nativeButton)
 
   const setFieldFocused = useSetFieldFocused(disabled, dropzoneEl)
 
@@ -377,6 +384,9 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
     if (event.target !== event.currentTarget) {
       return
     }
+    if (untrack(isNativeButton)) {
+      return
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       root.openFilePicker()
@@ -434,6 +444,9 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
     if (props.role !== undefined) {
       return props.role
     }
+    if (isNativeButton()) {
+      return undefined
+    }
     return noClick() ? undefined : 'button'
   }
 
@@ -441,7 +454,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
     if (props.tabindex !== undefined) {
       return props.tabindex
     }
-    if (disabled()) {
+    if (isNativeButton() || disabled()) {
       return undefined
     }
     return !noClick() || allowPaste() ? 0 : undefined
@@ -452,6 +465,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
     'noClick',
     'noDrag',
     'allowPaste',
+    'nativeButton',
     'role',
     'tabindex',
     'aria-disabled',
@@ -474,9 +488,17 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
     <Render
       defaultTag="div"
       state={state}
+      {...(isNativeButton()
+        ? ({
+            type: (props as Record<string, unknown>).type ?? 'button',
+            disabled: disabled(),
+          } as Record<string, unknown>)
+        : {})}
       role={resolvedRole()}
       tabindex={resolvedTabIndex()}
-      aria-disabled={props['aria-disabled'] ?? (disabled() ? 'true' : undefined)}
+      aria-disabled={
+        props['aria-disabled'] ?? (!isNativeButton() && disabled() ? 'true' : undefined)
+      }
       aria-invalid={ariaInvalid()}
       aria-describedby={ariaDescribedBy()}
       aria-labelledby={props['aria-labelledby'] ?? labelable.labelId()}
