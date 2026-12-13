@@ -19,6 +19,7 @@ import type { FieldRootState } from '../internals/field-root-context'
 import { useFormContext } from '../internals/form-context'
 import {
   createFormResetListener,
+  getResetFormFromEvent,
   preserveNativeControlsInContainerOnReset,
 } from '../internals/form-reset'
 import { useLabelableContext, useLabelableId } from '../internals/labelable-provider'
@@ -310,8 +311,15 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
   })
 
   createFormResetListener(groupElement, (event) => {
+    const groupEl = untrack(groupElement)
+    const resetForm = getResetFormFromEvent(event)
+    const preserveOwned = () =>
+      preserveNativeControlsInContainerOnReset(groupEl, 'input[type="radio"]', {
+        resetForm,
+        isOwned: (el) => el.closest('[role="radiogroup"]') === groupEl,
+      })
     if (untrack(() => props.value !== undefined)) {
-      preserveNativeControlsInContainerOnReset(untrack(groupElement), 'input[type="radio"]')
+      preserveOwned()
       return
     }
     const resetValue = untrack(() => props.defaultValue)
@@ -321,7 +329,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     const details = createChangeEventDetails(REASONS.none, event)
     setCheckedValueState(resetValue, details)
     if (details.isCanceled) {
-      preserveNativeControlsInContainerOnReset(untrack(groupElement), 'input[type="radio"]')
+      preserveOwned()
     }
   })
 

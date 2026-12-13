@@ -16,7 +16,8 @@ import type { FieldRootState } from '../../internals/field-root-context'
 import { useFormContext } from '../../internals/form-context'
 import {
   createFormResetListener,
-  preserveNativeControlsInContainerOnReset,
+  getResetFormFromEvent,
+  preserveNativeControlOnReset,
 } from '../../internals/form-reset'
 import { useLabelableContext } from '../../internals/labelable-provider'
 import { compareDomPosition } from '../../internals/overlay/dom'
@@ -389,8 +390,15 @@ export function SliderRoot<
 
   // Native <form> reset support for uncontrolled sliders.
   createFormResetListener(sliderEl, (event) => {
+    const resetForm = getResetFormFromEvent(event)
+    const preserveOwnedThumbs = () => {
+      for (const thumbEl of thumbElements) {
+        const rangeInput = thumbEl?.querySelector<HTMLInputElement>('input[type="range"]')
+        preserveNativeControlOnReset(rangeInput, undefined, resetForm)
+      }
+    }
     if (untrack(isControlled)) {
-      preserveNativeControlsInContainerOnReset(untrack(sliderEl), 'input[type="range"]')
+      preserveOwnedThumbs()
       return
     }
     const resetVal = untrack(() => props.defaultValue ?? min())
@@ -414,7 +422,7 @@ export function SliderRoot<
     )?.(normalizedReset, details)
 
     if (details.isCanceled) {
-      preserveNativeControlsInContainerOnReset(untrack(sliderEl), 'input[type="range"]')
+      preserveOwnedThumbs()
       return
     }
 

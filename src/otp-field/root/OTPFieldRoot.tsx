@@ -20,8 +20,8 @@ import type { FieldRootState } from '../../internals/field-root-context'
 import { useFormContext } from '../../internals/form-context'
 import {
   createFormResetListener,
+  getResetFormFromEvent,
   preserveNativeControlOnReset,
-  preserveNativeControlsInContainerOnReset,
 } from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
 import {
@@ -491,9 +491,16 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
   createFormResetListener(
     () => hiddenInputElement() ?? firstInputElement() ?? rootElement(),
     (event) => {
+      const resetForm = getResetFormFromEvent(event)
+      const preserveOwnedInputs = (expectedValue: string) => {
+        for (const item of untrack(collection.items)) {
+          preserveNativeControlOnReset(untrack(item.element), undefined, resetForm)
+        }
+        preserveNativeControlOnReset(untrack(hiddenInputElement), expectedValue, resetForm)
+      }
+
       if (untrack(isControlled)) {
-        preserveNativeControlsInContainerOnReset(untrack(rootElement), 'input')
-        preserveNativeControlOnReset(untrack(hiddenInputElement), untrack(value))
+        preserveOwnedInputs(untrack(value))
         return
       }
 
@@ -510,8 +517,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
         const details = createChangeEventDetails(REASONS.inputClear, event)
         props.onValueChange?.(resetValue, details)
         if (details.isCanceled) {
-          preserveNativeControlsInContainerOnReset(untrack(rootElement), 'input')
-          preserveNativeControlOnReset(untrack(hiddenInputElement), currentVal)
+          preserveOwnedInputs(currentVal)
           return
         }
       }

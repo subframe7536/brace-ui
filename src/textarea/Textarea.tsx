@@ -13,7 +13,11 @@ import {
 } from '../internals/field-root-context'
 import type { FieldRootState } from '../internals/field-root-context'
 import { useFormContext } from '../internals/form-context'
-import { createFormResetListener, preserveNativeControlOnReset } from '../internals/form-reset'
+import {
+  createFormResetListener,
+  getResetFormFromEvent,
+  preserveNativeControlOnReset,
+} from '../internals/form-reset'
 import { useLabelableContext, useLabelableId } from '../internals/labelable-provider'
 import { REASONS } from '../internals/reasons'
 import { Render } from '../internals/render'
@@ -335,7 +339,11 @@ export function Textarea(props: TextareaProps): JSX.Element {
 
   createFormResetListener(textareaElement, (event) => {
     if (untrack(isControlled)) {
-      preserveNativeControlOnReset(untrack(textareaElement), untrack(serializedValue) ?? '')
+      preserveNativeControlOnReset(
+        untrack(textareaElement),
+        untrack(serializedValue) ?? '',
+        getResetFormFromEvent(event),
+      )
       return
     }
 
@@ -345,7 +353,7 @@ export function Textarea(props: TextareaProps): JSX.Element {
     props.onValueChange?.(resetValue, details)
 
     if (details.isCanceled) {
-      preserveNativeControlOnReset(el, uncontrolledValue)
+      preserveNativeControlOnReset(el, uncontrolledValue, getResetFormFromEvent(event))
       return
     }
 

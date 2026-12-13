@@ -16,7 +16,11 @@ import {
   useSetFieldFocused,
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
-import { createFormResetListener, preserveNativeControlOnReset } from '../../internals/form-reset'
+import {
+  createFormResetListener,
+  getResetFormFromEvent,
+  preserveNativeControlOnReset,
+} from '../../internals/form-reset'
 import { dispatchClickWithModifiers, HiddenInput } from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
@@ -379,7 +383,11 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
       return
     }
     if (untrack(() => props.checked) !== undefined) {
-      preserveNativeControlOnReset(untrack(inputElement), untrack(checked))
+      preserveNativeControlOnReset(
+        untrack(inputElement),
+        untrack(checked),
+        getResetFormFromEvent(event),
+      )
       return
     }
     const defaultVal = Boolean(untrack(() => props.defaultChecked))
@@ -389,7 +397,11 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     const details = createChangeEventDetails(REASONS.none, event)
     props.onCheckedChange?.(defaultVal, details)
     if (details.isCanceled) {
-      preserveNativeControlOnReset(untrack(inputElement), untrack(checked))
+      preserveNativeControlOnReset(
+        untrack(inputElement),
+        untrack(checked),
+        getResetFormFromEvent(event),
+      )
       return
     }
     setCheckedState(defaultVal, details)

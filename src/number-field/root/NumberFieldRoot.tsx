@@ -18,7 +18,11 @@ import { attachEventListener } from '../../internals/event-listener'
 import { useFieldRootContext } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
 import { useFormContext } from '../../internals/form-context'
-import { createFormResetListener, preserveNativeControlOnReset } from '../../internals/form-reset'
+import {
+  createFormResetListener,
+  getResetFormFromEvent,
+  preserveNativeControlOnReset,
+} from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
 import { useLabelableId } from '../../internals/labelable-provider'
 import { formatNumber } from '../../internals/number-format'
@@ -558,9 +562,17 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     props.onValueChange?.(resetValue, details)
 
     if (details.isCanceled) {
-      preserveNativeControlOnReset(untrack(inputElement), untrack(inputValue))
+      preserveNativeControlOnReset(
+        untrack(inputElement),
+        untrack(inputValue),
+        getResetFormFromEvent(event),
+      )
       const currentVal = untrack(value)
-      preserveNativeControlOnReset(hiddenInputEl, currentVal === null ? '' : String(currentVal))
+      preserveNativeControlOnReset(
+        hiddenInputEl,
+        currentVal === null ? '' : String(currentVal),
+        getResetFormFromEvent(event),
+      )
       return
     }
 

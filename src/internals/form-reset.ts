@@ -46,6 +46,32 @@ function getResetDispatchRoot(form: HTMLFormElement): EventTarget {
   return rootNode
 }
 
+function isInputElement(node: unknown): node is HTMLInputElement {
+  return (
+    typeof node === 'object' &&
+    node !== null &&
+    (node as Node).nodeType === 1 &&
+    (node as Element).localName === 'input'
+  )
+}
+
+interface PendingResetPreservation {
+  token: number
+  origDefault: string | boolean
+}
+
+const pendingResetMap = new WeakMap<
+  HTMLInputElement | HTMLTextAreaElement,
+  PendingResetPreservation
+>()
+
+export function getResetFormFromEvent(event: Event | null | undefined): HTMLFormElement | null {
+  if (!event) {
+    return null
+  }
+  return isHtmlFormElement(event.target) ? event.target : null
+}
+
 /**
  * Preserves a native form control's current value or checked state across an uncanceled native
  * `form.reset()` without calling `event.preventDefault()` (which would abort reset for sibling
@@ -53,57 +79,101 @@ function getResetDispatchRoot(form: HTMLFormElement): EventTarget {
  *
  * Temporarily aligns `defaultValue` / `defaultChecked` before the browser's synchronous native
  * reset runs so `new FormData(form)` immediately after `form.reset()` observes the retained
- * state, then restores the original default baseline in a microtask.
+ * state, then restores the original default baseline in a microtask. Guards against stale
+ * microtasks overwriting newer synchronous commits or interleaved consecutive resets, and skips
+ * temporary patching when the native default baseline already matches the current state.
  */
 export function preserveNativeControlOnReset(
   element: HTMLInputElement | HTMLTextAreaElement | null | undefined,
   expectedValue?: string | boolean,
+  resetForm?: HTMLFormElement | null,
 ): void {
   if (!element) {
     return
   }
-  if (element instanceof HTMLInputElement && element.type === 'file') {
+  if (resetForm && getFormElement(element) !== resetForm) {
     return
   }
-  if (
-    element instanceof HTMLInputElement &&
-    (element.type === 'checkbox' || element.type === 'radio')
-  ) {
+  if (isInputElement(element) && element.type === 'file') {
+    return
+  }
+  if (isInputElement(element) && (element.type === 'checkbox' || element.type === 'radio')) {
     const keepChecked = typeof expectedValue === 'boolean' ? expectedValue : element.checked
-    const origDefaultChecked = element.defaultChecked
+    const pending = pendingResetMap.get(element)
+    if (!pending && element.defaultChecked === keepChecked && element.checked === keepChecked) {
+      return
+    }
+    const origDefaultChecked = pending ? Boolean(pending.origDefault) : element.defaultChecked
+    const token = (pending?.token ?? 0) + 1
+    pendingResetMap.set(element, { token, origDefault: origDefaultChecked })
     element.defaultChecked = keepChecked
     element.checked = keepChecked
     queueMicrotask(() => {
-      element.defaultChecked = origDefaultChecked
-      element.checked = keepChecked
+      if (pendingResetMap.get(element)?.token !== token) {
+        return
+      }
+      pendingResetMap.delete(element)
+      const stillMatches = element.checked === keepChecked
+      if (element.defaultChecked === keepChecked) {
+        element.defaultChecked = origDefaultChecked
+      }
+      if (stillMatches && element.checked !== keepChecked) {
+        element.checked = keepChecked
+      }
     })
     return
   }
 
   const keepValue = typeof expectedValue === 'string' ? expectedValue : element.value
-  const origDefaultValue = element.defaultValue
+  const pending = pendingResetMap.get(element)
+  if (!pending && element.defaultValue === keepValue && element.value === keepValue) {
+    return
+  }
+  const origDefaultValue = pending ? String(pending.origDefault) : element.defaultValue
+  const token = (pending?.token ?? 0) + 1
+  pendingResetMap.set(element, { token, origDefault: origDefaultValue })
   element.defaultValue = keepValue
   element.value = keepValue
   queueMicrotask(() => {
-    element.defaultValue = origDefaultValue
-    element.value = keepValue
+    if (pendingResetMap.get(element)?.token !== token) {
+      return
+    }
+    pendingResetMap.delete(element)
+    const stillMatches = element.value === keepValue
+    if (element.defaultValue === keepValue) {
+      element.defaultValue = origDefaultValue
+    }
+    if (stillMatches && element.value !== keepValue) {
+      element.value = keepValue
+    }
   })
 }
 
+export interface PreserveContainerResetOptions {
+  /** Only preserve controls associated with this resetting form. */
+  resetForm?: HTMLFormElement | null | undefined
+  /** Optional ownership predicate to exclude controls belonging to nested independent groups. */
+  isOwned?: ((control: HTMLInputElement | HTMLTextAreaElement) => boolean) | undefined
+}
+
 /**
- * Preserves every matching native input inside a container across an uncanceled native
+ * Preserves matching native inputs owned by a container across an uncanceled native
  * `form.reset()` without canceling the form-level reset event.
  */
 export function preserveNativeControlsInContainerOnReset(
   container: Element | null | undefined,
   selector = 'input, textarea',
+  options?: PreserveContainerResetOptions,
 ): void {
   if (!container) {
     return
   }
   const controls = container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(selector)
   for (const control of controls) {
-    preserveNativeControlOnReset(control)
+    if (options?.isOwned && !options.isOwned(control)) {
+      continue
+    }
+    preserveNativeControlOnReset(control, undefined, options?.resetForm)
   }
 }
 

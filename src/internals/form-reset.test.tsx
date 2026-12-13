@@ -3,6 +3,7 @@ import { Show, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Checkbox } from '../checkbox'
+import { CheckboxGroup } from '../checkbox-group'
 import { Combobox } from '../combobox'
 import { Input } from '../input'
 import { NumberField } from '../number-field'
@@ -13,7 +14,7 @@ import { Slider } from '../slider'
 import { Switch } from '../switch'
 import { Textarea } from '../textarea'
 
-import { createFormResetListener } from './form-reset'
+import { createFormResetListener, preserveNativeControlOnReset } from './form-reset'
 
 describe('createFormResetListener', () => {
   it('invokes onReset when the enclosing form is reset', () => {
@@ -527,5 +528,190 @@ describe('unified form-reset contract across controls', () => {
     flush()
     expect(cbInput.value).toBe('Ban')
     expect(sibling.value).toBe('base')
+  })
+
+  it('does not overwrite a synchronous controlled update after form.reset() and handles consecutive resets in the same task', async () => {
+    const [val, setVal] = createSignal('A')
+    const [checked, setChecked] = createSignal(false)
+    const [radio, setRadio] = createSignal('b')
+
+    render(() => (
+      <form data-testid="form">
+        <Input
+          name="txt"
+          defaultValue="init"
+          value={val()}
+          onValueChange={(v) => setVal(v)}
+          data-testid="ctrl-input"
+        />
+        <Checkbox.Root
+          name="cb"
+          value="yes"
+          defaultChecked={false}
+          checked={checked()}
+          onCheckedChange={(c) => setChecked(c)}
+          data-testid="ctrl-cb"
+        />
+        <RadioGroup
+          name="rg"
+          defaultValue="a"
+          value={radio()}
+          onValueChange={(v) => setRadio(String(v))}
+        >
+          <Radio.Root value="a" data-testid="ctrl-ra" />
+          <Radio.Root value="b" data-testid="ctrl-rb" />
+        </RadioGroup>
+      </form>
+    ))
+    flush()
+
+    const form = screen.getByTestId('form') as HTMLFormElement
+    const input = screen.getByTestId('ctrl-input') as HTMLInputElement
+    const cbHidden = form.querySelector('input[type="checkbox"][name="cb"]') as HTMLInputElement
+
+    // Transition controlled checkbox away from mount-time defaultChecked (false -> true)
+    setChecked(true)
+    flush()
+
+    // Trigger consecutive resets in the same task, then immediately update controlled value A -> B
+    form.reset()
+    form.reset()
+    const immediateFd = new FormData(form)
+    expect(immediateFd.get('txt')).toBe('A')
+    expect(immediateFd.get('cb')).toBe('yes')
+    expect(immediateFd.get('rg')).toBe('b')
+
+    setVal('B')
+    flush()
+    expect(input.value).toBe('B')
+
+    // After microtasks run, the stale preservation microtask must NOT overwrite 'B' back to 'A'
+    await Promise.resolve()
+    await Promise.resolve()
+    flush()
+
+    expect(input.value).toBe('B')
+    expect(cbHidden.checked).toBe(true)
+
+    // Direct preserveNativeControlOnReset consecutive-reset + sync-mutation check verifies origDefault restoration
+    const rawForm = document.createElement('form')
+    const rawInput = document.createElement('input')
+    rawInput.defaultValue = 'orig-default'
+    rawInput.value = 'A'
+    const rawCheck = document.createElement('input')
+    rawCheck.type = 'checkbox'
+    rawCheck.defaultChecked = false
+    rawCheck.checked = true
+    rawForm.append(rawInput)
+    rawForm.append(rawCheck)
+    document.body.append(rawForm)
+    try {
+      rawForm.addEventListener('reset', (event) => {
+        preserveNativeControlOnReset(rawInput, undefined, event.target as HTMLFormElement)
+        preserveNativeControlOnReset(rawCheck, undefined, event.target as HTMLFormElement)
+      })
+      rawForm.reset()
+      rawForm.reset()
+      expect(rawInput.value).toBe('A')
+      expect(rawCheck.checked).toBe(true)
+      rawInput.value = 'B'
+      await Promise.resolve()
+      expect(rawInput.value).toBe('B')
+      expect(rawInput.defaultValue).toBe('orig-default')
+      expect(rawCheck.checked).toBe(true)
+      expect(rawCheck.defaultChecked).toBe(false)
+    } finally {
+      rawForm.remove()
+    }
+
+    const postMicrotaskFd = new FormData(form)
+    expect(postMicrotaskFd.get('txt')).toBe('B')
+    expect(postMicrotaskFd.get('cb')).toBe('yes')
+    expect(postMicrotaskFd.get('rg')).toBe('b')
+  })
+
+  it('preserves cross-realm iframe inputs and avoids clobbering nested independent groups or foreign-form inputs', async () => {
+    // 1. Cross-realm iframe preservation check
+    const iframe = document.createElement('iframe')
+    document.body.append(iframe)
+    try {
+      const idoc = iframe.contentDocument!
+      const iform = idoc.createElement('form')
+      const itext = idoc.createElement('input')
+      itext.name = 'cross_text'
+      itext.defaultValue = 'orig'
+      itext.value = 'kept'
+      const icheck = idoc.createElement('input')
+      icheck.type = 'checkbox'
+      icheck.name = 'cross_check'
+      icheck.defaultChecked = false
+      icheck.checked = true
+      iform.append(itext)
+      iform.append(icheck)
+      idoc.body.append(iform)
+
+      iform.addEventListener('reset', (event) => {
+        preserveNativeControlOnReset(itext, undefined, event.target as HTMLFormElement)
+        preserveNativeControlOnReset(icheck, undefined, event.target as HTMLFormElement)
+      })
+
+      iform.reset()
+      expect(itext.value).toBe('kept')
+      expect(icheck.checked).toBe(true)
+
+      await Promise.resolve()
+      expect(itext.value).toBe('kept')
+      expect(itext.defaultValue).toBe('orig')
+      expect(icheck.checked).toBe(true)
+      expect(icheck.defaultChecked).toBe(false)
+    } finally {
+      iframe.remove()
+    }
+
+    // 2. Nested independent CheckboxGroup & foreign-form input isolation
+    const [outerVal, setOuterVal] = createSignal(['outer-a'])
+    render(() => (
+      <>
+        <form id="foreign-form" data-testid="foreign-form" />
+        <form data-testid="host-form">
+          <CheckboxGroup
+            value={outerVal()}
+            onValueChange={(next) => setOuterVal(next)}
+            data-testid="outer-group"
+          >
+            <Checkbox.Root name="outer" value="outer-a" data-testid="outer-a" />
+            <CheckboxGroup defaultValue={[]} data-testid="inner-group">
+              <Checkbox.Root name="inner" value="inner-a" data-testid="inner-a" />
+            </CheckboxGroup>
+            <input
+              type="text"
+              name="foreign"
+              form="foreign-form"
+              defaultValue="foreign-init"
+              data-testid="foreign-input"
+            />
+          </CheckboxGroup>
+        </form>
+      </>
+    ))
+    flush()
+
+    // Mutate nested uncontrolled inner checkbox and foreign-form input
+    fireEvent.click(screen.getByTestId('inner-a'))
+    const foreignInput = screen.getByTestId('foreign-input') as HTMLInputElement
+    foreignInput.value = 'foreign-edited'
+    flush()
+
+    const hostForm = screen.getByTestId('host-form') as HTMLFormElement
+    hostForm.reset()
+    await Promise.resolve()
+    flush()
+
+    // Controlled outer group stays checked, uncontrolled nested inner group resets normally,
+    // and foreign-form input is untouched by hostForm reset
+    expect(screen.getByTestId('outer-a').getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByTestId('inner-a').getAttribute('aria-checked')).toBe('false')
+    expect(foreignInput.value).toBe('foreign-edited')
+    expect(foreignInput.defaultValue).toBe('foreign-init')
   })
 })
