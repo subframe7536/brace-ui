@@ -118,11 +118,14 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
     return undefined
   })
 
-  function toggleOpen(event: MouseEvent): void {
-    ctx.setOpen(
-      !untrack(ctx.open),
-      createChangeEventDetails(REASONS.triggerPress, event, event.currentTarget as Element),
+  function toggleOpen(event: MouseEvent): boolean {
+    const details = createChangeEventDetails(
+      REASONS.triggerPress,
+      event,
+      event.currentTarget as Element,
     )
+    ctx.setOpen(!untrack(ctx.open), details)
+    return !details.isCanceled
   }
 
   function handleMouseDown(event: MouseEvent): void {
@@ -131,10 +134,16 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
     }
     const wasOpen = untrack(ctx.open)
     openedOnMouseDown = true
-    toggleOpen(event)
+    const accepted = toggleOpen(event)
 
     if (wasOpen) {
       return
+    }
+
+    if (accepted) {
+      // Prevent the browser's native mousedown default from pulling focus back onto
+      // the trigger button after SelectPopup focuses the active option.
+      event.preventDefault()
     }
 
     // Releasing outside the trigger and the popup after a press-and-drag cancels the open.

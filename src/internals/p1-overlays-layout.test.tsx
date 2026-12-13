@@ -485,4 +485,54 @@ describe('p1 Overlays & Layout', () => {
       expect(screen.queryByTestId('sa-corner')).toBeNull()
     })
   })
+
+  describe('popover outside-press finalFocus pointer timing', () => {
+    it('re-applies explicit finalFocus after outside-press on a non-focusable element blurs back to body', () => {
+      vi.useFakeTimers()
+      try {
+        let finalTarget: HTMLButtonElement | undefined
+        render(() => (
+          <div>
+            <div data-testid="outside-div">Outside</div>
+            <button
+              type="button"
+              data-testid="final-target"
+              ref={(el) => {
+                finalTarget = el
+              }}
+            >
+              Final Target
+            </button>
+            <Popover.Root modal={false}>
+              <Popover.Trigger data-testid="pop-timing-trigger">Open</Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup data-testid="pop-timing-popup" finalFocus={() => finalTarget}>
+                    <button type="button">Inside</button>
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          </div>
+        ))
+        flush()
+
+        fireEvent.click(screen.getByTestId('pop-timing-trigger'))
+        flush()
+        expect(screen.getByTestId('pop-timing-popup')).toBeTruthy()
+
+        // Simulate browser pointerdown dismissal followed by native mousedown blur back to body
+        fireEvent.pointerDown(screen.getByTestId('outside-div'))
+        flush()
+        expect(document.activeElement).toBe(finalTarget)
+        finalTarget!.blur()
+        expect(document.activeElement).toBe(document.body)
+
+        vi.advanceTimersByTime(0)
+        expect(document.activeElement).toBe(finalTarget)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
 })

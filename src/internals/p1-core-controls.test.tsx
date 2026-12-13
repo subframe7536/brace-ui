@@ -474,4 +474,47 @@ describe('p1 Core Display & Form Controls', () => {
       expect(onReject.mock.calls[0]![0]).toEqual([{ file: badFile, reason: 'file-invalid-type' }])
     })
   })
+
+  describe('slider native form.reset defaultValue sync', () => {
+    it('syncs native range input defaultValue so immediate FormData after form.reset() preserves defaultValue and controlled value', () => {
+      const [controlled, setControlled] = createSignal(72)
+      render(() => (
+        <form data-testid="slider-reset-form">
+          <Slider.Root name="uncontrolled" defaultValue={25} min={0} max={100}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Indicator />
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root
+            name="controlled"
+            value={controlled()}
+            onValueChange={(v) => setControlled(Array.isArray(v) ? v[0]! : v)}
+            min={0}
+            max={100}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Indicator />
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </form>
+      ))
+      flush()
+
+      const form = screen.getByTestId('slider-reset-form') as HTMLFormElement
+      const inputs = form.querySelectorAll<HTMLInputElement>('input[type="range"]')
+      expect(inputs[0]!.defaultValue).toBe('25')
+      expect(inputs[1]!.defaultValue).toBe('72')
+
+      form.reset()
+      const fd = new FormData(form)
+      expect(fd.get('uncontrolled')).toBe('25')
+      expect(fd.get('controlled')).toBe('72')
+    })
+  })
 })
