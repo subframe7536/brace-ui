@@ -316,6 +316,15 @@ export interface AriaComboboxProps<
 /**
  * @internal
  */
+function hasDisabledMetadata(item: unknown): boolean {
+  return (
+    typeof item === 'object' &&
+    item !== null &&
+    'disabled' in item &&
+    Boolean((item as { disabled?: unknown }).disabled)
+  )
+}
+
 export function AriaCombobox<
   Value = any,
   Mode extends ComboboxSelectionMode = 'none',
@@ -1023,13 +1032,34 @@ export function AriaCombobox<
   const indexHighlightProjection = createHighlightProjection<number>()
   const highlightedId = highlightProjection.activeKey
 
+  const logicalDisabledItems = createMemo(() => flatItems().filter(hasDisabledMetadata))
+
+  // Non-circular logical disabled check shared with ComboboxItem so item metadata (`{ disabled: true }`)
+  // applies consistently across rendered ARIA/state, pointer highlight, virtualized navigation, and selection.
+  const isLogicalItemDisabled = (itemOrValue: unknown): boolean => {
+    if (hasDisabledMetadata(itemOrValue)) {
+      return true
+    }
+    const disabledEntries = logicalDisabledItems()
+    if (disabledEntries.length === 0) {
+      return false
+    }
+    const resolvedVal = resolveItemValue(itemOrValue)
+    const eq = isItemEqualToValue()
+    for (let i = 0; i < disabledEntries.length; i += 1) {
+      const entry = disabledEntries[i]
+      if (
+        compareItemEquality(entry, itemOrValue, eq) ||
+        compareItemEquality(resolveItemValue(entry), resolvedVal, eq)
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+
   const isOptionDisabled = (item: any): boolean => {
-    if (
-      typeof item === 'object' &&
-      item !== null &&
-      'disabled' in item &&
-      Boolean((item as { disabled?: unknown }).disabled)
-    ) {
+    if (untrack(() => isLogicalItemDisabled(item))) {
       return true
     }
     const resolvedVal = resolveItemValue(item)
@@ -1373,6 +1403,7 @@ export function AriaCombobox<
     itemToStringValue: () => props.itemToStringValue,
     isItemEqualToValue,
     isValueSelected,
+    isItemDisabled: isLogicalItemDisabled,
     hasNullItemLabel,
     hasSelectionChips,
     activeIndex,

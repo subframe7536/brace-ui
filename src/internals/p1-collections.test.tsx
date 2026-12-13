@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { For, createRoot, flush } from 'solid-js'
+import { For, createRoot, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Autocomplete } from '../autocomplete'
@@ -137,6 +137,101 @@ describe('p1 Complex Collections', () => {
         expect.objectContaining({ value: 'v-4' }),
         expect.anything(),
       )
+    })
+
+    it('keeps logical disabled metadata consistent with mounted Item ARIA, state, pointer highlight, and offscreen/mounted transitions', () => {
+      type OptionItem = { value: string; label: string; disabled?: boolean }
+      const options: Array<OptionItem> = [
+        { value: 'v-0', label: 'Opt 0' },
+        { value: 'v-1', label: 'Opt 1' }, // explicitly disabled on Item only
+        { value: 'v-2', label: 'Opt 2', disabled: true }, // metadata-only disabled (no Item disabled prop)
+        { value: 'v-3', label: 'Opt 3' },
+      ]
+      const onValueChange = vi.fn<(...args: Array<any>) => void>()
+      const [windowStart, setWindowStart] = createSignal(0)
+      const disabledStates: Record<string, boolean> = {}
+
+      render(() => (
+        <Combobox.Root
+          virtualized
+          defaultOpen
+          items={options}
+          itemToStringLabel={(item) => item.label}
+          itemToStringValue={(item) => item.value}
+          isItemEqualToValue={(a, b) => a.value === b.value}
+          onValueChange={onValueChange}
+        >
+          <Combobox.Input data-testid="cb-meta-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {/* Mount a 2-item window so v-2 starts offscreen, then scrolls into view */}
+                  <For each={options.slice(windowStart(), windowStart() + 2)}>
+                    {(item, idx) => (
+                      <Combobox.Item
+                        // Pass fresh cloned object without disabled on v-2 to also verify items/equality lookup
+                        value={
+                          item.value === 'v-2' ? { value: item.value, label: item.label } : item
+                        }
+                        index={windowStart() + idx()}
+                        disabled={item.value === 'v-1' ? true : undefined}
+                        class={(state) => {
+                          disabledStates[item.value] = state.disabled
+                          return ''
+                        }}
+                        data-testid={`meta-${item.value}`}
+                      >
+                        {item.label}
+                      </Combobox.Item>
+                    )}
+                  </For>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ))
+      flush()
+
+      const input = screen.getByTestId('cb-meta-input') as HTMLInputElement
+
+      // Initially mounted: v-0 (enabled) and v-1 (explicit disabled prop)
+      expect(screen.getByTestId('meta-v-1').getAttribute('aria-disabled')).toBe('true')
+      expect(screen.getByTestId('meta-v-1').hasAttribute('data-disabled')).toBe(true)
+      expect(disabledStates['v-1']).toBe(true)
+
+      // ArrowDown from null -> v-0; ArrowDown again skips explicit-disabled v-1 AND offscreen metadata-disabled v-2 -> lands on v-3
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      fireEvent.keyDown(input, { key: 'Enter' })
+      flush()
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ value: 'v-3' }),
+        expect.anything(),
+      )
+      onValueChange.mockClear()
+
+      // Reopen popup and transition v-2 from offscreen to mounted (window [2, 4])
+      setWindowStart(2)
+      fireEvent.click(input)
+      flush()
+
+      const opt2 = screen.getByTestId('meta-v-2')
+      expect(opt2.getAttribute('aria-disabled')).toBe('true')
+      expect(opt2.hasAttribute('data-disabled')).toBe(true)
+      expect(disabledStates['v-2']).toBe(true)
+
+      // Pointer hover must not highlight metadata-disabled mounted item, and click must not select it
+      fireEvent.mouseMove(opt2)
+      flush()
+      expect(opt2.hasAttribute('data-highlighted')).toBe(false)
+
+      fireEvent.click(opt2)
+      flush()
+      expect(onValueChange).not.toHaveBeenCalled()
     })
   })
 

@@ -57,7 +57,9 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
   const [el, setEl] = createSignal<HTMLElement>()
 
   const itemValue = () => (props.value !== undefined ? props.value : null)
-  const disabled = () => ctx.disabled() || Boolean(props.disabled)
+  // Honor root disabled, explicit item disabled prop, and logical item `{ disabled: true }` metadata.
+  const disabled = () =>
+    ctx.disabled() || Boolean(props.disabled) || ctx.isItemDisabled(itemValue())
   const selected = createMemo(() => ctx.isValueSelected(itemValue()))
   const resolvedIndex = createMemo<number | undefined>(() => {
     if (props.index !== undefined) {
