@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { flush } from 'solid-js'
+import { createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Avatar } from '../avatar'
@@ -176,6 +176,56 @@ describe('p1 Core Display & Form Controls', () => {
         vi.useRealTimers()
       }
     })
+
+    it('falls back on non-finite/negative repeat timings, stops repeating if repeat becomes false while held, and clears active state on blur', () => {
+      vi.useFakeTimers()
+      try {
+        const onValueChange = vi.fn<(...args: Array<any>) => void>()
+        const [repeat, setRepeat] = createSignal<boolean | { delay?: number; interval?: number }>({
+          delay: -50,
+          interval: Number.NaN,
+        })
+
+        render(() => (
+          <NumberField.Root
+            defaultValue={10}
+            step={1}
+            repeat={repeat()}
+            onValueChange={onValueChange}
+          >
+            <NumberField.Group>
+              <NumberField.Input />
+              <NumberField.Increment data-testid="inc-hardened">+</NumberField.Increment>
+            </NumberField.Group>
+          </NumberField.Root>
+        ))
+
+        const inc = screen.getByTestId('inc-hardened')
+        fireEvent.pointerDown(inc, { button: 0, pointerType: 'mouse' })
+        flush()
+        expect(inc.hasAttribute('data-active')).toBe(true)
+        expect(onValueChange).toHaveBeenCalledTimes(1)
+
+        // Negative/NaN timings fall back to defaults (400ms delay, 60ms interval) rather than firing immediately at 10ms.
+        vi.advanceTimersByTime(100)
+        flush()
+        expect(onValueChange).toHaveBeenCalledTimes(1)
+
+        // Switching repeat to false while held stops future auto-repeat ticks.
+        setRepeat(false)
+        flush()
+        vi.advanceTimersByTime(600)
+        flush()
+        expect(onValueChange).toHaveBeenCalledTimes(1)
+
+        // Window blur clears active state and detaches hold listeners.
+        fireEvent(window, new Event('blur'))
+        flush()
+        expect(inc.hasAttribute('data-active')).toBe(false)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 
   describe('oTPField', () => {
@@ -224,6 +274,108 @@ describe('p1 Core Display & Form Controls', () => {
   })
 
   describe('slider', () => {
+    it('terminates active pointer drag when readOnly flips true mid-drag while preserving focus and form reset', () => {
+      const [readOnly, setReadOnly] = createSignal(false)
+      const onValueChange = vi.fn<(...args: Array<any>) => void>()
+      const onValueCommitted = vi.fn<(...args: Array<any>) => void>()
+
+      render(() => (
+        <form data-testid="slider-form">
+          <Slider.Root
+            name="volume"
+            defaultValue={20}
+            min={0}
+            max={100}
+            readOnly={readOnly()}
+            onValueChange={onValueChange}
+            onValueCommitted={onValueCommitted}
+          >
+            <Slider.Control data-testid="slider-control">
+              <Slider.Track>
+                <Slider.Indicator />
+                <Slider.Thumb data-testid="slider-thumb" />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </form>
+      ))
+
+      const control = screen.getByTestId('slider-control') as HTMLDivElement
+      const thumb = screen.getByTestId('slider-thumb') as HTMLDivElement
+      const rangeInput = thumb.querySelector('input[type="range"]') as HTMLInputElement
+      const form = screen.getByTestId('slider-form') as HTMLFormElement
+
+      vi.spyOn(control, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        right: 100,
+        top: 0,
+        bottom: 20,
+        width: 100,
+        height: 20,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect)
+
+      let capturedPointerId: number | null = null
+      const setPointerCapture = vi.fn<(id: number) => void>((id) => {
+        capturedPointerId = id
+      })
+      const releasePointerCapture = vi.fn<(id: number) => void>((id) => {
+        if (capturedPointerId === id) {
+          capturedPointerId = null
+        }
+      })
+      const hasPointerCapture = vi.fn<(id: number) => boolean>((id) => capturedPointerId === id)
+      Object.defineProperty(control, 'setPointerCapture', {
+        value: setPointerCapture,
+        configurable: true,
+      })
+      Object.defineProperty(control, 'releasePointerCapture', {
+        value: releasePointerCapture,
+        configurable: true,
+      })
+      Object.defineProperty(control, 'hasPointerCapture', {
+        value: hasPointerCapture,
+        configurable: true,
+      })
+
+      fireEvent.pointerDown(control, {
+        button: 0,
+        buttons: 1,
+        clientX: 50,
+        clientY: 10,
+        pointerId: 7,
+      })
+      flush()
+      expect(control.hasAttribute('data-dragging')).toBe(true)
+      expect(setPointerCapture).toHaveBeenCalledWith(7)
+      expect(onValueChange).toHaveBeenLastCalledWith(50, expect.anything())
+      expect(new FormData(form).get('volume')).toBe('50')
+
+      const callsBeforeReadOnly = onValueChange.mock.calls.length
+      setReadOnly(true)
+      flush()
+
+      expect(control.hasAttribute('data-dragging')).toBe(false)
+      expect(releasePointerCapture).toHaveBeenCalledWith(7)
+
+      // Subsequent pointer move and up must not mutate value, FormData, or fire onValueCommitted.
+      fireEvent.pointerMove(document, { buttons: 1, clientX: 90, clientY: 10, pointerId: 7 })
+      fireEvent.pointerUp(document, { buttons: 0, clientX: 90, clientY: 10, pointerId: 7 })
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(callsBeforeReadOnly)
+      expect(onValueCommitted).not.toHaveBeenCalled()
+      expect(new FormData(form).get('volume')).toBe('50')
+
+      // Native range input remains focusable and form reset still works when readOnly.
+      rangeInput.focus()
+      expect(document.activeElement).toBe(rangeInput)
+      form.reset()
+      flush()
+      expect(new FormData(form).get('volume')).toBe('20')
+    })
+
     it('supports readOnly, reversed, step="any", and per-thumb accessible min/max under collision', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => void>()
       render(() => (

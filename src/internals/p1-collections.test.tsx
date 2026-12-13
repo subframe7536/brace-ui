@@ -135,6 +135,56 @@ describe('p1 Complex Collections', () => {
       expect(input.value).toBe('Custom draft')
     })
 
+    it('reconciles active highlight and aria-activedescendant when highlighted item becomes disabled dynamically', () => {
+      type Opt = { value: string; label: string; disabled?: boolean }
+      const [opts, setOpts] = createSignal<Array<Opt>>([
+        { value: 'a', label: 'Alpha' },
+        { value: 'b', label: 'Beta' },
+      ])
+
+      render(() => (
+        <Combobox.Root
+          defaultOpen
+          items={opts()}
+          itemToStringLabel={(item) => item.label}
+          itemToStringValue={(item) => item.value}
+          isItemEqualToValue={(a, b) => a.value === b.value}
+        >
+          <Combobox.Input data-testid="cb-dyn-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: Opt) => (
+                    <Combobox.Item id={`dyn-${item.value}`} value={item}>
+                      {item.label}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ))
+      flush()
+
+      const input = screen.getByTestId('cb-dyn-input') as HTMLInputElement
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      expect(input.getAttribute('aria-activedescendant')).toBe('dyn-a')
+      expect(document.getElementById('dyn-a')?.hasAttribute('data-highlighted')).toBe(true)
+
+      // Dynamically disable the currently highlighted item via metadata
+      setOpts([
+        { value: 'a', label: 'Alpha', disabled: true },
+        { value: 'b', label: 'Beta' },
+      ])
+      flush()
+      expect(input.getAttribute('aria-activedescendant')).toBeNull()
+      expect(document.getElementById('dyn-a')?.hasAttribute('data-highlighted')).toBe(false)
+      expect(document.getElementById('dyn-a')?.getAttribute('aria-disabled')).toBe('true')
+    })
+
     it('skips unmounted disabled options during virtualized Combobox keyboard navigation', () => {
       const virtOnChange = vi.fn<(...args: Array<any>) => void>()
       const virtItems = Array.from({ length: 6 }, (_, i) => ({

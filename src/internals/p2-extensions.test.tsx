@@ -113,19 +113,89 @@ describe('p2 Smaller Extensions', () => {
   })
 
   describe('textarea maxRows with autoResize', () => {
-    it('applies max-height derived from maxRows when autoResize is enabled', () => {
-      render(() => (
-        <Textarea
-          data-testid="ta"
-          autoResize
-          maxRows={3}
-          style={{ 'line-height': '20px', 'padding-top': '4px', 'padding-bottom': '4px' }}
-          defaultValue={'line 1\nline 2\nline 3\nline 4\nline 5'}
-        />
-      ))
+    it('computes max-height and fallback height accurately for content-box and border-box with padding and borders', () => {
+      const cssSupportsSpy =
+        typeof CSS !== 'undefined' && typeof CSS.supports === 'function'
+          ? vi.spyOn(CSS, 'supports').mockReturnValue(false)
+          : undefined
+      try {
+        const [maxRows, setMaxRows] = createSignal<number | undefined>(3)
 
-      const ta = screen.getByTestId('ta') as HTMLTextAreaElement
-      expect(ta.style.maxHeight).toBe('68px')
+        const contentBoxRender = render(() => (
+          <Textarea
+            data-testid="ta-content-box"
+            autoResize
+            maxRows={maxRows()}
+            style={{
+              'box-sizing': 'content-box',
+              'line-height': '20px',
+              'padding-top': '4px',
+              'padding-bottom': '4px',
+              'border-top': '2px solid black',
+              'border-bottom': '2px solid black',
+            }}
+          />
+        ))
+
+        const taContent = screen.getByTestId('ta-content-box') as HTMLTextAreaElement
+        // content-box: maxHeight = lineHeight * maxRows = 60px (no padding or border added)
+        expect(taContent.style.maxHeight).toBe('60px')
+
+        // Simulate scrollHeight = 108px (100px content + 8px padding) -> desired content height = 100px > 60px
+        Object.defineProperty(taContent, 'scrollHeight', { value: 108, configurable: true })
+        fireEvent.input(taContent)
+        flush()
+        expect(taContent.style.height).toBe('60px')
+        expect(taContent.style.overflowY).toBe('auto')
+
+        // Simulate scrollHeight = 48px (40px content + 8px padding) -> desired content height = 40px <= 60px
+        Object.defineProperty(taContent, 'scrollHeight', { value: 48, configurable: true })
+        fireEvent.input(taContent)
+        flush()
+        expect(taContent.style.height).toBe('40px')
+        expect(taContent.style.overflowY).toBe('')
+
+        // Reactive update to maxRows={5} -> 100px; clearing maxRows restores previous maxHeight
+        setMaxRows(5)
+        flush()
+        expect(taContent.style.maxHeight).toBe('100px')
+        setMaxRows(undefined)
+        flush()
+        expect(taContent.style.maxHeight).toBe('')
+        contentBoxRender.unmount()
+
+        const borderBoxRender = render(() => (
+          <Textarea
+            data-testid="ta-border-box"
+            autoResize
+            maxRows={3}
+            style={{
+              'box-sizing': 'border-box',
+              'line-height': '20px',
+              'padding-top': '4px',
+              'padding-bottom': '4px',
+              'border-top': '2px solid black',
+              'border-bottom': '2px solid black',
+            }}
+          />
+        ))
+
+        const taBorder = screen.getByTestId('ta-border-box') as HTMLTextAreaElement
+        // border-box: maxHeight = 60 + 4 + 4 + 2 + 2 = 72px
+        expect(taBorder.style.maxHeight).toBe('72px')
+
+        // Simulate scrollHeight = 108px and borders (offsetHeight - clientHeight = 4px) -> desired = 112px > 72px
+        Object.defineProperty(taBorder, 'scrollHeight', { value: 108, configurable: true })
+        Object.defineProperty(taBorder, 'offsetHeight', { value: 112, configurable: true })
+        Object.defineProperty(taBorder, 'clientHeight', { value: 108, configurable: true })
+        fireEvent.input(taBorder)
+        flush()
+        expect(taBorder.style.height).toBe('72px')
+        expect(taBorder.style.overflowY).toBe('auto')
+        borderBoxRender.unmount()
+      } finally {
+        cssSupportsSpy?.mockRestore()
+      }
     })
   })
 
