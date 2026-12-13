@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, omit, untrack } from 'solid-js'
+import { createEffect, createMemo, flush, omit, untrack } from 'solid-js'
 
 import { createElementSetterRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
@@ -141,9 +141,13 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
     }
 
     if (accepted) {
-      // Prevent the browser's native mousedown default from pulling focus back onto
-      // the trigger button after SelectPopup focuses the active option.
-      event.preventDefault()
+      flush()
+      if (untrack(ctx.open)) {
+        // Prevent the browser's native mousedown default from pulling focus back onto
+        // the trigger button after SelectPopup focuses the active option, but only when
+        // the popup actually opened (not when controlled open stays false).
+        event.preventDefault()
+      }
     }
 
     // Releasing outside the trigger and the popup after a press-and-drag cancels the open.

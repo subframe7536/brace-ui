@@ -472,5 +472,127 @@ describe('p1 Complex Collections', () => {
         vi.useRealTimers()
       }
     })
+
+    it('prevents native form submission on post-compositionend Enter in Combobox.Input inside a form', () => {
+      vi.useFakeTimers()
+      try {
+        const onSubmit = vi.fn<(e: SubmitEvent) => void>((e) => e.preventDefault())
+        const onValueChange = vi.fn<(value: string | null) => void>()
+        render(() => (
+          <form onSubmit={onSubmit}>
+            <Combobox.Root items={['Alpha', 'Beta']} onValueChange={onValueChange}>
+              <Combobox.Input data-testid="cb-ime-form-input" />
+              <Combobox.Portal>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      <Combobox.Item value="Alpha">Alpha</Combobox.Item>
+                      <Combobox.Item value="Beta">Beta</Combobox.Item>
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          </form>
+        ))
+        flush()
+
+        const input = screen.getByTestId('cb-ime-form-input') as HTMLInputElement
+        fireEvent.keyDown(input, { key: 'ArrowDown' })
+        flush()
+        fireEvent.keyDown(input, { key: 'ArrowDown' })
+        flush()
+
+        fireEvent.compositionStart(input)
+        fireEvent.compositionEnd(input)
+        onValueChange.mockClear()
+        const imeEnter = new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+        })
+        input.dispatchEvent(imeEnter)
+        flush()
+
+        expect(imeEnter.defaultPrevented).toBe(true)
+        expect(onValueChange).not.toHaveBeenCalled()
+        expect(onSubmit).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('does not prevent mousedown default when controlled Select stays closed without cancel()', () => {
+      const [open, setOpen] = createSignal(false)
+      const onOpenChange = vi.fn<(open: boolean) => void>()
+      render(() => (
+        <Select.Root open={open()} onOpenChange={onOpenChange}>
+          <Select.Trigger data-testid="sel-ctrl-trigger">
+            <Select.Value placeholder="Pick" />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup data-testid="sel-ctrl-popup">
+                <Select.Item value="a">
+                  <Select.ItemText>Alpha</Select.ItemText>
+                </Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ))
+      flush()
+
+      const trigger = screen.getByTestId('sel-ctrl-trigger')
+      const rejectedEvent = new MouseEvent('mousedown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+      })
+      trigger.dispatchEvent(rejectedEvent)
+      flush()
+
+      expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
+      expect(rejectedEvent.defaultPrevented).toBe(false)
+      expect(screen.queryByTestId('sel-ctrl-popup')).toBeNull()
+
+      // Delayed controlled open still opens cleanly afterward.
+      setOpen(true)
+      flush()
+      expect(screen.getByTestId('sel-ctrl-popup')).toBeTruthy()
+    })
+
+    it('prevents mousedown default when controlled Select accepts opening', () => {
+      const [open, setOpen] = createSignal(false)
+      render(() => (
+        <Select.Root open={open()} onOpenChange={(nextOpen) => setOpen(nextOpen)}>
+          <Select.Trigger data-testid="sel-ctrl-accept-trigger">
+            <Select.Value placeholder="Pick" />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup data-testid="sel-ctrl-accept-popup">
+                <Select.Item value="a">
+                  <Select.ItemText>Alpha</Select.ItemText>
+                </Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ))
+      flush()
+
+      const trigger = screen.getByTestId('sel-ctrl-accept-trigger')
+      const acceptedEvent = new MouseEvent('mousedown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+      })
+      trigger.dispatchEvent(acceptedEvent)
+      flush()
+
+      expect(acceptedEvent.defaultPrevented).toBe(true)
+      expect(screen.getByTestId('sel-ctrl-accept-popup')).toBeTruthy()
+    })
   })
 })
