@@ -1,7 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
-import { createLogicalCollection } from '../../internals/collection'
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
 import {
@@ -14,10 +13,11 @@ import { useFormContext } from '../../internals/form-context'
 import { createFormResetListener } from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
 import { createHighlightProjection } from '../../internals/highlight-projection'
+import { acquireAriaHideOutside } from '../../internals/overlay/aria-hide'
 import { compareDomPosition } from '../../internals/overlay/dom'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
-import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
+import { acquireBodyScrollLock } from '../../internals/overlay/scroll-lock'
 import { REASONS } from '../../internals/reasons'
 import { createTransitionStatus } from '../../internals/transition-status'
 import type { Align, Side } from '../../internals/types'
@@ -35,7 +35,6 @@ import type {
 import { SelectProvider } from './SelectRootContext'
 import type {
   SelectContextValue,
-  SelectLogicalItem,
   SelectRegisteredItem,
   SelectRootChangeEventDetails,
   SelectRootChangeEventReason,
@@ -67,7 +66,7 @@ export interface SelectRootActions {
 
 export type SelectItemsInput<Value> =
   | Record<string, JSX.Element>
-  | ReadonlyArray<{ label: JSX.Element; value: Value; disabled?: boolean | undefined }>
+  | ReadonlyArray<{ label: JSX.Element; value: Value }>
 
 export type SelectRootValue<Value, Multiple extends boolean | undefined> = Multiple extends true
   ? Array<Value>
@@ -147,43 +146,10 @@ export interface SelectRootProps<Value = string, Multiple extends boolean | unde
    */
   highlightItemOnHover?: boolean | undefined
   /**
-   * Custom predicate indicating whether an item value is disabled.
-   */
-  isItemDisabled?: ((itemValue: Value) => boolean) | undefined
-  /**
-   * Whether keyboard navigation loops from the end to the start of the list.
-   * @default true
-   */
-  loopFocus?: boolean | undefined
-  /**
-   * Whether the list is virtualized and backed by the logical `items` collection.
-   * @default false
-   */
-  virtualized?: boolean | undefined
-  /**
    * Determines if the select enters a modal state when open.
    * @default true
    */
   modal?: boolean | undefined
-  /**
-   * Explicit scroll-lock override. Defaults to `modal === true` when omitted.
-   */
-  preventScroll?: boolean | undefined
-  /**
-   * Whether selecting an item closes the popup.
-   * Defaults to `true` in single-select mode and `false` in multiple-select mode.
-   */
-  closeOnSelect?: boolean | undefined
-  /**
-   * Whether pressing Escape dismisses the popup.
-   * @default true
-   */
-  closeOnEscape?: boolean | undefined
-  /**
-   * Whether pressing outside the popup dismisses it.
-   * @default true
-   */
-  closeOnOutsidePress?: boolean | undefined
   /**
    * Whether the component should ignore user interaction.
    * @default false
@@ -260,12 +226,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const readOnly = () => Boolean(props.readOnly)
   const required = () => Boolean(props.required)
   const modal = () => props.modal ?? true
-  const virtualized = () => Boolean(props.virtualized)
-  const loopFocus = () => props.loopFocus ?? true
-  const closeOnSelect = () => props.closeOnSelect ?? !multiple()
   const highlightItemOnHover = () => props.highlightItemOnHover ?? true
-  const isItemDisabledPredicate = (itemValue: unknown): boolean =>
-    Boolean(props.isItemDisabled?.(itemValue as Value))
   const rootId = () => props.id
 
   const itemEquals = (a: unknown, b: unknown): boolean => {
@@ -318,9 +279,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const [labelId, setLabelId] = createSignal<string | undefined>(undefined)
   const [hasExplicitList, setHasExplicitList] = createSignal(false)
   const highlightProjection = createHighlightProjection<string>()
-  const indexHighlightProjection = createHighlightProjection<number>()
   const highlightedId = highlightProjection.activeKey
-  const [highlightedIndex, setHighlightedIndexSignal] = createSignal<number | null>(null)
   const registeredItemsMap = new Map<string, SelectRegisteredItem>()
   const [registeredItemsVersion, setRegisteredItemsVersion] = createSignal(0, { ownedWrite: true })
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>(undefined, {
@@ -346,141 +305,11 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const [align, setAlign] = createSignal<Align>('center')
   const [alignItemWithTriggerActive, setAlignItemWithTriggerActive] = createSignal(false)
 
-  const logicalItems = createMemo<ReadonlyArray<SelectLogicalItem>>(() => {
-    const input = props.items
-    if (!input) {
-      return []
-    }
-    if (Array.isArray(input)) {
-      return input.map((entry) => ({
-        value: entry.value,
-        label:
-          typeof entry.label === 'string'
-            ? entry.label
-            : props.itemToStringLabel
-              ? props.itemToStringLabel(entry.value)
-              : String(entry.value ?? ''),
-        disabled: Boolean(entry.disabled),
-      }))
-    }
-    return Object.entries(input).map(([k, v]) => ({
-      value: k,
-      label: typeof v === 'string' ? v : k,
-      disabled: false,
-    }))
-  })
-
-  const isItemDisabled = (itemValue: unknown): boolean => {
-    if (isItemDisabledPredicate(itemValue)) {
-      return true
-    }
-    const logical = logicalItems()
-    for (let i = 0; i < logical.length; i += 1) {
-      const entry = logical[i]!
-      if (entry.disabled && itemEquals(entry.value, itemValue)) {
-        return true
-      }
-    }
-    return false
-  }
-
-  const logicalCollection = createLogicalCollection<SelectLogicalItem, SelectRegisteredItem>({
-    items: logicalItems,
-    isItemDisabled: (entry) => entry.disabled || isItemDisabledPredicate(entry.value),
-    getItemText: (entry) => entry.label,
-    isItemEqual: (a, b) => itemEquals(a.value, b.value),
-  })
-
   const registeredItemsList = createMemo(() => {
     registeredItemsVersion()
     return Array.from(registeredItemsMap.values())
   })
   const items = () => sortItemsByDomOrder(registeredItemsList())
-
-  let highlightedLogicalValue: unknown = undefined
-  let hasHighlightedLogicalValue = false
-
-  function setHighlightedIndex(
-    nextIndex: number | null,
-    reason: SelectRootHighlightEventReason = REASONS.none,
-    event?: Event,
-  ) {
-    const prevIndex = untrack(highlightedIndex)
-    const logical =
-      nextIndex !== null && nextIndex >= 0
-        ? untrack(() => logicalCollection.getItemAt(nextIndex))
-        : undefined
-    if (logical) {
-      highlightedLogicalValue = logical.value
-      hasHighlightedLogicalValue = true
-    } else {
-      highlightedLogicalValue = undefined
-      hasHighlightedLogicalValue = false
-    }
-    setHighlightedIndexSignal(nextIndex)
-    indexHighlightProjection.setActive(nextIndex)
-    const mounted =
-      nextIndex !== null && nextIndex >= 0 ? logicalCollection.getMountedAt(nextIndex) : undefined
-    highlightProjection.setActive(mounted?.id)
-    if (prevIndex !== nextIndex && props.onItemHighlighted) {
-      const details = createGenericEventDetails(reason, event as never, {
-        index: nextIndex ?? -1,
-      }) as SelectRootHighlightEventDetails
-      untrack(() =>
-        props.onItemHighlighted?.(logical ? (logical.value as Value) : undefined, details),
-      )
-    }
-  }
-
-  // Reconcile the active logical highlight when `items` changes dynamically while open:
-  // preserve the highlighted item's identity across insertions/reorders, or fall back to
-  // the nearest valid enabled item if it was removed or became disabled.
-  createEffect(
-    () => (virtualized() && open() ? logicalItems() : null),
-    (nextItems) => {
-      if (!nextItems) {
-        return
-      }
-      const currentIdx = untrack(highlightedIndex)
-      if (currentIdx === null) {
-        return
-      }
-      if (hasHighlightedLogicalValue) {
-        const preservedIdx = nextItems.findIndex(
-          (entry, idx) =>
-            itemEquals(entry.value, highlightedLogicalValue) &&
-            !untrack(() => logicalCollection.isIndexDisabled(idx)),
-        )
-        if (preservedIdx >= 0) {
-          if (preservedIdx !== currentIdx) {
-            untrack(() => setHighlightedIndex(preservedIdx, REASONS.none))
-          }
-          return
-        }
-      }
-      // Highlighted item was removed or became disabled: pick nearest enabled fallback.
-      let fallback = -1
-      const start = Math.min(currentIdx, nextItems.length - 1)
-      for (let i = start; i < nextItems.length && i >= 0; i += 1) {
-        if (!untrack(() => logicalCollection.isIndexDisabled(i))) {
-          fallback = i
-          break
-        }
-      }
-      if (fallback < 0) {
-        for (let i = start - 1; i >= 0; i -= 1) {
-          if (!untrack(() => logicalCollection.isIndexDisabled(i))) {
-            fallback = i
-            break
-          }
-        }
-      }
-      const nextIdx = fallback >= 0 ? fallback : null
-      if (nextIdx !== currentIdx || hasHighlightedLogicalValue) {
-        untrack(() => setHighlightedIndex(nextIdx, REASONS.none))
-      }
-    },
-  )
 
   function setHighlightedId(
     nextId: string | undefined,
@@ -492,21 +321,6 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     // otherwise report the same item twice.
     const prevId = highlightProjection.getActiveKey()
     highlightProjection.setActive(nextId)
-    if (nextId === undefined) {
-      highlightedLogicalValue = undefined
-      hasHighlightedLogicalValue = false
-      setHighlightedIndexSignal(null)
-      indexHighlightProjection.setActive(null)
-    } else if (untrack(virtualized)) {
-      const mountedItem = registeredItemsMap.get(nextId)
-      const mountedIdx = mountedItem?.index ? untrack(mountedItem.index) : undefined
-      if (mountedIdx !== undefined && mountedIdx >= 0) {
-        highlightedLogicalValue = mountedItem?.value
-        hasHighlightedLogicalValue = true
-        setHighlightedIndexSignal(mountedIdx)
-        indexHighlightProjection.setActive(mountedIdx)
-      }
-    }
     if (prevId !== nextId && props.onItemHighlighted) {
       const list = untrack(items)
       const index = nextId ? list.findIndex((item) => item.id === nextId) : -1
@@ -514,18 +328,14 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
       const details = createGenericEventDetails(reason, event as never, {
         index,
       }) as SelectRootHighlightEventDetails
-      untrack(() => props.onItemHighlighted?.(item ? (item.value as Value) : undefined, details))
+      props.onItemHighlighted(item ? (item.value as Value) : undefined, details)
     }
   }
 
   function registerItem(item: SelectRegisteredItem): () => void {
-    const idx = item.index ? untrack(item.index) : undefined
-    const unregisterMounted =
-      idx !== undefined && idx >= 0 ? logicalCollection.registerMounted(idx, item) : undefined
     registeredItemsMap.set(item.id, item)
     setRegisteredItemsVersion((v) => v + 1)
     return () => {
-      unregisterMounted?.()
       if (registeredItemsMap.get(item.id) === item) {
         registeredItemsMap.delete(item.id)
         setRegisteredItemsVersion((v) => v + 1)
@@ -796,18 +606,20 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     },
   )
 
-  const overlayPolicy = resolveOverlayPolicy({
-    modal,
-    preventScroll: () => props.preventScroll,
-    closeOnEscape: () => props.closeOnEscape,
-    closeOnOutsidePress: () => props.closeOnOutsidePress,
-  })
-  createOverlayModalEffects({
-    active: open,
-    popupElement,
-    shouldLockScroll: overlayPolicy.shouldLockScroll,
-    shouldAriaHide: overlayPolicy.shouldAriaHide,
-  })
+  createEffect(
+    () => ({ isOpen: open(), isModal: modal(), popup: popupElement() }),
+    ({ isOpen, isModal, popup }) => {
+      if (!isOpen || !isModal || !popup) {
+        return
+      }
+      const releaseScroll = acquireBodyScrollLock(popup)
+      const releaseAria = acquireAriaHideOutside(popup)
+      return () => {
+        releaseAria()
+        releaseScroll()
+      }
+    },
+  )
 
   // oxlint-disable-next-line subf/solid-reactivity -- one-time read during setup; the prop is not expected to change
   if (props.actionsRef) {
@@ -841,18 +653,6 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     return props.itemToStringValue ? props.itemToStringValue(current as Value) : String(current)
   })
 
-  const resolvedHighlightedId = createMemo(() => {
-    if (virtualized()) {
-      registeredItemsVersion()
-      const idx = highlightedIndex()
-      if (idx !== null && idx >= 0) {
-        return logicalCollection.getMountedAt(idx)?.id
-      }
-      return filterProvider ? highlightedId() : undefined
-    }
-    return highlightedId()
-  })
-
   const contextValue: SelectContextValue = {
     open,
     mounted,
@@ -864,28 +664,16 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     readOnly,
     required,
     modal,
-    virtualized,
-    loopFocus,
-    closeOnSelect,
-    closeOnEscape: overlayPolicy.closeOnEscape,
-    closeOnOutsidePress: overlayPolicy.closeOnOutsidePress,
     highlightItemOnHover,
     hasValue,
-    isItemDisabled,
-    isItemEqualToValue: itemEquals,
     isValueSelected,
     selectValue,
     setOpen,
     getLabelForValue,
-    highlightedId: resolvedHighlightedId,
-    highlightedIndex,
+    highlightedId,
     useItemHighlighted: highlightProjection.useHighlighted,
-    useItemHighlightedByIndex: indexHighlightProjection.useHighlighted,
     setHighlightedId,
-    setHighlightedIndex,
     items,
-    logicalItems,
-    logicalCollection,
     registerItem,
     rootId,
     triggerElement,
