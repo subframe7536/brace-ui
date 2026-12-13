@@ -1,6 +1,4 @@
 export * as Tree from './index.parts'
-export { createTree } from './createTree'
-export type { CreateTreeOptions, TreeStore } from './createTree'
 
 export type * from './root/TreeRoot'
 export type * from './item/TreeItem'

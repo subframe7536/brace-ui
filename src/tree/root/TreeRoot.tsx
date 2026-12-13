@@ -1,10 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, For, Match, omit, Switch, untrack } from 'solid-js'
+import { createEffect, createSignal, For, Match, omit, Switch } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
-import { getTreeStoreState } from '../createTree'
-import type { TreeStore } from '../createTree'
 import { TreeGroup } from '../group/TreeGroup'
 import { TreeIndentGuide } from '../indent-guide/TreeIndentGuide'
 import { TreeItemCheckbox } from '../item-checkbox/TreeItemCheckbox'
@@ -108,95 +106,14 @@ export interface TreeRootActions<T = unknown> {
   getFlattenedItems: () => ReadonlyArray<TreeItemInstance<T>>
 }
 
-export interface TreeRootBaseProps<T = unknown> extends Omit<
+export interface TreeRootProps<T = unknown, Mode extends TreeSelectionMode = 'single'> extends Omit<
   BaseUIComponentProps<'div', TreeRoot.State>,
   'children'
 > {
   /**
-   * Whether the tree rows are rendered by an external virtualizer.
-   * When `true`, nested `Tree.Group` containers are skipped so flattened items can be positioned directly.
-   * @default false
-   */
-  virtualized?: boolean | undefined
-  /**
-   * Whether closed branches keep their child `role="group"` mounted in the DOM.
-   * @default false
-   */
-  keepMounted?: boolean | undefined
-  /**
-   * Allows the browser's built-in page search to find and expand closed branch contents
-   * using `hidden="until-found"`.
-   * @default false
-   */
-  hiddenUntilFound?: boolean | undefined
-  /**
-   * Render function for each visible item, or custom JSX children (such as a virtualized list
-   * reading `Tree.useFlattenedItems()`). Defaults to a `Tree.Item` with `Tree.ItemRow`,
-   * `Tree.IndentGuide`, `Tree.ItemTrigger`, `Tree.ItemIndicator`, `Tree.ItemCheckbox`,
-   * `Tree.ItemLabel`, and `Tree.Group`.
-   */
-  children?: JSX.Element | ((item: TreeItemInstance<T>) => JSX.Element) | undefined
-  /**
-   * A ref callback receiving imperative tree actions.
-   */
-  actionsRef?: ((actions: TreeRootActions<T>) => void) | undefined
-}
-
-type TreeRootOwnedStateKeys =
-  | 'items'
-  | 'itemToStringValue'
-  | 'itemToStringLabel'
-  | 'getItemChildren'
-  | 'isItemDisabled'
-  | 'isItemLeaf'
-  | 'loadChildren'
-  | 'onLoadChildrenSuccess'
-  | 'onLoadChildrenError'
-  | 'disabled'
-  | 'loopFocus'
-  | 'expandedValue'
-  | 'defaultExpandedValue'
-  | 'onExpandedValueChange'
-  | 'expandOnClick'
-  | 'selectionMode'
-  | 'value'
-  | 'defaultValue'
-  | 'onValueChange'
-  | 'checkable'
-  | 'checkCascade'
-  | 'checkedValue'
-  | 'defaultCheckedValue'
-  | 'onCheckedValueChange'
-  | 'typeahead'
-  | 'onAction'
-  | 'onItemFocused'
-
-export interface TreeRootStoreProps<T = unknown>
-  extends TreeRootBaseProps<T>, Partial<Record<TreeRootOwnedStateKeys, never>> {
-  /**
-   * External tree store created by `Tree.createTree(...)` (or `createTree(...)`).
-   *
-   * Single-owner contract: when `store` is supplied, all items, state, configuration, and
-   * callbacks are owned by the store rather than `Tree.Root` props. The store reference is
-   * bound once at setup time (not reactively swapped) and is intended for a single mounted
-   * `Tree.Root` instance.
-   */
-  store: TreeStore<T>
-}
-
-export type TreeRootProps<T = unknown, Mode extends TreeSelectionMode = 'single'> =
-  | TreeRootOwnedProps<T, Mode>
-  | TreeRootStoreProps<T>
-
-export interface TreeRootOwnedProps<
-  T = unknown,
-  Mode extends TreeSelectionMode = 'single',
-> extends TreeRootBaseProps<T> {
-  /**
    * The root items to render in the tree.
    */
   items: ReadonlyArray<T>
-  store?: never | undefined
   /**
    * Converts an item to its unique string identifier.
    * Defaults to the item itself when it is a string, otherwise `item.id`, `item.value`, or its index path.
@@ -322,6 +239,34 @@ export interface TreeRootOwnedProps<
   onItemFocused?:
     | ((item: TreeItemInstance<T> | undefined, eventDetails: TreeRootFocusEventDetails) => void)
     | undefined
+  /**
+   * Whether the tree rows are rendered by an external virtualizer.
+   * When `true`, nested `Tree.Group` containers are skipped so flattened items can be positioned directly.
+   * @default false
+   */
+  virtualized?: boolean | undefined
+  /**
+   * Whether closed branches keep their child `role="group"` mounted in the DOM.
+   * @default false
+   */
+  keepMounted?: boolean | undefined
+  /**
+   * Allows the browser's built-in page search to find and expand closed branch contents
+   * using `hidden="until-found"`.
+   * @default false
+   */
+  hiddenUntilFound?: boolean | undefined
+  /**
+   * Render function for each visible item, or custom JSX children (such as a virtualized list
+   * reading `Tree.useFlattenedItems()`). Defaults to a `Tree.Item` with `Tree.ItemRow`,
+   * `Tree.IndentGuide`, `Tree.ItemTrigger`, `Tree.ItemIndicator`, `Tree.ItemCheckbox`,
+   * `Tree.ItemLabel`, and `Tree.Group`.
+   */
+  children?: JSX.Element | ((item: TreeItemInstance<T>) => JSX.Element) | undefined
+  /**
+   * A ref callback receiving imperative tree actions.
+   */
+  actionsRef?: ((actions: TreeRootActions<T>) => void) | undefined
 }
 
 function DefaultTreeItem<T>(props: { item: TreeItemInstance<T> }): JSX.Element {
@@ -350,53 +295,48 @@ export function TreeRoot<T = unknown, Mode extends TreeSelectionMode = 'single'>
 ): JSX.Element {
   const [rootElement, setRootElement] = createSignal<HTMLElement>()
 
-  const ownedProps = props as TreeRootOwnedProps<T, Mode>
-  const externalStore = untrack(() => props.store)
-  const treeState = externalStore
-    ? getTreeStoreState(externalStore)
-    : createTreeState<T>({
-        items: () => ownedProps.items ?? [],
-        get itemToStringValue() {
-          return ownedProps.itemToStringValue
-        },
-        get getItemChildren() {
-          return ownedProps.getItemChildren
-        },
-        get itemToStringLabel() {
-          return ownedProps.itemToStringLabel
-        },
-        get isItemDisabled() {
-          return ownedProps.isItemDisabled
-        },
-        get isItemLeaf() {
-          return ownedProps.isItemLeaf
-        },
-        get loadChildren() {
-          return ownedProps.loadChildren
-        },
-        onLoadChildrenSuccess: (details) => ownedProps.onLoadChildrenSuccess?.(details),
-        onLoadChildrenError: (details) => ownedProps.onLoadChildrenError?.(details),
-        disabled: () => Boolean(ownedProps.disabled),
-        loopFocus: () => Boolean(ownedProps.loopFocus),
-        expandedValue: () => ownedProps.expandedValue,
-        defaultExpandedValue: () => ownedProps.defaultExpandedValue,
-        onExpandedValueChange: (value, details) =>
-          ownedProps.onExpandedValueChange?.(value, details),
-        expandOnClick: () => ownedProps.expandOnClick !== false,
-        selectionMode: () => ownedProps.selectionMode ?? 'single',
-        value: () => ownedProps.value as TreeSelectionValueInput,
-        defaultValue: () => ownedProps.defaultValue as TreeSelectionValueInput,
-        onValueChange: (value, details) =>
-          ownedProps.onValueChange?.(value as TreeRootOutputValue<Mode>, details),
-        checkable: () => Boolean(ownedProps.checkable),
-        checkCascade: () => ownedProps.checkCascade !== false,
-        checkedValue: () => ownedProps.checkedValue,
-        defaultCheckedValue: () => ownedProps.defaultCheckedValue,
-        onCheckedValueChange: (value, details) => ownedProps.onCheckedValueChange?.(value, details),
-        typeahead: () => ownedProps.typeahead !== false,
-        onAction: (item) => ownedProps.onAction?.(item),
-        onItemFocused: (item, details) => ownedProps.onItemFocused?.(item, details),
-      })
+  const treeState = createTreeState<T>({
+    items: () => props.items,
+    get itemToStringValue() {
+      return props.itemToStringValue
+    },
+    get getItemChildren() {
+      return props.getItemChildren
+    },
+    get itemToStringLabel() {
+      return props.itemToStringLabel
+    },
+    get isItemDisabled() {
+      return props.isItemDisabled
+    },
+    get isItemLeaf() {
+      return props.isItemLeaf
+    },
+    get loadChildren() {
+      return props.loadChildren
+    },
+    onLoadChildrenSuccess: (details) => props.onLoadChildrenSuccess?.(details),
+    onLoadChildrenError: (details) => props.onLoadChildrenError?.(details),
+    disabled: () => Boolean(props.disabled),
+    loopFocus: () => Boolean(props.loopFocus),
+    expandedValue: () => props.expandedValue,
+    defaultExpandedValue: () => props.defaultExpandedValue,
+    onExpandedValueChange: (value, details) => props.onExpandedValueChange?.(value, details),
+    expandOnClick: () => props.expandOnClick !== false,
+    selectionMode: () => props.selectionMode ?? 'single',
+    value: () => props.value as TreeSelectionValueInput,
+    defaultValue: () => props.defaultValue as TreeSelectionValueInput,
+    onValueChange: (value, details) =>
+      props.onValueChange?.(value as TreeRootOutputValue<Mode>, details),
+    checkable: () => Boolean(props.checkable),
+    checkCascade: () => props.checkCascade !== false,
+    checkedValue: () => props.checkedValue,
+    defaultCheckedValue: () => props.defaultCheckedValue,
+    onCheckedValueChange: (value, details) => props.onCheckedValueChange?.(value, details),
+    typeahead: () => props.typeahead !== false,
+    onAction: (item) => props.onAction?.(item),
+    onItemFocused: (item, details) => props.onItemFocused?.(item, details),
+  })
 
   createEffect(rootElement, (element) => {
     if (!element) {
@@ -439,25 +379,21 @@ export function TreeRoot<T = unknown, Mode extends TreeSelectionMode = 'single'>
     },
   )
 
-  const isDisabled = () => treeState.options.disabled()
-  const isCheckable = () => treeState.options.checkable()
-
   const state: TreeRootState = {
     get disabled() {
-      return isDisabled()
+      return Boolean(props.disabled)
     },
     get selectionMode() {
       return treeState.selectionMode()
     },
     get checkable() {
-      return isCheckable()
+      return Boolean(props.checkable)
     },
   }
 
   const elementProps = omit(
     props,
     'items',
-    'store',
     'itemToStringValue',
     'itemToStringLabel',
     'getItemChildren',
@@ -505,13 +441,13 @@ export function TreeRoot<T = unknown, Mode extends TreeSelectionMode = 'single'>
         defaultTag="div"
         state={state}
         role="tree"
-        aria-disabled={isDisabled() ? 'true' : undefined}
+        aria-disabled={props.disabled ? 'true' : undefined}
         aria-multiselectable={treeState.selectionMode() === 'multiple' ? 'true' : undefined}
         {...elementProps}
         ref={[props.ref, setRootElement]}
-        data-disabled={isDisabled() ? '' : undefined}
+        data-disabled={props.disabled ? '' : undefined}
         data-selection-mode={treeState.selectionMode()}
-        data-checkable={isCheckable() ? '' : undefined}
+        data-checkable={props.checkable ? '' : undefined}
       >
         {(() => {
           const child = props.children

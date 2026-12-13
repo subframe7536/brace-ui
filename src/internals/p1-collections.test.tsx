@@ -1,49 +1,95 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { For, createRoot, createSignal, flush } from 'solid-js'
+import { For, createMemo, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Autocomplete } from '../autocomplete'
 import { Combobox } from '../combobox'
-import { Tree, createTree } from '../tree'
+import { Tree } from '../tree'
 
 describe('p1 Complex Collections', () => {
-  describe('tree headless createTree and store ownership', () => {
-    it('creates and queries tree state before mount and binds via Tree.Root store prop', () => {
-      const data = [
+  describe('tree external control via actionsRef', () => {
+    it('supports external reactive reads, expansion/selection/checking, and virtualized flattened-item access', () => {
+      interface FileNode {
+        id: string
+        label: string
+        children?: Array<FileNode>
+      }
+
+      const data: Array<FileNode> = [
         {
           id: 'src',
           label: 'src',
-          children: [{ id: 'index', label: 'index.ts' }],
+          children: [
+            { id: 'index', label: 'index.ts' },
+            { id: 'utils', label: 'utils.ts' },
+          ],
         },
         { id: 'readme', label: 'README.md' },
       ]
 
-      let store!: ReturnType<typeof createTree<(typeof data)[number]>>
-      let dispose!: () => void
-      createRoot((d) => {
-        dispose = d
-        store = createTree({
-          items: data,
-          defaultExpandedValue: ['src'],
-          defaultValue: 'index',
-        })
-      })
+      const [tree, setTree] = createSignal<Tree.Root.Actions<FileNode>>()
+      const visibleValues = createMemo(() =>
+        (tree()?.getFlattenedItems() ?? []).map((item) => item.value),
+      )
+      const expandedValues = createMemo(() => tree()?.getExpandedValue() ?? [])
+      const selectedValues = createMemo(() => tree()?.getValue() ?? [])
+      const checkedValues = createMemo(() => tree()?.getCheckedValue() ?? [])
 
-      expect(store.isExpanded('src')).toBe(true)
-      expect(store.isSelected('index')).toBe(true)
-      expect(store.flattenedItems().map((item) => item.value)).toEqual(['src', 'index', 'readme'])
+      function VirtualSlice() {
+        const items = createMemo(() => Tree.useFlattenedItems<FileNode>().slice(0, 2))
+        return (
+          <For each={items()}>
+            {(item) => (
+              <Tree.Item item={item}>
+                <Tree.ItemRow>
+                  <Tree.ItemLabel />
+                </Tree.ItemRow>
+              </Tree.Item>
+            )}
+          </For>
+        )
+      }
 
-      const mounted = render(() => <Tree.Root store={store} data-testid="tree-root" />)
-      expect(screen.getByTestId('tree-root')).toBeTruthy()
-      expect(screen.getByText('index.ts')).toBeTruthy()
-
-      store.collapse('src')
+      const mounted = render(() => (
+        <Tree.Root
+          virtualized
+          checkable
+          selectionMode="multiple"
+          items={data}
+          defaultExpandedValue={['src']}
+          defaultValue={['index']}
+          actionsRef={setTree}
+          data-testid="tree-root"
+        >
+          <VirtualSlice />
+        </Tree.Root>
+      ))
       flush()
-      expect(store.isExpanded('src')).toBe(false)
-      expect(store.flattenedItems().map((item) => item.value)).toEqual(['src', 'readme'])
+
+      expect(screen.getByTestId('tree-root')).toBeTruthy()
+      // Only 2 rows are mounted by the virtual slice, while actionsRef exposes all 4 flattened items reactively.
+      expect(screen.getAllByRole('treeitem')).toHaveLength(2)
+      expect(visibleValues()).toEqual(['src', 'index', 'utils', 'readme'])
+      expect(expandedValues()).toEqual(['src'])
+      expect(selectedValues()).toEqual(['index'])
+      expect(checkedValues()).toEqual([])
+      expect(tree()?.getItem('utils')?.label).toBe('utils.ts')
+
+      tree()?.select('readme')
+      tree()?.check('index')
+      tree()?.collapse('src')
+      flush()
+
+      expect(visibleValues()).toEqual(['src', 'readme'])
+      expect(expandedValues()).toEqual([])
+      expect(selectedValues()).toEqual(['index', 'readme'])
+      expect(checkedValues()).toEqual(['index'])
+
+      tree()?.expandAll()
+      flush()
+      expect(visibleValues()).toEqual(['src', 'index', 'utils', 'readme'])
 
       mounted.unmount()
-      dispose()
     })
   })
 
