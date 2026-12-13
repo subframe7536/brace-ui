@@ -28,7 +28,6 @@ describe('createLogicalCollection', () => {
       collection = createLogicalCollection({
         items: () => itemsList,
         isItemDisabled: (item) => Boolean(item.disabled),
-        getItemText: (item) => item.label,
       })
     })
 
@@ -41,41 +40,28 @@ describe('createLogicalCollection', () => {
     flush()
 
     expect(collection.count()).toBe(5)
-    expect(collection.mountedCount()).toBe(1)
+    expect(collection.getItemAt(2)?.id).toBe('c')
+    expect(collection.getItemAt(99)).toBeUndefined()
+    expect(collection.getMountedAt(2)?.id).toBe('opt-2')
     expect(collection.getMountedIdAt(2)).toBe('opt-2')
     expect(collection.getMountedElementAt(2)).toBe(el)
     expect(collection.getMountedIdAt(4)).toBeUndefined()
 
     // Logical navigation crosses unmounted items and skips logically disabled index 1.
     expect(collection.getFirstEnabledIndex()).toBe(0)
-    expect(collection.getLastEnabledIndex()).toBe(4)
+    expect(collection.getNextEnabledIndex(null, 'first')).toBe(0)
+    expect(collection.getNextEnabledIndex(null, 'last')).toBe(4)
     expect(collection.getNextEnabledIndex(0, 'next')).toBe(2)
     expect(collection.getNextEnabledIndex(2, 'prev')).toBe(0)
     expect(collection.getNextEnabledIndex(4, 'next', { loop: false })).toBe(-1)
     expect(collection.getNextEnabledIndex(4, 'next', { loop: true })).toBe(0)
     expect(collection.getNextEnabledIndex(0, 'prev', { loop: true })).toBe(4)
 
-    // Page-step navigation jumps across unmounted items cleanly.
-    expect(collection.getNextEnabledIndex(0, 'next', { step: 3 })).toBe(3)
-    expect(collection.getNextEnabledIndex(3, 'next', { step: 5, loop: false })).toBe(4)
-
-    // Logical typeahead finds unmounted items and skips disabled ones.
-    expect(collection.findTypeaheadIndex('el')).toBe(4)
-    expect(collection.findTypeaheadIndex('ba')).toBe(-1)
-    expect(collection.findTypeaheadIndex('ch', 0)).toBe(2)
-
-    // ARIA position metadata reflects logical index and full logical set size.
-    expect(collection.getItemAriaPosition(2)).toEqual({
-      'aria-posinset': 3,
-      'aria-setsize': 5,
-    })
-    expect(collection.getItemAriaPosition(99)).toBeUndefined()
-
     // Unregistering cleans up mounted registration and increments mountedVersion.
     const vBefore = collection.mountedVersion()
     unregister()
     flush()
-    expect(collection.mountedCount()).toBe(0)
+    expect(collection.getMountedAt(2)).toBeUndefined()
     expect(collection.getMountedIdAt(2)).toBeUndefined()
     expect(collection.mountedVersion()).toBe(vBefore + 1)
 
@@ -105,13 +91,15 @@ describe('createLogicalCollection', () => {
     })
     flush()
 
-    expect(collection.isIndexDisabled(1)).toBe(true)
     expect(collection.getNextEnabledIndex(0, 'next')).toBe(2)
 
     setMountedDisabled(false)
     flush()
-    expect(collection.isIndexDisabled(1)).toBe(false)
     expect(collection.getNextEnabledIndex(0, 'next')).toBe(1)
+
+    collection.clearMounted()
+    flush()
+    expect(collection.getMountedAt(1)).toBeUndefined()
 
     dispose()
   })

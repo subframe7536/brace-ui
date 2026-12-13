@@ -13,7 +13,7 @@ export interface LogicalCollectionOptions<
 > {
   /**
    * Complete logical item list (may contain items that are not currently mounted in the DOM,
-   * e.g. in virtualized Select, Combobox, Autocomplete, or Tree views).
+   * e.g. in virtualized Combobox or Autocomplete views).
    */
   items: Accessor<ReadonlyArray<Item>>
   /**
@@ -21,14 +21,6 @@ export interface LogicalCollectionOptions<
    * a `disabled` accessor, the item is treated as disabled if either returns `true`.
    */
   isItemDisabled?: (item: Item, index: number) => boolean
-  /**
-   * Optional text resolver for logical typeahead matching across unmounted items.
-   */
-  getItemText?: (item: Item, index: number) => string
-  /**
-   * Optional equality comparator used by `findItemIndex`. Defaults to `Object.is`.
-   */
-  isItemEqual?: (a: Item, b: Item) => boolean
   /**
    * Optional callback invoked whenever a mounted entry is registered for `index`.
    */
@@ -40,50 +32,35 @@ export type LogicalNavigationDirection = 'next' | 'prev' | 'first' | 'last'
 export interface LogicalNavigationOptions {
   /** Wrap around at list boundaries when stepping `next` / `prev`. Defaults to `false`. */
   loop?: boolean
-  /** Optional stride (e.g. for PageUp / PageDown). Defaults to `1`. */
-  step?: number
-}
-
-export interface LogicalItemAriaPosition {
-  'aria-posinset': number
-  'aria-setsize': number
 }
 
 export interface LogicalCollection<
   Item,
   Mounted extends LogicalCollectionMountedItem = LogicalCollectionMountedItem,
 > {
-  items: Accessor<ReadonlyArray<Item>>
   count: () => number
   getItemAt: (index: number) => Item | undefined
-  findIndex: (predicate: (item: Item, index: number) => boolean) => number
-  findItemIndex: (target: Item) => number
   registerMounted: (index: number, entry: Mounted) => () => void
   clearMounted: () => void
   getMountedAt: (index: number) => Mounted | undefined
   getMountedElementAt: (index: number) => HTMLElement | null | undefined
   getMountedIdAt: (index: number) => string | undefined
-  mountedCount: () => number
   mountedVersion: Accessor<number>
-  isIndexDisabled: (index: number) => boolean
   getFirstEnabledIndex: () => number
-  getLastEnabledIndex: () => number
   getNextEnabledIndex: (
     currentIndex: number | null | undefined,
     direction: LogicalNavigationDirection,
     options?: LogicalNavigationOptions,
   ) => number
-  findTypeaheadIndex: (query: string, startIndex?: number | null) => number
-  getItemAriaPosition: (index: number) => LogicalItemAriaPosition | undefined
 }
 
 /**
  * Separates a widget's logical item collection from the subset of DOM nodes currently
  * mounted in the viewport.
  *
- * Navigation, typeahead, active-index resolution, and `aria-posinset` / `aria-setsize`
- * operate on the full logical collection, while DOM-only operations (focus, scroll-into-view,
- * `aria-activedescendant` id lookup) resolve through the mounted registration map.
+ * Navigation and active-index resolution operate on the full logical collection, while DOM-only
+ * operations (scroll-into-view, `aria-activedescendant` id lookup) resolve through the mounted
+ * registration map.
  */
 export function createLogicalCollection<
   Item,
@@ -102,21 +79,6 @@ export function createLogicalCollection<
       return undefined
     }
     return list[index]
-  }
-
-  const findIndex = (predicate: (item: Item, index: number) => boolean): number => {
-    const list = readItems()
-    for (let i = 0; i < list.length; i += 1) {
-      if (predicate(list[i]!, i)) {
-        return i
-      }
-    }
-    return -1
-  }
-
-  const findItemIndex = (target: Item): number => {
-    const eq = options.isItemEqual ?? Object.is
-    return findIndex((item) => eq(item, target))
   }
 
   const registerMounted = (index: number, entry: Mounted): (() => void) => {
@@ -148,8 +110,6 @@ export function createLogicalCollection<
   }
 
   const getMountedIdAt = (index: number): string | undefined => mountedByIndex.get(index)?.id
-
-  const mountedCount = (): number => mountedByIndex.size
 
   const isIndexDisabled = (index: number): boolean => {
     const list = readItems()
@@ -204,49 +164,11 @@ export function createLogicalCollection<
     }
 
     const loop = navOptions?.loop ?? false
-    const stride = Math.max(1, Math.floor(navOptions?.step ?? 1))
     const sign = direction === 'next' ? 1 : -1
 
     let idx = currentIndex ?? -1
     if (idx < 0 || idx >= total) {
       return sign > 0 ? getFirstEnabledIndex() : getLastEnabledIndex()
-    }
-
-    if (stride > 1) {
-      let target = idx + sign * stride
-      if (target < 0) {
-        target = loop ? ((target % total) + total) % total : 0
-      } else if (target >= total) {
-        target = loop ? target % total : total - 1
-      }
-      if (!isIndexDisabled(target)) {
-        return target
-      }
-      // Scan from target in the navigation direction, then opposite if non-looping.
-      for (let offset = 1; offset < total; offset += 1) {
-        let candidate = target + sign * offset
-        if (candidate < 0 || candidate >= total) {
-          if (!loop) {
-            break
-          }
-          candidate = ((candidate % total) + total) % total
-        }
-        if (!isIndexDisabled(candidate)) {
-          return candidate
-        }
-      }
-      if (!loop) {
-        for (let offset = 1; offset < total; offset += 1) {
-          const candidate = target - sign * offset
-          if (candidate < 0 || candidate >= total) {
-            break
-          }
-          if (!isIndexDisabled(candidate)) {
-            return candidate
-          }
-        }
-      }
-      return -1
     }
 
     for (let attempt = 0; attempt < total; attempt += 1) {
@@ -266,75 +188,16 @@ export function createLogicalCollection<
     return -1
   }
 
-  const getText = (item: Item, index: number): string => {
-    if (options.getItemText) {
-      return options.getItemText(item, index)
-    }
-    const mountedEl = getMountedElementAt(index)
-    if (mountedEl?.textContent) {
-      return mountedEl.textContent
-    }
-    return typeof item === 'string' ? item : String(item ?? '')
-  }
-
-  const findTypeaheadIndex = (query: string, startIndex?: number | null): number => {
-    const normalized = query.trim().toLowerCase()
-    if (!normalized) {
-      return -1
-    }
-    const list = readItems()
-    const total = list.length
-    if (total === 0) {
-      return -1
-    }
-
-    const start =
-      startIndex !== undefined && startIndex !== null && startIndex >= 0 && startIndex < total
-        ? (startIndex + 1) % total
-        : 0
-
-    for (let offset = 0; offset < total; offset += 1) {
-      const idx = (start + offset) % total
-      if (isIndexDisabled(idx)) {
-        continue
-      }
-      const text = getText(list[idx]!, idx).trim().toLowerCase()
-      if (text.startsWith(normalized)) {
-        return idx
-      }
-    }
-    return -1
-  }
-
-  const getItemAriaPosition = (index: number): LogicalItemAriaPosition | undefined => {
-    const total = count()
-    if (index < 0 || index >= total) {
-      return undefined
-    }
-    return {
-      'aria-posinset': index + 1,
-      'aria-setsize': total,
-    }
-  }
-
   return {
-    items: options.items,
     count,
     getItemAt,
-    findIndex,
-    findItemIndex,
     registerMounted,
     clearMounted,
     getMountedAt,
     getMountedElementAt,
     getMountedIdAt,
-    mountedCount,
     mountedVersion,
-    isIndexDisabled,
     getFirstEnabledIndex,
-    getLastEnabledIndex,
     getNextEnabledIndex,
-    findTypeaheadIndex,
-    getItemAriaPosition,
   }
 }
