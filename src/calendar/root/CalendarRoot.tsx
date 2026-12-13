@@ -1528,7 +1528,6 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
       const details = createChangeEventDetails(REASONS.none, event)
       setValue(nextDefault, details)
       if (details.isCanceled) {
-        event.preventDefault()
         return
       }
       setHoveredDate(null)

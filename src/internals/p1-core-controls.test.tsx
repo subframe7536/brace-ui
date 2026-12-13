@@ -3,7 +3,6 @@ import { flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Avatar } from '../avatar'
-import { Checkbox } from '../checkbox'
 import { FileField } from '../file-field'
 import { NumberField } from '../number-field'
 import { OTPField } from '../otp-field'
@@ -11,7 +10,6 @@ import { Progress } from '../progress'
 import { Radio } from '../radio'
 import { RadioGroup } from '../radio-group'
 import { Slider } from '../slider'
-import { Switch } from '../switch'
 
 describe('p1 Core Display & Form Controls', () => {
   describe('progress', () => {
@@ -58,53 +56,14 @@ describe('p1 Core Display & Form Controls', () => {
     })
   })
 
-  describe('switch / Checkbox / Radio inputProps & RadioGroup orientation/loop', () => {
-    it('forwards safe inputProps to hidden inputs without clobbering protected attributes', () => {
-      const { container } = render(() => (
-        <div>
-          <Switch.Root
-            name="sw"
-            inputProps={{
-              'data-custom': 'switch-input',
-              ...({ type: 'text', name: 'hijacked' } as Record<string, unknown>),
-            }}
-          />
-          <Checkbox.Root
-            name="cb"
-            inputProps={{
-              'data-custom': 'checkbox-input',
-              ...({ type: 'text', name: 'hijacked' } as Record<string, unknown>),
-            }}
-          />
-          <RadioGroup name="rg" defaultValue="a" orientation="vertical" loop={false}>
-            <Radio.Root
-              value="a"
-              inputProps={{
-                'data-custom': 'radio-input',
-                ...({ type: 'text', name: 'hijacked' } as Record<string, unknown>),
-              }}
-            />
-            <Radio.Root value="b" />
-          </RadioGroup>
-        </div>
+  describe('radioGroup orientation and loop', () => {
+    it('supports vertical orientation and loop={false}', () => {
+      render(() => (
+        <RadioGroup name="rg" defaultValue="a" orientation="vertical" loop={false}>
+          <Radio.Root value="a" />
+          <Radio.Root value="b" />
+        </RadioGroup>
       ))
-
-      const swInput = container.querySelector(
-        'input[data-custom="switch-input"]',
-      ) as HTMLInputElement
-      const cbInput = container.querySelector(
-        'input[data-custom="checkbox-input"]',
-      ) as HTMLInputElement
-      const rgInput = container.querySelector(
-        'input[data-custom="radio-input"]',
-      ) as HTMLInputElement
-
-      expect(swInput.type).toBe('checkbox')
-      expect(swInput.name).toBe('sw')
-      expect(cbInput.type).toBe('checkbox')
-      expect(cbInput.name).toBe('cb')
-      expect(rgInput.type).toBe('radio')
-      expect(rgInput.name).toBe('rg')
 
       const group = screen.getByRole('radiogroup')
       expect(group.getAttribute('data-orientation')).toBe('vertical')
@@ -286,9 +245,31 @@ describe('p1 Core Display & Form Controls', () => {
       expect(inputs[1]!.getAttribute('aria-valuemin')).toBe('30')
       expect(inputs[1]!.getAttribute('aria-valuemax')).toBe('100')
 
-      // readOnly prevents keyboard value changes
-      fireEvent.keyDown(inputs[0]!, { key: 'ArrowRight' })
+      // readOnly preserves focusability and blocks native value-changing key defaults
+      const input0 = inputs[0]! as HTMLInputElement
+      input0.focus()
+      expect(document.activeElement).toBe(input0)
+      const kd = new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true,
+      })
+      input0.dispatchEvent(kd)
       flush()
+      expect(kd.defaultPrevented).toBe(true)
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(input0.value).toBe('20')
+
+      // Unexpected native input/change mutations are reconciled back to the reactive value
+      input0.value = '80'
+      fireEvent.input(input0)
+      flush()
+      expect(input0.value).toBe('20')
+
+      input0.value = '90'
+      fireEvent.change(input0)
+      flush()
+      expect(input0.value).toBe('20')
       expect(onValueChange).not.toHaveBeenCalled()
 
       // Reversed indicator uses inset-inline-end

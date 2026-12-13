@@ -13,7 +13,10 @@ import {
 } from '../internals/field-root-context'
 import type { FieldRootState } from '../internals/field-root-context'
 import { useFormContext } from '../internals/form-context'
-import { createFormResetListener } from '../internals/form-reset'
+import {
+  createFormResetListener,
+  preserveNativeControlsInContainerOnReset,
+} from '../internals/form-reset'
 import { areArraysEqual } from '../internals/item-equality'
 import { useLabelableContext, useLabelableId } from '../internals/labelable-provider'
 import { REASONS } from '../internals/reasons'
@@ -159,6 +162,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
 
   createFormResetListener(groupElement, (event) => {
     if (untrack(() => props.value !== undefined)) {
+      preserveNativeControlsInContainerOnReset(untrack(groupElement), 'input[type="checkbox"]')
       return
     }
     const resetValue = untrack(() => props.defaultValue ?? EMPTY_ARRAY)
@@ -168,7 +172,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     const details = createChangeEventDetails(REASONS.none, event)
     setValue(resetValue, details)
     if (details.isCanceled) {
-      event.preventDefault()
+      preserveNativeControlsInContainerOnReset(untrack(groupElement), 'input[type="checkbox"]')
     }
   })
 

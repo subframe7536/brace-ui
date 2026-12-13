@@ -14,7 +14,10 @@ import {
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
 import { useFormContext } from '../../internals/form-context'
-import { createFormResetListener } from '../../internals/form-reset'
+import {
+  createFormResetListener,
+  preserveNativeControlsInContainerOnReset,
+} from '../../internals/form-reset'
 import { useLabelableContext } from '../../internals/labelable-provider'
 import { compareDomPosition } from '../../internals/overlay/dom'
 import { Render } from '../../internals/render'
@@ -387,6 +390,7 @@ export function SliderRoot<
   // Native <form> reset support for uncontrolled sliders.
   createFormResetListener(sliderEl, (event) => {
     if (untrack(isControlled)) {
+      preserveNativeControlsInContainerOnReset(untrack(sliderEl), 'input[type="range"]')
       return
     }
     const resetVal = untrack(() => props.defaultValue ?? min())
@@ -410,7 +414,7 @@ export function SliderRoot<
     )?.(normalizedReset, details)
 
     if (details.isCanceled) {
-      event.preventDefault()
+      preserveNativeControlsInContainerOnReset(untrack(sliderEl), 'input[type="range"]')
       return
     }
 

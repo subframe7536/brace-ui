@@ -18,7 +18,11 @@ import type {
 import { useFieldRootContext, useRegisterFieldControl } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
 import { useFormContext } from '../../internals/form-context'
-import { createFormResetListener } from '../../internals/form-reset'
+import {
+  createFormResetListener,
+  preserveNativeControlOnReset,
+  preserveNativeControlsInContainerOnReset,
+} from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
@@ -488,6 +492,8 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     () => hiddenInputElement() ?? firstInputElement() ?? rootElement(),
     (event) => {
       if (untrack(isControlled)) {
+        preserveNativeControlsInContainerOnReset(untrack(rootElement), 'input')
+        preserveNativeControlOnReset(untrack(hiddenInputElement), untrack(value))
         return
       }
 
@@ -504,7 +510,8 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
         const details = createChangeEventDetails(REASONS.inputClear, event)
         props.onValueChange?.(resetValue, details)
         if (details.isCanceled) {
-          event.preventDefault()
+          preserveNativeControlsInContainerOnReset(untrack(rootElement), 'input')
+          preserveNativeControlOnReset(untrack(hiddenInputElement), currentVal)
           return
         }
       }

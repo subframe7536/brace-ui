@@ -478,7 +478,6 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
       const resetFiles = [...initialFiles]
       setFiles(resetFiles, eventDetails)
       if (eventDetails.isCanceled) {
-        event.preventDefault()
         return
       }
       formContext.clearErrors(untrack(name))

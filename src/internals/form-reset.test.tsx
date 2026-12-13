@@ -3,6 +3,7 @@ import { Show, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Checkbox } from '../checkbox'
+import { Combobox } from '../combobox'
 import { Input } from '../input'
 import { NumberField } from '../number-field'
 import { Radio } from '../radio'
@@ -437,5 +438,94 @@ describe('unified form-reset contract across controls', () => {
     flush()
 
     expect(onValueChange).not.toHaveBeenCalled()
+  })
+
+  it('keeps details.cancel() local to the rejecting control without aborting sibling form reset', async () => {
+    render(() => (
+      <form data-testid="form">
+        <Switch.Root
+          name="sw"
+          value="on"
+          defaultChecked={false}
+          data-testid="sw"
+          onCheckedChange={(_checked, details) => {
+            if (details.event?.type === 'reset') {
+              details.cancel()
+            }
+          }}
+        />
+        <Checkbox.Root name="cb" value="yes" defaultChecked={false} data-testid="cb" />
+        <Input name="txt" defaultValue="initial" data-testid="txt" />
+      </form>
+    ))
+    flush()
+
+    // Mutate all three controls away from their defaults
+    fireEvent.click(screen.getByTestId('sw'))
+    fireEvent.click(screen.getByTestId('cb'))
+    const txt = screen.getByTestId('txt') as HTMLInputElement
+    fireEvent.input(txt, { target: { value: 'changed' } })
+    flush()
+
+    const form = screen.getByTestId('form') as HTMLFormElement
+    form.reset()
+    // Immediate FormData check right after form.reset()
+    const fd = new FormData(form)
+    expect(fd.get('sw')).toBe('on')
+    expect(fd.get('cb')).toBeNull()
+    expect(fd.get('txt')).toBe('initial')
+
+    await Promise.resolve()
+    flush()
+
+    expect(screen.getByTestId('sw').getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByTestId('cb').getAttribute('aria-checked')).toBe('false')
+    expect(txt.value).toBe('initial')
+  })
+
+  it('keeps Combobox selectedValue and inputValue reset cancellation local to each channel', async () => {
+    render(() => (
+      <form data-testid="form">
+        <Combobox.Root
+          name="fruit"
+          items={['Apple', 'Banana']}
+          defaultValue="Apple"
+          defaultInputValue="Apple"
+          onInputValueChange={(_val, details) => {
+            if (details.reason === 'none') {
+              details.cancel()
+            }
+          }}
+        >
+          <Combobox.Input data-testid="cb-input" />
+          <Combobox.Popup>
+            <Combobox.List>
+              <Combobox.Item value="Apple">Apple</Combobox.Item>
+              <Combobox.Item value="Banana">Banana</Combobox.Item>
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Root>
+        <Input name="sibling" defaultValue="base" data-testid="sibling" />
+      </form>
+    ))
+    flush()
+
+    const cbInput = screen.getByTestId('cb-input') as HTMLInputElement
+    const sibling = screen.getByTestId('sibling') as HTMLInputElement
+    fireEvent.input(cbInput, { target: { value: 'Ban' } })
+    fireEvent.input(sibling, { target: { value: 'edited' } })
+    flush()
+
+    const form = screen.getByTestId('form') as HTMLFormElement
+    form.reset()
+    const fd = new FormData(form)
+    // Sibling still resets normally; Combobox inputValue stays 'Ban' because its channel canceled
+    expect(fd.get('sibling')).toBe('base')
+    expect(cbInput.value).toBe('Ban')
+
+    await Promise.resolve()
+    flush()
+    expect(cbInput.value).toBe('Ban')
+    expect(sibling.value).toBe('base')
   })
 })

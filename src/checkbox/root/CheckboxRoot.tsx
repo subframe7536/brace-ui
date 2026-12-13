@@ -16,9 +16,8 @@ import {
   useSetFieldFocused,
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
-import { createFormResetListener } from '../../internals/form-reset'
+import { createFormResetListener, preserveNativeControlOnReset } from '../../internals/form-reset'
 import { dispatchClickWithModifiers, HiddenInput } from '../../internals/hidden-input'
-import type { HiddenInputCustomProps } from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
   useLabelableContext,
@@ -143,10 +142,6 @@ export interface CheckboxRootProps extends Omit<
    * A ref to access the hidden `<input>` element.
    */
   inputRef?: JSX.Ref<HTMLInputElement> | undefined
-  /**
-   * Additional attributes forwarded safely to the hidden `<input>` element.
-   */
-  inputProps?: HiddenInputCustomProps | undefined
   /**
    * Whether the checkbox controls a group of child checkboxes.
    * Must be used in a CheckboxGroup.
@@ -380,7 +375,11 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
   })
 
   createFormResetListener(inputElement, (event) => {
-    if (groupContext || untrack(() => props.checked) !== undefined) {
+    if (groupContext) {
+      return
+    }
+    if (untrack(() => props.checked) !== undefined) {
+      preserveNativeControlOnReset(untrack(inputElement), untrack(checked))
       return
     }
     const defaultVal = Boolean(untrack(() => props.defaultChecked))
@@ -390,7 +389,7 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     const details = createChangeEventDetails(REASONS.none, event)
     props.onCheckedChange?.(defaultVal, details)
     if (details.isCanceled) {
-      event.preventDefault()
+      preserveNativeControlOnReset(untrack(inputElement), untrack(checked))
       return
     }
     setCheckedState(defaultVal, details)
@@ -551,7 +550,6 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     'required',
     'indeterminate',
     'inputRef',
-    'inputProps',
     'parent',
     'uncheckedValue',
     'value',
@@ -639,7 +637,6 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
         {...(props.value !== undefined
           ? { value: (groupContext ? checked() && props.value : props.value) || '' }
           : {})}
-        customProps={props.inputProps}
         ref={[props.inputRef, assignInputRef]}
         onChange={handleInputChange}
         onClick={handleInputClick}

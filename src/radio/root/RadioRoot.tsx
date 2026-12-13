@@ -12,7 +12,6 @@ import {
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
 import { dispatchClickWithModifiers, HiddenInput } from '../../internals/hidden-input'
-import type { HiddenInputCustomProps } from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
   useLabelableContext,
@@ -80,10 +79,6 @@ export interface RadioRootProps<Value = any> extends Omit<
    * A ref to access the hidden input element.
    */
   inputRef?: JSX.Ref<HTMLInputElement> | undefined
-  /**
-   * Additional attributes forwarded safely to the hidden `<input>` element.
-   */
-  inputProps?: HiddenInputCustomProps | undefined
 }
 
 const handleKeyDown = (event: KeyboardEvent & { preventBaseUIHandler?: () => void }): void => {
@@ -383,7 +378,6 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
     'readOnly',
     'required',
     'inputRef',
-    'inputProps',
     'tabindex',
     'aria-labelledby',
     'aria-invalid',
@@ -446,7 +440,6 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
         aria-invalid={ariaInvalid()}
         aria-describedby={ariaDescribedBy()}
         value={props.value !== undefined ? serializeValue(props.value) : undefined}
-        customProps={props.inputProps}
         ref={assignInputRef}
         onChange={handleInputChange}
         onClick={handleInputClick}

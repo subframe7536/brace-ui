@@ -351,10 +351,26 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
     root.setPressedThumbCenterOffset((isVertical ? event.clientY : event.clientX) - midpoint)
   }
 
+  const restoreReadOnlyInputValue = (target: HTMLInputElement): void => {
+    const expected = String(untrack(thumbValue))
+    if (target.value !== expected) {
+      target.value = expected
+    }
+  }
+
+  const handleRangeInput = (
+    event: Event & { currentTarget: HTMLInputElement; target: Element },
+  ): void => {
+    if (untrack(() => root.state.readOnly)) {
+      restoreReadOnlyInputValue(event.currentTarget)
+    }
+  }
+
   const handleRangeChange = (
     event: Event & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
     if (untrack(() => root.state.readOnly)) {
+      restoreReadOnlyInputValue(event.currentTarget)
       return
     }
     root.handleInputChange(event.currentTarget.valueAsNumber, untrack(index), event)
@@ -407,10 +423,16 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   const handleInputKeyDown = (
     event: KeyboardEvent & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
-    if (event.defaultPrevented || untrack(disabled) || untrack(() => root.state.readOnly)) {
+    if (event.defaultPrevented || untrack(disabled)) {
       return
     }
     if (!ALL_KEYS.has(event.key)) {
+      return
+    }
+    if (untrack(() => root.state.readOnly)) {
+      // Native <input type="range"> ignores the HTML `readonly` attribute, so block its default
+      // value-changing key action while keeping the input focusable.
+      event.preventDefault()
       return
     }
     if (COMPOSITE_KEYS.has(event.key)) {
@@ -592,6 +614,7 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
         aria-valuetext={ariaValueText()}
         aria-invalid={!disabled() && field.invalid() ? 'true' : undefined}
         style={inputStyle()}
+        onInput={handleRangeInput}
         onChange={handleRangeChange}
         onFocus={(event) => invokeHandlers(event, props.onFocus, handleInputFocus)}
         onBlur={(event) => invokeHandlers(event, props.onBlur, handleInputBlur)}

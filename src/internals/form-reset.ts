@@ -47,6 +47,67 @@ function getResetDispatchRoot(form: HTMLFormElement): EventTarget {
 }
 
 /**
+ * Preserves a native form control's current value or checked state across an uncanceled native
+ * `form.reset()` without calling `event.preventDefault()` (which would abort reset for sibling
+ * controls in the same form).
+ *
+ * Temporarily aligns `defaultValue` / `defaultChecked` before the browser's synchronous native
+ * reset runs so `new FormData(form)` immediately after `form.reset()` observes the retained
+ * state, then restores the original default baseline in a microtask.
+ */
+export function preserveNativeControlOnReset(
+  element: HTMLInputElement | HTMLTextAreaElement | null | undefined,
+  expectedValue?: string | boolean,
+): void {
+  if (!element) {
+    return
+  }
+  if (element instanceof HTMLInputElement && element.type === 'file') {
+    return
+  }
+  if (
+    element instanceof HTMLInputElement &&
+    (element.type === 'checkbox' || element.type === 'radio')
+  ) {
+    const keepChecked = typeof expectedValue === 'boolean' ? expectedValue : element.checked
+    const origDefaultChecked = element.defaultChecked
+    element.defaultChecked = keepChecked
+    element.checked = keepChecked
+    queueMicrotask(() => {
+      element.defaultChecked = origDefaultChecked
+      element.checked = keepChecked
+    })
+    return
+  }
+
+  const keepValue = typeof expectedValue === 'string' ? expectedValue : element.value
+  const origDefaultValue = element.defaultValue
+  element.defaultValue = keepValue
+  element.value = keepValue
+  queueMicrotask(() => {
+    element.defaultValue = origDefaultValue
+    element.value = keepValue
+  })
+}
+
+/**
+ * Preserves every matching native input inside a container across an uncanceled native
+ * `form.reset()` without canceling the form-level reset event.
+ */
+export function preserveNativeControlsInContainerOnReset(
+  container: Element | null | undefined,
+  selector = 'input, textarea',
+): void {
+  if (!container) {
+    return
+  }
+  const controls = container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(selector)
+  for (const control of controls) {
+    preserveNativeControlOnReset(control)
+  }
+}
+
+/**
  * Listens for native `<form>` `reset` events on the form associated with `getElement()`
  * (via the element's `.form` property, `form` attribute, or nearest ancestor `<form>`)
  * and invokes `onReset`.
@@ -55,6 +116,10 @@ function getResetDispatchRoot(form: HTMLFormElement): EventTarget {
  * cancellation via `event.preventDefault()` from late-registered form listeners or ancestor
  * bubble listeners is honored while keeping normal resets synchronous before `form.reset()`
  * returns.
+ *
+ * Per-control cancellation via `details.cancel()` must stay local to the affected component
+ * (using `preserveNativeControlOnReset` to keep its native DOM control synchronized) rather than
+ * calling `event.preventDefault()` on the form-level reset event.
  *
  * Limitations: when a listener calls `event.stopPropagation()` without `preventDefault()` (or
  * dispatches a non-bubbling synthetic `reset` event), headless-state reconciliation falls back
