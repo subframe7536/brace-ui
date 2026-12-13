@@ -275,8 +275,9 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
     const node = event.currentTarget as HTMLElement
     allowMouseSelection = true
     // Drag selection has no mousedown on the item. Focus it before the synthetic click so arrow
-    // navigation continues from the selected item.
-    if (!filterCtx) {
+    // navigation continues from the selected item (except in filterable or virtualized mode where
+    // the input or listbox container owns stable DOM focus).
+    if (!filterCtx && !untrack(ctx.virtualized)) {
       node.focus({ preventScroll: true })
     }
     // `detail: 1` and `pointerType: 'mouse'` mark this as a mouse gesture, not a keyboard press.

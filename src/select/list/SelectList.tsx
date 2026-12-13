@@ -61,6 +61,7 @@ export function SelectList(props: SelectListProps): JSX.Element {
       aria-readonly={ctx.readOnly() ? 'true' : undefined}
       aria-labelledby={props['aria-labelledby'] ?? ctx.labelId()}
       aria-activedescendant={ctx.virtualized() && !ctx.filter ? ctx.highlightedId() : undefined}
+      tabindex={ctx.virtualized() && !ctx.filter ? -1 : undefined}
       {...rest}
       ref={[props.ref, listRef]}
       baseStyle={baseStyle()}

@@ -98,6 +98,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
 
   let focusedInputForOpen = false
   let focusedVirtualPopupForOpen = false
+  let focusedVirtualTarget: HTMLElement | undefined
   createEffect(
     () => {
       const isOpen = ctx.open()
@@ -105,6 +106,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       const logical = isLogicalMode()
       const list = logical ? [] : ctx.items()
       const logicalCount = logical ? ctx.logicalCollection.count() : 0
+      const listEl = logical && !filterCtx ? ctx.listElement() : undefined
       const input = filterCtx?.inputElement()
       let initialIndex = -1
       if (isOpen && node && !filterCtx) {
@@ -128,16 +130,18 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       return {
         isOpen,
         node,
+        listEl,
         logical,
         count: logical ? logicalCount : list.length,
         input,
         initialIndex,
       }
     },
-    ({ isOpen, node, logical, count, input, initialIndex }) => {
+    ({ isOpen, node, listEl, logical, count, input, initialIndex }) => {
       if (!isOpen) {
         focusedInputForOpen = false
         focusedVirtualPopupForOpen = false
+        focusedVirtualTarget = undefined
         return
       }
       if (!node) {
@@ -153,14 +157,26 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
         return
       }
       if (logical) {
-        // In virtualized mode the popup container owns stable DOM focus and exposes
-        // `aria-activedescendant` so unmounting scrolled items never drops focus.
+        // In virtualized mode the actual listbox element (explicit Select.List when present,
+        // otherwise Select.Popup) owns stable DOM focus and exposes `aria-activedescendant`
+        // so unmounting scrolled items never drops focus.
+        const target = listEl ?? node
         if (!focusedVirtualPopupForOpen) {
           focusedVirtualPopupForOpen = true
-          focusWithoutScrolling(node)
+          focusedVirtualTarget = target
+          focusWithoutScrolling(target)
+        } else if (
+          listEl &&
+          focusedVirtualTarget === node &&
+          node.ownerDocument.activeElement === node
+        ) {
+          // Transfer focus once when an explicit Select.List registers after the initial popup
+          // focus, without stealing focus if the user has already moved focus elsewhere.
+          focusedVirtualTarget = listEl
+          focusWithoutScrolling(listEl)
         }
         if (count > 0 && untrack(ctx.highlightedIndex) === null && initialIndex >= 0) {
-          highlightLogical(initialIndex)
+          untrack(() => highlightLogical(initialIndex))
         }
         return
       }
@@ -310,6 +326,14 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       ref={[props.ref, transitionRef, popupRef, (node) => setEl(node)]}
       baseStyle={baseStyle()}
       onKeyDown={composeHandlers(props.onKeyDown, (event) => {
+        if (event.key === 'Tab') {
+          ctx.setOpen(
+            false,
+            createChangeEventDetails(REASONS.focusOut, event, untrack(ctx.triggerElement)),
+          )
+          return
+        }
+
         const shouldLoop = untrack(ctx.loopFocus)
         const isLogical = untrack(isLogicalMode)
 
@@ -440,14 +464,6 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
               )
             }
           }
-          return
-        }
-
-        if (event.key === 'Tab') {
-          ctx.setOpen(
-            false,
-            createChangeEventDetails(REASONS.focusOut, event, untrack(ctx.triggerElement)),
-          )
           return
         }
 

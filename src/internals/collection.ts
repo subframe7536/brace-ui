@@ -92,7 +92,7 @@ export function createLogicalCollection<
   const mountedByIndex = new Map<number, Mounted>()
   const [mountedVersion, setMountedVersion] = createSignal(0, { ownedWrite: true })
 
-  const readItems = (): ReadonlyArray<Item> => untrack(options.items)
+  const readItems = (): ReadonlyArray<Item> => options.items()
 
   const count = (): number => readItems().length
 

@@ -397,20 +397,32 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   })
   const items = () => sortItemsByDomOrder(registeredItemsList())
 
+  let highlightedLogicalValue: unknown = undefined
+  let hasHighlightedLogicalValue = false
+
   function setHighlightedIndex(
     nextIndex: number | null,
     reason: SelectRootHighlightEventReason = REASONS.none,
     event?: Event,
   ) {
     const prevIndex = untrack(highlightedIndex)
+    const logical =
+      nextIndex !== null && nextIndex >= 0
+        ? untrack(() => logicalCollection.getItemAt(nextIndex))
+        : undefined
+    if (logical) {
+      highlightedLogicalValue = logical.value
+      hasHighlightedLogicalValue = true
+    } else {
+      highlightedLogicalValue = undefined
+      hasHighlightedLogicalValue = false
+    }
     setHighlightedIndexSignal(nextIndex)
     indexHighlightProjection.setActive(nextIndex)
     const mounted =
       nextIndex !== null && nextIndex >= 0 ? logicalCollection.getMountedAt(nextIndex) : undefined
     highlightProjection.setActive(mounted?.id)
     if (prevIndex !== nextIndex && props.onItemHighlighted) {
-      const logical =
-        nextIndex !== null && nextIndex >= 0 ? logicalCollection.getItemAt(nextIndex) : undefined
       const details = createGenericEventDetails(reason, event as never, {
         index: nextIndex ?? -1,
       }) as SelectRootHighlightEventDetails
@@ -419,6 +431,56 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
       )
     }
   }
+
+  // Reconcile the active logical highlight when `items` changes dynamically while open:
+  // preserve the highlighted item's identity across insertions/reorders, or fall back to
+  // the nearest valid enabled item if it was removed or became disabled.
+  createEffect(
+    () => (virtualized() && open() ? logicalItems() : null),
+    (nextItems) => {
+      if (!nextItems) {
+        return
+      }
+      const currentIdx = untrack(highlightedIndex)
+      if (currentIdx === null) {
+        return
+      }
+      if (hasHighlightedLogicalValue) {
+        const preservedIdx = nextItems.findIndex(
+          (entry, idx) =>
+            itemEquals(entry.value, highlightedLogicalValue) &&
+            !untrack(() => logicalCollection.isIndexDisabled(idx)),
+        )
+        if (preservedIdx >= 0) {
+          if (preservedIdx !== currentIdx) {
+            untrack(() => setHighlightedIndex(preservedIdx, REASONS.none))
+          }
+          return
+        }
+      }
+      // Highlighted item was removed or became disabled: pick nearest enabled fallback.
+      let fallback = -1
+      const start = Math.min(currentIdx, nextItems.length - 1)
+      for (let i = start; i < nextItems.length && i >= 0; i += 1) {
+        if (!untrack(() => logicalCollection.isIndexDisabled(i))) {
+          fallback = i
+          break
+        }
+      }
+      if (fallback < 0) {
+        for (let i = start - 1; i >= 0; i -= 1) {
+          if (!untrack(() => logicalCollection.isIndexDisabled(i))) {
+            fallback = i
+            break
+          }
+        }
+      }
+      const nextIdx = fallback >= 0 ? fallback : null
+      if (nextIdx !== currentIdx || hasHighlightedLogicalValue) {
+        untrack(() => setHighlightedIndex(nextIdx, REASONS.none))
+      }
+    },
+  )
 
   function setHighlightedId(
     nextId: string | undefined,
@@ -431,8 +493,19 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     const prevId = highlightProjection.getActiveKey()
     highlightProjection.setActive(nextId)
     if (nextId === undefined) {
+      highlightedLogicalValue = undefined
+      hasHighlightedLogicalValue = false
       setHighlightedIndexSignal(null)
       indexHighlightProjection.setActive(null)
+    } else if (untrack(virtualized)) {
+      const mountedItem = registeredItemsMap.get(nextId)
+      const mountedIdx = mountedItem?.index ? untrack(mountedItem.index) : undefined
+      if (mountedIdx !== undefined && mountedIdx >= 0) {
+        highlightedLogicalValue = mountedItem?.value
+        hasHighlightedLogicalValue = true
+        setHighlightedIndexSignal(mountedIdx)
+        indexHighlightProjection.setActive(mountedIdx)
+      }
     }
     if (prevId !== nextId && props.onItemHighlighted) {
       const list = untrack(items)
@@ -772,10 +845,10 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     if (virtualized()) {
       registeredItemsVersion()
       const idx = highlightedIndex()
-      if (idx === null || idx < 0) {
-        return undefined
+      if (idx !== null && idx >= 0) {
+        return logicalCollection.getMountedAt(idx)?.id
       }
-      return logicalCollection.getMountedAt(idx)?.id
+      return filterProvider ? highlightedId() : undefined
     }
     return highlightedId()
   })
