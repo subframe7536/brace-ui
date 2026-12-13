@@ -12,7 +12,7 @@ import { createChangeEventDetails, createGenericEventDetails } from '../../inter
 import { useFieldRootContext, useRegisterFieldControl } from '../../internals/field-root-context'
 import { getFilter } from '../../internals/filter'
 import { useFormContext } from '../../internals/form-context'
-import { createFormResetListener } from '../../internals/form-reset'
+import { createFormResetListener, preserveNativeControlOnReset } from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
 import { createHighlightProjection } from '../../internals/highlight-projection'
 import {
@@ -583,6 +583,8 @@ export function AriaCombobox<
 
   const [unmountPrevented, setUnmountPrevented] = createSignal(false)
 
+  const isAlwaysOpen = (): boolean => (alwaysShow() && props.open === undefined) || inline()
+
   const effectiveOpen = (): boolean =>
     (props.open !== undefined ? open() : open() || alwaysShow()) || inline()
 
@@ -619,7 +621,7 @@ export function AriaCombobox<
 
   createEffect(
     () => {
-      if (!open() || inline()) {
+      if (!effectiveOpen() || inline()) {
         return null
       }
       const hasAnchor = Boolean(
@@ -645,11 +647,11 @@ export function AriaCombobox<
   const overlayPolicy = resolveOverlayPolicy({
     modal,
     preventScroll: () => props.preventScroll,
-    closeOnEscape: () => props.closeOnEscape,
-    closeOnOutsidePress: () => props.closeOnOutsidePress,
+    closeOnEscape: () => (isAlwaysOpen() ? false : props.closeOnEscape),
+    closeOnOutsidePress: () => (isAlwaysOpen() ? false : props.closeOnOutsidePress),
   })
   createOverlayModalEffects({
-    active: () => open() && !inline(),
+    active: () => effectiveOpen() && !inline(),
     popupElement,
     shouldLockScroll: overlayPolicy.shouldLockScroll,
     shouldAriaHide: () => false,
@@ -701,7 +703,10 @@ export function AriaCombobox<
     if (untrack(disabled) && nextOpen) {
       return
     }
-    const currentOpen = untrack(open)
+    if (!nextOpen && untrack(isAlwaysOpen)) {
+      return
+    }
+    const currentOpen = untrack(effectiveOpen)
     if (currentOpen === nextOpen) {
       return
     }
@@ -755,7 +760,7 @@ export function AriaCombobox<
       return
     }
     setInputValueInternal(clampedValue)
-    if (untrack(open)) {
+    if (untrack(effectiveOpen)) {
       setQueryChangedAfterOpen(true)
     }
   }
@@ -844,7 +849,6 @@ export function AriaCombobox<
   createFormResetListener(
     () => hiddenInputElement() ?? inputElement(),
     (event) => {
-      let canceled = false
       if (selectionMode() !== 'none' && untrack(() => props.selectedValue === undefined)) {
         const nextDefault = Array.isArray(defaultSelected) ? [...defaultSelected] : defaultSelected
         const currentSelected = untrack(selectedValue)
@@ -857,25 +861,24 @@ export function AriaCombobox<
         if (!selectionUnchanged) {
           const details = createChangeEventDetails('none', event)
           setSelectedValue(nextDefault, details)
-          if (details.isCanceled) {
-            canceled = true
-          }
         }
       }
-      if (
-        !canceled &&
-        !untrack(() => props.isInputValueControlled ?? props.inputValue !== undefined) &&
-        untrack(inputValue) !== initialInputValue
-      ) {
+      const isInputControlled = untrack(
+        () => props.isInputValueControlled ?? props.inputValue !== undefined,
+      )
+      if (isInputControlled) {
+        preserveNativeControlOnReset(untrack(inputElement), untrack(inputValue))
+      } else if (untrack(inputValue) !== initialInputValue) {
         const inputDetails = createChangeEventDetails('none', event)
         setInputValue(initialInputValue, inputDetails)
         if (inputDetails.isCanceled) {
-          canceled = true
+          preserveNativeControlOnReset(untrack(inputElement), untrack(inputValue))
         }
       }
-      if (canceled) {
-        event.preventDefault()
-        return
+      for (const [el, getExpected] of hiddenInputs) {
+        if (el.isConnected) {
+          preserveNativeControlOnReset(el, getExpected())
+        }
       }
       setFormResetTick((t) => t + 1)
     },
@@ -1342,18 +1345,69 @@ export function AriaCombobox<
     }
   }
 
+  const isOptionDisabled = (item: any): boolean => {
+    if (
+      typeof item === 'object' &&
+      item !== null &&
+      'disabled' in item &&
+      Boolean((item as { disabled?: unknown }).disabled)
+    ) {
+      return true
+    }
+    const resolvedVal = resolveItemValue(item)
+    const eq = untrack(isItemEqualToValue)
+    const mounted = untrack(registeredItems)
+    for (let i = 0; i < mounted.length; i += 1) {
+      const entry = mounted[i]!
+      if (compareItemEquality(resolveItemValue(entry.value), resolvedVal, eq)) {
+        if (untrack(entry.disabled)) {
+          return true
+        }
+      }
+    }
+    return false
+  }
+
   const handleCreateItem = (rawInput: string, event: Event): boolean => {
-    if (untrack(disabled) || untrack(readOnly) || typeof props.createItem !== 'function') {
+    if (
+      untrack(disabled) ||
+      untrack(readOnly) ||
+      untrack(selectionMode) === 'none' ||
+      typeof props.createItem !== 'function'
+    ) {
       return false
     }
     const trimmed = rawInput.trim()
     if (!trimmed) {
       return false
     }
+
+    const isMultiple = untrack(multiple)
+    const current =
+      isMultiple && Array.isArray(untrack(selectedValue)) ? untrack(selectedValue) : []
+    const limitCount = untrack(maxValues)
+    if (isMultiple && limitCount !== undefined && current.length >= limitCount) {
+      return false
+    }
+
+    const labelFn = untrack(itemToStringLabel)
+    const eq = untrack(isItemEqualToValue)
+    const available = untrack(flatItems)
+    const matched = available.find(
+      (item) => stringifyAsLabel(item, labelFn).toLowerCase() === trimmed.toLowerCase(),
+    )
+    if (matched !== undefined && isOptionDisabled(matched)) {
+      return false
+    }
+
     const created = props.createItem(trimmed)
     if (created === null || created === undefined) {
       return false
     }
+    if (isMultiple && selectedValueIncludes(current, created, eq)) {
+      return false
+    }
+
     const details = createChangeEventDetails('input-change', event)
     props.onCreateItem?.(created, details)
     if (details.isCanceled) {
@@ -1371,13 +1425,14 @@ export function AriaCombobox<
     if (!separators || separators.length === 0) {
       return false
     }
-    const hasSep = separators.some((sep) => sep.length > 0 && text.includes(sep))
+    const activeSeparators = separators.filter((sep) => sep.length > 0)
+    const hasSep = activeSeparators.some((sep) => text.includes(sep))
     if (!hasSep) {
       return false
     }
-    const escaped = separators
-      .filter((sep) => sep.length > 0)
-      .map((sep) => sep.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`))
+    const escaped = activeSeparators.map((sep) =>
+      sep.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`),
+    )
     if (escaped.length === 0) {
       return false
     }
@@ -1392,55 +1447,149 @@ export function AriaCombobox<
     const available = untrack(flatItems)
     const labelFn = untrack(itemToStringLabel)
     const eq = untrack(isItemEqualToValue)
-    const resolvedTokens: Array<any> = []
 
+    if (untrack(multiple)) {
+      const current = Array.isArray(untrack(selectedValue)) ? [...untrack(selectedValue)] : []
+      const limitCount = untrack(maxValues)
+      const accepted: Array<any> = []
+      const unconsumed: Array<string> = []
+
+      for (const token of tokens) {
+        const atCapacity =
+          limitCount !== undefined && current.length + accepted.length >= limitCount
+        const matched = available.find(
+          (item) => stringifyAsLabel(item, labelFn).toLowerCase() === token.toLowerCase(),
+        )
+        if (matched !== undefined) {
+          if (isOptionDisabled(matched)) {
+            unconsumed.push(token)
+            continue
+          }
+          const resolvedVal = resolveItemValue(matched)
+          if (
+            selectedValueIncludes(current, resolvedVal, eq) ||
+            selectedValueIncludes(accepted, resolvedVal, eq)
+          ) {
+            continue
+          }
+          if (atCapacity) {
+            unconsumed.push(token)
+            continue
+          }
+          accepted.push(resolvedVal)
+        } else if (typeof props.createItem === 'function') {
+          if (atCapacity) {
+            unconsumed.push(token)
+            continue
+          }
+          const created = props.createItem(token)
+          if (created === null || created === undefined) {
+            unconsumed.push(token)
+            continue
+          }
+          if (
+            selectedValueIncludes(current, created, eq) ||
+            selectedValueIncludes(accepted, created, eq)
+          ) {
+            continue
+          }
+          const createDetails = createChangeEventDetails('input-change', event)
+          props.onCreateItem?.(created, createDetails)
+          if (createDetails.isCanceled) {
+            unconsumed.push(token)
+            continue
+          }
+          accepted.push(created)
+        } else {
+          unconsumed.push(token)
+        }
+      }
+
+      if (accepted.length === 0) {
+        // Nothing was accepted: fall back to native paste so user text is not discarded.
+        return false
+      }
+
+      const details = createChangeEventDetails('input-change', event)
+      setSelectedValue([...current, ...accepted], details)
+      if (details.isCanceled) {
+        return false
+      }
+
+      for (const item of accepted) {
+        props.onItemSelect?.(item, details)
+      }
+
+      if (unconsumed.length > 0) {
+        const joinSep = activeSeparators[0] === ' ' ? ' ' : `${activeSeparators[0]} `
+        setInputValue(unconsumed.join(joinSep), createChangeEventDetails('input-change', event))
+      } else if (untrack(fillInputOnItemPress)) {
+        setInputValue('', createChangeEventDetails('input-change', event))
+      }
+
+      if (!untrack(isAlwaysOpen) && untrack(closeOnSelect)) {
+        setOpen(false, createChangeEventDetails('input-change', event))
+      }
+      return true
+    }
+
+    // Single selection mode: select the first valid non-disabled, non-canceled token.
     for (const token of tokens) {
       const matched = available.find(
         (item) => stringifyAsLabel(item, labelFn).toLowerCase() === token.toLowerCase(),
       )
       if (matched !== undefined) {
-        resolvedTokens.push(resolveItemValue(matched))
-      } else if (typeof props.createItem === 'function') {
-        const created = props.createItem(token)
-        if (created !== null && created !== undefined) {
-          const createDetails = createChangeEventDetails('input-change', event)
-          props.onCreateItem?.(created, createDetails)
-          if (!createDetails.isCanceled) {
-            resolvedTokens.push(created)
-          }
+        if (isOptionDisabled(matched)) {
+          continue
         }
-      }
-    }
-
-    if (resolvedTokens.length === 0) {
-      return false
-    }
-
-    if (untrack(multiple)) {
-      const current = Array.isArray(untrack(selectedValue)) ? [...untrack(selectedValue)] : []
-      const limitCount = untrack(maxValues)
-      let added = false
-      for (const item of resolvedTokens) {
-        if (limitCount !== undefined && current.length >= limitCount) {
-          break
-        }
-        if (!selectedValueIncludes(current, item, eq)) {
-          current.push(item)
-          added = true
-        }
-      }
-      if (added) {
+        const resolvedVal = resolveItemValue(matched)
         const details = createChangeEventDetails('input-change', event)
-        setSelectedValue(current, details)
-        if (!details.isCanceled && untrack(fillInputOnItemPress)) {
-          setInputValue('', createChangeEventDetails('input-change', event))
+        setSelectedValue(resolvedVal, details)
+        if (details.isCanceled) {
+          return false
         }
+        props.onItemSelect?.(resolvedVal, details)
+        if (untrack(fillInputOnItemPress) && props.selectedValue === undefined) {
+          setInputValue(
+            stringifyValueLabel(resolvedVal),
+            createChangeEventDetails('input-change', event),
+          )
+        }
+        if (!untrack(isAlwaysOpen) && untrack(closeOnSelect)) {
+          setOpen(false, createChangeEventDetails('input-change', event))
+        }
+        return true
       }
-      return true
+      if (typeof props.createItem === 'function') {
+        const created = props.createItem(token)
+        if (created === null || created === undefined) {
+          continue
+        }
+        const createDetails = createChangeEventDetails('input-change', event)
+        props.onCreateItem?.(created, createDetails)
+        if (createDetails.isCanceled) {
+          continue
+        }
+        const details = createChangeEventDetails('input-change', event)
+        setSelectedValue(created, details)
+        if (details.isCanceled) {
+          return false
+        }
+        props.onItemSelect?.(created, details)
+        if (untrack(fillInputOnItemPress) && props.selectedValue === undefined) {
+          setInputValue(
+            stringifyValueLabel(created),
+            createChangeEventDetails('input-change', event),
+          )
+        }
+        if (!untrack(isAlwaysOpen) && untrack(closeOnSelect)) {
+          setOpen(false, createChangeEventDetails('input-change', event))
+        }
+        return true
+      }
     }
 
-    handleSelection(resolvedTokens[0], event as KeyboardEvent, 'input-change')
-    return true
+    return false
   }
 
   const handleClear = (event: MouseEvent | KeyboardEvent) => {
@@ -1486,7 +1635,7 @@ export function AriaCombobox<
     selectionMode,
     multiple,
     open: effectiveOpen,
-    mounted: () => transition.mounted() || unmountPrevented() || inline() || alwaysShow(),
+    mounted: () => transition.mounted() || unmountPrevented() || inline(),
     transitionStatus: transition.transitionStatus,
     transition,
     setOpen,

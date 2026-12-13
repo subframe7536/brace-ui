@@ -107,6 +107,153 @@ describe('p1 Complex Collections', () => {
       expect(onOpenChange).not.toHaveBeenCalled()
     })
 
+    it('maintains stable listbox focus, valid aria-activedescendant, logical typeahead, and dynamic re-registration across virtualized viewport changes', () => {
+      const [allItems, setAllItems] = createSignal(
+        Array.from({ length: 20 }, (_, i) => ({
+          value: `item-${i}`,
+          label: i === 15 ? 'Zebra 15' : `Item ${i}`,
+          disabled: i === 2,
+        })),
+      )
+      const [windowStart, setWindowStart] = createSignal(0)
+      const WINDOW_SIZE = 4
+      const onValueChange = vi.fn<(...args: Array<any>) => void>()
+
+      render(() => (
+        <Select.Root
+          virtualized
+          items={allItems()}
+          onItemHighlighted={(_val, details) => {
+            if (details.index >= 0) {
+              const start = windowStart()
+              if (details.index < start || details.index >= start + WINDOW_SIZE) {
+                setWindowStart(
+                  Math.max(0, Math.min(allItems().length - WINDOW_SIZE, details.index)),
+                )
+              }
+            }
+          }}
+          onValueChange={onValueChange}
+        >
+          <Select.Trigger data-testid="virt-trigger">
+            <Select.Value placeholder="Choose" />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup data-testid="virt-popup">
+                <For each={allItems().slice(windowStart(), windowStart() + WINDOW_SIZE)}>
+                  {(entry, localIdx) => (
+                    <Select.Item
+                      value={entry.value}
+                      index={windowStart() + localIdx()}
+                      data-testid={`opt-${entry.value}`}
+                    >
+                      <Select.ItemText>{entry.label}</Select.ItemText>
+                    </Select.Item>
+                  )}
+                </For>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ))
+      flush()
+
+      fireEvent.click(screen.getByTestId('virt-trigger'))
+      flush()
+
+      const popup = screen.getByTestId('virt-popup')
+      // Stable listbox container owns focus and points aria-activedescendant to mounted option 0
+      expect(document.activeElement).toBe(popup)
+      const opt0 = screen.getByTestId('opt-item-0')
+      expect(popup.getAttribute('aria-activedescendant')).toBe(opt0.id)
+
+      // Logical disabled item (index 2) is rendered with aria-disabled and ignores pointer clicks
+      const opt2 = screen.getByTestId('opt-item-2')
+      expect(opt2.getAttribute('aria-disabled')).toBe('true')
+      fireEvent.pointerDown(opt2)
+      fireEvent.click(opt2)
+      flush()
+      expect(onValueChange).not.toHaveBeenCalled()
+
+      // Logical typeahead to offscreen 'Zebra 15' updates viewport via onItemHighlighted and keeps focus on popup
+      fireEvent.keyDown(document.activeElement!, { key: 'z' })
+      flush()
+      expect(document.activeElement).toBe(popup)
+      const opt15 = screen.getByTestId('opt-item-15')
+      expect(popup.getAttribute('aria-activedescendant')).toBe(opt15.id)
+
+      // Prepend an item dynamically while open: logical indices shift and registrations stay valid
+      setAllItems((prev) => [{ value: 'inserted', label: 'Inserted', disabled: false }, ...prev])
+      flush()
+
+      // Pressing Enter on the focused popup selects the currently highlighted logical item
+      fireEvent.keyDown(document.activeElement!, { key: 'Enter' })
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('honors logical disabled metadata with object values and custom isItemEqualToValue', () => {
+      type ObjItem = { id: string; name: string }
+      const items = [
+        { value: { id: 'a', name: 'Alpha' } as ObjItem, label: 'Alpha', disabled: false },
+        { value: { id: 'b', name: 'Beta' } as ObjItem, label: 'Beta', disabled: true },
+        { value: { id: 'c', name: 'Gamma' } as ObjItem, label: 'Gamma', disabled: false },
+      ]
+      const onValueChange = vi.fn<(...args: Array<any>) => void>()
+
+      render(() => (
+        <Select.Root
+          virtualized
+          defaultOpen
+          items={items}
+          isItemEqualToValue={(a, b) => a?.id === b?.id}
+          onValueChange={onValueChange}
+        >
+          <Select.Trigger>
+            <Select.Value placeholder="Pick" />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup data-testid="obj-popup">
+                {/* Pass fresh object references to verify comparator-based index & disabled lookup */}
+                <Select.Item value={{ id: 'a', name: 'Alpha' }} data-testid="obj-a">
+                  Alpha
+                </Select.Item>
+                <Select.Item value={{ id: 'b', name: 'Beta' }} data-testid="obj-b">
+                  Beta
+                </Select.Item>
+                <Select.Item value={{ id: 'c', name: 'Gamma' }} data-testid="obj-c">
+                  Gamma
+                </Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ))
+      flush()
+
+      const optB = screen.getByTestId('obj-b')
+      expect(optB.getAttribute('aria-disabled')).toBe('true')
+      expect(optB.getAttribute('aria-posinset')).toBe('2')
+      expect(optB.getAttribute('aria-setsize')).toBe('3')
+
+      fireEvent.pointerDown(optB)
+      fireEvent.click(optB)
+      flush()
+      expect(onValueChange).not.toHaveBeenCalled()
+
+      // ArrowDown from index 0 skips disabled index 1 and lands on index 2
+      const popup = screen.getByTestId('obj-popup')
+      fireEvent.keyDown(popup, { key: 'ArrowDown' })
+      fireEvent.keyDown(popup, { key: 'Enter' })
+      flush()
+      expect(onValueChange).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'c' }),
+        expect.anything(),
+      )
+    })
+
     it('supports virtualized logical navigation and offscreen selection', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => void>()
       const items = Array.from({ length: 20 }, (_, i) => ({
@@ -241,6 +388,119 @@ describe('p1 Complex Collections', () => {
       flush()
       expect(input.value).toBe('custom query')
     })
+
+    it('enforces disabled, duplicate, capacity, cancellation, partial retention, and native paste fallback', () => {
+      type Item = { value: string; label: string; disabled?: boolean }
+      const items: Array<Item> = [
+        { value: 'alpha', label: 'Alpha' },
+        { value: 'beta', label: 'Beta', disabled: true },
+      ]
+      const createItem = vi.fn<(text: string) => Item>((text) => ({
+        value: text.toLowerCase(),
+        label: text,
+      }))
+      const onCreateItem = vi.fn<(...args: Array<any>) => void>()
+      const onItemSelect = vi.fn<(...args: Array<any>) => void>()
+      const [selected, setSelected] = createSignal<Array<Item>>([])
+      let cancelNextValueChange = false
+
+      render(() => (
+        <Combobox.Root
+          multiple
+          items={items}
+          itemToStringLabel={(item) => item.label}
+          itemToStringValue={(item) => item.value}
+          isItemEqualToValue={(a, b) => a.value === b.value}
+          value={selected()}
+          onValueChange={(next, details) => {
+            if (cancelNextValueChange) {
+              details.cancel()
+              return
+            }
+            setSelected(next)
+          }}
+          maxValues={2}
+          tokenSeparators={[',']}
+          createItem={createItem}
+          onCreateItem={onCreateItem}
+          onItemSelect={onItemSelect}
+        >
+          <Combobox.Input data-testid="cb-edge-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: Item) => (
+                    <Combobox.Item value={item} disabled={item.disabled}>
+                      {item.label}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ))
+      flush()
+
+      const input = screen.getByTestId('cb-edge-input') as HTMLInputElement
+
+      // Paste mixed tokens: Alpha (matched), Beta (disabled), Alpha (duplicate), Gamma (created), Delta (over maxValues=2)
+      const pasteMixed = new Event('paste', { bubbles: true, cancelable: true })
+      Object.defineProperty(pasteMixed, 'clipboardData', {
+        value: { getData: () => 'Alpha, Beta, Alpha, Gamma, Delta' },
+      })
+      input.dispatchEvent(pasteMixed)
+      flush()
+
+      expect(pasteMixed.defaultPrevented).toBe(true)
+      expect(selected().map((item) => item.value)).toEqual(['alpha', 'gamma'])
+      // createItem / onCreateItem called only for Gamma, never for disabled Beta, duplicate Alpha, or over-capacity Delta
+      expect(createItem).toHaveBeenCalledTimes(1)
+      expect(createItem).toHaveBeenCalledWith('Gamma')
+      expect(onCreateItem).toHaveBeenCalledTimes(1)
+      expect(onItemSelect).toHaveBeenCalledTimes(2)
+      // Unconsumed tokens (Beta, Delta) are retained in the input
+      expect(input.value).toBe('Beta, Delta')
+
+      // At capacity (2/2), pasting new tokens does not invoke createItem/onCreateItem and falls back to native paste
+      createItem.mockClear()
+      onCreateItem.mockClear()
+      const pasteAtCap = new Event('paste', { bubbles: true, cancelable: true })
+      Object.defineProperty(pasteAtCap, 'clipboardData', {
+        value: { getData: () => 'Epsilon, Zeta' },
+      })
+      input.dispatchEvent(pasteAtCap)
+      flush()
+      expect(pasteAtCap.defaultPrevented).toBe(false)
+      expect(createItem).not.toHaveBeenCalled()
+      expect(onCreateItem).not.toHaveBeenCalled()
+
+      // Clear selection to test canceled onValueChange falling back to native paste
+      setSelected([])
+      flush()
+      cancelNextValueChange = true
+      const pasteCanceled = new Event('paste', { bubbles: true, cancelable: true })
+      Object.defineProperty(pasteCanceled, 'clipboardData', {
+        value: { getData: () => 'Alpha, Gamma' },
+      })
+      input.dispatchEvent(pasteCanceled)
+      flush()
+      expect(pasteCanceled.defaultPrevented).toBe(false)
+      expect(selected()).toEqual([])
+
+      // Test canceled onCreateItem on Enter
+      cancelNextValueChange = false
+      onCreateItem.mockImplementation((_item, details) => {
+        details.cancel()
+      })
+      input.value = 'Omega'
+      fireEvent.input(input)
+      flush()
+      fireEvent.keyDown(input, { key: 'Enter' })
+      flush()
+      expect(selected()).toEqual([])
+    })
   })
 
   describe('autocomplete command selection, alwaysShow, searchMaxLength, and custom item id', () => {
@@ -299,6 +559,68 @@ describe('p1 Complex Collections', () => {
       fireEvent.input(input)
       flush()
       expect(input.value).toBe('Open')
+    })
+
+    it('keeps alwaysShow open on Escape, outside press, and selection without onOpenChange(false), while letting controlled open={false} take precedence', () => {
+      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+      const [controlledOpen, setControlledOpen] = createSignal<boolean | undefined>(undefined)
+
+      render(() => (
+        <div>
+          <button data-testid="outside-btn" type="button">
+            Outside
+          </button>
+          <Autocomplete.Root
+            items={['Alpha', 'Beta']}
+            alwaysShow
+            open={controlledOpen()}
+            onOpenChange={onOpenChange}
+          >
+            <Autocomplete.Input data-testid="always-input" />
+            <Autocomplete.Portal>
+              <Autocomplete.Positioner>
+                <Autocomplete.Popup data-testid="always-popup">
+                  <Autocomplete.List>
+                    {(item: string) => (
+                      <Autocomplete.Item value={item} data-testid={`always-${item}`}>
+                        {item}
+                      </Autocomplete.Item>
+                    )}
+                  </Autocomplete.List>
+                </Autocomplete.Popup>
+              </Autocomplete.Positioner>
+            </Autocomplete.Portal>
+          </Autocomplete.Root>
+        </div>
+      ))
+      flush()
+
+      const input = screen.getByTestId('always-input') as HTMLInputElement
+      expect(screen.getByTestId('always-popup')).toBeTruthy()
+
+      // Escape keeps popup open without firing onOpenChange(false)
+      fireEvent.keyDown(input, { key: 'Escape' })
+      flush()
+      expect(screen.getByTestId('always-popup')).toBeTruthy()
+      expect(onOpenChange).not.toHaveBeenCalledWith(false, expect.anything())
+
+      // Outside press keeps popup open without firing onOpenChange(false)
+      fireEvent.pointerDown(screen.getByTestId('outside-btn'))
+      fireEvent.click(screen.getByTestId('outside-btn'))
+      flush()
+      expect(screen.getByTestId('always-popup')).toBeTruthy()
+      expect(onOpenChange).not.toHaveBeenCalledWith(false, expect.anything())
+
+      // Selecting an item keeps popup open without firing onOpenChange(false)
+      fireEvent.click(screen.getByTestId('always-Alpha'))
+      flush()
+      expect(screen.getByTestId('always-popup')).toBeTruthy()
+      expect(onOpenChange).not.toHaveBeenCalledWith(false, expect.anything())
+
+      // Controlled open={false} takes precedence over alwaysShow={true}
+      setControlledOpen(false)
+      flush()
+      expect(screen.queryByTestId('always-popup')).toBeNull()
     })
   })
 })
