@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Autocomplete } from '../autocomplete'
 import { Combobox } from '../combobox'
+import { Select } from '../select'
 import { Tree } from '../tree'
 
 describe('p1 Complex Collections', () => {
@@ -379,6 +380,97 @@ describe('p1 Complex Collections', () => {
       flush()
       expect(onItemSelect).toHaveBeenCalledWith(items[0], expect.anything())
       expect(input.value).toBe('')
+    })
+  })
+
+  describe('select mouse-open focus preservation and combobox post-composition Enter', () => {
+    it('prevents mousedown default when Select.Trigger opens the popup, but not when canceled', () => {
+      const [blockOpen, setBlockOpen] = createSignal(false)
+      render(() => (
+        <Select.Root
+          onOpenChange={(nextOpen, details) => {
+            if (nextOpen && blockOpen()) {
+              details.cancel()
+            }
+          }}
+        >
+          <Select.Trigger data-testid="sel-md-trigger">
+            <Select.Value placeholder="Pick" />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.Item value="a">
+                  <Select.ItemText>Alpha</Select.ItemText>
+                </Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ))
+      flush()
+
+      const trigger = screen.getByTestId('sel-md-trigger')
+      setBlockOpen(true)
+      flush()
+      const canceledEvent = new MouseEvent('mousedown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+      })
+      trigger.dispatchEvent(canceledEvent)
+      flush()
+      expect(canceledEvent.defaultPrevented).toBe(false)
+
+      setBlockOpen(false)
+      flush()
+      const openEvent = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })
+      trigger.dispatchEvent(openEvent)
+      flush()
+      expect(openEvent.defaultPrevented).toBe(true)
+    })
+
+    it('ignores an Enter keydown immediately after compositionend in Combobox.Input, then commits after the grace window', () => {
+      vi.useFakeTimers()
+      try {
+        const onValueChange = vi.fn<(value: string | null) => void>()
+        render(() => (
+          <Combobox.Root items={['Alpha', 'Beta']} onValueChange={onValueChange}>
+            <Combobox.Input data-testid="cb-ime-input" />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    <Combobox.Item value="Alpha">Alpha</Combobox.Item>
+                    <Combobox.Item value="Beta">Beta</Combobox.Item>
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        ))
+        flush()
+
+        const input = screen.getByTestId('cb-ime-input') as HTMLInputElement
+        fireEvent.keyDown(input, { key: 'ArrowDown' })
+        flush()
+        fireEvent.keyDown(input, { key: 'ArrowDown' })
+        flush()
+
+        fireEvent.compositionStart(input)
+        fireEvent.compositionEnd(input)
+        onValueChange.mockClear()
+        fireEvent.keyDown(input, { key: 'Enter' })
+        flush()
+        expect(onValueChange).not.toHaveBeenCalled()
+
+        vi.advanceTimersByTime(60)
+        fireEvent.keyDown(input, { key: 'Enter' })
+        flush()
+        expect(onValueChange).toHaveBeenCalledWith('Alpha', expect.anything())
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 })

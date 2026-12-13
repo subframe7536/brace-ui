@@ -93,6 +93,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
   const [pressed, setPressed] = createSignal(false)
   const [composingValue, setComposingValue] = createSignal<string | null>(null)
   let isComposing = false
+  let compositionEndedAt = -1
 
   const disabled = createMemo(() => ctx.disabled() || Boolean(props.disabled))
   const readOnly = createMemo(() => ctx.readOnly() || Boolean(props.readonly))
@@ -245,6 +246,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
         ref={[props.ref, (node) => setEl(node)]}
         onCompositionStart={composeHandlers(props.onCompositionStart, (event) => {
           isComposing = true
+          compositionEndedAt = -1
           setComposingValue(event.currentTarget.value)
         })}
         onCompositionEnd={composeHandlers(props.onCompositionEnd, (event) => {
@@ -252,6 +254,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
             return
           }
           isComposing = false
+          compositionEndedAt = performance.now()
           setComposingValue(null)
           commitInput(event.currentTarget.value, event)
         })}
@@ -296,9 +299,19 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
           if (untrack(disabled)) {
             return
           }
-          if (event.isComposing || event.keyCode === 229) {
+          if (event.isComposing || isComposing || event.keyCode === 229) {
             return
           }
+          // Ignore an Enter keydown firing immediately after compositionend (Android/Safari IME).
+          if (
+            event.key === 'Enter' &&
+            compositionEndedAt >= 0 &&
+            performance.now() - compositionEndedAt < 50
+          ) {
+            compositionEndedAt = -1
+            return
+          }
+          compositionEndedAt = -1
 
           const isOpen = untrack(ctx.open)
 

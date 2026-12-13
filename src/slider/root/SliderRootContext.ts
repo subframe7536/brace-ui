@@ -64,6 +64,7 @@ export interface SliderRootContextValue {
    * and drag interactions.
    */
   setValue: (newValue: number | Array<number>, details: SliderRoot.ChangeEventDetails) => boolean
+  defaultValues: Accessor<ReadonlyArray<number>>
   state: SliderRootState
   stepProp: Accessor<number | 'any'>
   thumbCollisionBehavior: Accessor<ThumbCollisionBehavior>

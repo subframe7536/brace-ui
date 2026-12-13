@@ -362,6 +362,19 @@ export function SliderRoot<
     return raw.map((val) => clamp(val, currentMin, currentMax)).sort(asc)
   })
 
+  const defaultValues = createMemo<ReadonlyArray<number>>(() => {
+    if (isControlled()) {
+      return values()
+    }
+    const raw = props.defaultValue ?? min()
+    const currentMin = min()
+    const currentMax = max()
+    if (!Array.isArray(raw)) {
+      return [clamp(raw as number, currentMin, currentMax)]
+    }
+    return raw.map((val) => clamp(val, currentMin, currentMax)).sort(asc)
+  })
+
   const fieldValue = createMemo<number | ReadonlyArray<number>>(() =>
     range() ? values() : values()[0]!,
   )
@@ -600,6 +613,7 @@ export function SliderRoot<
     setIndicatorPosition,
     setLabelId,
     setValue,
+    defaultValues,
     state,
     stepProp,
     thumbCollisionBehavior,

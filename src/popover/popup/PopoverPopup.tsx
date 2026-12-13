@@ -129,13 +129,23 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
   // Focus management (skipped when opened via hover).
   let previouslyFocused: HTMLElement | undefined
   let dismissedToOutsideFocusable = false
+  let dismissedByOutsidePress = false
+  let outsidePressFocusTimer: number | undefined
+  const clearOutsidePressFocusTimer = () => {
+    if (outsidePressFocusTimer !== undefined) {
+      clearTimeout(outsidePressFocusTimer)
+      outsidePressFocusTimer = undefined
+    }
+  }
   createEffect(
     () => ({ isOpen: ctx.open(), node: el(), reason: ctx.openReason() }),
     ({ isOpen, node, reason }) => {
       if (!isOpen || !node || reason === REASONS.triggerHover) {
         return
       }
+      clearOutsidePressFocusTimer()
       dismissedToOutsideFocusable = false
+      dismissedByOutsidePress = false
       const doc = node.ownerDocument
       const activeEl = getActiveElement(doc)
       previouslyFocused = isHTMLElement(activeEl) ? activeEl : undefined
@@ -150,14 +160,39 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
       }
 
       return () => {
+        clearOutsidePressFocusTimer()
         const skipRestoreForOutsideTarget = dismissedToOutsideFocusable
+        const wasOutsidePress = dismissedByOutsidePress
         dismissedToOutsideFocusable = false
+        dismissedByOutsidePress = false
         const resolvedFinal = resolveFocusTarget(props.finalFocus)
         if (resolvedFinal === false) {
           return
         }
+        const schedulePostPointerFocus = (restore: () => void, onlyIfBodyFocused: boolean) => {
+          if (!wasOutsidePress) {
+            return
+          }
+          const win = doc.defaultView ?? window
+          outsidePressFocusTimer = win.setTimeout(() => {
+            outsidePressFocusTimer = undefined
+            if (untrack(ctx.open)) {
+              return
+            }
+            const current = getActiveElement(doc)
+            if (onlyIfBodyFocused && current && current !== doc.body) {
+              return
+            }
+            restore()
+          }, 0)
+        }
         if (isHTMLElement(resolvedFinal)) {
           focusWithoutScrolling(resolvedFinal)
+          schedulePostPointerFocus(() => {
+            if (resolvedFinal.isConnected && getActiveElement(doc) !== resolvedFinal) {
+              focusWithoutScrolling(resolvedFinal)
+            }
+          }, false)
           return
         }
         if (skipRestoreForOutsideTarget) {
@@ -165,10 +200,21 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
         }
         const trigger = untrack(ctx.triggerElement)
         if (trigger && focusTrigger(trigger)) {
+          schedulePostPointerFocus(() => {
+            if (trigger.isConnected) {
+              focusTrigger(trigger)
+            }
+          }, true)
           return
         }
         if (previouslyFocused && previouslyFocused.isConnected) {
-          focusWithoutScrolling(previouslyFocused)
+          const fallback = previouslyFocused
+          focusWithoutScrolling(fallback)
+          schedulePostPointerFocus(() => {
+            if (fallback.isConnected) {
+              focusWithoutScrolling(fallback)
+            }
+          }, true)
         }
       }
     },
@@ -185,10 +231,10 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
     createDetails: (reason, event) =>
       ctx.createEventDetails(reason, event, untrack(ctx.triggerElement)),
     onDismiss: (reason, event, details) => {
+      const isOutsidePress = reason === REASONS.outsidePress && !event.defaultPrevented
+      dismissedByOutsidePress = isOutsidePress
       dismissedToOutsideFocusable =
-        reason === REASONS.outsidePress &&
-        !event.defaultPrevented &&
-        getClosestFocusableElement(getEventTarget(event)) !== null
+        isOutsidePress && getClosestFocusableElement(getEventTarget(event)) !== null
       ctx.setOpen(false, details)
     },
   })
