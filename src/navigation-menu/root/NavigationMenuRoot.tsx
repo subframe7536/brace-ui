@@ -18,9 +18,7 @@ import type {
   TransitionStatusController,
 } from '../../internals/transition-status'
 import type { BaseUIComponentProps, Side } from '../../internals/types'
-import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars'
 import { CLOSE_DELAY, OPEN_DELAY } from '../utils/constants'
-import { setSharedFixedSize } from '../utils/setSharedFixedSize'
 
 import {
   NavigationMenuRootProvider,
@@ -253,16 +251,6 @@ export function NavigationMenuRoot<Value = any>(
   let afterInsideEl: HTMLSpanElement | null = null
   let beforeOutsideEl: HTMLSpanElement | null = null
   let afterOutsideEl: HTMLSpanElement | null = null
-  let beforeValueSwitchListener: (() => void) | undefined
-  const registerBeforeValueSwitch = (listener: (() => void) | undefined): (() => void) => {
-    beforeValueSwitchListener = listener
-    return () => {
-      if (beforeValueSwitchListener === listener) {
-        beforeValueSwitchListener = undefined
-      }
-    }
-  }
-
   const openSession = createMemo<number>((prev) => {
     const isOpen = open()
     if (prev === undefined) {
@@ -354,25 +342,6 @@ export function NavigationMenuRoot<Value = any>(
     }
     prevMounted = isMounted
   })
-
-  // Preserve last fixed positioner size when closing so exit transitions animate from a stable size
-  createEffect(
-    () => ({ isOpen: open(), popup: popupElement(), positioner: positionerElement() }),
-    ({ isOpen, popup, positioner }) => {
-      if (isOpen || !popup || !positioner) {
-        return
-      }
-      const width = Number.parseFloat(
-        positioner.style.getPropertyValue(NavigationMenuPositionerCssVars.positionerWidth),
-      )
-      const height = Number.parseFloat(
-        positioner.style.getPropertyValue(NavigationMenuPositionerCssVars.positionerHeight),
-      )
-      if (width > 0 && height > 0) {
-        setSharedFixedSize(popup, positioner, width, height)
-      }
-    },
-  )
 
   // Overlay stack registration for Escape and outside-press layering
   const layerEntry: OverlayStackEntry = {
@@ -483,14 +452,6 @@ export function NavigationMenuRoot<Value = any>(
 
     const currentValue = untrack(value)
     if (nextValue !== currentValue) {
-      if (
-        currentValue !== undefined &&
-        currentValue !== null &&
-        nextValue !== undefined &&
-        nextValue !== null
-      ) {
-        beforeValueSwitchListener?.()
-      }
       const committed = setValueControllable(nextValue, changeEventDetails)
       if (!committed && changeEventDetails.isCanceled) {
         return
@@ -684,7 +645,7 @@ export function NavigationMenuRoot<Value = any>(
     setAfterOutsideElement: (el) => {
       afterOutsideEl = el
     },
-    registerBeforeValueSwitch,
+
     layerEntry,
     scheduleHoverOpen,
     cancelHoverOpen,

@@ -254,14 +254,14 @@ describe('drawer.Popup', () => {
     expect(document.activeElement).toBe(prevBtn)
   })
 
-  it('stops composite navigation keys from escaping the popup', () => {
+  it('stops composite navigation keys when mounted inside a toolbar', () => {
     const parentKeyDown = vi.fn<(...args: Array<any>) => any>()
 
     render(() => (
       <div onKeyDown={parentKeyDown}>
         <Drawer.Root defaultOpen>
           <Drawer.Portal container={document.body}>
-            <Drawer.Viewport>
+            <Drawer.Viewport role="toolbar" data-base-ui-composite-root="">
               <Drawer.Popup data-testid="popup">
                 <button type="button">Item</button>
               </Drawer.Popup>

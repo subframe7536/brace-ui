@@ -16,6 +16,18 @@ function pasteInto(input: HTMLInputElement, text: string) {
 }
 
 describe('<NumberField.Input />', () => {
+  it('allows a selected minus to be replaced by a plus but rejects a second sign', () => {
+    render(() => (
+      <NumberField.Root defaultValue={-12}>
+        <NumberField.Input />
+      </NumberField.Root>
+    ))
+    const input = screen.getByRole('textbox') as HTMLInputElement
+    input.setSelectionRange(1, 1)
+    expect(fireEvent.keyDown(input, { key: '+' })).toBe(false)
+    input.setSelectionRange(0, 1)
+    expect(fireEvent.keyDown(input, { key: '+' })).toBe(true)
+  })
   it('throws a descriptive error when rendered outside <NumberField.Root>', () => {
     expect(() => render(() => <NumberField.Input />)).toThrow(
       /@subf\/ui: NumberFieldRootContext is missing/,

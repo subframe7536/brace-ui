@@ -103,6 +103,8 @@ To create a parent checkbox that controls every checkbox in a `<CheckboxGroup>`:
 
 The group controls the parent checkbox's [indeterminate](/components/checkbox#Root-indeterminate) state when some, but not all, child checkboxes are checked.
 
+Starting from a partial selection, pressing the parent checks all enabled children, clears them on the next press, then restores the original selection in its original order. Disabled children keep their current state. Changing the selection from outside the group starts a new cycle.
+
 <Demo preview={<CheckboxGroupParentDemo />} title="CheckboxGroupParent.tsx" />
 
 ### Nested parent checkbox

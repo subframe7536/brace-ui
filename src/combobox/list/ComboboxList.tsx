@@ -84,6 +84,7 @@ export function ComboboxList(props: ComboboxListProps): JSX.Element {
     <Render
       defaultTag="div"
       state={state}
+      data-empty={empty()}
       id={props.id ?? ctx.listId()}
       role={ctx.grid() ? 'grid' : 'listbox'}
       tabindex={props.tabindex ?? -1}

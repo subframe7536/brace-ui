@@ -6,6 +6,37 @@ import { DirectionProvider } from '../../direction-provider'
 import { Tabs, TabsListDataAttributes } from '../index'
 
 describe('<Tabs.List />', () => {
+  it('scrolls a static list to the selected tab without including the list offset', () => {
+    const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+    render(() => (
+      <Tabs.Root defaultValue="b">
+        <Tabs.List
+          ref={(el) => {
+            Object.defineProperties(el, {
+              scrollTo: { value: scrollTo },
+              offsetLeft: { value: 300 },
+              clientWidth: { value: 100 },
+              scrollWidth: { value: 240 },
+            })
+          }}
+        >
+          <Tabs.Tab value="a">A</Tabs.Tab>
+          <Tabs.Tab
+            value="b"
+            ref={(el) => {
+              Object.defineProperties(el, {
+                offsetLeft: { value: 440 },
+                offsetWidth: { value: 60 },
+              })
+            }}
+          >
+            B
+          </Tabs.Tab>
+        </Tabs.List>
+      </Tabs.Root>
+    ))
+    expect(scrollTo).toHaveBeenCalledWith({ left: 100, top: 0, behavior: 'auto' })
+  })
   it('throws when rendered outside <Tabs.Root>', () => {
     expect(() => render(() => <Tabs.List />)).toThrow(/TabsRoot/)
   })

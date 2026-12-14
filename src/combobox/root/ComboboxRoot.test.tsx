@@ -8,6 +8,46 @@ import { Combobox } from '../index'
 
 const FRUITS = ['Apple', 'Apricot', 'Banana', 'Blueberry', 'Cherry', 'Date']
 
+describe('refreshed results', () => {
+  it.each(['keyboard', 'pointer'])(
+    'keeps the %s choice after it moves to a new index',
+    (method) => {
+      const [items, setItems] = createSignal(['Apple', 'Banana', 'Cherry'])
+      const change = vi.fn<(value: unknown) => void>()
+      const highlight = vi.fn<(...args: Array<any>) => void>()
+      render(() => (
+        <TestCombobox
+          defaultOpen
+          items={items()}
+          onItemHighlighted={highlight}
+          onValueChange={change}
+        />
+      ))
+      const input = screen.getByRole('combobox')
+      if (method === 'keyboard') {
+        fireEvent.keyDown(input, { key: 'ArrowUp' })
+      } else {
+        fireEvent.mouseMove(screen.getByText('Cherry'))
+      }
+      expect(screen.getByText('Cherry').hasAttribute('data-highlighted')).toBe(true)
+      setItems(['Cherry', 'Apple'])
+      flush()
+      expect(screen.getByText('Cherry').hasAttribute('data-highlighted')).toBe(true)
+      expect(highlight.mock.lastCall?.[1]).toMatchObject({ reason: 'none', index: 0 })
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(change.mock.lastCall?.[0]).toBe('Cherry')
+    },
+  )
+  it('shows all options when the selected object label has surrounding spaces', () => {
+    const items = [
+      { label: ' Apple ', value: 1 },
+      { label: 'Pear', value: 2 },
+    ]
+    render(() => <TestCombobox defaultOpen items={items} defaultValue={items[0]} />)
+    expect(screen.getAllByRole('option')).toHaveLength(2)
+  })
+})
+
 interface FruitItem {
   id: string
   label: string

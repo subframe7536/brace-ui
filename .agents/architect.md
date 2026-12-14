@@ -127,12 +127,14 @@ git -C ref/base-ui diff c89b31306bca4e6fd1dd6d48366294bf43b68225..510fa2cf346189
 git -C ref/kobalte diff 37c28b78778fc3fe0775e3bb29e9f44e7e27351d..668342cd4446b013db72629d0ff2230be561daad -- packages/core/src apps/docs
 ```
 
-The Base UI root export list is unchanged. Shared implementation changes to audit during the sync:
+The Base UI root export list is unchanged. Local mappings for this revision:
 
-- **Dialog / Drawer / Composite**: Dialog and Drawer share `useDialogPopupKeyDown`; composite navigation ignores keys from portaled popups. Drawer now delegates touch arbitration and release decisions to `useSwipeDismiss`.
-- **NavigationMenu**: `useNavigationMenuPopupSize`, called from the positioner, owns popup size transitions previously coordinated across the root and triggers.
-- **Tooltip / PreviewCard and popup tests**: Tooltip delay grouping moved into its provider/context; inline rect handling was simplified. Shared focus, dismissal, and portal tests moved into popup conformance suites.
-- **NumberField / Slider**: Shared `utils/decimal.ts` supports NumberField parsing/validation and Slider precision; compare the relevant behaviors with the local component math.
+- **Dialog / Drawer / Composite**: `createDialogPopupBehavior` checks the menu positioner context and the nearest composite root. Composite navigation ignores events from portals outside the root. Tabs share layout offsets with the composite scroll helper.
+- **Drawer**: `createSwipeDismiss` arbitrates the touch axis and scroll edge for both the viewport and swipe area. Release callbacks return a dismissal direction, `false` to settle, or `undefined` for the threshold fallback.
+- **NavigationMenu**: `NavigationMenuPopup` owns size snapshots, transitions and exit sizing for both controlled and trigger-driven switches.
+- **Tooltip**: `TooltipTrigger` joins the delay group at the trigger's location. Ungrouped triggers coordinate through document-scoped sessions. The provider owns the cooldown timer.
+- **NumberField / Slider**: `internals/decimal.ts` supplies decimal shifts and precision. NumberField parses and validates editing keys using locale details cached by formatter.
+- **Combobox / Autocomplete**: `AriaCombobox` tracks the typed query separately from inline completion and reconciles manual highlights by value on refresh.
 
 ---
 

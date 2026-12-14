@@ -1,13 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  omit,
-  onCleanup,
-  onSettled,
-  untrack,
-} from 'solid-js'
+import { createEffect, createSignal, omit, onCleanup, onSettled, untrack } from 'solid-js'
 
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
 import type {
@@ -35,17 +27,7 @@ import {
   NUMBER_FIELD_REASONS,
   START_AUTO_CHANGE_DELAY,
 } from '../utils/constants'
-import {
-  BASE_NON_NUMERIC_SYMBOLS,
-  MINUS_SIGNS_WITH_ASCII,
-  PERCENTAGES,
-  PERMILLE,
-  PLUS_SIGNS_WITH_ASCII,
-  SPACE_SEPARATOR_RE,
-  getAllFormatParts,
-  getLocaleDigits,
-  getNumberLocaleDetails,
-} from '../utils/parse'
+import { getNumberLocaleDetails } from '../utils/parse'
 import type {
   ChangeEventCustomProperties,
   EventWithOptionalKeyState,
@@ -375,66 +357,12 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     props.onValueCommitted?.(nextValue, eventDetails)
   }
 
-  const allowedNonNumericKeysMemo = createMemo<Set<string>>(() => {
-    const currentLocale = locale()
-    const currentFormat = format()
-    const formatStyle = currentFormat?.style
-    const parts = getAllFormatParts(currentLocale, currentFormat)
-
-    const keys = new Set<string>(BASE_NON_NUMERIC_SYMBOLS)
-    const addAll = (chars: ReadonlyArray<string>) => {
-      for (const char of chars) {
-        keys.add(char)
-      }
-    }
-
-    const decimal =
-      parts.find((part) => part.type === 'decimal')?.value ??
-      getNumberLocaleDetails(currentLocale, currentFormat).decimal
-    keys.add(decimal)
-
-    for (const part of parts) {
-      if (
-        part.type === 'integer' ||
-        part.type === 'fraction' ||
-        part.type === 'exponentInteger' ||
-        part.type === 'compact'
-      ) {
-        continue
-      }
-      addAll(Array.from(part.value))
-      if (SPACE_SEPARATOR_RE.test(part.value)) {
-        keys.add(' ')
-      }
-    }
-
-    addAll(getLocaleDigits(currentLocale, currentFormat))
-
-    const allowPercentSymbols =
-      formatStyle === 'percent' || (formatStyle === 'unit' && currentFormat?.unit === 'percent')
-    const allowPermilleSymbols =
-      formatStyle === 'percent' || (formatStyle === 'unit' && currentFormat?.unit === 'permille')
-
-    if (allowPercentSymbols) {
-      addAll(PERCENTAGES)
-    }
-    if (allowPermilleSymbols) {
-      addAll(PERMILLE)
-    }
-
-    addAll(PLUS_SIGNS_WITH_ASCII)
-    if (minWithDefault() < 0 || allowOutOfRange()) {
-      addAll(MINUS_SIGNS_WITH_ASCII)
-      if (currentFormat?.currencySign === 'accounting') {
-        addAll(['(', ')'])
-      }
-    }
-
-    return keys
-  })
-
-  const getAllowedNonNumericKeys = (): Set<string> => untrack(allowedNonNumericKeysMemo)
-
+  const getAllowedNonNumericKeys = () => {
+    const details = getNumberLocaleDetails(untrack(locale), untrack(format))
+    return untrack(minWithDefault) < 0 || untrack(allowOutOfRange)
+      ? details.signedKeys
+      : details.keys
+  }
   const getStepAmount = (event?: EventWithOptionalKeyState): number => {
     if (event?.altKey) {
       return untrack(smallStep)
@@ -448,9 +376,10 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
   const setValue = (
     unvalidatedValue: number | null,
     details: NumberFieldRoot.ChangeEventDetails,
+    signedStep?: number,
+    steps?: number,
   ): boolean => {
     const eventWithOptionalKeyState = details.event as EventWithOptionalKeyState
-    const dir = details.direction
 
     const isInputReason =
       details.reason.startsWith('input-') || details.reason === NUMBER_FIELD_REASONS.none
@@ -459,14 +388,14 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
 
     const validatedValue = toValidatedNumber(
       unvalidatedValue,
-      dir ? getStepAmount(eventWithOptionalKeyState) * dir : undefined,
+      signedStep,
       untrack(minWithDefault),
       untrack(maxWithDefault),
-      untrack(minWithZeroDefault),
+      untrack(snapOnStep) ? untrack(minWithZeroDefault) : undefined,
       untrack(format),
-      untrack(snapOnStep),
       eventWithOptionalKeyState?.altKey ?? false,
       shouldClampValue,
+      steps,
     )
 
     const currentValue = untrack(value)
@@ -501,7 +430,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
 
   const incrementValue = (
     amount: number,
-    { direction, currentValue, event, reason }: IncrementValueParameters,
+    { direction, currentValue, event, reason, steps = 1 }: IncrementValueParameters,
   ): boolean => {
     const prevValue =
       currentValue === undefined || currentValue === null ? getLatestValue() : currentValue
@@ -510,13 +439,15 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
       return setValue(0, createChangeEventDetails(reason, event as never))
     }
 
-    const offset = amount * direction
+    const offset = amount * direction * steps
     return setValue(
-      prevValue + offset,
+      prevValue,
       createChangeEventDetails(reason, event as never, undefined, {
         direction,
         offset,
       }),
+      amount * direction,
+      steps,
     )
   }
 

@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, omit } from 'solid-js'
 
-import { createCompositeNavigation } from '../../internals/composite'
+import { createCompositeNavigation, scrollIntoViewIfNeeded } from '../../internals/composite'
 import { useDirection } from '../../internals/direction-context'
 import { composeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
@@ -46,6 +46,22 @@ export function TabsList(props: TabsListProps): JSX.Element {
   const [tabsListElement, setTabsListElement] = createSignal<HTMLDivElement | null>(null)
 
   const indicatorUpdateListeners = new Set<() => void>()
+  let scrolledList: HTMLElement | undefined
+  createEffect(
+    () => ({
+      list: tabsListElement(),
+      tab: root.getTabElementBySelectedValue(root.value()),
+      dir: direction(),
+      axis: root.orientation(),
+    }),
+    ({ list, tab, dir, axis }) => {
+      if (!list || !tab || scrolledList === list || !list.contains(tab)) {
+        return
+      }
+      scrolledList = list
+      scrollIntoViewIfNeeded(list, tab, dir, axis)
+    },
+  )
   const tabResizeObserverElements = new Set<HTMLElement>()
   let resizeObserverRef: ResizeObserver | null = null
 
@@ -146,6 +162,7 @@ export function TabsList(props: TabsListProps): JSX.Element {
         defaultTag="div"
         state={state}
         role="tablist"
+        data-base-ui-composite-root=""
         aria-orientation={root.orientation() === 'vertical' ? 'vertical' : undefined}
         data-orientation={root.orientation()}
         data-activation-direction={root.tabActivationDirection()}

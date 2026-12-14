@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createSignal, onCleanup, untrack } from 'solid-js'
+import { createEffect, onCleanup } from 'solid-js'
 
 import { createTimeout } from '../../internals/timeout-manager'
 
@@ -33,58 +33,36 @@ export interface TooltipProviderProps {
  * Documentation: [Base UI Tooltip](https://base-ui.com/react/components/tooltip)
  */
 export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
-  const [activeId, setActiveId] = createSignal<string | null>(null)
-  const [isInstantPhase, setIsInstantPhase] = createSignal(false)
-
   const cooldownTimer = createTimeout()
-  const registeredTooltips = new Map<string, () => void>()
-
-  onCleanup(() => {
-    cooldownTimer.clear()
-    registeredTooltips.clear()
-  })
-
-  const contextValue: TooltipProviderContextValue = {
+  const group: TooltipProviderContextValue = {
     delay: () => props.delay,
     closeDelay: () => props.closeDelay,
-    timeout: () => props.timeout ?? 400,
-    activeId,
-    isInstantPhase,
-    registerTooltip(id, closeImmediate) {
-      registeredTooltips.set(id, closeImmediate)
-      return () => {
-        if (registeredTooltips.get(id) === closeImmediate) {
-          registeredTooltips.delete(id)
-        }
-      }
-    },
-    notifyOpen(id) {
+    current: undefined,
+    reset() {
       cooldownTimer.clear()
-      const prevId = untrack(activeId)
-      if (prevId !== null && prevId !== id) {
-        setIsInstantPhase(true)
-        registeredTooltips.get(prevId)?.()
-      }
-      setActiveId(id)
+      group.current = undefined
     },
-    notifyClose(id) {
-      if (untrack(activeId) !== id) {
-        return
+    cancelReset: cooldownTimer.clear,
+    scheduleReset() {
+      const timeout = props.timeout ?? 400
+      if (timeout > 0) {
+        cooldownTimer.start(timeout, group.reset)
+      } else {
+        group.reset()
       }
-      const timeoutMs = props.timeout ?? 400
-      if (timeoutMs <= 0) {
-        setActiveId(null)
-        setIsInstantPhase(false)
-        return
-      }
-      cooldownTimer.start(timeoutMs, () => {
-        setActiveId(null)
-        setIsInstantPhase(false)
-      })
     },
   }
+  createEffect(
+    () => props.timeout,
+    () => {
+      if (group.current?.closed) {
+        group.scheduleReset()
+      }
+    },
+  )
+  onCleanup(group.reset)
 
-  return <TooltipGroupProvider value={contextValue}>{props.children}</TooltipGroupProvider>
+  return <TooltipGroupProvider value={group}>{props.children}</TooltipGroupProvider>
 }
 
 export namespace TooltipProvider {

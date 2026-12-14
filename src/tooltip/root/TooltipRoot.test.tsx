@@ -1488,22 +1488,26 @@ describe('<Tooltip.Root />', () => {
     it('closes only the top-most open tooltip on Escape when multiple tooltips are open', () => {
       render(() => (
         <>
-          <Tooltip.Root defaultOpen>
-            <Tooltip.Trigger>First</Tooltip.Trigger>
-            <Tooltip.Portal>
-              <Tooltip.Positioner>
-                <Tooltip.Popup>First Content</Tooltip.Popup>
-              </Tooltip.Positioner>
-            </Tooltip.Portal>
-          </Tooltip.Root>
-          <Tooltip.Root defaultOpen>
-            <Tooltip.Trigger>Second</Tooltip.Trigger>
-            <Tooltip.Portal>
-              <Tooltip.Positioner>
-                <Tooltip.Popup>Second Content</Tooltip.Popup>
-              </Tooltip.Positioner>
-            </Tooltip.Portal>
-          </Tooltip.Root>
+          <Tooltip.Provider>
+            <Tooltip.Root defaultOpen>
+              <Tooltip.Trigger>First</Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Positioner>
+                  <Tooltip.Popup>First Content</Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          </Tooltip.Provider>
+          <Tooltip.Provider>
+            <Tooltip.Root defaultOpen>
+              <Tooltip.Trigger>Second</Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Positioner>
+                  <Tooltip.Popup>Second Content</Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          </Tooltip.Provider>
         </>
       ))
 
@@ -2081,14 +2085,16 @@ describe('<Tooltip.Root />', () => {
     it('renders independent Tooltip.Root instances without interfering with each other', () => {
       render(() => (
         <>
-          <Tooltip.Root>
-            <Tooltip.Trigger delay={0}>Alpha</Tooltip.Trigger>
-            <Tooltip.Portal>
-              <Tooltip.Positioner>
-                <Tooltip.Popup>Alpha Tip</Tooltip.Popup>
-              </Tooltip.Positioner>
-            </Tooltip.Portal>
-          </Tooltip.Root>
+          <Tooltip.Provider>
+            <Tooltip.Root>
+              <Tooltip.Trigger delay={0}>Alpha</Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Positioner>
+                  <Tooltip.Popup>Alpha Tip</Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          </Tooltip.Provider>
           <Tooltip.Root>
             <Tooltip.Trigger delay={0}>Beta</Tooltip.Trigger>
             <Tooltip.Portal>

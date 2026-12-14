@@ -167,7 +167,7 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
   const sizeFrame = createAnimationFrameHandle()
 
   let prevSize = DEFAULT_SIZE
-  let pendingStartSize: { width: number; height: number } | null = null
+  let previousValue: unknown
   let autoSizeResetAbortController: AbortController | null = null
 
   const cancelAutoSizeReset = (): void => {
@@ -212,6 +212,7 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
       startHeight = measuredHeight
     }
 
+    prevSize = { width: measuredWidth, height: measuredHeight }
     setPopupSize(popup, startWidth, startHeight)
     setPositionerSize(positioner, measuredWidth, measuredHeight)
 
@@ -274,18 +275,7 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
     setPositionerSize(positioner, width, height)
   }
 
-  const unregisterBeforeSwitch = root.registerBeforeValueSwitch(() => {
-    const popup = untrack(root.popupElement)
-    const positioner = untrack(root.positionerElement)
-    if (!popup || !positioner) {
-      return
-    }
-    const { width, height } = getCssDimensions(popup)
-    pendingStartSize = width > 0 && height > 0 ? { width, height } : prevSize
-  })
-
   onCleanup(() => {
-    unregisterBeforeSwitch()
     mutationFrame.cancel()
     resizeFrame.cancel()
     sizeFrame.cancel()
@@ -299,14 +289,14 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
       mutationFrame.cancel()
       sizeFrame.cancel()
       cancelAutoSizeReset()
-      pendingStartSize = null
-    }
-  })
-
-  createEffect(root.mounted, (isMounted) => {
-    if (!isMounted) {
+      previousValue = undefined
+      const popup = untrack(root.popupElement)
+      const positioner = untrack(root.positionerElement)
+      // Preserve the fixed size during exit, but never reuse it on reopen.
+      if (popup && positioner && prevSize.width && prevSize.height) {
+        setSharedFixedSize(popup, positioner, prevSize.width, prevSize.height)
+      }
       prevSize = DEFAULT_SIZE
-      pendingStartSize = null
     }
   })
 
@@ -319,9 +309,13 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
     let resizeObserver: ResizeObserver | undefined
     if (typeof ResizeObserver === 'function') {
       resizeObserver = new ResizeObserver(() => {
-        prevSize = {
-          width: node.offsetWidth,
-          height: node.offsetHeight,
+        if (
+          untrack(root.open) &&
+          node.offsetWidth &&
+          node.offsetHeight &&
+          node.style.getPropertyValue(NavigationMenuPopupCssVars.popupWidth) === 'auto'
+        ) {
+          prevSize = getCssDimensions(node)
         }
       })
       resizeObserver.observe(node)
@@ -420,13 +414,13 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
       status: root.transitionStatus(),
       contentEl: root.currentContentElement(),
     }),
-    ({ isOpen, popup, positioner }) => {
-      if (!isOpen || !popup || !positioner) {
+    ({ isOpen, popup, positioner, value }) => {
+      if (!isOpen || !popup || !positioner || previousValue === value) {
         return
       }
-      const start = pendingStartSize ?? getCssDimensions(popup)
-      pendingStartSize = null
-      handleValueChange(popup, positioner, start.width, start.height)
+      // By the time a controlled change is observed the DOM can already contain the next panel.
+      previousValue = value
+      handleValueChange(popup, positioner, prevSize.width, prevSize.height)
     },
   )
 

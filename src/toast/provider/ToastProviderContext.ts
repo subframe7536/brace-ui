@@ -115,8 +115,21 @@ export interface ToastProviderContextValue {
   pauseTimers: () => void
   resumeTimers: () => void
   restoreFocusToPrevElement: () => boolean
+  recordPointerFocusOrigin: () => void
   handleDocumentPointerDown: (event: PointerEvent) => void
   disposeTimers: () => void
+}
+
+function returnFocusTo(element: HTMLElement | null) {
+  if (!element) {
+    return
+  }
+  const doc = element.ownerDocument
+  if (element === doc.body) {
+    ;(getActiveElement(doc) as HTMLElement | null)?.blur()
+  } else {
+    element.focus({ preventScroll: true })
+  }
 }
 
 export function createToastProviderState(
@@ -579,16 +592,27 @@ export function createToastProviderState(
     })
   }
 
+  // Pointer entry must not mount the focus guards reserved for F6.
+  let pointerFocusOrigin: HTMLElement | null = null
+  function recordPointerFocusOrigin() {
+    const vp = untrack(viewport)
+    if (!vp) {
+      return
+    }
+    const active = getActiveElement(vp.ownerDocument) as HTMLElement | null
+    if (!active || !containsComposed(vp, active)) {
+      pointerFocusOrigin = active
+    } else if (isFocusVisible(active)) {
+      pointerFocusOrigin = null
+    }
+  }
+
   function restoreFocusToPrevElement(): boolean {
     return untrack(() => {
       const prevEl = prevFocusElement()
       const vp = viewport()
       const doc = prevEl?.ownerDocument ?? vp?.ownerDocument ?? document
-      if (prevEl === doc.body) {
-        ;(getActiveElement(doc) as HTMLElement | null)?.blur()
-      } else {
-        prevEl?.focus({ preventScroll: true })
-      }
+      returnFocusTo(prevEl)
       const activeEl = getActiveElement(doc)
       const restored = !vp || !activeEl || !containsComposed(vp, activeEl)
       if (restored) {
@@ -603,7 +627,21 @@ export function createToastProviderState(
       const vp = viewport()
       const doc = vp?.ownerDocument ?? document
       const activeEl = getActiveElement(doc)
-      if (!vp || !activeEl || !containsComposed(vp, activeEl) || !isFocusVisible(activeEl)) {
+      if (!vp || !activeEl || !containsComposed(vp, activeEl)) {
+        return
+      }
+
+      if (!isFocusVisible(activeEl)) {
+        const closing = toastId === undefined ? vp : getToastElement(toastId)
+        if (closing && containsComposed(closing, activeEl)) {
+          const origin = pointerFocusOrigin
+          pointerFocusOrigin = null
+          if (origin) {
+            returnFocusTo(origin)
+          } else {
+            restoreFocusToPrevElement()
+          }
+        }
         return
       }
 
@@ -779,6 +817,7 @@ export function createToastProviderState(
     pauseTimers,
     resumeTimers,
     restoreFocusToPrevElement,
+    recordPointerFocusOrigin,
     handleDocumentPointerDown,
     disposeTimers,
   }

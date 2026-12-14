@@ -2,6 +2,7 @@
 import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createSignal, omit, onCleanup, untrack } from 'solid-js'
 
+import { getLayoutOffset } from '../../internals/composite'
 import { useCSPContext } from '../../internals/csp-context'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -60,69 +61,6 @@ function getCssDimensions(element: HTMLElement): { width: number; height: number
   }
 
   return { width, height }
-}
-
-function getCumulativeOffset(element: HTMLElement): { left: number; top: number } {
-  let left = 0
-  let top = 0
-  let currentElement: HTMLElement | null = element
-
-  while (currentElement !== undefined && currentElement !== null) {
-    left += currentElement.offsetLeft
-    top += currentElement.offsetTop
-
-    const offsetParent = currentElement.offsetParent as HTMLElement | null
-    if (offsetParent !== undefined && offsetParent !== null) {
-      left += offsetParent.clientLeft
-      top += offsetParent.clientTop
-    }
-
-    currentElement = offsetParent
-  }
-
-  return { left, top }
-}
-
-function getParentNode(node: Node): Node | null {
-  if (node.nodeName === 'HTML') {
-    return node
-  }
-  const assignedSlot = (node as HTMLElement).assignedSlot
-  if (assignedSlot) {
-    return assignedSlot
-  }
-  if (node.parentNode) {
-    return node.parentNode
-  }
-  if ('host' in node) {
-    return (node as ShadowRoot).host
-  }
-  return null
-}
-
-function getLayoutOffset(
-  element: HTMLElement,
-  ancestor: HTMLElement,
-): { left: number; top: number } {
-  const elementOffset = getCumulativeOffset(element)
-  const ancestorOffset = getCumulativeOffset(ancestor)
-
-  let left = elementOffset.left - ancestorOffset.left - ancestor.clientLeft
-  let top = elementOffset.top - ancestorOffset.top - ancestor.clientTop
-
-  let node: Node | null = getParentNode(element)
-  while (
-    node instanceof HTMLElement &&
-    node !== ancestor &&
-    node.nodeName !== 'HTML' &&
-    node.nodeName !== 'BODY'
-  ) {
-    left -= node.scrollLeft
-    top -= node.scrollTop
-    node = getParentNode(node)
-  }
-
-  return { left, top }
 }
 
 function resolveTranslateLength(value: string | undefined, referenceSize: number): number {

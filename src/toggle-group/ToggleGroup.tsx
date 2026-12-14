@@ -227,6 +227,9 @@ export function ToggleGroup<Value extends string = string>(
   )
 
   const handleFocusIn = (event: FocusEvent): void => {
+    if (event.currentTarget && !event.composedPath().includes(event.currentTarget)) {
+      return
+    }
     const root = untrack(groupElement)
     if (!root || untrack(disabled)) {
       return
@@ -243,6 +246,9 @@ export function ToggleGroup<Value extends string = string>(
   }
 
   const handleKeyDown = (event: KeyboardEvent): void => {
+    if (event.currentTarget && !event.composedPath().includes(event.currentTarget)) {
+      return
+    }
     if (event.altKey || event.ctrlKey || event.metaKey || untrack(disabled)) {
       return
     }
@@ -342,6 +348,7 @@ export function ToggleGroup<Value extends string = string>(
         defaultTag="div"
         state={state}
         role="group"
+        data-base-ui-composite-root=""
         data-disabled={disabled()}
         data-multiple={multiple()}
         data-orientation={orientation()}

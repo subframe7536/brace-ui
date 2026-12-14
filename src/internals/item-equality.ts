@@ -42,8 +42,8 @@ export const defaultItemEquality: ItemEqualityComparer = (itemValue, selectedVal
  * Nullish values are compared with `Object.is` before invoking a custom comparer.
  */
 export function compareItemEquality<Item, Value>(
-  itemValue: Item,
-  selectedValue: Value,
+  itemValue: Item | null | undefined,
+  selectedValue: Value | null | undefined,
   comparer: ItemEqualityComparer<Item, Value> = defaultItemEquality,
 ): boolean {
   if (

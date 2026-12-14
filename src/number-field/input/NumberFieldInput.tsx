@@ -20,9 +20,7 @@ import { useNumberFieldRootContext } from '../root/NumberFieldRootContext'
 import { NUMBER_FIELD_REASONS } from '../utils/constants'
 import {
   ANY_MINUS_DETECT_RE,
-  ANY_MINUS_RE,
-  ANY_PLUS_DETECT_RE,
-  ANY_PLUS_RE,
+  SIGN_RE,
   FORMAT_CONTROL_DETECT_RE,
   getNumberLocaleDetails,
   isNumeralChar,
@@ -252,7 +250,7 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
       (ch) =>
         isNumeralChar(ch) ||
         ANY_MINUS_DETECT_RE.test(ch) ||
-        allowedNonNumericKeys.has(ch) ||
+        allowedNonNumericKeys.includes(ch) ||
         FORMAT_CONTROL_DETECT_RE.test(ch),
     )
 
@@ -296,7 +294,7 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
 
     const hadManualInput = !root.getAllowInputSync()
     const allowedNonNumericKeys = root.getAllowedNonNumericKeys()
-    let isAllowedNonNumericKey = allowedNonNumericKeys.has(event.key)
+    let isAllowedNonNumericKey = allowedNonNumericKeys.includes(event.key)
 
     const currentLocale = untrack(root.locale)
     const { decimal, currency, percentSign } = getNumberLocaleDetails(
@@ -307,43 +305,22 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
     const currentInputValue = currentState.inputValue
     const selectionStart = event.currentTarget.selectionStart
     const selectionEnd = event.currentTarget.selectionEnd
-    const isAllSelected = selectionStart === 0 && selectionEnd === currentInputValue.length
-
-    const selectionContainsIndex = (index: number) =>
-      selectionStart !== undefined &&
-      selectionStart !== null &&
-      selectionEnd !== undefined &&
-      selectionEnd !== null &&
-      index >= selectionStart &&
-      index < selectionEnd
-
-    const signGroups = [
-      [ANY_MINUS_DETECT_RE, ANY_MINUS_RE],
-      [ANY_PLUS_DETECT_RE, ANY_PLUS_RE],
-    ] as const
-    for (const [detectRe, globalRe] of signGroups) {
-      if (
-        detectRe.test(event.key) &&
-        Array.from(allowedNonNumericKeys).some((k) => detectRe.test(k))
-      ) {
-        const existingIndex = currentInputValue.search(globalRe)
-        const isReplacingExisting = existingIndex !== -1 && selectionContainsIndex(existingIndex)
-        isAllowedNonNumericKey =
-          (!ANY_MINUS_DETECT_RE.test(currentInputValue) &&
-            !ANY_PLUS_DETECT_RE.test(currentInputValue)) ||
-          isAllSelected ||
-          isReplacingExisting
-      }
+    // A sign or formatting symbol can replace the existing one in the selection.
+    const key = event.key
+    if (
+      isAllowedNonNumericKey &&
+      (SIGN_RE.test(key) || [decimal, currency, percentSign].includes(key))
+    ) {
+      const index = SIGN_RE.test(key)
+        ? currentInputValue.search(SIGN_RE)
+        : currentInputValue.indexOf(key)
+      isAllowedNonNumericKey =
+        index < 0 ||
+        (selectionStart !== null &&
+          selectionEnd !== null &&
+          selectionStart <= index &&
+          index < selectionEnd)
     }
-
-    for (const symbol of [decimal, currency, percentSign]) {
-      if (symbol && event.key === symbol) {
-        const symbolIndex = currentInputValue.indexOf(symbol)
-        const isSymbolHighlighted = selectionContainsIndex(symbolIndex)
-        isAllowedNonNumericKey = symbolIndex === -1 || isAllSelected || isSymbolHighlighted
-      }
-    }
-
     const isNavigateKey = NAVIGATE_KEYS.has(event.key)
     const isStepKey = event.key === 'ArrowUp' || event.key === 'ArrowDown'
 

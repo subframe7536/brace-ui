@@ -6,6 +6,26 @@ import { REASONS } from '../../internals/reasons'
 import { Select } from '../index'
 
 describe('select.Popup', () => {
+  it('returns to the trigger on Shift+Tab during exit', () => {
+    const [open, setOpen] = createSignal(true)
+    render(() => (
+      <Select.Root open={open()}>
+        <Select.Trigger data-testid="trigger" />
+        <Select.Portal keepMounted>
+          <Select.Positioner>
+            <Select.Popup data-testid="popup" finalFocus={false}>
+              <Select.Item value="a">A</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ))
+    const popup = screen.getByTestId('popup')
+    setOpen(false)
+    flush()
+    fireEvent.keyDown(popup, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(screen.getByTestId('trigger'))
+  })
   describe('aria attributes and roles', () => {
     it('has listbox aria attributes when no Select.List is present', () => {
       render(() => (

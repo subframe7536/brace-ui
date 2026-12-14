@@ -5,6 +5,34 @@ import { describe, expect, it } from 'vitest'
 import { Menu } from '../index'
 
 describe('<Menu.Portal />', () => {
+  describe('prop: id', () => {
+    it('points aria-owns at the custom portal id', () => {
+      render(() => (
+        <Menu.Root open>
+          <Menu.Portal id="custom-portal">
+            <Menu.Positioner>
+              <Menu.Popup />
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+      expect(document.querySelector('[aria-owns]')?.getAttribute('aria-owns')).toBe('custom-portal')
+      expect(document.getElementById('custom-portal')?.contains(screen.getByRole('menu'))).toBe(
+        true,
+      )
+    })
+  })
+  describe('prop: render', () => {
+    it.each(['override', undefined])('uses the actual rendered id %s', (id) => {
+      render(() => (
+        <Menu.Root open>
+          <Menu.Portal data-testid="portal" render={(p) => <div {...p} id={id} />} />
+        </Menu.Root>
+      ))
+      expect(screen.getByTestId('portal').id).toBe(id ?? '')
+      expect(document.querySelector('[aria-owns]')?.getAttribute('aria-owns')).toBe(id)
+    })
+  })
   describe('prop: container', () => {
     it('renders portal content inside a custom container element when initially open', () => {
       const container = document.createElement('div')

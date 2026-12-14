@@ -6,6 +6,19 @@ import { AlertDialog } from '../../alert-dialog'
 import { Dialog } from '../index'
 
 describe('dialog.Popup', () => {
+  it('lets portaled popup navigation keys reach document listeners', () => {
+    render(() => (
+      <Dialog.Root defaultOpen>
+        <Dialog.Portal>
+          <Dialog.Popup>Content</Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+    const keydown = vi.fn<() => void>()
+    document.addEventListener('keydown', keydown, { once: true })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowDown' })
+    expect(keydown).toHaveBeenCalledOnce()
+  })
   it('throws a descriptive error when rendered outside <Dialog.Root>', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 

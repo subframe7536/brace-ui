@@ -421,6 +421,12 @@ export function createCompositeNavigation<T extends CompositeItem>(
   }
 
   function handleKeyDown(event: KeyboardEvent): boolean {
+    if (
+      event.currentTarget instanceof Element &&
+      !event.composedPath().includes(event.currentTarget)
+    ) {
+      return false
+    }
     if (event.altKey || event.ctrlKey || event.metaKey) {
       return false
     }
@@ -506,4 +512,154 @@ export function createCompositeNavigation<T extends CompositeItem>(
     getItemTabIndex,
     handleKeyDown,
   }
+}
+
+export const COMPOSITE_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+])
+
+// A custom portal container inside a toolbar puts the popup in its DOM, where
+// the toolbar can't distinguish the popup's navigation keys from its own.
+export function stopToolbarNavigation(event: KeyboardEvent) {
+  if (
+    COMPOSITE_KEYS.has(event.key) &&
+    event.currentTarget instanceof Element &&
+    event.currentTarget.closest('[data-base-ui-composite-root][role="toolbar"]')
+  ) {
+    event.stopPropagation()
+  }
+}
+
+export function scrollIntoViewIfNeeded(
+  scrollContainer: HTMLElement | null,
+  element: HTMLElement | null,
+  direction: 'ltr' | 'rtl',
+  orientation: 'horizontal' | 'vertical' | 'both',
+) {
+  if (!scrollContainer || !element || !scrollContainer.scrollTo) {
+    return
+  }
+
+  scrollContainer.scrollTo({
+    // LTR aligns the right edges first, RTL the left ones.
+    left: getScrollTarget(
+      scrollContainer,
+      element,
+      true,
+      orientation !== 'vertical',
+      direction === 'ltr',
+    ),
+    top: getScrollTarget(scrollContainer, element, false, orientation !== 'horizontal', false),
+    behavior: 'auto',
+  })
+}
+
+/**
+ * The scroll position on one axis that brings `element` into view, or the current one when it is
+ * already visible. `preferEnd` picks the edge to align when the element overflows both.
+ */
+function getScrollTarget(
+  scrollContainer: HTMLElement,
+  element: HTMLElement,
+  isHorizontal: boolean,
+  enabled: boolean,
+  preferEnd: boolean,
+) {
+  const start = isHorizontal ? 'Left' : 'Top'
+  const end = isHorizontal ? 'Right' : 'Bottom'
+  const size = isHorizontal ? 'Width' : 'Height'
+  const scroll = scrollContainer[`scroll${start}` as const]
+  const clientSize = scrollContainer[`client${size}` as const]
+
+  if (enabled && clientSize < scrollContainer[`scroll${size}` as const]) {
+    const offset = getLayoutOffset(element, scrollContainer)[isHorizontal ? 'left' : 'top']
+    const containerStyles = getComputedStyle(scrollContainer)
+    const elementStyles = getComputedStyle(element)
+    const paddingStart = Number.parseFloat(containerStyles[`scrollPadding${start}` as const]) || 0
+    const paddingEnd = Number.parseFloat(containerStyles[`scrollPadding${end}` as const]) || 0
+    const startEdge =
+      offset - (Number.parseFloat(elementStyles[`scrollMargin${start}` as const]) || 0)
+    const endEdge =
+      offset +
+      element[`offset${size}` as const] +
+      (Number.parseFloat(elementStyles[`scrollMargin${end}` as const]) || 0)
+    const overflowsStart = startEdge < scroll + paddingStart
+
+    if (endEdge > scroll + clientSize - paddingEnd && (preferEnd || !overflowsStart)) {
+      return endEdge - clientSize + paddingEnd
+    }
+    if (overflowsStart) {
+      return startEdge - paddingStart
+    }
+  }
+
+  return scroll
+}
+
+function getCumulativeOffset(element: HTMLElement): { left: number; top: number } {
+  let left = 0
+  let top = 0
+  let currentElement: HTMLElement | null = element
+
+  while (currentElement !== undefined && currentElement !== null) {
+    left += currentElement.offsetLeft
+    top += currentElement.offsetTop
+
+    const offsetParent = currentElement.offsetParent as HTMLElement | null
+    if (offsetParent !== undefined && offsetParent !== null) {
+      left += offsetParent.clientLeft
+      top += offsetParent.clientTop
+    }
+
+    currentElement = offsetParent
+  }
+
+  return { left, top }
+}
+
+function getParentNode(node: Node): Node | null {
+  if (node.nodeName === 'HTML') {
+    return node
+  }
+  const assignedSlot = (node as HTMLElement).assignedSlot
+  if (assignedSlot) {
+    return assignedSlot
+  }
+  if (node.parentNode) {
+    return node.parentNode
+  }
+  if ('host' in node) {
+    return (node as ShadowRoot).host
+  }
+  return null
+}
+
+export function getLayoutOffset(
+  element: HTMLElement,
+  ancestor: HTMLElement,
+): { left: number; top: number } {
+  const elementOffset = getCumulativeOffset(element)
+  const ancestorOffset = getCumulativeOffset(ancestor)
+
+  let left = elementOffset.left - ancestorOffset.left - ancestor.clientLeft
+  let top = elementOffset.top - ancestorOffset.top - ancestor.clientTop
+
+  let node: Node | null = getParentNode(element)
+  while (
+    node instanceof HTMLElement &&
+    node !== ancestor &&
+    node.nodeName !== 'HTML' &&
+    node.nodeName !== 'BODY'
+  ) {
+    left -= node.scrollLeft
+    top -= node.scrollTop
+    node = getParentNode(node)
+  }
+
+  return { left, top }
 }

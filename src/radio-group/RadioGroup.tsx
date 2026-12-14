@@ -464,6 +464,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
         state={state}
         id={props.id}
         role="radiogroup"
+        data-base-ui-composite-root=""
         aria-orientation={
           orientation() === 'horizontal'
             ? 'horizontal'

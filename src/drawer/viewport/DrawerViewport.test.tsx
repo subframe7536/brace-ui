@@ -1261,6 +1261,31 @@ describe('drawer.Viewport', () => {
   })
 
   describe('touch swipe dismissal, scroll arbitration, and cross-axis locking', () => {
+    it('claims a vertical swipe over a horizontal scroller only after passing the slop', () => {
+      const onOpenChange = vi.fn<(...args: Array<any>) => void>()
+      render(() => (
+        <Drawer.Root defaultOpen swipeDirection="down" onOpenChange={onOpenChange}>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup data-testid="popup">
+                <div data-testid="scroller" />
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ))
+      const scroller = screen.getByTestId('scroller')
+      mockSize(screen.getByTestId('popup'), 300, 200)
+      mockScrollable(scroller, { overflowX: 'auto', clientWidth: 200, scrollWidth: 600 })
+      const touch = (y: number) => [{ clientX: 100, clientY: y }]
+      scroller.dispatchEvent(createTouchEvent('touchstart', touch(100)))
+      expect(document.dispatchEvent(createTouchEvent('touchmove', touch(102)))).toBe(true)
+      expect(document.dispatchEvent(createTouchEvent('touchmove', touch(110)))).toBe(false)
+      document.dispatchEvent(createTouchEvent('touchmove', touch(260)))
+      scroller.dispatchEvent(createTouchEvent('touchend', touch(260)))
+      flush()
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.objectContaining({ reason: 'swipe' }))
+    })
     it('dismisses on downward touch swipe', () => {
       const onOpenChange = vi.fn<(...args: Array<any>) => any>()
 

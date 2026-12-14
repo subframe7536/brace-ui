@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createSignal, flush, omit, untrack } from 'solid-js'
 
+import { stopToolbarNavigation } from '../../internals/composite'
 import { createElementSetterRef } from '../../internals/element-ref'
 import { composeHandlers } from '../../internals/events'
 import { createOverlayDismissal } from '../../internals/overlay/dismissal'
@@ -375,6 +376,7 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
         {...rest}
         ref={[props.ref, transitionRef, popupRef, (node) => setEl(node)]}
         onKeyDown={composeHandlers(props.onKeyDown, (event) => {
+          stopToolbarNavigation(event)
           if (event.key === 'Tab' && untrack(trapsFocus)) {
             const node = el()
             if (node) {

@@ -96,6 +96,7 @@ export function ComboboxChipRemove(props: ComboboxChipRemoveProps): JSX.Element 
       state={state}
       type={buttonBehavior.type()}
       disabled={buttonBehavior.disabled()}
+      data-disabled={disabled()}
       aria-disabled={buttonBehavior.ariaDisabled()}
       role={buttonBehavior.role()}
       tabindex={buttonBehavior.tabIndex()}

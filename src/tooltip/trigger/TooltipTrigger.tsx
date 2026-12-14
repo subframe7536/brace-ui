@@ -8,7 +8,10 @@ import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { createId } from '../../internals/utils'
-import { useOptionalTooltipProviderContext } from '../provider/TooltipProviderContext'
+import {
+  documentSessions,
+  useOptionalTooltipProviderContext,
+} from '../provider/TooltipProviderContext'
 import { useOptionalTooltipRootContext } from '../root/TooltipRootContext'
 import type { TooltipContextValue } from '../root/TooltipRootContext'
 import type { TooltipHandle } from '../store/TooltipHandle'
@@ -118,6 +121,51 @@ export function TooltipTrigger<Payload = unknown>(
     )
   })
 
+  // Group membership follows the trigger, including detached and shared roots.
+  createEffect(
+    () => (isOpenedByThisTrigger() ? resolvedCtx() : undefined),
+    (ctx) => {
+      const doc = untrack(triggerEl)?.ownerDocument
+      if (!ctx || !doc) {
+        return
+      }
+      const previous = providerCtx ? providerCtx.current : documentSessions.get(doc)
+      const session = {
+        rootId: ctx.rootId,
+        closed: false,
+        close() {
+          if (untrack(ctx.open)) {
+            ctx.setInstantType('delay')
+            ctx.setOpen(false, createOverlayChangeEventDetails(REASONS.none))
+          }
+        },
+      }
+      if (providerCtx) {
+        providerCtx.cancelReset()
+        providerCtx.current = session
+      } else {
+        documentSessions.set(doc, session)
+      }
+      if (previous && previous.rootId !== ctx.rootId && !previous.closed) {
+        previous.close()
+      }
+      return () => {
+        if (!providerCtx) {
+          if (documentSessions.get(doc) === session) {
+            documentSessions.delete(doc)
+          }
+        } else if (providerCtx.current === session) {
+          if (untrack(ctx.open)) {
+            providerCtx.reset()
+          } else {
+            session.closed = true
+            providerCtx.scheduleReset()
+          }
+        }
+      }
+    },
+  )
+
   // Register trigger with handle or root context.
   createEffect(
     () => ({
@@ -173,7 +221,7 @@ export function TooltipTrigger<Payload = unknown>(
   })
 
   function getOpenDelay(): number {
-    if (providerCtx && untrack(providerCtx.activeId) !== null) {
+    if (providerCtx?.current) {
       return 0
     }
     if (props.delay !== undefined) {
@@ -211,7 +259,11 @@ export function TooltipTrigger<Payload = unknown>(
     const isAlreadyOpen = untrack(ctx.open)
     if (reason === REASONS.triggerFocus) {
       ctx.setInstantType('focus')
-    } else if (!isAlreadyOpen && providerCtx && untrack(providerCtx.activeId) !== null) {
+    } else if (
+      !isAlreadyOpen &&
+      providerCtx?.current &&
+      providerCtx.current.rootId !== ctx.rootId
+    ) {
       ctx.setInstantType('delay')
     } else {
       ctx.setInstantType(undefined)

@@ -121,12 +121,17 @@ describe('<Combobox.Chip />', () => {
   })
 
   describe('prop: readOnly', () => {
-    it('renders aria-readonly="true" when root is readOnly', () => {
+    it('exposes data-readonly when root is readOnly', () => {
       renderChips({ readOnly: true })
       flush()
 
-      expect(screen.getByTestId('chip-Apple').getAttribute('aria-readonly')).toBe('true')
-      expect(screen.getByTestId('chip-Banana').getAttribute('aria-readonly')).toBe('true')
+      expect(screen.getByTestId('chip-Apple').getAttribute('data-readonly')).toBe('')
+      expect(screen.getByTestId('chip-Banana').getAttribute('data-readonly')).toBe('')
+    })
+
+    it('does not put aria-readonly on a generic chip', () => {
+      renderChips({ readOnly: true })
+      expect(screen.getByTestId('chip-Apple').hasAttribute('aria-readonly')).toBe(false)
     })
 
     it('prevents deletion on Backspace and Delete when readOnly', () => {

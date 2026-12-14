@@ -3,13 +3,14 @@ import { untrack } from 'solid-js'
 import { createChangeEventDetails } from '../../internals/event-details'
 import type { ComboboxRootContextValue } from '../root/ComboboxRootContext'
 
-function isInteractiveElement(element: Element | null): boolean {
+function isInteractiveElement(element: Element | null, boundary: HTMLElement | null): boolean {
   if (!element) {
     return false
   }
   const interactiveSelector =
-    'button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])'
-  return Boolean(element.closest(interactiveSelector))
+    'button, [role="button"], input, textarea, select, a[href], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])'
+  const interactive = element.closest(interactiveSelector)
+  return Boolean(interactive && interactive !== boundary && boundary?.contains(interactive))
 }
 
 export function handleInputPress(
@@ -29,7 +30,10 @@ export function handleInputPress(
     return
   }
 
-  if (target !== currentTarget && (shouldIgnoreTarget?.(target) || isInteractiveElement(target))) {
+  if (
+    target !== currentTarget &&
+    (shouldIgnoreTarget?.(target) || isInteractiveElement(target, currentTarget))
+  ) {
     return
   }
 

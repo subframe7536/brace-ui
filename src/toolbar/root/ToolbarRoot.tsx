@@ -104,6 +104,9 @@ export function ToolbarRoot(props: ToolbarRootProps): JSX.Element {
   }
 
   const handleFocusIn = (event: FocusEvent): void => {
+    if (event.currentTarget && !event.composedPath().includes(event.currentTarget)) {
+      return
+    }
     const target = event.target
     if (!rootElement || !(target instanceof Node)) {
       return
@@ -125,6 +128,9 @@ export function ToolbarRoot(props: ToolbarRootProps): JSX.Element {
   }
 
   const handleKeyDown = (event: KeyboardEvent): void => {
+    if (event.currentTarget && !event.composedPath().includes(event.currentTarget)) {
+      return
+    }
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
       return
     }
@@ -199,6 +205,7 @@ export function ToolbarRoot(props: ToolbarRootProps): JSX.Element {
         defaultTag="div"
         state={state}
         role="toolbar"
+        data-base-ui-composite-root=""
         aria-orientation={orientation()}
         data-orientation={orientation()}
         data-disabled={disabled()}

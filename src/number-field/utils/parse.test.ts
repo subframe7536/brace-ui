@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { numberFormatLocales } from '../../test-util/numberFormatLocales'
+
 import {
   getAllFormatParts,
   getFormatParts,
@@ -29,6 +31,34 @@ describe('numberField parse', () => {
   })
 
   describe('parseNumber', () => {
+    it.each([
+      { name: 'one alternate decimal', text: '1.5', value: 1.5 },
+      { name: 'an ambiguous three-digit fraction', text: '1.234', value: 1.234 },
+      { name: 'repeated groups', text: '1.234.567', value: 1_234_567 },
+    ])('reads $name with grouping disabled in de-DE', ({ text, value }) => {
+      expect(parseNumber(text, 'de-DE', { useGrouping: false })).toBe(value)
+    })
+
+    describe.each([
+      { name: 'currency', label: '€', format: { style: 'currency', currency: 'EUR' } },
+      { name: 'unit', label: 'kg', format: { style: 'unit', unit: 'kilogram' } },
+    ] as const)('with a $name label and grouping disabled in de-DE', ({ label, format }) => {
+      it.each([
+        { name: 'a short fraction', text: '1.5', expected: 1.5 },
+        { name: 'a negative fraction', text: '-1.05', expected: -1.05 },
+        { name: 'a fraction below one', text: '0.125', expected: 0.125 },
+        { name: 'four fractional digits', text: '1.2345', expected: 1.2345 },
+        { name: 'an ungrouped integer part', text: '1234.567', expected: 1234.567 },
+        { name: 'a single thousands group', text: '12.345', expected: 12_345 },
+        { name: 'multiple thousands groups', text: '1.234.567', expected: 1_234_567 },
+        { name: 'a group and native decimal', text: '12.345,67', expected: 12_345.67 },
+      ])('reads $name', ({ text, expected }) => {
+        expect(parseNumber(`${text} ${label}`, 'de-DE', { ...format, useGrouping: false })).toBe(
+          expected,
+        )
+      })
+    })
+
     it('parses a number formatted in the runtime locale', () => {
       const numberString = new Intl.NumberFormat().format(1234.56)
       expect(parseNumber(numberString)).toBe(1234.56)
@@ -553,6 +583,285 @@ describe('numberField parse', () => {
     })
   })
 
+  describe('round trips across ICU locales', () => {
+    const FORMATS: Array<Intl.NumberFormatOptions> = [
+      {},
+      { maximumFractionDigits: 2 },
+      { maximumFractionDigits: 0 },
+      { maximumSignificantDigits: 3 },
+      { useGrouping: false },
+      { style: 'percent' },
+      { style: 'percent', maximumFractionDigits: 1 },
+      { notation: 'scientific' },
+      { notation: 'engineering' },
+      { notation: 'compact' },
+      { signDisplay: 'exceptZero' },
+      { numberingSystem: 'arab' },
+      { numberingSystem: 'deva' },
+      { style: 'currency', currency: 'USD' },
+      { style: 'currency', currency: 'EUR' },
+      { style: 'currency', currency: 'JPY' },
+      { style: 'currency', currency: 'CVE' },
+      { style: 'currency', currency: 'CVE', maximumFractionDigits: 0 },
+      { style: 'currency', currency: 'EUR', numberingSystem: 'arab' },
+      { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' },
+      { style: 'currency', currency: 'BRL' },
+      { style: 'currency', currency: 'CHF', currencyDisplay: 'code' },
+      { style: 'currency', currency: 'USD', currencyDisplay: 'name' },
+      { style: 'currency', currency: 'USD', currencySign: 'accounting' },
+      { style: 'currency', currency: 'EUR', currencySign: 'accounting' },
+      { style: 'unit', unit: 'kilogram' },
+      { style: 'unit', unit: 'celsius' },
+      { style: 'unit', unit: 'kilometer-per-hour', unitDisplay: 'long' },
+      { style: 'unit', unit: 'foot', unitDisplay: 'long' },
+      { style: 'unit', unit: 'day', unitDisplay: 'long' },
+      { style: 'unit', unit: 'liter', unitDisplay: 'narrow' },
+    ]
+
+    // Grouping and compact thresholds, plural forms, and negatives
+    const VALUES = [
+      0, 1, 2, 5, 1.5, 21.7, 1234.5, 10_001, 123_456.7, 1_234_567.891, 0.05, -1, -21.7, -1234.5,
+      -123_456.7,
+    ]
+
+    const digitMaps = new Map<string, Map<string, string>>()
+
+    // The number the text shows, or `undefined` for text that can't be read back by design: a
+    // compact suffix (`1.2K`) or a number written as words
+    function getDisplayedNumber(formatter: Intl.NumberFormat, value: number) {
+      const parts = formatter.formatToParts(value)
+      if (
+        parts.some((part) => part.type === 'compact') ||
+        !parts.some((part) => part.type === 'integer')
+      ) {
+        return undefined
+      }
+
+      const { numberingSystem, style } = formatter.resolvedOptions()
+      let digits = digitMaps.get(numberingSystem)
+      if (!digits) {
+        const digitFormatter = new Intl.NumberFormat('en', { numberingSystem, useGrouping: false })
+        digits = new Map(
+          Array.from({ length: 10 }, (_, digit) => [digitFormatter.format(digit), String(digit)]),
+        )
+        digitMaps.set(numberingSystem, digits)
+      }
+
+      let isNegative = false
+      let text = ''
+      parts.forEach((part) => {
+        if (
+          part.type === 'integer' ||
+          part.type === 'fraction' ||
+          part.type === 'exponentInteger'
+        ) {
+          text += Array.from(part.value, (char) => digits.get(char) ?? char).join('')
+        } else if (part.type === 'decimal') {
+          text += '.'
+        } else if (part.type === 'exponentSeparator') {
+          text += 'e'
+        } else if (part.type === 'exponentMinusSign') {
+          text += '-'
+        } else if (
+          part.type === 'minusSign' ||
+          (part.type === 'literal' && part.value.includes('('))
+        ) {
+          isNegative = true
+        }
+      })
+
+      const number = Number(text) * (isNegative ? -1 : 1)
+      return style === 'percent' ? Number(`${number}e-2`) : number
+    }
+
+    const supportedLocales = Intl.NumberFormat.supportedLocalesOf(
+      [
+        ...numberFormatLocales,
+        ...Intl.supportedValuesOf('numberingSystem').map((system) => `en-u-nu-${system}`),
+        'bn-BD-u-nu-beng',
+        'mr-IN-u-nu-deva',
+        'th-TH-u-nu-thai',
+        'my-MM-u-nu-mymr',
+        'zh-CN',
+        'zh-CN-u-nu-hanidec',
+      ],
+      {
+        localeMatcher: 'lookup',
+      },
+    )
+
+    // Bound the cost of each test on engines with different locale inventories.
+    const batches = Array.from({ length: Math.ceil(supportedLocales.length / 30) }, (_, index) => {
+      const locales = supportedLocales.slice(index * 30, (index + 1) * 30)
+      return { name: locales[0], locales }
+    })
+
+    it.each(batches)(
+      'reads plain and currency amounts in every supported locale ($name)',
+      ({ locales }) => {
+        const failures: Array<string> = []
+
+        for (const locale of locales) {
+          for (const currency of ['EUR', 'USD']) {
+            for (const options of [
+              {},
+              { numberingSystem: 'arab' },
+              { currencyDisplay: 'narrowSymbol' },
+            ] as const) {
+              const display = {
+                ...options,
+                style: 'currency',
+                currency,
+                useGrouping: false,
+              } as const
+              const ordinary = new Intl.NumberFormat(locale, { useGrouping: true })
+              const clipboards = [ordinary]
+              if ('numberingSystem' in options) {
+                clipboards.push(new Intl.NumberFormat(locale, { ...options, useGrouping: true }))
+              }
+              const monetary = new Intl.NumberFormat(locale, {
+                ...display,
+                useGrouping: true,
+                minimumFractionDigits: 0,
+              })
+
+              // Replace only the decimal mark, as when a user edits the number inside its label.
+              const edited = monetary
+                .formatToParts(1.5)
+                .map(({ type, value }) => (type === 'decimal' ? '.' : value))
+                .join('')
+              const parsedEdit = parseNumber(edited, locale, display)
+              if (parsedEdit !== 1.5) {
+                failures.push(
+                  `${locale} ${JSON.stringify(display)} ${edited}: ${parsedEdit} (expected 1.5)`,
+                )
+              }
+
+              // Replacing the numeric selection leaves the field's currency affixes in place.
+              const template = monetary.formatToParts(1.5)
+              for (const clipboard of clipboards) {
+                for (const value of [0.67, 12_345.67, -12_345.67, 1_234_567, 1_234_567.89]) {
+                  const text = template
+                    .map((part) => {
+                      if (part.type === 'integer') {
+                        return clipboard.format(value)
+                      }
+                      return part.type === 'fraction' || part.type === 'decimal' ? '' : part.value
+                    })
+                    .join('')
+                  const parsed = parseNumber(text, locale, display)
+                  if (parsed !== value) {
+                    failures.push(
+                      `${locale} ${JSON.stringify(display)} ${text}: ${parsed} (expected ${value})`,
+                    )
+                  }
+                }
+              }
+
+              for (const clipboard of [...clipboards, monetary]) {
+                for (const value of [
+                  12_345.67,
+                  -12_345.67,
+                  0.67,
+                  1_234_567,
+                  ...(clipboard === monetary ? [12_345] : []),
+                ]) {
+                  const text = clipboard.format(value)
+                  const parsed = parseNumber(text, locale, display)
+                  if (parsed !== value) {
+                    failures.push(
+                      `${locale} ${JSON.stringify(display)} ${text}: ${parsed} (expected ${value})`,
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        expect(failures).toEqual([])
+      },
+    )
+
+    const locales = supportedLocales.map((locale) => ({ name: locale, locale }))
+
+    it.each(locales)(
+      'reads grouped clipboard amounts across display formats ($name)',
+      ({ locale }) => {
+        const failures: Array<string> = []
+
+        for (const format of FORMATS) {
+          // A spreadsheet can supply standard notation even when the field uses compact or
+          // scientific notation. Use multiple groups so an alternate decimal is unambiguous.
+          const clipboards = [
+            new Intl.NumberFormat(locale, { ...format, notation: 'standard', useGrouping: true }),
+          ]
+          // Currency and ordinary numbers can use different punctuation in the same locale.
+          if (format.style === 'currency') {
+            clipboards.push(new Intl.NumberFormat(locale, { useGrouping: true }))
+          }
+
+          for (const clipboard of clipboards) {
+            const values =
+              format.style === 'percent'
+                ? [9.99, 10, 12.34, -12.34, 123_456_789.125, -123_456_789.125]
+                : [123_456_789.125, -123_456_789.125]
+            for (const value of values) {
+              const input = clipboard.format(value)
+              const expected = getDisplayedNumber(clipboard, value)
+              for (const display of [format, { ...format, useGrouping: false }]) {
+                const parsed = parseNumber(input, locale, display)
+                if (parsed !== expected) {
+                  failures.push(
+                    `${JSON.stringify(display)} ${input}: ${parsed} (expected ${expected})`,
+                  )
+                }
+              }
+            }
+          }
+        }
+
+        expect(failures).toEqual([])
+      },
+    )
+
+    it.each(locales)(
+      'reads back formatted values with and without a typed minus sign ($name)',
+      ({ locale }) => {
+        const failures: Array<string> = []
+
+        FORMATS.forEach((format) => {
+          const formatter = new Intl.NumberFormat(locale, format)
+
+          VALUES.forEach((value) => {
+            const expected = getDisplayedNumber(formatter, value)
+            if (expected === undefined) {
+              return
+            }
+
+            const text = formatter.format(value)
+            const inputs: Array<[string, number]> = [[text, expected]]
+            // A typed minus sign negates a positive value, unless the text already shows a sign
+            const hasSign = formatter.formatToParts(value).some((part) => part.type === 'plusSign')
+            if (value > 0 && !hasSign) {
+              inputs.push([`-${text}`, -expected], [`${text}-`, -expected])
+            }
+
+            inputs.forEach(([input, number]) => {
+              const parsed = parseNumber(input, locale, format)
+              if (parsed !== number) {
+                failures.push(
+                  `${JSON.stringify(format)} ${JSON.stringify(input)}: ${parsed} (expected ${number})`,
+                )
+              }
+            })
+          })
+        })
+
+        expect(failures).toEqual([])
+      },
+    )
+  })
   describe('formatter round trip', () => {
     const FORMATS: Array<Intl.NumberFormatOptions> = [
       {},

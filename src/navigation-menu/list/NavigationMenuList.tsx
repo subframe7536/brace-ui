@@ -39,6 +39,9 @@ export function NavigationMenuList(props: NavigationMenuListProps): JSX.Element 
   })
 
   const handleKeyDown = (event: KeyboardEvent): void => {
+    if (event.currentTarget && !event.composedPath().includes(event.currentTarget)) {
+      return
+    }
     if (root.nested()) {
       return
     }
@@ -69,6 +72,7 @@ export function NavigationMenuList(props: NavigationMenuListProps): JSX.Element 
   const renderList = (): JSX.Element => (
     <Render
       defaultTag="ul"
+      data-base-ui-composite-root=""
       state={state}
       data-open={root.open()}
       {...rest}

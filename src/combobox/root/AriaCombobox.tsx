@@ -225,6 +225,8 @@ export interface AriaComboboxProps<
    * Internal override for the filter query (used by Autocomplete inline mode).
    */
   filterQuery?: string | undefined
+  /** Updates Autocomplete's inline completion independently of the public highlight reason. */
+  onInlineHighlight?: ((value: Value | undefined) => void) | undefined
   /**
    * Whether the popup opens when clicking the input.
    * @default true
@@ -742,6 +744,9 @@ export function AriaCombobox<
       return
     }
     setInputValueInternal(nextValue)
+    if (eventDetails.reason === 'input-change' || eventDetails.reason === 'input-clear') {
+      manualHighlight = undefined
+    }
     if (untrack(open)) {
       setQueryChangedAfterOpen(true)
     }
@@ -952,7 +957,7 @@ export function AriaCombobox<
       return false
     }
     const q = query()
-    const selLabel = selectedLabelString()
+    const selLabel = selectedLabelString().trim()
     return q !== '' && selLabel.length === q.length && collatorFilter().contains(selLabel, q)
   })
 
@@ -1188,6 +1193,8 @@ export function AriaCombobox<
 
   let lastNotifiedValue: any = undefined
   let lastNotifiedIndex: number = -1
+  const navigationQuery = () => props.filterQuery ?? inputValue()
+  let manualHighlight: { value: any; reason: 'keyboard' | 'pointer'; query: string } | undefined
 
   const setActiveIndex = (
     index: number | null,
@@ -1216,16 +1223,23 @@ export function AriaCombobox<
     }
 
     const nextIdx = index ?? -1
+    manualHighlight =
+      index !== null && (reason === 'pointer' || reason === 'keyboard')
+        ? { value: nextVal, reason, query: untrack(navigationQuery) }
+        : undefined
 
     if (nextIdx !== lastNotifiedIndex || !Object.is(nextVal, lastNotifiedValue)) {
       lastNotifiedIndex = nextIdx
       lastNotifiedValue = nextVal
       props.onItemHighlighted?.(
         nextVal,
-        createGenericEventDetails(reason, event, {
+        createGenericEventDetails(event ? reason : 'none', event, {
           index: nextIdx,
         }) as ComboboxHighlightEventDetails,
       )
+      if (reason !== 'pointer') {
+        props.onInlineHighlight?.(nextVal)
+      }
     }
   }
 
@@ -1234,18 +1248,27 @@ export function AriaCombobox<
     () => {
       const isOpen = open() || inline()
       const mode = autoHighlight()
-      const q = inputValue()
+      const q = navigationQuery()
+      // Typing can restart autoHighlight even when the trimmed search text is unchanged.
+      inputValue()
       const logical = isLogicalVirtualized()
+      const list = logical ? undefined : registeredItems()
+      if (isOpen) {
+        logicalDisabledItems()
+        for (const item of list ?? []) {
+          item.disabled()
+        }
+      }
       return {
         isOpen,
         mode,
         q,
         logical,
         flat: logical ? flatFilteredItems() : undefined,
-        list: logical ? undefined : registeredItems(),
+        list,
       }
     },
-    ({ isOpen, mode, logical, flat, list }) => {
+    ({ isOpen, mode, logical, flat, list, q }) => {
       if (!isOpen) {
         pendingOpenHighlight = null
         if (untrack(activeIndex) !== null) {
@@ -1266,6 +1289,26 @@ export function AriaCombobox<
           return
         }
       }
+      // A refresh can move the highlighted value to another index, or replace its DOM node.
+      const manual = manualHighlight
+      if (manual && manual.query === q) {
+        const eq = untrack(isItemEqualToValue)
+        const match = (value: any) => compareItemEquality(value, manual.value, eq)
+        const index = flat
+          ? flat.findIndex(match)
+          : (list?.findIndex((item) => match(item.value)) ?? -1)
+        const item = list?.[index]
+        if (
+          index >= 0 &&
+          (flat ? !isOptionDisabled(flat[index]) : item && !untrack(item.disabled))
+        ) {
+          setActiveIndex(index, manual.reason)
+          return
+        }
+        setActiveIndex(null, 'none')
+      } else if (manual) {
+        manualHighlight = undefined
+      }
       if (logical && flat) {
         const current = untrack(activeIndex)
         if (mode === 'always' || (mode === 'input-change' && untrack(queryChangedAfterOpen))) {
@@ -1275,75 +1318,25 @@ export function AriaCombobox<
           } else if (current !== null) {
             setActiveIndex(null, 'none')
           }
-        } else if (current !== null && (current < 0 || current >= flat.length)) {
+        } else if (
+          current !== null &&
+          (current < 0 || current >= flat.length || isOptionDisabled(flat[current]))
+        ) {
           setActiveIndex(null, 'none')
         }
         return
       }
-      if (
-        list &&
-        (mode === 'always' || (mode === 'input-change' && untrack(queryChangedAfterOpen)))
-      ) {
-        const firstEnabled = list.findIndex((item) => !untrack(item.disabled))
-        if (firstEnabled >= 0) {
-          setActiveIndex(firstEnabled, 'none')
-        } else if (untrack(activeIndex) !== null) {
+      // Reconcile disabled metadata only after relocating the choice: its former index
+      // can now be out of bounds or occupied by an unrelated disabled item.
+      if (list) {
+        const current = untrack(activeIndex)
+        // Item.disabled already includes root and logical disabled metadata, tracked above.
+        if (mode === 'always' || (mode === 'input-change' && untrack(queryChangedAfterOpen))) {
+          const first = list.findIndex((item) => !untrack(item.disabled))
+          setActiveIndex(first < 0 ? null : first, 'none')
+        } else if (current !== null && (!list[current] || untrack(list[current].disabled))) {
           setActiveIndex(null, 'none')
         }
-      }
-    },
-  )
-
-  // Reconcile activeIndex when dynamic item disabled metadata or mounted disabled state changes.
-  createEffect(
-    () => {
-      const isOpen = open() || inline()
-      if (!isOpen) {
-        return false
-      }
-      logicalDisabledItems()
-      const idx = untrack(activeIndex)
-      if (isLogicalVirtualized()) {
-        const flat = flatFilteredItems()
-        if (idx === null) {
-          return false
-        }
-        const item = flat[idx]
-        if (item === undefined) {
-          return true
-        }
-        return isOptionDisabled(item)
-      }
-      const list = registeredItems()
-      for (const entry of list) {
-        entry.disabled()
-      }
-      if (idx === null) {
-        return false
-      }
-      const entry = list[idx]
-      if (!entry) {
-        return true
-      }
-      return entry.disabled() || isLogicalItemDisabled(entry.value)
-    },
-    (isCurrentInvalidOrDisabled) => {
-      if (!isCurrentInvalidOrDisabled) {
-        return
-      }
-      const mode = untrack(autoHighlight)
-      const shouldAutoHighlight =
-        mode === 'always' || (mode === 'input-change' && untrack(queryChangedAfterOpen))
-      if (shouldAutoHighlight) {
-        const firstEnabled = untrack(isLogicalVirtualized)
-          ? logicalCollection.getFirstEnabledIndex()
-          : untrack(registeredItems).findIndex(
-              (item) =>
-                !untrack(item.disabled) && !untrack(() => isLogicalItemDisabled(item.value)),
-            )
-        setActiveIndex(firstEnabled >= 0 ? firstEnabled : null, 'none')
-      } else {
-        setActiveIndex(null, 'none')
       }
     },
   )
@@ -1630,8 +1623,7 @@ export function AriaCombobox<
       event.defaultPrevented ||
       untrack(disabled) ||
       untrack(readOnly) ||
-      untrack(multiple) ||
-      (mode === 'none' && !untrack(hiddenInputOwnsValue))
+      !untrack(hiddenInputOwnsValue)
     ) {
       return
     }
