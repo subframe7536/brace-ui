@@ -331,7 +331,7 @@ describe('unified form-reset contract across controls', () => {
     expect(onSwitchChange).not.toHaveBeenCalled()
     expect(onCheckboxChange).not.toHaveBeenCalled()
 
-    // Toggle both, then reset -> each fires once with reason 'none'
+    // Toggle both, then reset -> neither fires onCheckedChange (matching Base UI)
     fireEvent.click(screen.getByTestId('sw'))
     fireEvent.click(screen.getByTestId('cb'))
     flush()
@@ -341,13 +341,8 @@ describe('unified form-reset contract across controls', () => {
     form.reset()
     flush()
 
-    expect(onSwitchChange).toHaveBeenCalledTimes(1)
-    expect(onSwitchChange.mock.calls[0]?.[0]).toBe(true)
-    expect(onSwitchChange.mock.calls[0]?.[1]?.reason).toBe('none')
-
-    expect(onCheckboxChange).toHaveBeenCalledTimes(1)
-    expect(onCheckboxChange.mock.calls[0]?.[0]).toBe(false)
-    expect(onCheckboxChange.mock.calls[0]?.[1]?.reason).toBe('none')
+    expect(onSwitchChange).not.toHaveBeenCalled()
+    expect(onCheckboxChange).not.toHaveBeenCalled()
   })
 
   it('preserves controlled Switch and Checkbox values in FormData after form.reset()', () => {
@@ -444,27 +439,25 @@ describe('unified form-reset contract across controls', () => {
   it('keeps details.cancel() local to the rejecting control without aborting sibling form reset', async () => {
     render(() => (
       <form data-testid="form">
-        <Switch.Root
-          name="sw"
-          value="on"
-          defaultChecked={false}
-          data-testid="sw"
-          onCheckedChange={(_checked, details) => {
+        <Textarea
+          name="memo"
+          defaultValue="memo-init"
+          data-testid="memo"
+          onValueChange={(_val, details) => {
             if (details.event?.type === 'reset') {
               details.cancel()
             }
           }}
         />
-        <Checkbox.Root name="cb" value="yes" defaultChecked={false} data-testid="cb" />
         <Input name="txt" defaultValue="initial" data-testid="txt" />
       </form>
     ))
     flush()
 
-    // Mutate all three controls away from their defaults
-    fireEvent.click(screen.getByTestId('sw'))
-    fireEvent.click(screen.getByTestId('cb'))
+    const memo = screen.getByTestId('memo') as HTMLTextAreaElement
     const txt = screen.getByTestId('txt') as HTMLInputElement
+    memo.value = 'memo-changed'
+    fireEvent.input(memo)
     fireEvent.input(txt, { target: { value: 'changed' } })
     flush()
 
@@ -472,15 +465,13 @@ describe('unified form-reset contract across controls', () => {
     form.reset()
     // Immediate FormData check right after form.reset()
     const fd = new FormData(form)
-    expect(fd.get('sw')).toBe('on')
-    expect(fd.get('cb')).toBeNull()
+    expect(fd.get('memo')).toBe('memo-changed')
     expect(fd.get('txt')).toBe('initial')
 
     await Promise.resolve()
     flush()
 
-    expect(screen.getByTestId('sw').getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByTestId('cb').getAttribute('aria-checked')).toBe('false')
+    expect(memo.value).toBe('memo-changed')
     expect(txt.value).toBe('initial')
   })
 
@@ -707,10 +698,10 @@ describe('unified form-reset contract across controls', () => {
     await Promise.resolve()
     flush()
 
-    // Controlled outer group stays checked, uncontrolled nested inner group resets normally,
+    // Controlled outer group and uncontrolled nested inner group preserve managed state,
     // and foreign-form input is untouched by hostForm reset
     expect(screen.getByTestId('outer-a').getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByTestId('inner-a').getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByTestId('inner-a').getAttribute('aria-checked')).toBe('true')
     expect(foreignInput.value).toBe('foreign-edited')
     expect(foreignInput.defaultValue).toBe('foreign-init')
   })
@@ -820,26 +811,25 @@ describe('unified form-reset contract across controls', () => {
     checkboxCalls.length = 0
     radioCalls.length = 0
 
-    // 1st reset: rejected by component callbacks -> native values preserved
+    // 1st reset: Textarea rejects reset -> native value preserved; Base UI-parity controls
+    // (Input, Checkbox, RadioGroup) follow native reset without invoking reset callbacks
     cancelNext = true
     form.reset()
     const afterRejectFd = new FormData(form)
-    expect(afterRejectFd.get('explicit_txt')).toBe('edited')
-    expect(afterRejectFd.get('omitted_txt')).toBe('omitted-edited')
+    expect(afterRejectFd.get('explicit_txt')).toBe('initial')
+    expect(afterRejectFd.get('omitted_txt')).toBe('html-init')
     expect(afterRejectFd.get('memo')).toBe('memo-edited')
-    expect(afterRejectFd.get('agree')).toBe('yes')
-    expect(afterRejectFd.get('choice')).toBe('b')
 
-    // 2nd reset in the SAME task (before microtasks): accepted -> must restore true original defaults
+    // 2nd reset in the SAME task (before microtasks): Textarea accepts -> must restore true original default
     cancelNext = false
     form.reset()
     flush()
 
-    expect(inputCalls).toEqual(['initial', 'initial'])
-    expect(omittedInputCalls).toEqual(['html-init', 'html-init'])
+    expect(inputCalls).toEqual([])
+    expect(omittedInputCalls).toEqual([])
     expect(textareaCalls).toEqual(['memo-init', 'memo-init'])
-    expect(checkboxCalls).toEqual([false, false])
-    expect(radioCalls).toEqual(['a', 'a'])
+    expect(checkboxCalls).toEqual([])
+    expect(radioCalls).toEqual([])
 
     // Immediate post-reset DOM, reactive state, default baselines, and FormData assertions
     expect(input.value).toBe('initial')
@@ -848,11 +838,11 @@ describe('unified form-reset contract across controls', () => {
     expect(omittedInput.defaultValue).toBe('html-init')
     expect(textarea.value).toBe('memo-init')
     expect(textarea.defaultValue).toBe('memo-init')
-    expect(checkbox.getAttribute('aria-checked')).toBe('false')
+    expect(checkbox.getAttribute('aria-checked')).toBe('true')
     expect(checkboxNative.checked).toBe(false)
     expect(checkboxNative.defaultChecked).toBe(false)
-    expect(radioA.getAttribute('aria-checked')).toBe('true')
-    expect(radioB.getAttribute('aria-checked')).toBe('false')
+    expect(radioA.getAttribute('aria-checked')).toBe('false')
+    expect(radioB.getAttribute('aria-checked')).toBe('true')
     expect(radioANative.checked).toBe(true)
     expect(radioANative.defaultChecked).toBe(true)
     expect(radioBNative.checked).toBe(false)
@@ -876,7 +866,7 @@ describe('unified form-reset contract across controls', () => {
     expect(omittedInput.defaultValue).toBe('html-init')
     expect(textarea.value).toBe('memo-init')
     expect(textarea.defaultValue).toBe('memo-init')
-    expect(checkbox.getAttribute('aria-checked')).toBe('false')
+    expect(checkbox.getAttribute('aria-checked')).toBe('true')
     expect(checkboxNative.checked).toBe(false)
     expect(checkboxNative.defaultChecked).toBe(false)
     expect(radioANative.checked).toBe(true)

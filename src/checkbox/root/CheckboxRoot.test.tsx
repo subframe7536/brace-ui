@@ -957,7 +957,7 @@ describe('<Checkbox.Root />', () => {
       expect(new FormData(formEl).get('plan')).toBe('pro')
     })
 
-    it('submits uncheckedValue when unchecked and value when checked, and resets via native form', () => {
+    it('submits uncheckedValue when unchecked and value when checked, and preserves managed state on form reset', () => {
       const { container } = render(() => (
         <form>
           <Checkbox.Root name="newsletter" value="subscribed" uncheckedValue="unsubscribed" />
@@ -975,11 +975,10 @@ describe('<Checkbox.Root />', () => {
 
       formEl.reset()
       flush()
-      expect(box.getAttribute('aria-checked')).toBe('false')
-      expect(new FormData(formEl).get('newsletter')).toBe('unsubscribed')
+      expect(box.getAttribute('aria-checked')).toBe('true')
     })
 
-    it('resets uncontrolled checkbox with defaultChecked=true back to true on form.reset()', () => {
+    it('preserves uncontrolled checkbox managed state on form.reset()', () => {
       const { container } = render(() => (
         <form>
           <Checkbox.Root name="opt" defaultChecked aria-label="Opt" />
@@ -994,13 +993,11 @@ describe('<Checkbox.Root />', () => {
 
       formEl.reset()
       flush()
-      expect(box.getAttribute('aria-checked')).toBe('true')
+      expect(box.getAttribute('aria-checked')).toBe('false')
     })
 
-    it('calls onCheckedChange during form.reset() and respects details.cancel()', () => {
-      const onCheckedChange = vi.fn<(...args: Array<any>) => any>((_next, details) => {
-        details.cancel()
-      })
+    it('does not call onCheckedChange during form.reset()', () => {
+      const onCheckedChange = vi.fn<(...args: Array<any>) => any>()
       const { container } = render(() => (
         <form>
           <Checkbox.Root name="opt" aria-label="Opt" onCheckedChange={onCheckedChange} />
@@ -1009,16 +1006,15 @@ describe('<Checkbox.Root />', () => {
       const formEl = container.querySelector('form')!
       const box = screen.getByRole('checkbox', { name: 'Opt' })
 
-      // Allow first click
-      onCheckedChange.mockImplementationOnce(() => {})
       fireEvent.click(box)
       flush()
       expect(box.getAttribute('aria-checked')).toBe('true')
+      onCheckedChange.mockClear()
 
-      // Cancel reset
       formEl.reset()
       flush()
       expect(box.getAttribute('aria-checked')).toBe('true')
+      expect(onCheckedChange).not.toHaveBeenCalled()
     })
 
     it('does not reset controlled checkbox on form.reset()', () => {

@@ -56,7 +56,8 @@ describe('<Input />', () => {
     form.reset()
     flush()
     expect(input.value).toBe('hello')
-    expect(input.hasAttribute(InputDataAttributes.dirty)).toBe(false)
+    expect(handleValueChange).toHaveBeenCalledTimes(1)
+    expect(input.hasAttribute(InputDataAttributes.dirty)).toBe(true)
   })
 
   it('supports controlled value and restores DOM value when eventDetails.cancel() is called', () => {

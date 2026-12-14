@@ -5,10 +5,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { Accordion } from '../accordion'
 import { Autocomplete } from '../autocomplete'
 import { Checkbox } from '../checkbox'
+import { CheckboxGroup } from '../checkbox-group'
 import { Combobox } from '../combobox'
 import { Dialog } from '../dialog'
 import { Field } from '../field'
 import { Form } from '../form'
+import { Input } from '../input'
 import { Menu } from '../menu'
 import { Menubar } from '../menubar'
 import { NavigationMenu } from '../navigation-menu'
@@ -19,13 +21,14 @@ import { Radio } from '../radio'
 import { RadioGroup } from '../radio-group'
 import { ScrollArea } from '../scroll-area'
 import { Select } from '../select'
+import { Slider } from '../slider'
 import { Switch } from '../switch'
 import { Tabs } from '../tabs'
 import { Toggle } from '../toggle'
 import { ToggleGroup } from '../toggle-group'
 import { Toolbar } from '../toolbar'
 
-describe('base UI behavioral parity regressions (F01–F13, F15)', () => {
+describe('base UI behavioral parity regressions (F01–F15)', () => {
   describe('f01: RadioGroup native input sync on cancel / controlled rejection', () => {
     it('restores native radio checked state when controlled value does not update', () => {
       render(() => (
@@ -1150,6 +1153,136 @@ describe('base UI behavioral parity regressions (F01–F13, F15)', () => {
         false,
         expect.objectContaining({ reason: 'escape-key', trigger: input }),
       )
+    })
+  })
+  describe('f14: uncontrolled input cancel and native form reset parity', () => {
+    it('keeps uncontrolled Input and Field.Control value and dirty/filled state when onValueChange calls details.cancel()', () => {
+      const validate = vi.fn<(...args: Array<any>) => any>(() => null)
+      render(() => (
+        <Form>
+          <Field.Root
+            name="text"
+            validationMode="onChange"
+            validate={validate}
+            data-testid="f14-field"
+          >
+            <Field.Control
+              data-testid="f14-fc"
+              onValueChange={(_, details) => {
+                details.cancel()
+              }}
+            />
+          </Field.Root>
+          <Input
+            name="raw"
+            data-testid="f14-input"
+            onValueChange={(_, details) => {
+              details.cancel()
+            }}
+          />
+        </Form>
+      ))
+      flush()
+
+      const fc = screen.getByTestId('f14-fc') as HTMLInputElement
+      const fieldRoot = screen.getByTestId('f14-field')
+      const raw = screen.getByTestId('f14-input') as HTMLInputElement
+
+      fireEvent.input(fc, { target: { value: 'Bob' } })
+      fireEvent.input(raw, { target: { value: 'Bob' } })
+      flush()
+
+      expect(fc.value).toBe('Bob')
+      expect(raw.value).toBe('Bob')
+      expect(fieldRoot.hasAttribute('data-dirty')).toBe(true)
+      expect(fieldRoot.hasAttribute('data-filled')).toBe(true)
+      expect(validate).not.toHaveBeenCalled()
+    })
+
+    it('preserves managed state and avoids reset callbacks on Switch, Checkbox, CheckboxGroup, RadioGroup, Slider, OTPField, and Input', () => {
+      const onSwitch = vi.fn<(...args: Array<any>) => any>()
+      const onCheckbox = vi.fn<(...args: Array<any>) => any>()
+      const onGroup = vi.fn<(...args: Array<any>) => any>()
+      const onRadio = vi.fn<(...args: Array<any>) => any>()
+      const onSlider = vi.fn<(...args: Array<any>) => any>()
+      const onOtp = vi.fn<(...args: Array<any>) => any>()
+      const onInput = vi.fn<(...args: Array<any>) => any>()
+
+      let formEl: HTMLFormElement | undefined
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Switch.Root name="sw" data-testid="f14-sw" onCheckedChange={onSwitch} />
+          <Checkbox.Root name="cb" data-testid="f14-cb" onCheckedChange={onCheckbox} />
+          <CheckboxGroup defaultValue={['A']} onValueChange={onGroup}>
+            <Checkbox.Root name="cg" value="A" data-testid="f14-cg-a" />
+            <Checkbox.Root name="cg" value="B" data-testid="f14-cg-b" />
+          </CheckboxGroup>
+          <RadioGroup name="rg" defaultValue="A" onValueChange={onRadio}>
+            <Radio.Root value="A" data-testid="f14-rg-a" />
+            <Radio.Root value="B" data-testid="f14-rg-b" />
+          </RadioGroup>
+          <Slider.Root name="sl" defaultValue={[20, 50]} step={5} onValueChange={onSlider}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb index={0} />
+                <Slider.Thumb index={1} />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <OTPField.Root name="otp" length={3} onValueChange={onOtp}>
+            <OTPField.Input data-testid="f14-otp-0" />
+            <OTPField.Input data-testid="f14-otp-1" />
+            <OTPField.Input data-testid="f14-otp-2" />
+          </OTPField.Root>
+          <Input name="txt" defaultValue="old" data-testid="f14-txt" onValueChange={onInput} />
+        </form>
+      ))
+      flush()
+
+      fireEvent.click(screen.getByTestId('f14-sw'))
+      fireEvent.click(screen.getByTestId('f14-cb'))
+      fireEvent.click(screen.getByTestId('f14-cg-b'))
+      fireEvent.click(screen.getByTestId('f14-rg-b'))
+      const sliders = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      fireEvent.keyDown(sliders[0]!, { key: 'Home' })
+      fireEvent.change(screen.getByTestId('f14-otp-0'), { target: { value: '13' } })
+      fireEvent.input(screen.getByTestId('f14-txt'), { target: { value: 'new' } })
+      flush()
+
+      onSwitch.mockClear()
+      onCheckbox.mockClear()
+      onGroup.mockClear()
+      onRadio.mockClear()
+      onSlider.mockClear()
+      onOtp.mockClear()
+      onInput.mockClear()
+
+      formEl!.reset()
+      flush()
+
+      expect(onSwitch).not.toHaveBeenCalled()
+      expect(onCheckbox).not.toHaveBeenCalled()
+      expect(onGroup).not.toHaveBeenCalled()
+      expect(onRadio).not.toHaveBeenCalled()
+      expect(onSlider).not.toHaveBeenCalled()
+      expect(onOtp).not.toHaveBeenCalled()
+      expect(onInput).not.toHaveBeenCalled()
+
+      expect(screen.getByTestId('f14-sw').getAttribute('aria-checked')).toBe('true')
+      expect(screen.getByTestId('f14-cb').getAttribute('aria-checked')).toBe('true')
+      expect(screen.getByTestId('f14-cg-b').getAttribute('aria-checked')).toBe('true')
+      expect(screen.getByTestId('f14-rg-b').getAttribute('aria-checked')).toBe('true')
+      expect(sliders[0]!.value).toBe('0')
+      expect(sliders[1]!.value).toBe('50')
+
+      const fd = new FormData(formEl!)
+      expect(fd.getAll('sl')).toEqual(['0', '50'])
+      expect(fd.get('otp')).toBe('13')
+      expect(fd.get('txt')).toBe('old')
     })
   })
 })

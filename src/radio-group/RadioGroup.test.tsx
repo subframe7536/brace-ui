@@ -715,13 +715,8 @@ describe('<RadioGroup />', () => {
       expect(screen.getByRole('radio', { name: 'C' }).getAttribute('aria-checked')).toBe('true')
     })
 
-    it('fires during form reset and respects cancel()', () => {
-      let cancelReset = true
-      const onValueChange = vi.fn<(...args: Array<any>) => any>((_next, details) => {
-        if (cancelReset && details.event?.type === 'reset') {
-          details.cancel()
-        }
-      })
+    it('does not fire onValueChange during form reset', () => {
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
       const { container } = render(() => (
         <form>
           <RadioGroup defaultValue="a" onValueChange={onValueChange}>
@@ -735,15 +730,12 @@ describe('<RadioGroup />', () => {
       fireEvent.click(screen.getByRole('radio', { name: 'B' }))
       flush()
       expect(screen.getByRole('radio', { name: 'B' }).getAttribute('aria-checked')).toBe('true')
+      onValueChange.mockClear()
 
       formEl.reset()
       flush()
       expect(screen.getByRole('radio', { name: 'B' }).getAttribute('aria-checked')).toBe('true')
-
-      cancelReset = false
-      formEl.reset()
-      flush()
-      expect(screen.getByRole('radio', { name: 'A' }).getAttribute('aria-checked')).toBe('true')
+      expect(onValueChange).not.toHaveBeenCalled()
     })
 
     it('fires in sequence across multiple clicks', () => {
@@ -1385,7 +1377,7 @@ describe('<RadioGroup />', () => {
       })
     })
 
-    it('resets uncontrolled RadioGroup back to defaultValue on form.reset()', () => {
+    it('preserves uncontrolled RadioGroup managed state on form.reset()', () => {
       const { container } = render(() => (
         <form>
           <RadioGroup name="size" defaultValue="s">
@@ -1404,11 +1396,11 @@ describe('<RadioGroup />', () => {
 
       formEl.reset()
       flush()
-      expect(large.getAttribute('aria-checked')).toBe('false')
-      expect(small.getAttribute('aria-checked')).toBe('true')
+      expect(large.getAttribute('aria-checked')).toBe('true')
+      expect(small.getAttribute('aria-checked')).toBe('false')
     })
 
-    it('resets uncontrolled RadioGroup to unchecked when defaultValue is undefined', () => {
+    it('preserves uncontrolled RadioGroup managed state when defaultValue is undefined on form.reset()', () => {
       const { container } = render(() => (
         <form>
           <RadioGroup name="size">
@@ -1426,7 +1418,7 @@ describe('<RadioGroup />', () => {
 
       formEl.reset()
       flush()
-      expect(small.getAttribute('aria-checked')).toBe('false')
+      expect(small.getAttribute('aria-checked')).toBe('true')
     })
 
     it('does not reset controlled RadioGroup on form.reset()', () => {

@@ -14,11 +14,6 @@ import {
   useSetFieldFocused,
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
-import {
-  createFormResetListener,
-  getResetFormFromEvent,
-  preserveNativeControlOnReset,
-} from '../../internals/form-reset'
 import { dispatchClickWithModifiers, HiddenInput } from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
@@ -235,35 +230,6 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
     name,
     isFilled: (isChecked) => isChecked,
     isDirty: (nextChecked, init) => nextChecked !== Boolean(init),
-  })
-
-  createFormResetListener(inputElement, (event) => {
-    if (untrack(() => props.checked) !== undefined) {
-      preserveNativeControlOnReset(
-        untrack(inputElement),
-        untrack(checked),
-        getResetFormFromEvent(event),
-      )
-      return
-    }
-    const defaultVal = Boolean(untrack(() => props.defaultChecked))
-    if (defaultVal === untrack(checked)) {
-      return
-    }
-    const details = createChangeEventDetails(REASONS.none, event)
-    setCheckedState(defaultVal, details)
-    if (details.isCanceled) {
-      preserveNativeControlOnReset(
-        untrack(inputElement),
-        untrack(checked),
-        getResetFormFromEvent(event),
-      )
-      return
-    }
-    const el = untrack(inputElement)
-    if (el) {
-      el.checked = untrack(checked)
-    }
   })
 
   const assignRootRef = (el: HTMLElement): void => {

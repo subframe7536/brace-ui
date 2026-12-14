@@ -1024,7 +1024,7 @@ describe('<Slider.Root />', () => {
       )
     })
 
-    it('fires on native form reset with reason "none"', () => {
+    it('does not fire on native form reset (matching Base UI)', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
 
       render(() => (
@@ -1040,14 +1040,12 @@ describe('<Slider.Root />', () => {
       ))
 
       fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' })
+      onValueChange.mockClear()
       const form = screen.getByTestId('form') as HTMLFormElement
       form.reset()
       fireEvent(form, new Event('reset'))
 
-      expect(onValueChange).toHaveBeenLastCalledWith(
-        30,
-        expect.objectContaining({ reason: 'none', activeThumbIndex: 0 }),
-      )
+      expect(onValueChange).not.toHaveBeenCalled()
     })
   })
 
@@ -1674,7 +1672,7 @@ describe('<Slider.Root />', () => {
   })
 
   describe('form, field, and RTL integration', () => {
-    it('resets uncontrolled single slider on native form reset', () => {
+    it('preserves uncontrolled single slider value on native form reset', () => {
       render(() => (
         <form data-testid="form">
           <Slider.Root defaultValue={30} name="volume">
@@ -1694,10 +1692,10 @@ describe('<Slider.Root />', () => {
       const form = screen.getByTestId('form') as HTMLFormElement
       form.reset()
       fireEvent(form, new Event('reset'))
-      expect(input.value).toBe('30')
+      expect(input.value).toBe('31')
     })
 
-    it('resets uncontrolled range slider on native form reset', () => {
+    it('preserves uncontrolled range slider values on native form reset', () => {
       render(() => (
         <form data-testid="form">
           <Slider.Root defaultValue={[20, 80]} name="price">
@@ -1720,8 +1718,8 @@ describe('<Slider.Root />', () => {
       const form = screen.getByTestId('form') as HTMLFormElement
       form.reset()
       fireEvent(form, new Event('reset'))
-      expect(low!.value).toBe('20')
-      expect(high!.value).toBe('80')
+      expect(low!.value).toBe('30')
+      expect(high!.value).toBe('70')
     })
 
     it('cancels native form reset when onValueChange calls details.cancel()', () => {

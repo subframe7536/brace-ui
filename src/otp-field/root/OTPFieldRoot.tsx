@@ -18,11 +18,6 @@ import type {
 import { useFieldRootContext, useRegisterFieldControl } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
 import { useFormContext } from '../../internals/form-context'
-import {
-  createFormResetListener,
-  getResetFormFromEvent,
-  preserveNativeControlOnReset,
-} from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
@@ -370,12 +365,18 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     )
   }
 
-  // Sync hidden input DOM value with normalized value.
+  // Sync hidden input DOM value and defaultValue with normalized value so native form.reset()
+  // preserves managed OTP state (matching Base UI).
   createEffect(
     () => [value(), hiddenInputElement()] as const,
     ([currentVal, hiddenEl]) => {
-      if (hiddenEl && hiddenEl.value !== currentVal) {
-        hiddenEl.value = currentVal
+      if (hiddenEl) {
+        if (hiddenEl.defaultValue !== currentVal) {
+          hiddenEl.defaultValue = currentVal
+        }
+        if (hiddenEl.value !== currentVal) {
+          hiddenEl.value = currentVal
+        }
       }
     },
   )
@@ -478,46 +479,6 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
       }
     },
     { defer: true },
-  )
-
-  createFormResetListener(
-    () => hiddenInputElement() ?? firstInputElement() ?? rootElement(),
-    (event) => {
-      const resetForm = getResetFormFromEvent(event)
-      const preserveOwnedInputs = (expectedValue: string) => {
-        for (const item of untrack(collection.items)) {
-          preserveNativeControlOnReset(untrack(item.element), undefined, resetForm)
-        }
-        preserveNativeControlOnReset(untrack(hiddenInputElement), expectedValue, resetForm)
-      }
-
-      if (untrack(isControlled)) {
-        preserveOwnedInputs(untrack(value))
-        return
-      }
-
-      const resetValue = normalizeOTPValue(
-        untrack(() => props.defaultValue ?? ''),
-        untrack(length),
-        untrack(validationType),
-        untrack(normalizeValue),
-      )
-      const currentVal = untrack(value)
-
-      if (resetValue !== currentVal) {
-        const details = createChangeEventDetails(REASONS.inputClear, event)
-        props.onValueChange?.(resetValue, details)
-        if (details.isCanceled) {
-          preserveOwnedInputs(currentVal)
-          return
-        }
-      }
-
-      setUncontrolledValue(resetValue)
-      field.setDirty(resetValue !== (untrack(field.validityData).initialValue ?? ''))
-      field.setFilled(resetValue !== '')
-      formContext.clearErrors(untrack(name))
-    },
   )
 
   const normalizeInput = (
