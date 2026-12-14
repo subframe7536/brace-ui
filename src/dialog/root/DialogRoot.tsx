@@ -163,7 +163,13 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     const id = resolvedActiveTriggerId()
     props.handle?.triggersVersion()
     localTriggersVersion()
-    return id ? findTrigger(id) : undefined
+    if (id) {
+      return findTrigger(id)
+    }
+    if (localTriggers.size === 1) {
+      return localTriggers.values().next().value
+    }
+    return undefined
   })
 
   // Follow the active trigger, while still accepting manual writes between changes.

@@ -70,6 +70,7 @@ export function NavigationMenuList(props: NavigationMenuListProps): JSX.Element 
     <Render
       defaultTag="ul"
       state={state}
+      data-open={root.open()}
       {...rest}
       ref={props.ref}
       onKeyDown={

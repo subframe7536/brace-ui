@@ -380,17 +380,22 @@ describe('<Menu.Root />', () => {
       const popup = screen.getByRole('menu')
       fireEvent.keyDown(popup, { key: 'Home' })
       expect(
+        screen.getByRole('menuitem', { name: 'Disabled First' }).getAttribute('data-highlighted'),
+      ).toBe('')
+
+      fireEvent.keyDown(popup, { key: 'ArrowDown' })
+      expect(
         screen.getByRole('menuitem', { name: 'Second' }).getAttribute('data-highlighted'),
       ).toBe('')
 
       fireEvent.keyDown(popup, { key: 'ArrowDown' })
       expect(
-        screen.getByRole('menuitem', { name: 'Fourth' }).getAttribute('data-highlighted'),
+        screen.getByRole('menuitem', { name: 'Disabled Middle' }).getAttribute('data-highlighted'),
       ).toBe('')
 
       fireEvent.keyDown(popup, { key: 'End' })
       expect(
-        screen.getByRole('menuitem', { name: 'Fourth' }).getAttribute('data-highlighted'),
+        screen.getByRole('menuitem', { name: 'Disabled Last' }).getAttribute('data-highlighted'),
       ).toBe('')
     })
 
@@ -2451,9 +2456,7 @@ describe('<Menu.Root />', () => {
 
       const popup = screen.getByRole('menu')
       fireEvent.keyDown(popup, { key: 'ArrowDown' })
-      expect(
-        screen.getByRole('menuitem', { name: 'Only Enabled' }).getAttribute('data-highlighted'),
-      ).toBe('')
+      expect(screen.getByRole('menuitem', { name: 'D1' }).getAttribute('data-highlighted')).toBe('')
       fireEvent.keyDown(popup, { key: 'ArrowDown' })
       expect(
         screen.getByRole('menuitem', { name: 'Only Enabled' }).getAttribute('data-highlighted'),
@@ -2490,7 +2493,7 @@ describe('<Menu.Root />', () => {
 
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowUp' })
       expect(
-        screen.getByRole('menuitem', { name: 'Second' }).getAttribute('data-highlighted'),
+        screen.getByRole('menuitem', { name: 'Disabled Third' }).getAttribute('data-highlighted'),
       ).toBe('')
     })
 
@@ -2511,7 +2514,7 @@ describe('<Menu.Root />', () => {
 
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' })
       expect(
-        screen.getByRole('menuitem', { name: 'Second' }).getAttribute('data-highlighted'),
+        screen.getByRole('menuitem', { name: 'Disabled First' }).getAttribute('data-highlighted'),
       ).toBe('')
     })
 

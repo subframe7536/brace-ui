@@ -72,6 +72,8 @@ export function Menubar(props: MenubarProps): JSX.Element {
 
   const [contentElement, setContentElement] = createSignal<HTMLElement | undefined>(undefined)
   const [hasSubmenuOpen, setHasSubmenuOpen] = createSignal(false, { ownedWrite: true })
+  const [activeTriggerId, setActiveTriggerId] = createSignal<string | null>(null)
+  const [triggerVersion, setTriggerVersion] = createSignal(0)
   const openMenus = new Set<object>()
   const triggerMap = new Map<HTMLElement, MenubarTriggerEntry>()
 
@@ -90,11 +92,31 @@ export function Menubar(props: MenubarProps): JSX.Element {
       return () => {}
     }
     triggerMap.set(el, entry)
+    setTriggerVersion((v) => v + 1)
     return () => {
       if (triggerMap.get(el) === entry) {
         triggerMap.delete(el)
+        setTriggerVersion((v) => v + 1)
       }
     }
+  }
+
+  const activeTabStopTriggerId = createMemo<string | null>(() => {
+    triggerVersion()
+    const items = getSortedTriggers()
+    const currentId = activeTriggerId()
+    if (currentId !== null) {
+      const match = items.find((item) => item.id === currentId && !item.disabled())
+      if (match) {
+        return match.id
+      }
+    }
+    const firstEnabled = items.find((item) => !item.disabled())
+    return firstEnabled ? firstEnabled.id : null
+  })
+
+  function getTriggerTabIndex(triggerId: string): 0 | -1 {
+    return activeTabStopTriggerId() === triggerId ? 0 : -1
   }
 
   function closeOtherMenus(
@@ -166,6 +188,7 @@ export function Menubar(props: MenubarProps): JSX.Element {
       return
     }
 
+    setActiveTriggerId(target.id)
     targetEl.focus()
     if (openNext) {
       closeOtherMenus(target.menuKey, REASONS.siblingOpen, event)
@@ -217,6 +240,8 @@ export function Menubar(props: MenubarProps): JSX.Element {
     hasSubmenuOpen,
     rootId: id,
     registerTrigger,
+    getTriggerTabIndex,
+    setActiveTriggerId,
     navigateTriggers,
     onSubmenuOpenChange,
   }

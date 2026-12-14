@@ -479,6 +479,7 @@ export function OTPFieldInput(props: OTPFieldInputProps): JSX.Element {
       }
       aria-invalid={!root.state.disabled && root.invalid() ? 'true' : undefined}
       aria-label={ariaLabel()}
+      data-length={root.length()}
       data-complete={inputState.complete}
       data-filled={inputState.filled}
       data-disabled={inputState.disabled}

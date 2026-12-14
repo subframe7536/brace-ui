@@ -727,6 +727,7 @@ export function NavigationMenuRoot<Value = any>(
       <Render
         defaultTag={nested() ? 'div' : 'nav'}
         state={state}
+        data-open={open()}
         {...rest}
         ref={[props.ref, (el: HTMLElement) => setRootElement(el)]}
       />

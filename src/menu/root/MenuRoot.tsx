@@ -13,6 +13,7 @@ import { createChangeEventDetails, createGenericEventDetails } from '../../inter
 import { attachEventListener } from '../../internals/event-listener'
 import { getFilter } from '../../internals/filter'
 import { createHighlightProjection } from '../../internals/highlight-projection'
+import { createImeEscapeGuard } from '../../internals/overlay/dismissal'
 import { containsComposed, isNode } from '../../internals/overlay/dom'
 import { getTabbableNearElement } from '../../internals/overlay/focus-guards'
 import { useOverlayHandle } from '../../internals/overlay/handle'
@@ -690,9 +691,9 @@ export function MenuRootInternal<Payload = unknown>(
     event?: Event,
     triggerEl?: HTMLElement,
     options?: { triggerId?: string | null; payload?: Payload; instant?: MenuInstantType },
-  ) {
+  ): boolean {
     if (nextOpen && untrack(disabled)) {
-      return
+      return false
     }
 
     let preventUnmount = false
@@ -711,13 +712,13 @@ export function MenuRootInternal<Payload = unknown>(
       nextTriggerId !== untrack(resolvedActiveTriggerId)
 
     if (prevOpen === nextOpen && !isTriggerSwitch) {
-      return
+      return false
     }
 
     setOpenState(nextOpen, details)
 
     if (details.isCanceled) {
-      return
+      return false
     }
 
     if (nextOpen) {
@@ -761,6 +762,7 @@ export function MenuRootInternal<Payload = unknown>(
     if (p.type === 'menu' && nextOpen) {
       p.context.closeOtherSubmenus(untrack(ownRootId), REASONS.siblingOpen, event)
     }
+    return true
   }
 
   function getRootMenuElements(): {
@@ -1082,23 +1084,28 @@ export function MenuRootInternal<Payload = unknown>(
         true,
       )
 
+      const imeGuard = createImeEscapeGuard(doc)
       const releaseKeyDown = attachEventListener(doc, 'keydown', (event: KeyboardEvent) => {
-        if (event.key !== 'Escape') {
+        if (event.key !== 'Escape' || event.defaultPrevented || imeGuard.isImeEscape(event)) {
           return
         }
         if (!isTopOverlay(layerEntry)) {
           return
         }
-        event.preventDefault()
-        event.stopPropagation()
         const p = untrack(parent)
         if (p.type === 'menu' && untrack(closeParentOnEsc)) {
+          event.preventDefault()
+          event.stopPropagation()
           closeTree(REASONS.escapeKey, event)
         } else {
-          setOpen(false, REASONS.escapeKey, event)
-          const trig = untrack(triggerElement)
-          if (trig?.isConnected) {
-            trig.focus({ preventScroll: true })
+          const closed = setOpen(false, REASONS.escapeKey, event)
+          if (closed) {
+            event.preventDefault()
+            event.stopPropagation()
+            const trig = untrack(triggerElement)
+            if (trig?.isConnected) {
+              trig.focus({ preventScroll: true })
+            }
           }
         }
       })
@@ -1107,6 +1114,7 @@ export function MenuRootInternal<Payload = unknown>(
         popLayer()
         releaseScrollLock?.()
         releaseOutsidePointer()
+        imeGuard.dispose()
         releaseKeyDown()
       }
     },
@@ -1168,9 +1176,9 @@ export function MenuRootInternal<Payload = unknown>(
 
       let nextNavIdx: number
       if (event.key === 'Home') {
-        nextNavIdx = findBoundaryEnabledIndex(navEntries, false)
+        nextNavIdx = findBoundaryEnabledIndex(navEntries, false, false)
       } else if (event.key === 'End') {
-        nextNavIdx = findBoundaryEnabledIndex(navEntries, true)
+        nextNavIdx = findBoundaryEnabledIndex(navEntries, true, false)
       } else {
         const delta = event.key === nextKey ? 1 : -1
         if (hasFilter && !untrack(autoHighlight)) {
@@ -1186,7 +1194,7 @@ export function MenuRootInternal<Payload = unknown>(
             return
           }
         }
-        nextNavIdx = findNextEnabledIndex(navEntries, currentNavIdx, delta, loop)
+        nextNavIdx = findNextEnabledIndex(navEntries, currentNavIdx, delta, loop, false)
       }
 
       if (nextNavIdx >= 0) {

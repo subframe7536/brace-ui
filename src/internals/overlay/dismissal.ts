@@ -72,6 +72,60 @@ export interface CreateOverlayDismissalOptions<
  * Registers Escape-key and outside-press dismissal handlers (and optionally overlay stack membership)
  * for an open floating overlay.
  */
+
+/**
+ * Tracks IME composition state on a document so pressing Escape to dismiss an
+ * IME candidate window does not also dismiss an open overlay.
+ *
+ * Covers active composition (`isComposing`), legacy/IME process key (`keyCode === 229`),
+ * and Safari's `compositionend`-before-`keydown` ordering.
+ */
+export function createImeEscapeGuard(doc: Document): {
+  isImeEscape: (event: KeyboardEvent) => boolean
+  dispose: () => void
+} {
+  let compositionEndPending = false
+  let timer: number | undefined
+  const win = doc.defaultView ?? window
+  const isWebKit =
+    typeof navigator !== 'undefined' &&
+    /AppleWebKit/i.test(navigator.userAgent) &&
+    !/Chrome|Chromium|Edg/i.test(navigator.userAgent)
+
+  const releaseCompositionEnd = attachEventListener(
+    doc,
+    'compositionend',
+    () => {
+      compositionEndPending = true
+      if (timer !== undefined) {
+        win.clearTimeout(timer)
+      }
+      timer = win.setTimeout(
+        () => {
+          timer = undefined
+          compositionEndPending = false
+        },
+        isWebKit ? 5 : 0,
+      )
+    },
+    true,
+  )
+
+  return {
+    isImeEscape(event: KeyboardEvent): boolean {
+      return compositionEndPending || event.isComposing || event.keyCode === 229
+    },
+    dispose(): void {
+      releaseCompositionEnd()
+      if (timer !== undefined) {
+        win.clearTimeout(timer)
+        timer = undefined
+      }
+      compositionEndPending = false
+    },
+  }
+}
+
 export function createOverlayDismissal<
   R extends string = string,
   D extends BaseUIChangeEventDetails<R, any> = OverlayChangeEventDetails<R>,
@@ -150,9 +204,11 @@ export function createOverlayDismissal<
       const cleanups: Array<() => void> = []
 
       if (escapeKey) {
+        const imeGuard = createImeEscapeGuard(doc)
         cleanups.push(
+          () => imeGuard.dispose(),
           attachEventListener(doc, 'keydown', (event) => {
-            if (event.key !== 'Escape' || event.defaultPrevented) {
+            if (event.key !== 'Escape' || event.defaultPrevented || imeGuard.isImeEscape(event)) {
               return
             }
             if (!isTopOverlay(layerEntry)) {
