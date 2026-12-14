@@ -276,7 +276,7 @@ describe('p1 Core Display & Form Controls', () => {
   })
 
   describe('slider', () => {
-    it('terminates active pointer drag when readOnly flips true mid-drag while preserving focus and form reset', () => {
+    it('terminates active pointer drag when readOnly flips true mid-drag while preserving focus and managed value on form reset', () => {
       const [readOnly, setReadOnly] = createSignal(false)
       const onValueChange = vi.fn<(...args: Array<any>) => void>()
       const onValueCommitted = vi.fn<(...args: Array<any>) => void>()
@@ -370,12 +370,12 @@ describe('p1 Core Display & Form Controls', () => {
       expect(onValueCommitted).not.toHaveBeenCalled()
       expect(new FormData(form).get('volume')).toBe('50')
 
-      // Native range input remains focusable and form reset still works when readOnly.
+      // Native range input remains focusable and preserves managed value on native form reset (Base UI parity).
       rangeInput.focus()
       expect(document.activeElement).toBe(rangeInput)
       form.reset()
       flush()
-      expect(new FormData(form).get('volume')).toBe('20')
+      expect(new FormData(form).get('volume')).toBe('50')
     })
 
     it('supports readOnly, reversed, step="any", and per-thumb accessible min/max under collision', () => {
