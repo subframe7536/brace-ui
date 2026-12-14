@@ -606,7 +606,9 @@ describe('unified form-reset contract across controls', () => {
       expect(rawInput.value).toBe('A')
       expect(rawCheck.checked).toBe(true)
       rawInput.value = 'B'
-      await Promise.resolve()
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
       expect(rawInput.value).toBe('B')
       expect(rawInput.defaultValue).toBe('orig-default')
       expect(rawCheck.checked).toBe(true)
@@ -650,7 +652,9 @@ describe('unified form-reset contract across controls', () => {
       expect(itext.value).toBe('kept')
       expect(icheck.checked).toBe(true)
 
-      await Promise.resolve()
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
       expect(itext.value).toBe('kept')
       expect(itext.defaultValue).toBe('orig')
       expect(icheck.checked).toBe(true)
@@ -812,7 +816,8 @@ describe('unified form-reset contract across controls', () => {
     radioCalls.length = 0
 
     // 1st reset: Textarea rejects reset -> native value preserved; Base UI-parity controls
-    // (Input, Checkbox, RadioGroup) follow native reset without invoking reset callbacks
+    // (Input, Checkbox, RadioGroup) do not invoke reset callbacks, while Checkbox/RadioGroup keep
+    // native checked/defaultChecked and FormData aligned with managed state
     cancelNext = true
     form.reset()
     const afterRejectFd = new FormData(form)
@@ -839,25 +844,26 @@ describe('unified form-reset contract across controls', () => {
     expect(textarea.value).toBe('memo-init')
     expect(textarea.defaultValue).toBe('memo-init')
     expect(checkbox.getAttribute('aria-checked')).toBe('true')
-    expect(checkboxNative.checked).toBe(false)
-    expect(checkboxNative.defaultChecked).toBe(false)
+    expect(checkboxNative.checked).toBe(true)
+    expect(checkboxNative.defaultChecked).toBe(true)
     expect(radioA.getAttribute('aria-checked')).toBe('false')
     expect(radioB.getAttribute('aria-checked')).toBe('true')
-    expect(radioANative.checked).toBe(true)
-    expect(radioANative.defaultChecked).toBe(true)
-    expect(radioBNative.checked).toBe(false)
-    expect(radioBNative.defaultChecked).toBe(false)
+    expect(radioANative.checked).toBe(false)
+    expect(radioANative.defaultChecked).toBe(false)
+    expect(radioBNative.checked).toBe(true)
+    expect(radioBNative.defaultChecked).toBe(true)
 
     const immediateFd = new FormData(form)
     expect(immediateFd.get('explicit_txt')).toBe('initial')
     expect(immediateFd.get('omitted_txt')).toBe('html-init')
     expect(immediateFd.get('memo')).toBe('memo-init')
-    expect(immediateFd.get('agree')).toBeNull()
-    expect(immediateFd.get('choice')).toBe('a')
+    expect(immediateFd.get('agree')).toBe('yes')
+    expect(immediateFd.get('choice')).toBe('b')
 
-    // After microtasks run, invalidated preservation tasks must not disturb restored state
-    await Promise.resolve()
-    await Promise.resolve()
+    // After macrotasks run, invalidated preservation tasks must not disturb restored state
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
     flush()
 
     expect(input.value).toBe('initial')
@@ -867,18 +873,18 @@ describe('unified form-reset contract across controls', () => {
     expect(textarea.value).toBe('memo-init')
     expect(textarea.defaultValue).toBe('memo-init')
     expect(checkbox.getAttribute('aria-checked')).toBe('true')
-    expect(checkboxNative.checked).toBe(false)
-    expect(checkboxNative.defaultChecked).toBe(false)
-    expect(radioANative.checked).toBe(true)
-    expect(radioANative.defaultChecked).toBe(true)
-    expect(radioBNative.checked).toBe(false)
-    expect(radioBNative.defaultChecked).toBe(false)
+    expect(checkboxNative.checked).toBe(true)
+    expect(checkboxNative.defaultChecked).toBe(true)
+    expect(radioANative.checked).toBe(false)
+    expect(radioANative.defaultChecked).toBe(false)
+    expect(radioBNative.checked).toBe(true)
+    expect(radioBNative.defaultChecked).toBe(true)
 
     const postMicrotaskFd = new FormData(form)
     expect(postMicrotaskFd.get('explicit_txt')).toBe('initial')
     expect(postMicrotaskFd.get('omitted_txt')).toBe('html-init')
     expect(postMicrotaskFd.get('memo')).toBe('memo-init')
-    expect(postMicrotaskFd.get('agree')).toBeNull()
-    expect(postMicrotaskFd.get('choice')).toBe('a')
+    expect(postMicrotaskFd.get('agree')).toBe('yes')
+    expect(postMicrotaskFd.get('choice')).toBe('b')
   })
 })

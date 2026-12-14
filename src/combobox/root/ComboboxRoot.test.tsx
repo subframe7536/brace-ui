@@ -1498,14 +1498,16 @@ describe('<Combobox.Root />', () => {
   })
 
   describe('prop: required', () => {
-    it('sets required, aria-required, and data-required on input when required is true', () => {
-      render(() => <TestCombobox required />)
+    it('sets aria-required and data-required on visible search input and native required on hidden input', () => {
+      const { container } = render(() => <TestCombobox required />)
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
-      expect(input.required).toBe(true)
+      const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
+      expect(input.required).toBe(false)
       expect(input.getAttribute('aria-required')).toBe('true')
       expect(input.hasAttribute('data-required')).toBe(true)
+      expect(hidden.required).toBe(true)
     })
 
     it('sets data-required on trigger when required is true', () => {
@@ -1552,18 +1554,21 @@ describe('<Combobox.Root />', () => {
       expect(input.hasAttribute('data-required')).toBe(false)
     })
 
-    it('reactively updates required attribute when signal toggles', () => {
+    it('reactively updates required state when signal toggles', () => {
       const [req, setReq] = createSignal(false)
-      render(() => <TestCombobox required={req()} />)
+      const { container } = render(() => <TestCombobox required={req()} />)
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
+      const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
       expect(input.required).toBe(false)
+      expect(hidden.required).toBe(false)
 
       setReq(true)
       flush()
-      expect(input.required).toBe(true)
+      expect(input.required).toBe(false)
       expect(input.getAttribute('aria-required')).toBe('true')
+      expect(hidden.required).toBe(true)
     })
 
     it('marks input as invalid when required and empty on form validation', () => {
@@ -1593,17 +1598,19 @@ describe('<Combobox.Root />', () => {
       expect(form.checkValidity()).toBe(true)
     })
 
-    it('keeps required on input even when a value is selected', () => {
-      render(() => <TestCombobox required defaultValue="Apple" />)
+    it('keeps aria-required on input and native required on hidden input when a value is selected', () => {
+      const { container } = render(() => <TestCombobox required defaultValue="Apple" />)
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
-      expect(input.required).toBe(true)
+      const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
+      expect(input.required).toBe(false)
       expect(input.getAttribute('aria-required')).toBe('true')
+      expect(hidden.required).toBe(true)
     })
 
     it('works with Field.Root and required prop together', () => {
-      render(() => (
+      const { container } = render(() => (
         <Field.Root>
           <TestCombobox required />
         </Field.Root>
@@ -1611,8 +1618,10 @@ describe('<Combobox.Root />', () => {
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
-      expect(input.required).toBe(true)
+      const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
+      expect(input.required).toBe(false)
       expect(input.getAttribute('aria-required')).toBe('true')
+      expect(hidden.required).toBe(true)
     })
   })
 
@@ -4963,10 +4972,14 @@ describe('<Combobox.Root />', () => {
       expect(screen.getByRole('combobox').getAttribute('aria-autocomplete')).toBe('list')
     })
 
-    it('supports autoComplete prop forwarding to input autocomplete attribute', () => {
-      render(() => <TestCombobox autoComplete="country-name" />)
+    it('supports autoComplete prop forwarding to the hidden submission input', () => {
+      const { container } = render(() => (
+        <TestCombobox name="country" autoComplete="country-name" />
+      ))
       flush()
-      expect(screen.getByRole('combobox').getAttribute('autocomplete')).toBe('country-name')
+      const hiddenInput = container.querySelector<HTMLInputElement>('input[name="country"]')
+      expect(hiddenInput?.getAttribute('autocomplete')).toBe('country-name')
+      expect(screen.getByRole('combobox').getAttribute('autocomplete')).toBe('off')
     })
 
     it('defaults input autocomplete attribute to "off"', () => {

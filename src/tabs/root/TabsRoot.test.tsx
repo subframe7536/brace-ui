@@ -2025,7 +2025,7 @@ describe('<Tabs.Root />', () => {
       expect(document.activeElement).toBe(tabA)
     })
 
-    it('skips multiple consecutive disabled tabs during arrow key navigation', () => {
+    it('visits multiple consecutive disabled tabs during arrow key navigation', () => {
       render(() => (
         <Tabs.Root defaultValue="a">
           <Tabs.List>

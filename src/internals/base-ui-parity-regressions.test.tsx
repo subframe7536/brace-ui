@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { flush } from 'solid-js'
+import { createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Accordion } from '../accordion'
@@ -1280,9 +1280,643 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(sliders[1]!.value).toBe('50')
 
       const fd = new FormData(formEl!)
+      expect(fd.get('sw')).toBe('on')
+      expect(fd.get('cb')).toBe('on')
+      expect(fd.getAll('cg')).toEqual(['A', 'B'])
+      expect(fd.get('rg')).toBe('B')
       expect(fd.getAll('sl')).toEqual(['0', '50'])
       expect(fd.get('otp')).toBe('13')
       expect(fd.get('txt')).toBe('old')
+    })
+
+    it('keeps Checkbox uncheckedValue, indeterminate, controlled refusal, and required in sync with FormData across form.reset()', () => {
+      const [controlledChecked, setControlledChecked] = createSignal(true)
+      let formEl: HTMLFormElement | undefined
+
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Checkbox.Root
+            name="terms"
+            value="yes"
+            uncheckedValue="no"
+            defaultChecked={false}
+            data-testid="cb-unchecked-val"
+          />
+          <Checkbox.Root name="tri" value="partial" indeterminate data-testid="cb-indet" />
+          <Checkbox.Root
+            name="locked"
+            value="on"
+            checked={controlledChecked()}
+            onCheckedChange={() => {
+              // Controlled parent refuses update without calling cancel()
+            }}
+            data-testid="cb-locked"
+          />
+          <Checkbox.Root
+            name="req"
+            value="ok"
+            required
+            defaultChecked={false}
+            data-testid="cb-req"
+          />
+        </form>
+      ))
+      flush()
+
+      // Toggle uncheckedValue and required checkboxes to checked
+      fireEvent.click(screen.getByTestId('cb-unchecked-val'))
+      fireEvent.click(screen.getByTestId('cb-req'))
+      // Attempt to toggle controlled locked checkbox (refused)
+      fireEvent.click(screen.getByTestId('cb-locked'))
+      flush()
+
+      expect(formEl!.checkValidity()).toBe(true)
+
+      // Consecutive native form resets must not desync FormData or native checked/defaultChecked
+      formEl!.reset()
+      formEl!.reset()
+      flush()
+
+      const fd = new FormData(formEl!)
+      expect(screen.getByTestId('cb-unchecked-val').getAttribute('aria-checked')).toBe('true')
+      expect(fd.get('terms')).toBe('yes')
+      expect(screen.getByTestId('cb-indet').getAttribute('aria-checked')).toBe('mixed')
+      expect(fd.get('tri')).toBeNull()
+      expect(screen.getByTestId('cb-locked').getAttribute('aria-checked')).toBe('true')
+      expect(fd.get('locked')).toBe('on')
+      expect(screen.getByTestId('cb-req').getAttribute('aria-checked')).toBe('true')
+      expect(fd.get('req')).toBe('ok')
+      expect(formEl!.checkValidity()).toBe(true)
+
+      // Programmatic controlled update to false stays synced across reset
+      setControlledChecked(false)
+      flush()
+      formEl!.reset()
+      flush()
+      expect(new FormData(formEl!).get('locked')).toBeNull()
+    })
+  })
+
+  describe('p1/p2 review fixes: form validation, array select, popup autocomplete, autofill, reset, and IME', () => {
+    it('p1 #2: required Combobox validates hidden selection input instead of visible search input', () => {
+      let formEl: HTMLFormElement | undefined
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Combobox.Root name="fruit" required items={['Apple', 'Banana']}>
+            <Combobox.Input data-testid="req-cb-input" />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>
+      ))
+      flush()
+
+      const visibleInput = screen.getByTestId('req-cb-input') as HTMLInputElement
+      const hiddenInput = formEl!.querySelector('input[name="fruit"]') as HTMLInputElement
+
+      expect(visibleInput.hasAttribute('required')).toBe(false)
+      expect(visibleInput.getAttribute('aria-required')).toBe('true')
+      expect(visibleInput.hasAttribute('data-required')).toBe(true)
+      expect(hiddenInput.required).toBe(true)
+
+      // Non-empty search query with empty selection MUST remain invalid
+      fireEvent.input(visibleInput, { target: { value: 'App' } })
+      flush()
+      expect(hiddenInput.value).toBe('')
+      expect(hiddenInput.validity.valueMissing).toBe(true)
+      expect(formEl!.checkValidity()).toBe(false)
+
+      // Select 'Apple': selection is populated so form MUST be valid
+      const option = screen.getByRole('option', { name: 'Apple' })
+      fireEvent.click(option)
+      flush()
+      expect(hiddenInput.value).toBe('Apple')
+      expect(formEl!.checkValidity()).toBe(true)
+
+      // Populated selection with an empty visible search query (e.g., popup or decoupled input) MUST be valid
+      let form2: HTMLFormElement | undefined
+      render(() => (
+        <form
+          ref={(el) => {
+            form2 = el
+          }}
+        >
+          <Combobox.Root
+            name="preset_fruit"
+            required
+            defaultValue="Apple"
+            defaultInputValue=""
+            items={['Apple', 'Banana']}
+          >
+            <Combobox.Input data-testid="req-cb-empty-query" />
+          </Combobox.Root>
+        </form>
+      ))
+      flush()
+      const emptyQueryInput = screen.getByTestId('req-cb-empty-query') as HTMLInputElement
+      const presetHidden = form2!.querySelector('input[name="preset_fruit"]') as HTMLInputElement
+      expect(emptyQueryInput.value).toBe('')
+      expect(emptyQueryInput.hasAttribute('required')).toBe(false)
+      expect(presetHidden.value).toBe('Apple')
+      expect(form2!.checkValidity()).toBe(true)
+    })
+
+    it('p1 #2: required multiple Combobox and Form integration avoid double validation', () => {
+      let nativeForm: HTMLFormElement | undefined
+      render(() => (
+        <Form
+          ref={(el: HTMLFormElement) => {
+            nativeForm = el
+          }}
+        >
+          <Combobox.Root
+            name="tags"
+            multiple
+            required
+            defaultValue={['One']}
+            items={['One', 'Two']}
+          >
+            <Combobox.Input data-testid="req-multi-input" />
+          </Combobox.Root>
+        </Form>
+      ))
+      flush()
+
+      const visibleInput = screen.getByTestId('req-multi-input') as HTMLInputElement
+      expect(visibleInput.hasAttribute('required')).toBe(false)
+      expect(visibleInput.getAttribute('aria-required')).toBe('true')
+      expect(nativeForm!.checkValidity()).toBe(true)
+    })
+
+    it('p2 #3: Select single array value serializes, updates, resets, and cancels reset properly', () => {
+      type Pair = [number, number]
+      const a: Pair = [1, 2]
+      const b: Pair = [3, 4]
+      let cancelReset = false
+      let formEl: HTMLFormElement | undefined
+
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Select.Root
+            name="pair"
+            defaultValue={a}
+            items={[
+              { value: a, label: '1-2' },
+              { value: b, label: '3-4' },
+            ]}
+            itemToStringValue={(item: Pair) => item.join(',')}
+            itemToStringLabel={(item: Pair) => `${item[0]}-${item[1]}`}
+            isItemEqualToValue={(item: Pair, val: Pair) => item[0] === val[0] && item[1] === val[1]}
+            onValueChange={(_val, details) => {
+              if (details.reason === 'none' && cancelReset) {
+                details.cancel()
+              }
+            }}
+          >
+            <Select.Trigger data-testid="pair-trigger">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value={a}>1-2</Select.Item>
+                  <Select.Item value={b}>3-4</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </form>
+      ))
+      flush()
+
+      expect(new FormData(formEl!).get('pair')).toBe('1,2')
+
+      // Select [3, 4]
+      fireEvent.click(screen.getByTestId('pair-trigger'))
+      flush()
+      const opt34 = screen.getByRole('option', { name: '3-4' })
+      fireEvent.pointerDown(opt34)
+      fireEvent.pointerUp(opt34)
+      fireEvent.click(opt34)
+      flush()
+      expect(new FormData(formEl!).get('pair')).toBe('3,4')
+
+      // Cancel reset -> stays 3,4
+      cancelReset = true
+      formEl!.reset()
+      flush()
+      expect(new FormData(formEl!).get('pair')).toBe('3,4')
+
+      // Allow reset -> returns to 1,2
+      cancelReset = false
+      formEl!.reset()
+      flush()
+      expect(new FormData(formEl!).get('pair')).toBe('1,2')
+    })
+
+    it('p2 #4 & #7: Autocomplete popup input delegates form ownership to hidden input without duplicate names', () => {
+      let formEl: HTMLFormElement | undefined
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Autocomplete.Root name="city" required defaultValue="" items={['Tokyo', 'Paris']}>
+            <Autocomplete.Trigger data-testid="ac-popup-trigger">Open</Autocomplete.Trigger>
+            <Autocomplete.Portal>
+              <Autocomplete.Positioner>
+                <Autocomplete.Popup>
+                  <Autocomplete.Input data-testid="ac-popup-input" />
+                  <Autocomplete.List>
+                    {(item: string) => <Autocomplete.Item value={item}>{item}</Autocomplete.Item>}
+                  </Autocomplete.List>
+                </Autocomplete.Popup>
+              </Autocomplete.Positioner>
+            </Autocomplete.Portal>
+          </Autocomplete.Root>
+        </form>
+      ))
+      flush()
+
+      // While closed: hidden input owns name, required, autoComplete
+      const hiddenInput = formEl!.querySelector('input[name="city"]') as HTMLInputElement
+      expect(hiddenInput).toBeTruthy()
+      expect(hiddenInput.required).toBe(true)
+      expect(formEl!.checkValidity()).toBe(false)
+
+      // Autofill hidden input while closed updates value
+      hiddenInput.value = 'Tokyo'
+      fireEvent.input(hiddenInput)
+      flush()
+      expect(new FormData(formEl!).getAll('city')).toEqual(['Tokyo'])
+      expect(formEl!.checkValidity()).toBe(true)
+
+      // Open popup: visible popup input must NOT also have name or required
+      fireEvent.click(screen.getByTestId('ac-popup-trigger'))
+      flush()
+      const popupInput = screen.getByTestId('ac-popup-input') as HTMLInputElement
+      expect(popupInput.hasAttribute('name')).toBe(false)
+      expect(popupInput.hasAttribute('required')).toBe(false)
+      expect(popupInput.value).toBe('Tokyo')
+      expect(new FormData(formEl!).getAll('city')).toEqual(['Tokyo'])
+    })
+
+    it('p2 #7: Combobox autoComplete attaches to hidden submission input, while inline Autocomplete attaches to visible input', () => {
+      let formEl: HTMLFormElement | undefined
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Combobox.Root
+            name="country"
+            autoComplete="country"
+            items={[
+              { value: 'US', label: 'US' },
+              { value: 'JP', label: 'JP' },
+            ]}
+          >
+            <Combobox.Input data-testid="cb-ac-visible" />
+          </Combobox.Root>
+          <Autocomplete.Root name="street" items={['Main St']}>
+            <Autocomplete.Input autocomplete="street-address" data-testid="ac-inline-visible" />
+          </Autocomplete.Root>
+        </form>
+      ))
+      flush()
+
+      const cbVisible = screen.getByTestId('cb-ac-visible') as HTMLInputElement
+      const cbHidden = formEl!.querySelector('input[name="country"]') as HTMLInputElement
+      expect(cbVisible.getAttribute('autocomplete')).toBe('off')
+      expect(cbHidden.getAttribute('autocomplete')).toBe('country')
+
+      const acVisible = screen.getByTestId('ac-inline-visible') as HTMLInputElement
+      expect(acVisible.getAttribute('name')).toBe('street')
+      expect(acVisible.getAttribute('autocomplete')).toBe('street-address')
+      expect(formEl!.querySelectorAll('input[name="street"]')).toHaveLength(1)
+    })
+
+    it('p2 #5: Select & Combobox deduplicate autofill input+change pairs and preserve FormData on controlled decline without cancel()', () => {
+      const onSelectChange = vi.fn<(...args: Array<any>) => any>()
+      const onComboChange = vi.fn<(...args: Array<any>) => any>()
+      let formEl: HTMLFormElement | undefined
+
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Select.Root
+            name="sel_af"
+            value="US"
+            items={[
+              { value: 'US', label: 'US' },
+              { value: 'JP', label: 'JP' },
+            ]}
+            onValueChange={onSelectChange}
+          >
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value="US">US</Select.Item>
+                  <Select.Item value="JP">JP</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+
+          <Combobox.Root
+            name="cb_af"
+            value="Alpha"
+            items={['Alpha', 'Beta']}
+            onValueChange={onComboChange}
+          >
+            <Combobox.Input data-testid="cb-af-input" />
+          </Combobox.Root>
+        </form>
+      ))
+      flush()
+
+      const selHidden = formEl!.querySelector('input[name="sel_af"]') as HTMLInputElement
+      const cbHidden = formEl!.querySelector('input[name="cb_af"]') as HTMLInputElement
+
+      // Simulate browser autofill dispatching input followed immediately by change
+      selHidden.value = 'JP'
+      fireEvent.input(selHidden)
+      fireEvent.change(selHidden)
+      flush()
+
+      expect(onSelectChange).toHaveBeenCalledTimes(1)
+      expect(selHidden.value).toBe('US')
+      expect(new FormData(formEl!).get('sel_af')).toBe('US')
+
+      cbHidden.value = 'Beta'
+      fireEvent.input(cbHidden)
+      fireEvent.change(cbHidden)
+      flush()
+
+      expect(onComboChange).toHaveBeenCalledTimes(1)
+      expect(cbHidden.value).toBe('Alpha')
+      expect(new FormData(formEl!).get('cb_af')).toBe('Alpha')
+      expect((screen.getByTestId('cb-af-input') as HTMLInputElement).value).toBe('Alpha')
+    })
+
+    it('p2 #5: Combobox autofill with popup search input updates selection without overwriting popup query', () => {
+      let formEl: HTMLFormElement | undefined
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Combobox.Root name="popup_af" defaultOpen items={['Alpha', 'Beta']}>
+            <Combobox.Trigger>Select</Combobox.Trigger>
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.Input data-testid="cb-popup-af-input" />
+                  <Combobox.List>
+                    {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>
+      ))
+      flush()
+
+      const visible = screen.getByTestId('cb-popup-af-input') as HTMLInputElement
+      const hidden = formEl!.querySelector('input[name="popup_af"]') as HTMLInputElement
+
+      hidden.value = 'Beta'
+      fireEvent.input(hidden)
+      flush()
+
+      expect(new FormData(formEl!).get('popup_af')).toBe('Beta')
+      expect(visible.value).toBe('')
+    })
+
+    it('p2 #6: Combobox derived single-select keeps displayed text synced when value reset is canceled', () => {
+      let cancelReset = false
+      let formEl: HTMLFormElement | undefined
+
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Combobox.Root
+            name="derived_cb"
+            defaultValue="Alpha"
+            items={['Alpha', 'Beta']}
+            onValueChange={(_val, details) => {
+              if (details.reason === 'none' && cancelReset) {
+                details.cancel()
+              }
+            }}
+          >
+            <Combobox.Input data-testid="derived-cb-input" />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>
+      ))
+      flush()
+
+      const visible = screen.getByTestId('derived-cb-input') as HTMLInputElement
+      expect(visible.value).toBe('Alpha')
+
+      // Select Beta
+      fireEvent.keyDown(visible, { key: 'ArrowDown' })
+      flush()
+      fireEvent.click(screen.getByRole('option', { name: 'Beta' }))
+      flush()
+      expect(visible.value).toBe('Beta')
+      expect(new FormData(formEl!).get('derived_cb')).toBe('Beta')
+
+      // Cancel reset -> both value and derived display text stay Beta
+      cancelReset = true
+      formEl!.reset()
+      flush()
+      expect(visible.value).toBe('Beta')
+      expect(new FormData(formEl!).get('derived_cb')).toBe('Beta')
+
+      // Allow reset -> both value and derived display text return to Alpha
+      cancelReset = false
+      formEl!.reset()
+      flush()
+      expect(visible.value).toBe('Alpha')
+      expect(new FormData(formEl!).get('derived_cb')).toBe('Alpha')
+    })
+
+    it('p2 #8: ComboboxInput Home/End does not throw on type="email" or type="number" inputs', () => {
+      render(() => (
+        <>
+          <Combobox.Root items={['a@b.com', 'c@d.com']}>
+            <Combobox.Input type="email" defaultValue="a@b.com" data-testid="cb-email" />
+          </Combobox.Root>
+          <Combobox.Root items={['10', '20']}>
+            <Combobox.Input type="number" defaultValue="10" data-testid="cb-number" />
+          </Combobox.Root>
+        </>
+      ))
+      flush()
+
+      const emailInput = screen.getByTestId('cb-email') as HTMLInputElement
+      const numberInput = screen.getByTestId('cb-number') as HTMLInputElement
+
+      expect(() => {
+        fireEvent.keyDown(emailInput, { key: 'Home' })
+        fireEvent.keyDown(emailInput, { key: 'End' })
+        fireEvent.keyDown(numberInput, { key: 'Home' })
+        fireEvent.keyDown(numberInput, { key: 'End' })
+      }).not.toThrow()
+    })
+
+    it('shared: IME Escape on ComboboxInput inside Dialog stops propagation and does not dismiss Dialog', () => {
+      const onDialogOpenChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <Dialog.Root defaultOpen onOpenChange={onDialogOpenChange}>
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="ime-dialog">
+              <Combobox.Root items={['Alpha', 'Beta']}>
+                <Combobox.Input data-testid="ime-cb-input" />
+              </Combobox.Root>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ))
+      flush()
+
+      const input = screen.getByTestId('ime-cb-input') as HTMLInputElement
+      fireEvent.compositionStart(input)
+      fireEvent.compositionEnd(input)
+      fireEvent.keyDown(input, { key: 'Escape' })
+      flush()
+
+      expect(onDialogOpenChange).not.toHaveBeenCalled()
+    })
+
+    it('shared: dynamic form prop re-binds form reset listener for Select and Combobox without remounting', () => {
+      const [formId, setFormId] = createSignal('dyn-form-a')
+      let formA: HTMLFormElement | undefined
+      let formB: HTMLFormElement | undefined
+
+      render(() => (
+        <>
+          <form
+            id="dyn-form-a"
+            ref={(el) => {
+              formA = el
+            }}
+          />
+          <form
+            id="dyn-form-b"
+            ref={(el) => {
+              formB = el
+            }}
+          />
+          <Select.Root name="dyn_sel" form={formId()} defaultValue="A">
+            <Select.Trigger data-testid="dyn-sel-trigger">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value="A">A</Select.Item>
+                  <Select.Item value="B">B</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+          <Combobox.Root
+            name="dyn_cb"
+            form={formId()}
+            defaultValue="Alpha"
+            items={['Alpha', 'Beta']}
+          >
+            <Combobox.Input data-testid="dyn-cb-input" />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </>
+      ))
+      flush()
+
+      // Change both values away from defaults
+      fireEvent.click(screen.getByTestId('dyn-sel-trigger'))
+      flush()
+      const optB = screen.getByRole('option', { name: 'B' })
+      fireEvent.pointerDown(optB)
+      fireEvent.pointerUp(optB)
+      fireEvent.click(optB)
+      flush()
+
+      const cbInput = screen.getByTestId('dyn-cb-input') as HTMLInputElement
+      fireEvent.keyDown(cbInput, { key: 'ArrowDown' })
+      flush()
+      fireEvent.click(screen.getByRole('option', { name: 'Beta' }))
+      flush()
+
+      expect(new FormData(formA!).get('dyn_sel')).toBe('B')
+      expect(new FormData(formA!).get('dyn_cb')).toBe('Beta')
+
+      // Dynamically switch form prop from formA to formB
+      setFormId('dyn-form-b')
+      flush()
+
+      // Resetting formA must NOT reset controls now owned by formB
+      formA!.reset()
+      flush()
+      expect(new FormData(formB!).get('dyn_sel')).toBe('B')
+      expect(new FormData(formB!).get('dyn_cb')).toBe('Beta')
+
+      // Resetting formB MUST reset controls back to defaults
+      formB!.reset()
+      flush()
+      expect(new FormData(formB!).get('dyn_sel')).toBe('A')
+      expect(new FormData(formB!).get('dyn_cb')).toBe('Alpha')
     })
   })
 })

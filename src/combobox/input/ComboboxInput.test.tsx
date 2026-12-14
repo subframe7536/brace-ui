@@ -266,13 +266,13 @@ describe('<Combobox.Input />', () => {
   })
 
   describe('prop: required', () => {
-    it('sets aria-required, required, and data-required when root required is true', () => {
+    it('sets aria-required and data-required without native required on visible search input when root required is true', () => {
       renderCombobox({ required: true })
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
       expect(input.getAttribute('aria-required')).toBe('true')
-      expect(input.required).toBe(true)
+      expect(input.required).toBe(false)
       expect(input.hasAttribute('data-required')).toBe(true)
     })
 
