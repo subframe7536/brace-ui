@@ -22,6 +22,7 @@ Use `pnpm` for package management and script execution.
   - `pnpm run typecheck` — `tsrs --noEmit --fast`.
 - `pnpm run build` — Build ESM + `.jsx` + `.d.mts` bundles via `tsdown`.
 - `pnpm run check:parity` — AST parity report against `ref/base-ui` (props, `State` fields, per-suite test-case coverage, docs example drift). Flags: `-c <component>`, `--verbose`, `--all`, `--json`.
+- `pnpm run docs:check-console` — Check runtime waring in docs.
 - `pnpm run docs:generate` / `pnpm run docs:validate` — Regenerate / verify the generated API reference (`docs/pages/components/<c>/types.md` + `types.ts`).
 - `pnpm run docs:dev` / `pnpm run docs:build` — Docs dev server / prerendered build.
 
