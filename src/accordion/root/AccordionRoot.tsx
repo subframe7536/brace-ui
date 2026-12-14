@@ -1,10 +1,9 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, DEV, omit, untrack } from 'solid-js'
 
-import { createCompositeNavigation, createDomCollection } from '../../internals/composite'
+import { createDomCollection } from '../../internals/composite'
 import type { CompositeItem } from '../../internals/composite'
 import { createControllableValue } from '../../internals/controllable-value'
-import { useDirection } from '../../internals/direction-context'
 import { areArraysEqual } from '../../internals/item-equality'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, Orientation } from '../../internals/types'
@@ -63,8 +62,8 @@ export interface AccordionRootProps<Value = any> extends BaseUIComponentProps<
    */
   keepMounted?: boolean | undefined
   /**
-   * Whether to loop keyboard focus back to the first item
-   * when the end of the list is reached while using the arrow keys.
+   * Accepted for Base UI API compatibility. Arrow-key focus cycling between accordion triggers
+   * was removed upstream to align with native button Tab navigation, so this prop is a no-op.
    * @default true
    */
   loopFocus?: boolean | undefined
@@ -98,11 +97,7 @@ export interface AccordionRootProps<Value = any> extends BaseUIComponentProps<
  *
  * Documentation: [Base UI Accordion](https://base-ui.com/react/components/accordion)
  */
-const handleTriggerKeyDown = (_event: KeyboardEvent): boolean => false
-
 export function AccordionRoot<Value = any>(props: AccordionRootProps<Value>): JSX.Element {
-  const direction = useDirection()
-
   let hasWarnedKeepMounted = false
   createEffect(
     () => Boolean(props.hiddenUntilFound) && props.keepMounted === false,
@@ -121,7 +116,6 @@ export function AccordionRoot<Value = any>(props: AccordionRootProps<Value>): JS
   const keepMounted = (): boolean => Boolean(props.keepMounted)
   const multiple = (): boolean => Boolean(props.multiple)
   const collapsible = (): boolean => props.collapsible ?? true
-  const loopFocus = (): boolean => props.loopFocus ?? true
   const orientation = (): Orientation => props.orientation ?? 'vertical'
 
   const [value, setValue] = createControllableValue<
@@ -137,12 +131,6 @@ export function AccordionRoot<Value = any>(props: AccordionRootProps<Value>): JS
   })
 
   const itemCollection = createDomCollection<CompositeItem>()
-  const triggerComposite = createCompositeNavigation<CompositeItem>({
-    orientation,
-    direction,
-    loop: loopFocus,
-  })
-
   const itemIndexMap = createMemo(() => {
     const map = new Map<CompositeItem, number>()
     const items = itemCollection.items()
@@ -153,13 +141,6 @@ export function AccordionRoot<Value = any>(props: AccordionRootProps<Value>): JS
   })
 
   const getItemIndex = (item: CompositeItem): number => itemIndexMap().get(item) ?? -1
-
-  const focusTriggerItem = (item: CompositeItem): void => {
-    const index = untrack(triggerComposite.items).indexOf(item)
-    if (index !== -1) {
-      triggerComposite.setActiveIndex(index)
-    }
-  }
 
   const handleValueChange = (
     newValue: Value,
@@ -211,9 +192,6 @@ export function AccordionRoot<Value = any>(props: AccordionRootProps<Value>): JS
     value,
     registerItem: itemCollection.registerItem,
     getItemIndex,
-    registerTrigger: triggerComposite.registerItem,
-    focusTriggerItem,
-    handleTriggerKeyDown,
   }
 
   const rest = omit(

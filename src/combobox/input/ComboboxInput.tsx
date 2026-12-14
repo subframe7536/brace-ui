@@ -8,10 +8,12 @@ import { useFieldRootContext, useSetFieldFocused } from '../../internals/field-r
 import type { FieldRootState } from '../../internals/field-root-context'
 import { stringifyAsLabel } from '../../internals/item-equality'
 import { useLabelableContext, useLabelableId } from '../../internals/labelable-provider'
+import { createImeEscapeGuard } from '../../internals/overlay/dismissal'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, Side } from '../../internals/types'
 import { createId, mergeGetterState } from '../../internals/utils'
 import { useComboboxChipsContext } from '../chips/ComboboxChipsContext'
+import { useComboboxPopupPresence } from '../popup/ComboboxPopup'
 import { useComboboxRootContext } from '../root/ComboboxRootContext'
 import { attachComboboxDismissElement } from '../utils/ComboboxInternalDismissButton'
 import {
@@ -65,11 +67,14 @@ export interface ComboboxInputProps extends BaseUIComponentProps<'input', Combob
 export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
   const ctx = useComboboxRootContext()
   const labelable = useLabelableContext()
+  const isInsidePopupContext = useComboboxPopupPresence()
+  const insidePopup = createMemo(() => isInsidePopupContext || ctx.inputInsidePopup())
+  const ownsFormValue = createMemo(() => ctx.selectionMode() === 'none' && !insidePopup())
   // An input inside the popup leaves the root id (and the label association) to the trigger.
   const fallbackInputId = createId(undefined, 'combobox-input')
   const inputId = (): string | JSX.RemoveAttribute =>
-    props.id ?? (ctx.inputInsidePopup() ? fallbackInputId() : ctx.id())
-  useLabelableId({ id: inputId, enabled: () => !ctx.inputInsidePopup() })
+    props.id ?? (insidePopup() ? fallbackInputId() : ctx.id())
+  useLabelableId({ id: inputId, enabled: () => !insidePopup() })
   const fieldCtx = useFieldRootContext()
   const chipsCtx = useComboboxChipsContext()
   const direction = useDirection()
@@ -93,7 +98,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
   const [pressed, setPressed] = createSignal(false)
   const [composingValue, setComposingValue] = createSignal<string | null>(null)
   let isComposing = false
-  let compositionEndedAt = -1
+  let imeGuard: ReturnType<typeof createImeEscapeGuard> | null = null
 
   const disabled = createMemo(() => ctx.disabled() || Boolean(props.disabled))
   const readOnly = createMemo(() => ctx.readOnly() || Boolean(props.readonly))
@@ -105,15 +110,33 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
     ctx.setInputFocused(focused)
   })
 
+  createEffect(
+    () => [el(), ctx.popupElement()] as const,
+    ([node, popup]) => {
+      if (node) {
+        const inPopup = isInsidePopupContext || Boolean(popup && popup.contains(node))
+        ctx.setInputInsidePopup(inPopup)
+      }
+      ctx.setInputElement(node)
+      return () => {
+        if (untrack(ctx.inputElement) === node) {
+          ctx.setInputElement(undefined)
+        }
+      }
+    },
+  )
+
   createEffect(el, (node) => {
-    ctx.setInputElement(node)
-    if (node) {
-      const popup = untrack(ctx.popupElement)
-      ctx.setInputInsidePopup(Boolean(popup && popup.contains(node)))
+    if (!node) {
+      imeGuard = null
+      return
     }
+    const guard = createImeEscapeGuard(node.ownerDocument ?? document)
+    imeGuard = guard
     return () => {
-      if (untrack(ctx.inputElement) === node) {
-        ctx.setInputElement(undefined)
+      guard.dispose()
+      if (imeGuard === guard) {
+        imeGuard = null
       }
     }
   })
@@ -167,6 +190,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
     'value',
     'name',
     'form',
+    'autocomplete',
     'aria-invalid',
     'aria-describedby',
     'onInput',
@@ -233,7 +257,9 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
       id={inputId()}
       type={props.type ?? 'text'}
       role="combobox"
-      autocomplete={ctx.formAutoComplete() ?? 'off'}
+      autocomplete={
+        props.autocomplete ?? (ownsFormValue() ? (ctx.formAutoComplete() ?? 'off') : 'off')
+      }
       spellcheck={false}
       autocorrect="off"
       autocapitalize="none"
@@ -249,11 +275,9 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
       aria-describedby={ariaDescribedBy()}
       disabled={disabled()}
       readonly={readOnly()}
-      required={
-        ctx.selectionMode() === 'multiple' ? required() && !ctx.hasSelectedValue() : required()
-      }
-      name={ctx.selectionMode() === 'none' ? (props.name ?? ctx.name()) : props.name}
-      form={ctx.selectionMode() === 'none' ? (props.form ?? ctx.form()) : props.form}
+      required={ownsFormValue() ? required() : Boolean(props.required)}
+      name={ownsFormValue() ? (props.name ?? ctx.name()) : props.name}
+      form={ownsFormValue() ? (props.form ?? ctx.form()) : props.form}
       value={composingValue() ?? props.value ?? ctx.inputValue()}
       data-popup-open={ctx.open()}
       data-pressed={pressed()}
@@ -272,7 +296,6 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
       ref={[props.ref, (node: HTMLInputElement) => setEl(node)]}
       onCompositionStart={composeHandlers(props.onCompositionStart, (event) => {
         isComposing = true
-        compositionEndedAt = -1
         setComposingValue(event.currentTarget.value)
       })}
       onCompositionEnd={composeHandlers(props.onCompositionEnd, (event) => {
@@ -280,7 +303,6 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
           return
         }
         isComposing = false
-        compositionEndedAt = performance.now()
         setComposingValue(null)
         commitInput(event.currentTarget.value, event)
       })}
@@ -326,25 +348,24 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
           return
         }
         if (event.isComposing || isComposing) {
+          if (event.key === 'Escape') {
+            event.stopPropagation()
+          }
           return
         }
         // Ignore Enter or Escape firing immediately after compositionend (IME),
-        // including engines that still report keyCode 229 on the post-composition event.
-        if (
-          (event.key === 'Enter' || event.key === 'Escape') &&
-          compositionEndedAt >= 0 &&
-          performance.now() - compositionEndedAt < 50
-        ) {
-          compositionEndedAt = -1
+        // sharing the same ownerDocument guard window as nested overlays.
+        if ((event.key === 'Enter' || event.key === 'Escape') && imeGuard?.isImeEscape(event)) {
           if (event.key === 'Enter') {
             event.preventDefault()
+          } else {
+            event.stopPropagation()
           }
           return
         }
         if (event.keyCode === 229) {
           return
         }
-        compositionEndedAt = -1
 
         if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
           return
@@ -433,17 +454,31 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
         }
 
         if (event.key === 'Home' || event.key === 'End') {
+          const inputEl = event.currentTarget
+          if (
+            inputEl.type !== 'text' &&
+            inputEl.type !== 'search' &&
+            inputEl.type !== 'url' &&
+            inputEl.type !== 'tel' &&
+            inputEl.type !== 'password'
+          ) {
+            return
+          }
           event.preventDefault()
           event.stopPropagation()
-          const inputEl = event.currentTarget
           const scrollAmount = inputEl.scrollWidth - inputEl.clientWidth
           const isRtl = direction() === 'rtl'
+          const isGecko =
+            typeof navigator !== 'undefined' &&
+            /Gecko\//i.test(navigator.userAgent) &&
+            !/like Gecko/i.test(navigator.userAgent)
           if (event.key === 'Home') {
-            inputEl.setSelectionRange(0, 0)
+            const cursor = isGecko && isRtl ? inputEl.value.length : 0
+            inputEl.setSelectionRange(cursor, cursor)
             inputEl.scrollLeft = 0
           } else {
-            const len = inputEl.value.length
-            inputEl.setSelectionRange(len, len)
+            const cursor = isGecko && isRtl ? 0 : inputEl.value.length
+            inputEl.setSelectionRange(cursor, cursor)
             inputEl.scrollLeft = isRtl ? -scrollAmount : scrollAmount
           }
           return

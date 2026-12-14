@@ -670,7 +670,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     if (current === null || current === undefined) {
       return ''
     }
-    if (Array.isArray(current)) {
+    if (multiple() && Array.isArray(current)) {
       return serializedMultiValues().join(',')
     }
     return stringifySelectValue(current)
@@ -688,6 +688,8 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     })
   })
 
+  let lastAutofillInputValue: string | undefined
+  let lastAutofillClearScheduled = false
   const handleHiddenInputAutofill = (
     event: Event & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
@@ -697,6 +699,26 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     const inputEl = event.currentTarget
     const nextValue = inputEl.value
     const expectedBefore = untrack(serializedFormValue)
+    if (event.type === 'change' && lastAutofillInputValue !== undefined) {
+      const handledInputValue = lastAutofillInputValue
+      lastAutofillInputValue = undefined
+      if (nextValue === handledInputValue || nextValue === expectedBefore) {
+        if (inputEl.value !== expectedBefore) {
+          inputEl.value = expectedBefore
+        }
+        return
+      }
+    }
+    if (event.type === 'input') {
+      lastAutofillInputValue = nextValue
+      if (!lastAutofillClearScheduled) {
+        lastAutofillClearScheduled = true
+        queueMicrotask(() => {
+          lastAutofillClearScheduled = false
+          lastAutofillInputValue = undefined
+        })
+      }
+    }
     const nextLower = nextValue.toLowerCase()
     const details = createChangeEventDetails(REASONS.none, event)
     if (!untrack(forceMounted) && untrack(items).length === 0) {
@@ -737,20 +759,12 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
         }
       }
     }
-    if (matched !== undefined) {
+    if (matched !== undefined && !itemEquals(matched, untrack(value))) {
       setValueState(matched as any, details)
     }
-    if (matched === undefined || details.isCanceled) {
-      if (inputEl.value !== expectedBefore) {
-        inputEl.value = expectedBefore
-      }
-      return
-    }
-    if (untrack(() => props.value === undefined)) {
-      const expectedAfter = stringifySelectValue(matched)
-      if (inputEl.value !== expectedAfter) {
-        inputEl.value = expectedAfter
-      }
+    const expectedAfter = untrack(serializedFormValue)
+    if (inputEl.value !== expectedAfter) {
+      inputEl.value = expectedAfter
     }
     queueMicrotask(() => {
       const currentExpected = untrack(serializedFormValue)
@@ -848,12 +862,13 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
         )
         return
       }
+      const isMulti = untrack(multiple)
       const defaultVal = untrack(() =>
-        props.defaultValue !== undefined ? props.defaultValue : untrack(multiple) ? [] : null,
+        props.defaultValue !== undefined ? props.defaultValue : isMulti ? [] : null,
       )
       const currentVal = untrack(value)
       const isUnchanged =
-        Array.isArray(defaultVal) && Array.isArray(currentVal)
+        isMulti && Array.isArray(defaultVal) && Array.isArray(currentVal)
           ? defaultVal.length === currentVal.length &&
             defaultVal.every((v, i) => itemEquals(v, currentVal[i]))
           : itemEquals(defaultVal, currentVal)
@@ -875,13 +890,15 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
         )
         return
       }
-      const expectedAfterReset = Array.isArray(defaultVal)
-        ? defaultVal.map((entry) => stringifySelectValue(entry)).join(',')
-        : stringifySelectValue(defaultVal)
+      const expectedAfterReset =
+        isMulti && Array.isArray(defaultVal)
+          ? defaultVal.map((entry) => stringifySelectValue(entry)).join(',')
+          : stringifySelectValue(defaultVal)
       preserveNativeControlOnReset(untrack(hiddenInputElement), expectedAfterReset, resetForm)
       field.setDirty(false)
       form.clearErrors(untrack(effectiveName))
     },
+    () => props.form,
   )
 
   return (

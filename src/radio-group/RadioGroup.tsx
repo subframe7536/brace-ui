@@ -372,14 +372,24 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     const items = untrack(composite.items)
     for (const item of items) {
       const input = item.input()
-      if (input && !untrack(item.checked) && input.checked) {
-        input.checked = false
+      if (input && !untrack(item.checked)) {
+        if (input.defaultChecked) {
+          input.defaultChecked = false
+        }
+        if (input.checked) {
+          input.checked = false
+        }
       }
     }
     for (const item of items) {
       const input = item.input()
-      if (input && untrack(item.checked) && !input.checked) {
-        input.checked = true
+      if (input && untrack(item.checked)) {
+        if (!input.defaultChecked) {
+          input.defaultChecked = true
+        }
+        if (!input.checked) {
+          input.checked = true
+        }
       }
     }
   }

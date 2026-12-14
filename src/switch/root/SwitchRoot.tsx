@@ -210,12 +210,12 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
   })
 
   createEffect(
-    () => [checked(), inputElement(), props.checked !== undefined] as const,
-    ([isChecked, el, isControlled]) => {
+    () => [checked(), inputElement()] as const,
+    ([isChecked, el]) => {
       if (!el) {
         return
       }
-      if (isControlled && el.defaultChecked !== isChecked) {
+      if (el.defaultChecked !== isChecked) {
         el.defaultChecked = isChecked
       }
       if (el.checked !== isChecked) {
@@ -240,8 +240,9 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
   const assignInputRef = (el: HTMLInputElement): void => {
     inputEl = el
     field.validation.setInputElement(el)
-    el.defaultChecked = Boolean(untrack(() => props.defaultChecked))
-    el.checked = untrack(checked)
+    const initialChecked = untrack(checked)
+    el.defaultChecked = initialChecked
+    el.checked = initialChecked
     setInputElement(el)
   }
 
