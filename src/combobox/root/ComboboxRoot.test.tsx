@@ -2372,7 +2372,7 @@ describe('<Combobox.Root />', () => {
       flush()
 
       const input = screen.getByRole('combobox')
-      fireEvent.keyDown(input, { key: 'End' })
+      fireEvent.keyDown(input, { key: 'ArrowUp' })
       flush()
       expect(screen.getByRole('option', { name: 'Apricot' }).hasAttribute('data-highlighted')).toBe(
         true,
@@ -2822,7 +2822,7 @@ describe('<Combobox.Root />', () => {
       expect(indices).toEqual([0, 1, 2])
     })
 
-    it('fires on Home and End keyboard navigation', () => {
+    it('does not change highlight on Home and End keys (caret navigation)', () => {
       const onItemHighlighted = vi.fn<(...args: Array<any>) => any>()
       render(() => (
         <TestCombobox items={['A', 'B', 'C']} defaultOpen onItemHighlighted={onItemHighlighted} />
@@ -2830,19 +2830,18 @@ describe('<Combobox.Root />', () => {
       flush()
 
       const input = screen.getByRole('combobox')
-      fireEvent.keyDown(input, { key: 'End' })
-      flush()
-      expect(onItemHighlighted).toHaveBeenLastCalledWith(
-        'C',
-        expect.objectContaining({ reason: 'keyboard', index: 2 }),
-      )
-
-      fireEvent.keyDown(input, { key: 'Home' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(onItemHighlighted).toHaveBeenLastCalledWith(
         'A',
         expect.objectContaining({ reason: 'keyboard', index: 0 }),
       )
+
+      onItemHighlighted.mockClear()
+      fireEvent.keyDown(input, { key: 'End' })
+      fireEvent.keyDown(input, { key: 'Home' })
+      flush()
+      expect(onItemHighlighted).not.toHaveBeenCalled()
     })
 
     it('fires with undefined when Clear button is clicked while an item is highlighted', () => {
@@ -3015,18 +3014,18 @@ describe('<Combobox.Root />', () => {
       )
     })
 
-    it('supports Home and End navigation in grid mode', () => {
+    it('supports ArrowUp and ArrowDown wrapping in grid mode', () => {
       renderGrid()
       flush()
 
       const input = screen.getByRole('combobox')
-      fireEvent.keyDown(input, { key: 'End' })
+      fireEvent.keyDown(input, { key: 'ArrowUp' })
       flush()
       expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(
         true,
       )
 
-      fireEvent.keyDown(input, { key: 'Home' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('gridcell', { name: 'A1' }).hasAttribute('data-highlighted')).toBe(
         true,
@@ -4836,11 +4835,14 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('listbox')).toBeNull()
     })
 
-    it('forwards inputRef as a callback function', () => {
+    it('forwards inputRef as a callback function to the hidden submission input', () => {
       const inputRef = vi.fn<(el: HTMLInputElement | null) => void>()
-      render(() => <TestCombobox inputRef={inputRef} />)
+      render(() => <TestCombobox name="fruit" inputRef={inputRef} />)
       flush()
-      expect(inputRef).toHaveBeenCalledWith(screen.getByRole('combobox'))
+      const refEl = inputRef.mock.calls[0]?.[0]
+      expect(refEl).toBeInstanceOf(HTMLInputElement)
+      expect(refEl).not.toBe(screen.getByRole('combobox'))
+      expect(refEl?.getAttribute('name')).toBe('fruit')
     })
 
     it('calls onOpenChangeComplete when opening and closing transitions finish', () => {
@@ -5165,18 +5167,18 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('listbox')).toBeNull()
     })
 
-    it('jumps to first and last enabled items on Home and End when input is empty', () => {
+    it('jumps to first and last enabled items on ArrowDown and ArrowUp when unhighlighted', () => {
       render(() => (
         <TestCombobox items={['A', 'B', 'C', 'D']} disabledItems={['A', 'D']} defaultOpen />
       ))
       flush()
 
       const input = screen.getByRole('combobox')
-      fireEvent.keyDown(input, { key: 'Home' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('option', { name: 'B' }).hasAttribute('data-highlighted')).toBe(true)
 
-      fireEvent.keyDown(input, { key: 'End' })
+      fireEvent.keyDown(input, { key: 'ArrowUp' })
       flush()
       expect(screen.getByRole('option', { name: 'C' }).hasAttribute('data-highlighted')).toBe(true)
     })

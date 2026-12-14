@@ -66,8 +66,8 @@ describe('<Combobox.Root virtualized />', () => {
     const input = screen.getByRole('combobox')
     expect(screen.getAllByRole('option')).toHaveLength(5)
 
-    // Jump to end of 1,000 logical items even though only indices 0..4 are mounted
-    fireEvent.keyDown(input, { key: 'End' })
+    // Jump to end of 1,000 logical items via ArrowUp wrap even though only indices 0..4 are mounted
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
     flush()
 
     expect(onItemHighlighted).toHaveBeenLastCalledWith(
@@ -182,7 +182,7 @@ describe('<Combobox.Root virtualized />', () => {
     flush()
 
     const input = screen.getByRole('combobox')
-    fireEvent.keyDown(input, { key: 'End' })
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
     flush()
 
     expect(onItemHighlighted).toHaveBeenLastCalledWith(

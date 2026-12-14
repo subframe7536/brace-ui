@@ -225,8 +225,8 @@ describe('p1 Complex Collections', () => {
       flush()
 
       const virtInput = screen.getByTestId('cb-virt-input') as HTMLInputElement
-      // End must skip unmounted disabled index 5 and land on index 4
-      fireEvent.keyDown(virtInput, { key: 'End' })
+      // ArrowUp from unhighlighted state must skip unmounted disabled index 5 and land on index 4
+      fireEvent.keyDown(virtInput, { key: 'ArrowUp' })
       flush()
       fireEvent.keyDown(virtInput, { key: 'Enter' })
       flush()

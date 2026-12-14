@@ -533,14 +533,14 @@ describe('select.Root', () => {
       expect(onValueChange.mock.calls[0]?.[1]?.reason).toBe(REASONS.itemPress)
     })
 
-    it('calls onValueChange with list-navigation reason on closed typeahead', () => {
+    it('calls onValueChange with none reason on closed typeahead', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       render(() => <BasicSelect keepMounted rootProps={{ onValueChange }} />)
 
       fireEvent.keyDown(screen.getByRole('combobox'), { key: 'c' })
       expect(onValueChange).toHaveBeenCalledTimes(1)
       expect(onValueChange.mock.calls[0]?.[0]).toBe('cherry')
-      expect(onValueChange.mock.calls[0]?.[1]?.reason).toBe(REASONS.listNavigation)
+      expect(onValueChange.mock.calls[0]?.[1]?.reason).toBe(REASONS.none)
     })
 
     it('includes native event and trigger element in eventDetails', () => {

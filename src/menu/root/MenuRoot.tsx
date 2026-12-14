@@ -786,7 +786,7 @@ export function MenuRootInternal<Payload = unknown>(
     if (p.type === 'menu') {
       p.context.closeTree(reason, event)
     } else {
-      setOpen(false, reason, event)
+      setOpen(false, reason, event, untrack(triggerElement))
     }
   }
 
@@ -1098,7 +1098,7 @@ export function MenuRootInternal<Payload = unknown>(
           event.stopPropagation()
           closeTree(REASONS.escapeKey, event)
         } else {
-          const closed = setOpen(false, REASONS.escapeKey, event)
+          const closed = setOpen(false, REASONS.escapeKey, event, untrack(triggerElement))
           if (closed) {
             event.preventDefault()
             event.stopPropagation()

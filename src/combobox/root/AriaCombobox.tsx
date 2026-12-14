@@ -629,8 +629,8 @@ export function AriaCombobox<
     }
   }
 
-  // Forward inputRef prop when inputElement changes
-  createEffect(inputElement, (el) => {
+  // Forward inputRef prop when hiddenInputElement changes
+  createEffect(hiddenInputElement, (el) => {
     const refProp = props.inputRef
     assignInputRef(refProp, el ?? null)
     return () => {
@@ -824,9 +824,19 @@ export function AriaCombobox<
   // Form reset listener
   const [formResetTick, setFormResetTick] = createSignal(0)
   const hiddenInputs = new Map<HTMLInputElement, () => string>()
+  const serializeSelectionForHiddenInput = (val: unknown): string => {
+    if (untrack(multiple)) {
+      if (!Array.isArray(val) || val.length === 0) {
+        return ''
+      }
+      return val.map((v) => stringifyAsValue(v as Value, props.itemToStringValue)).join(',')
+    }
+    return stringifyAsValue(val as Value, props.itemToStringValue)
+  }
   createFormResetListener(
     () => hiddenInputElement() ?? inputElement(),
     (event) => {
+      let nextSelectedAfterReset = untrack(selectedValue)
       if (selectionMode() !== 'none' && untrack(() => props.selectedValue === undefined)) {
         const nextDefault = Array.isArray(defaultSelected) ? [...defaultSelected] : defaultSelected
         const currentSelected = untrack(selectedValue)
@@ -839,28 +849,35 @@ export function AriaCombobox<
         if (!selectionUnchanged) {
           const details = createChangeEventDetails('none', event)
           setSelectedValue(nextDefault, details)
+          if (!details.isCanceled) {
+            nextSelectedAfterReset = nextDefault
+          }
         }
       }
       const resetForm = getResetFormFromEvent(event)
       const isInputControlled = untrack(
         () => props.isInputValueControlled ?? props.inputValue !== undefined,
       )
+      let nextInputAfterReset = untrack(inputValue)
       if (isInputControlled) {
-        preserveNativeControlOnReset(untrack(inputElement), untrack(inputValue), resetForm)
-      } else if (untrack(inputValue) !== initialInputValue) {
+        preserveNativeControlOnReset(untrack(inputElement), nextInputAfterReset, resetForm)
+      } else if (nextInputAfterReset !== initialInputValue) {
         const inputDetails = createChangeEventDetails('none', event)
         setInputValue(initialInputValue, inputDetails)
-        preserveNativeControlOnReset(
-          untrack(inputElement),
-          inputDetails.isCanceled ? untrack(inputValue) : initialInputValue,
-          resetForm,
-        )
+        if (!inputDetails.isCanceled) {
+          nextInputAfterReset = initialInputValue
+        }
+        preserveNativeControlOnReset(untrack(inputElement), nextInputAfterReset, resetForm)
       } else {
         preserveNativeControlOnReset(untrack(inputElement), initialInputValue, resetForm)
       }
-      for (const [el, getExpected] of hiddenInputs) {
+      const expectedHiddenValue =
+        untrack(selectionMode) === 'none'
+          ? String(nextInputAfterReset ?? '')
+          : serializeSelectionForHiddenInput(nextSelectedAfterReset)
+      for (const [el] of hiddenInputs) {
         if (el.isConnected) {
-          preserveNativeControlOnReset(el, getExpected(), resetForm)
+          preserveNativeControlOnReset(el, expectedHiddenValue, resetForm)
         }
       }
       setFormResetTick((t) => t + 1)
@@ -1582,10 +1599,18 @@ export function AriaCombobox<
   const handleHiddenInputAutofill = (
     event: Event & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
-    if (event.defaultPrevented || untrack(disabled) || untrack(readOnly) || untrack(multiple)) {
+    if (
+      event.defaultPrevented ||
+      untrack(selectionMode) === 'none' ||
+      untrack(disabled) ||
+      untrack(readOnly) ||
+      untrack(multiple)
+    ) {
       return
     }
-    const nextValue = event.currentTarget.value
+    const inputEl = event.currentTarget
+    const nextValue = inputEl.value
+    const expectedBefore = untrack(serializedHiddenValues)[0] ?? ''
     const nextLower = nextValue.toLowerCase()
     const details = createChangeEventDetails('none', event)
     const toVal = props.itemToStringValue
@@ -1621,40 +1646,73 @@ export function AriaCombobox<
         setInputValue(stringifyAsLabel(matched, toLabel), details)
       }
     }
+    if (!found || details.isCanceled) {
+      if (inputEl.value !== expectedBefore) {
+        inputEl.value = expectedBefore
+      }
+      return
+    }
+    if (untrack(() => props.selectedValue === undefined)) {
+      const expectedAfter = stringifyAsValue(matched, toVal)
+      if (inputEl.value !== expectedAfter) {
+        inputEl.value = expectedAfter
+      }
+    }
+    queueMicrotask(() => {
+      const currentExpected = untrack(serializedHiddenValues)[0] ?? ''
+      if (inputEl.isConnected && inputEl.value !== currentExpected) {
+        inputEl.value = currentExpected
+      }
+    })
   }
 
   return (
     <ComboboxRootContextProvider value={rootContextValue}>
       {props.children}
-      <Show when={selectionMode() !== 'none'}>
-        <HiddenInput
-          ref={(el) => {
-            setHiddenInputElement(el)
-            hiddenInputs.set(el, () =>
-              untrack(multiple)
+      <HiddenInput
+        ref={(el) => {
+          setHiddenInputElement(el)
+          hiddenInputs.set(el, () =>
+            untrack(selectionMode) === 'none'
+              ? String(untrack(inputValue) ?? '')
+              : untrack(multiple)
                 ? untrack(serializedHiddenValues).join(',')
                 : (untrack(serializedHiddenValues)[0] ?? ''),
-            )
-          }}
-          name={multiple() ? undefined : name()}
-          form={form()}
-          value={
-            multiple() ? serializedHiddenValues().join(',') : (serializedHiddenValues()[0] ?? '')
-          }
-          disabled={disabled()}
-          readonly={readOnly()}
-          required={required() && (!multiple() || !hasSelectedValue())}
-          onFocus={() => (untrack(inputElement) ?? untrack(triggerElement))?.focus()}
-          onInput={handleHiddenInputAutofill}
-          onChange={handleHiddenInputAutofill}
-        />
-        <Show when={multiple() && Boolean(name()) && serializedHiddenValues().length > 0}>
-          <For each={serializedHiddenValues()}>
-            {(val) => (
-              <input type="hidden" name={name()} form={form()} value={val} disabled={disabled()} />
-            )}
-          </For>
-        </Show>
+          )
+        }}
+        name={multiple() || selectionMode() === 'none' ? undefined : name()}
+        form={form()}
+        value={
+          selectionMode() === 'none'
+            ? String(inputValue() ?? '')
+            : multiple()
+              ? serializedHiddenValues().join(',')
+              : (serializedHiddenValues()[0] ?? '')
+        }
+        disabled={disabled()}
+        readonly={readOnly()}
+        required={
+          selectionMode() === 'none'
+            ? undefined
+            : required() && (!multiple() || !hasSelectedValue())
+        }
+        onFocus={() => (untrack(inputElement) ?? untrack(triggerElement))?.focus()}
+        onInput={handleHiddenInputAutofill}
+        onChange={handleHiddenInputAutofill}
+      />
+      <Show
+        when={
+          selectionMode() !== 'none' &&
+          multiple() &&
+          Boolean(name()) &&
+          serializedHiddenValues().length > 0
+        }
+      >
+        <For each={serializedHiddenValues()}>
+          {(val) => (
+            <input type="hidden" name={name()} form={form()} value={val} disabled={disabled()} />
+          )}
+        </For>
       </Show>
     </ComboboxRootContextProvider>
   )

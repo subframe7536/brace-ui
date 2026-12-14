@@ -700,4 +700,314 @@ describe('base UI behavioral parity regressions (F01–F13, F15)', () => {
       expect(screen.getByTestId('sa-bar').hasAttribute('hidden')).toBe(false)
     })
   })
+
+  describe('pR #88 review follow-up parity regressions', () => {
+    it('f03: Combobox native Reset button click keeps UI and FormData aligned at defaultValue', async () => {
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+      let formEl: HTMLFormElement | undefined
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Combobox.Root
+            name="choice"
+            items={['Alpha', 'Beta']}
+            defaultValue="Alpha"
+            onValueChange={onValueChange}
+          >
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+          <button type="reset">Reset</button>
+        </form>
+      ))
+      flush()
+
+      const input = screen.getByRole('combobox') as HTMLInputElement
+      fireEvent.click(input)
+      flush()
+      fireEvent.click(screen.getByRole('option', { name: 'Beta' }))
+      flush()
+      expect(input.value).toBe('Beta')
+      expect(new FormData(formEl!).get('choice')).toBe('Beta')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+      flush()
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 20)
+      })
+      flush()
+
+      expect(input.value).toBe('Alpha')
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        'Alpha',
+        expect.objectContaining({ reason: 'none' }),
+      )
+      expect(new FormData(formEl!).get('choice')).toBe('Alpha')
+    })
+
+    it('f05: canceling autofill on Select and Combobox preserves original FormData value', () => {
+      let selectForm: HTMLFormElement | undefined
+      let comboboxForm: HTMLFormElement | undefined
+      render(() => (
+        <div>
+          <form
+            ref={(el) => {
+              selectForm = el
+            }}
+          >
+            <Select.Root
+              name="country"
+              defaultValue="CA"
+              items={[
+                { value: 'CA', label: 'Canada' },
+                { value: 'US', label: 'United States' },
+              ]}
+              onValueChange={(_val, details) => {
+                details.cancel()
+              }}
+            >
+              <Select.Trigger data-testid="cancel-select-trigger">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.List>
+                      <Select.Item value="CA">Canada</Select.Item>
+                      <Select.Item value="US">United States</Select.Item>
+                    </Select.List>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </form>
+          <form
+            ref={(el) => {
+              comboboxForm = el
+            }}
+          >
+            <Combobox.Root
+              name="letter"
+              items={['Alpha', 'Beta']}
+              defaultValue="Alpha"
+              onValueChange={(_val, details) => {
+                details.cancel()
+              }}
+            >
+              <Combobox.Input data-testid="cancel-cb-input" />
+              <Combobox.Portal>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          </form>
+        </div>
+      ))
+      flush()
+
+      const selectHidden = selectForm!.querySelector<HTMLInputElement>('input[name="country"]')!
+      selectHidden.value = 'US'
+      fireEvent.input(selectHidden)
+      flush()
+      expect(screen.getByTestId('cancel-select-trigger').textContent).toContain('Canada')
+      expect(new FormData(selectForm!).get('country')).toBe('CA')
+
+      const cbHidden = comboboxForm!.querySelector<HTMLInputElement>('input[name="letter"]')!
+      cbHidden.value = 'Beta'
+      fireEvent.input(cbHidden)
+      flush()
+      expect((screen.getByTestId('cancel-cb-input') as HTMLInputElement).value).toBe('Alpha')
+      expect(new FormData(comboboxForm!).get('letter')).toBe('Alpha')
+    })
+
+    it('f05: unfocused Select without items prop force-mounts options to match autofill', () => {
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+      let formEl: HTMLFormElement | undefined
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Select.Root name="country" onValueChange={onValueChange}>
+            <Select.Trigger data-testid="lazy-select-trigger">
+              <Select.Value placeholder="Choose" />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.List>
+                    <Select.Item value="CA">Canada</Select.Item>
+                    <Select.Item value="US">United States</Select.Item>
+                  </Select.List>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </form>
+      ))
+      flush()
+
+      const hidden = formEl!.querySelector<HTMLInputElement>('input[name="country"]')!
+      hidden.value = 'US'
+      fireEvent.input(hidden)
+      flush()
+
+      expect(onValueChange).toHaveBeenCalledWith('US', expect.objectContaining({ reason: 'none' }))
+      expect(screen.getByTestId('lazy-select-trigger').textContent).toContain('United States')
+      expect(new FormData(formEl!).get('country')).toBe('US')
+    })
+
+    it('f07: Autocomplete renders hidden companion input (preventing single-input implicit submit) and Combobox End keeps highlight', () => {
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+      let autoForm: HTMLFormElement | undefined
+      render(() => (
+        <div>
+          <form
+            ref={(el) => {
+              autoForm = el
+            }}
+          >
+            <Autocomplete.Root items={['Alpha', 'Beta']}>
+              <Autocomplete.Input data-testid="auto-input" />
+              <Autocomplete.Portal>
+                <Autocomplete.Positioner>
+                  <Autocomplete.Popup>
+                    <Autocomplete.List>
+                      {(item: string) => <Autocomplete.Item value={item}>{item}</Autocomplete.Item>}
+                    </Autocomplete.List>
+                  </Autocomplete.Popup>
+                </Autocomplete.Positioner>
+              </Autocomplete.Portal>
+            </Autocomplete.Root>
+          </form>
+          <Combobox.Root items={['Alpha', 'Beta']} defaultOpen onValueChange={onValueChange}>
+            <Combobox.Input data-testid="cb-end-input" />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </div>
+      ))
+      flush()
+
+      // Companion hidden input ensures the form has >1 text inputs so HTML5 implicit submit never triggers
+      expect(autoForm!.querySelectorAll('input').length).toBeGreaterThanOrEqual(2)
+
+      const cbInput = screen.getByTestId('cb-end-input') as HTMLInputElement
+      fireEvent.keyDown(cbInput, { key: 'ArrowDown' })
+      flush()
+      fireEvent.keyDown(cbInput, { key: 'End' })
+      flush()
+      fireEvent.keyDown(cbInput, { key: 'Enter' })
+      flush()
+      expect(onValueChange).toHaveBeenCalledWith(
+        'Alpha',
+        expect.objectContaining({ reason: 'item-press' }),
+      )
+    })
+
+    it('f05/f06/f09: Combobox.Root.inputRef targets named hidden input, Select closed typeahead uses reason none, and Menu Escape passes details.trigger', () => {
+      let cbInputRef: HTMLInputElement | null = null
+      const onSelectChange = vi.fn<(...args: Array<any>) => any>()
+      const onMenuOpenChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <div>
+          <Combobox.Root
+            name="fruit"
+            items={['Apple', 'Banana']}
+            inputRef={(el) => {
+              cbInputRef = el
+            }}
+          >
+            <Combobox.Input data-testid="ref-cb-input" />
+          </Combobox.Root>
+
+          <Select.Root onValueChange={onSelectChange}>
+            <Select.Trigger data-testid="typeahead-select-trigger">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal keepMounted>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.List>
+                    <Select.Item value="apple">Apple</Select.Item>
+                    <Select.Item value="cherry">Cherry</Select.Item>
+                  </Select.List>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+
+          <Menu.Root
+            onOpenChange={(nextOpen, details) => {
+              onMenuOpenChange(nextOpen, details)
+              if (!nextOpen && details.reason === 'escape-key') {
+                details.cancel()
+              }
+            }}
+          >
+            <Menu.Trigger data-testid="esc-menu-trigger">Open Menu</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item data-testid="esc-menu-item">Item 1</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </div>
+      ))
+      flush()
+
+      // Combobox.Root.inputRef points to named hidden input
+      expect(cbInputRef).toBeInstanceOf(HTMLInputElement)
+      expect(cbInputRef).not.toBe(screen.getByTestId('ref-cb-input'))
+      expect((cbInputRef as unknown as HTMLInputElement).getAttribute('name')).toBe('fruit')
+
+      // Select closed typeahead fires with reason 'none'
+      fireEvent.keyDown(screen.getByTestId('typeahead-select-trigger'), { key: 'c' })
+      flush()
+      expect(onSelectChange).toHaveBeenCalledWith(
+        'cherry',
+        expect.objectContaining({ reason: 'none' }),
+      )
+
+      // Menu Escape passes details.trigger even when canceled
+      const menuTrigger = screen.getByTestId('esc-menu-trigger')
+      fireEvent.click(menuTrigger)
+      flush()
+      const menuItem = screen.getByTestId('esc-menu-item')
+      menuItem.focus()
+      fireEvent.keyDown(document, { key: 'Escape' })
+      flush()
+      const lastCall = onMenuOpenChange.mock.calls.at(-1)
+      expect(lastCall?.[0]).toBe(false)
+      expect(lastCall?.[1]?.reason).toBe('escape-key')
+      expect(lastCall?.[1]?.trigger).toBe(menuTrigger)
+      expect(document.activeElement).toBe(menuItem)
+    })
+  })
 })

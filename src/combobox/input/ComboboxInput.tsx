@@ -429,9 +429,18 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
         }
 
         if (event.key === 'Home' || event.key === 'End') {
-          if (isOpen && untrack(ctx.inputValue) === '') {
-            event.preventDefault()
-            ctx.navigateList(event.key === 'Home' ? 'first' : 'last', event)
+          event.preventDefault()
+          event.stopPropagation()
+          const inputEl = event.currentTarget
+          const scrollAmount = inputEl.scrollWidth - inputEl.clientWidth
+          const isRtl = direction() === 'rtl'
+          if (event.key === 'Home') {
+            inputEl.setSelectionRange(0, 0)
+            inputEl.scrollLeft = 0
+          } else {
+            const len = inputEl.value.length
+            inputEl.setSelectionRange(len, len)
+            inputEl.scrollLeft = isRtl ? -scrollAmount : scrollAmount
           }
           return
         }

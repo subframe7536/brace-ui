@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { For, Show, createEffect, createMemo, createSignal, untrack } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal, flush, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
@@ -694,9 +694,15 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     if (event.defaultPrevented || untrack(disabled) || untrack(readOnly) || untrack(multiple)) {
       return
     }
-    const nextValue = event.currentTarget.value
+    const inputEl = event.currentTarget
+    const nextValue = inputEl.value
+    const expectedBefore = untrack(serializedFormValue)
     const nextLower = nextValue.toLowerCase()
     const details = createChangeEventDetails(REASONS.none, event)
+    if (!untrack(forceMounted) && untrack(items).length === 0) {
+      setForceMounted(true)
+      flush()
+    }
     const mountedItems = untrack(items)
     let matched: Value | undefined
     for (const item of mountedItems) {
@@ -734,6 +740,24 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     if (matched !== undefined) {
       setValueState(matched as any, details)
     }
+    if (matched === undefined || details.isCanceled) {
+      if (inputEl.value !== expectedBefore) {
+        inputEl.value = expectedBefore
+      }
+      return
+    }
+    if (untrack(() => props.value === undefined)) {
+      const expectedAfter = stringifySelectValue(matched)
+      if (inputEl.value !== expectedAfter) {
+        inputEl.value = expectedAfter
+      }
+    }
+    queueMicrotask(() => {
+      const currentExpected = untrack(serializedFormValue)
+      if (inputEl.isConnected && inputEl.value !== currentExpected) {
+        inputEl.value = currentExpected
+      }
+    })
   }
 
   const contextValue: SelectContextValue = {

@@ -1247,7 +1247,7 @@ describe('<Autocomplete.Root />', () => {
       expect(screen.getByTestId('trigger').hasAttribute('data-placeholder')).toBe(false)
     })
 
-    it('forwards inputRef prop to the underlying HTMLInputElement', () => {
+    it('forwards inputRef prop to the hidden HTMLInputElement', () => {
       let inputEl: HTMLInputElement | null = null
       render(() => (
         <TestAutocomplete
@@ -1258,7 +1258,9 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      expect(inputEl).toBe(screen.getByRole('combobox'))
+      expect(inputEl).toBeInstanceOf(HTMLInputElement)
+      expect(inputEl).not.toBe(screen.getByRole('combobox'))
+      expect((inputEl as unknown as HTMLInputElement).getAttribute('aria-hidden')).toBe('true')
     })
 
     it('supports callback inputRef prop', () => {
@@ -1272,7 +1274,9 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      expect(captured).toBe(screen.getByRole('combobox'))
+      expect(captured).toBeInstanceOf(HTMLInputElement)
+      expect(captured).not.toBe(screen.getByRole('combobox'))
+      expect((captured as unknown as HTMLInputElement).getAttribute('aria-hidden')).toBe('true')
     })
   })
 
@@ -1371,19 +1375,27 @@ describe('<Autocomplete.Root />', () => {
       )
     })
 
-    it('jumps to first and last items with Home and End when input is empty', () => {
-      render(() => <TestAutocomplete defaultOpen />)
+    it('moves input caret with Home and End without changing list highlight', () => {
+      render(() => <TestAutocomplete defaultOpen defaultValue="ap" />)
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
+        true,
+      )
+
       fireEvent.keyDown(input, { key: 'End' })
       flush()
-      expect(screen.getByRole('option', { name: 'Date' }).hasAttribute('data-highlighted')).toBe(
+      expect(input.selectionStart).toBe(2)
+      expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
         true,
       )
 
       fireEvent.keyDown(input, { key: 'Home' })
       flush()
+      expect(input.selectionStart).toBe(0)
       expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
         true,
       )

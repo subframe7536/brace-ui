@@ -85,7 +85,7 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
     isDisabled: (item) => item.disabled(),
     getActiveIndex: () => ctx.items().findIndex((item) => ctx.isValueSelected(item.value)),
     onMatch(item) {
-      ctx.selectValue(item.value, createChangeEventDetails(REASONS.listNavigation))
+      ctx.selectValue(item.value, createChangeEventDetails(REASONS.none))
     },
   })
 
