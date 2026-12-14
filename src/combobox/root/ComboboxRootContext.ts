@@ -69,6 +69,7 @@ export interface ComboboxRootContextValue {
   multiple: Accessor<boolean>
   open: Accessor<boolean>
   mounted: Accessor<boolean>
+  forceMounted: Accessor<boolean>
   transitionStatus: Accessor<TransitionStatus>
   transition: TransitionStatusController
   setOpen: (nextOpen: boolean, eventDetails: ComboboxChangeEventDetails) => void

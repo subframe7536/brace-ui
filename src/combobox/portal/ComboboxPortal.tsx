@@ -46,7 +46,7 @@ export function ComboboxPortal(props: ComboboxPortalProps): JSX.Element {
   })
 
   return (
-    <Show when={keepMounted() || ctx.mounted()}>
+    <Show when={keepMounted() || ctx.mounted() || ctx.forceMounted()}>
       <ComboboxPortalProvider
         value={{
           get keepMounted() {

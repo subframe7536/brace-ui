@@ -381,7 +381,7 @@ describe('base UI behavioral parity regressions (F01–F13, F15)', () => {
       )
     })
 
-    it('autocomplete ArrowDown opens without highlighting and Enter closes without form submit', () => {
+    it('autocomplete ArrowDown opens without highlighting and Enter closes while allowing submit', () => {
       const onSubmit = vi.fn<(...args: Array<any>) => any>((e) => e.preventDefault())
       render(() => (
         <form onSubmit={onSubmit}>
@@ -416,7 +416,7 @@ describe('base UI behavioral parity regressions (F01–F13, F15)', () => {
       })
       input.dispatchEvent(enterEvent)
       flush()
-      expect(enterEvent.defaultPrevented).toBe(true)
+      expect(enterEvent.defaultPrevented).toBe(false)
       expect(screen.queryByRole('listbox')).toBeNull()
       expect(input.value).toBe('')
     })
@@ -1008,6 +1008,148 @@ describe('base UI behavioral parity regressions (F01–F13, F15)', () => {
       expect(lastCall?.[1]?.reason).toBe('escape-key')
       expect(lastCall?.[1]?.trigger).toBe(menuTrigger)
       expect(document.activeElement).toBe(menuItem)
+    })
+
+    it('p2: unfocused Combobox without items prop force-mounts Portal options to match autofill', () => {
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+      let formEl: HTMLFormElement | undefined
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Combobox.Root name="choice" onValueChange={onValueChange}>
+            <Combobox.Input data-testid="lazy-cb-input" />
+            <Combobox.Portal>
+              <Combobox.Positioner data-testid="lazy-cb-positioner">
+                <Combobox.Popup>
+                  <Combobox.List>
+                    <Combobox.Item value="Alpha">Alpha</Combobox.Item>
+                    <Combobox.Item value="Beta">Beta</Combobox.Item>
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>
+      ))
+      flush()
+
+      const hidden = formEl!.querySelector<HTMLInputElement>('input[name="choice"]')!
+      hidden.value = 'Beta'
+      fireEvent.input(hidden)
+      flush()
+
+      expect(onValueChange).toHaveBeenCalledWith(
+        'Beta',
+        expect.objectContaining({ reason: 'none' }),
+      )
+      expect((screen.getByTestId('lazy-cb-input') as HTMLInputElement).value).toBe('Beta')
+      expect(new FormData(formEl!).get('choice')).toBe('Beta')
+      expect(screen.getByTestId('lazy-cb-positioner').hasAttribute('hidden')).toBe(true)
+    })
+
+    it('p2: Autocomplete with submit button allows Enter submit when no item is highlighted and blocks submit when an item is highlighted', () => {
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <form>
+          <Autocomplete.Root
+            items={['Alpha', 'Beta']}
+            defaultValue="Alpha"
+            onOpenChange={onOpenChange}
+            onValueChange={onValueChange}
+          >
+            <Autocomplete.Input name="query" data-testid="submit-auto-input" />
+            <Autocomplete.Portal>
+              <Autocomplete.Positioner>
+                <Autocomplete.Popup>
+                  <Autocomplete.List>
+                    {(item: string) => <Autocomplete.Item value={item}>{item}</Autocomplete.Item>}
+                  </Autocomplete.List>
+                </Autocomplete.Popup>
+              </Autocomplete.Positioner>
+            </Autocomplete.Portal>
+          </Autocomplete.Root>
+          <button type="submit">Submit</button>
+        </form>
+      ))
+      flush()
+
+      const input = screen.getByTestId('submit-auto-input') as HTMLInputElement
+      // Open with ArrowDown (Autocomplete does not auto-highlight on open)
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      expect(screen.getByRole('listbox')).toBeTruthy()
+      expect(onOpenChange).toHaveBeenLastCalledWith(
+        true,
+        expect.objectContaining({ reason: 'list-navigation', trigger: input }),
+      )
+
+      // Press Enter with no highlighted item -> closes popup AND does not preventDefault (allows form submit)
+      const submitEnter = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      })
+      input.dispatchEvent(submitEnter)
+      flush()
+      expect(submitEnter.defaultPrevented).toBe(false)
+      expect(screen.queryByRole('listbox')).toBeNull()
+      expect(onOpenChange).toHaveBeenLastCalledWith(
+        false,
+        expect.objectContaining({ reason: 'none', trigger: input }),
+      )
+
+      // Open again, highlight first item, press Enter -> selects item AND prevents form submit
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      const selectEnter = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      })
+      input.dispatchEvent(selectEnter)
+      flush()
+      expect(selectEnter.defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenCalled()
+    })
+
+    it('combobox keyboard open/close passes input as details.trigger', () => {
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <Combobox.Root items={['Alpha', 'Beta']} onOpenChange={onOpenChange}>
+          <Combobox.Input data-testid="trigger-cb-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ))
+      flush()
+
+      const input = screen.getByTestId('trigger-cb-input') as HTMLInputElement
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      expect(onOpenChange).toHaveBeenLastCalledWith(
+        true,
+        expect.objectContaining({ reason: 'list-navigation', trigger: input }),
+      )
+
+      fireEvent.keyDown(input, { key: 'Escape' })
+      flush()
+      expect(onOpenChange).toHaveBeenLastCalledWith(
+        false,
+        expect.objectContaining({ reason: 'escape-key', trigger: input }),
+      )
     })
   })
 })

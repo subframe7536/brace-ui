@@ -1,5 +1,14 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  flush,
+  For,
+  onCleanup,
+  Show,
+  untrack,
+} from 'solid-js'
 
 import { createLogicalCollection } from '../../internals/collection'
 import {
@@ -496,6 +505,7 @@ export function AriaCombobox<
     defaultValue: () => props.defaultOpen ?? false,
   })
 
+  const [forceMounted, setForceMounted] = createSignal(false)
   const [queryChangedAfterOpen, setQueryChangedAfterOpen] = createSignal(false)
   const [closeQuery, setCloseQuery] = createSignal<string | null>(null)
   const [activeIndex, setActiveIndexSignal] = createSignal<number | null>(null)
@@ -663,6 +673,14 @@ export function AriaCombobox<
     const currentOpen = untrack(open)
     if (currentOpen === nextOpen) {
       return
+    }
+    if (!nextOpen && !eventDetails.trigger) {
+      const closeTrigger = untrack(inputInsidePopup)
+        ? untrack(triggerElement)
+        : (untrack(inputElement) ?? untrack(triggerElement))
+      if (closeTrigger?.isConnected) {
+        eventDetails.trigger = closeTrigger
+      }
     }
     let preventUnmount = false
     setUnmountPrevented(false)
@@ -1491,6 +1509,7 @@ export function AriaCombobox<
     multiple,
     open: () => open() || inline(),
     mounted: () => transition.mounted() || unmountPrevented() || inline(),
+    forceMounted,
     transitionStatus: transition.transitionStatus,
     transition,
     setOpen,
@@ -1627,7 +1646,7 @@ export function AriaCombobox<
         break
       }
     }
-    if (!found) {
+    const matchRegisteredItems = (): void => {
       for (const entry of untrack(registeredItems)) {
         const valStr = stringifyAsValue(entry.value, toVal).toLowerCase()
         const labelStr = (
@@ -1639,6 +1658,14 @@ export function AriaCombobox<
           break
         }
       }
+    }
+    if (!found) {
+      matchRegisteredItems()
+    }
+    if (!found && !untrack(forceMounted)) {
+      setForceMounted(true)
+      flush()
+      matchRegisteredItems()
     }
     if (found) {
       setSelectedValue(matched, details)

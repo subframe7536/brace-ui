@@ -131,7 +131,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
         ctx.setSelectedValue(null, createChangeEventDetails('input-clear', nativeEvent))
       }
       if (!untrack(ctx.open) && !untrack(ctx.inline)) {
-        ctx.setOpen(true, createChangeEventDetails(reason, nativeEvent))
+        ctx.setOpen(true, createChangeEventDetails(reason, nativeEvent, untrack(el)))
       }
     }
   }
@@ -318,7 +318,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
           return
         }
         if (untrack(ctx.openOnInputClick) && !untrack(ctx.open)) {
-          ctx.setOpen(true, createChangeEventDetails('input-press', event))
+          ctx.setOpen(true, createChangeEventDetails('input-press', event, event.currentTarget))
         }
       })}
       onKeyDown={composeHandlers(props.onKeyDown, (event) => {
@@ -355,7 +355,10 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
         if (event.key === 'ArrowDown') {
           event.preventDefault()
           if (!isOpen) {
-            ctx.setOpen(true, createChangeEventDetails('list-navigation', event))
+            ctx.setOpen(
+              true,
+              createChangeEventDetails('list-navigation', event, event.currentTarget),
+            )
           } else {
             ctx.navigateList('next', event)
           }
@@ -365,7 +368,10 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
         if (event.key === 'ArrowUp') {
           event.preventDefault()
           if (!isOpen) {
-            ctx.setOpen(true, createChangeEventDetails('list-navigation', event))
+            ctx.setOpen(
+              true,
+              createChangeEventDetails('list-navigation', event, event.currentTarget),
+            )
           } else {
             ctx.navigateList('prev', event)
           }
@@ -391,10 +397,8 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
               event.stopPropagation()
               clickHighlightedItem(ctx, activeIdx, event)
             } else if (!untrack(ctx.inline)) {
-              if (untrack(ctx.selectionMode) === 'none') {
-                event.preventDefault()
-              }
-              ctx.setOpen(false, createChangeEventDetails('none', event))
+              // Allow form submission when no item is highlighted.
+              ctx.setOpen(false, createChangeEventDetails('none', event, event.currentTarget))
             }
           }
           return
@@ -402,7 +406,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
 
         if (event.key === 'Escape') {
           if (isOpen && !untrack(ctx.inline)) {
-            const details = createChangeEventDetails('escape-key', event)
+            const details = createChangeEventDetails('escape-key', event, event.currentTarget)
             ctx.setOpen(false, details)
             if (!details.isCanceled && !details.isPropagationAllowed) {
               event.stopPropagation()
@@ -514,7 +518,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
 
           if (!insidePopup) {
             if (untrack(ctx.open) && !untrack(ctx.inline)) {
-              ctx.setOpen(false, createChangeEventDetails('focus-out', event))
+              ctx.setOpen(false, createChangeEventDetails('focus-out', event, event.currentTarget))
             }
             if (untrack(ctx.selectionMode) === 'single' && untrack(ctx.resetInputOnBlur)) {
               const sel = untrack(ctx.selectedValue)
