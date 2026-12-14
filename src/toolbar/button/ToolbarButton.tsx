@@ -59,6 +59,7 @@ export function ToolbarButton(props: ToolbarButtonProps): JSX.Element {
   const behavior = createButtonBehavior({
     disabled,
     focusableWhenDisabled,
+    composite: () => true,
     nativeButton: isNativeButton,
     tabIndex,
     type: () =>

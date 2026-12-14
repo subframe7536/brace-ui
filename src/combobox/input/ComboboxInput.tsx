@@ -211,6 +211,21 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
     },
   )
 
+  let defaultValueInitialized = false
+  createEffect(
+    () => el(),
+    (node) => {
+      if (!node || defaultValueInitialized) {
+        return
+      }
+      defaultValueInitialized = true
+      const initial = String(untrack(() => props.value ?? ctx.inputValue()) ?? '')
+      if (initial !== '') {
+        node.defaultValue = initial
+      }
+    },
+  )
+
   return (
     <Render
       defaultTag="input"
@@ -234,7 +249,9 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
       aria-describedby={ariaDescribedBy()}
       disabled={disabled()}
       readonly={readOnly()}
-      required={required()}
+      required={
+        ctx.selectionMode() === 'multiple' ? required() && !ctx.hasSelectedValue() : required()
+      }
       name={ctx.selectionMode() === 'none' ? (props.name ?? ctx.name()) : props.name}
       form={ctx.selectionMode() === 'none' ? (props.form ?? ctx.form()) : props.form}
       value={composingValue() ?? props.value ?? ctx.inputValue()}
@@ -252,7 +269,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
       data-focused={ctx.inputFocused() || fieldCtx.state.focused}
       data-list-empty={listEmpty()}
       {...rest}
-      ref={[props.ref, (node) => setEl(node)]}
+      ref={[props.ref, (node: HTMLInputElement) => setEl(node)]}
       onCompositionStart={composeHandlers(props.onCompositionStart, (event) => {
         isComposing = true
         compositionEndedAt = -1
@@ -311,21 +328,27 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
         if (event.isComposing || isComposing) {
           return
         }
-        // Ignore an Enter keydown firing immediately after compositionend (Android/Safari IME),
-        // including engines that still report keyCode 229 on the post-composition Enter event.
+        // Ignore Enter or Escape firing immediately after compositionend (IME),
+        // including engines that still report keyCode 229 on the post-composition event.
         if (
-          event.key === 'Enter' &&
+          (event.key === 'Enter' || event.key === 'Escape') &&
           compositionEndedAt >= 0 &&
           performance.now() - compositionEndedAt < 50
         ) {
           compositionEndedAt = -1
-          event.preventDefault()
+          if (event.key === 'Enter') {
+            event.preventDefault()
+          }
           return
         }
         if (event.keyCode === 229) {
           return
         }
         compositionEndedAt = -1
+
+        if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
+          return
+        }
 
         const isOpen = untrack(ctx.open)
 
@@ -349,6 +372,17 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
           return
         }
 
+        // Space types into a non-empty input, and otherwise selects the highlighted item.
+        if (event.key === ' ' && isOpen && event.currentTarget.value === '') {
+          event.preventDefault()
+          event.stopPropagation()
+          const activeIdx = untrack(ctx.activeIndex)
+          if (activeIdx !== undefined && activeIdx !== null) {
+            clickHighlightedItem(ctx, activeIdx, event)
+          }
+          return
+        }
+
         if (event.key === 'Enter') {
           if (isOpen) {
             const activeIdx = untrack(ctx.activeIndex)
@@ -356,6 +390,11 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
               event.preventDefault()
               event.stopPropagation()
               clickHighlightedItem(ctx, activeIdx, event)
+            } else if (!untrack(ctx.inline)) {
+              if (untrack(ctx.selectionMode) === 'none') {
+                event.preventDefault()
+              }
+              ctx.setOpen(false, createChangeEventDetails('none', event))
             }
           }
           return
@@ -366,6 +405,23 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
             const details = createChangeEventDetails('escape-key', event)
             ctx.setOpen(false, details)
             if (!details.isCanceled && !details.isPropagationAllowed) {
+              event.stopPropagation()
+            }
+          } else if (!isOpen && !untrack(ctx.inline) && !untrack(readOnly)) {
+            const mode = untrack(ctx.selectionMode)
+            const currentSelected = untrack(ctx.selectedValue)
+            const isClear =
+              mode === 'none'
+                ? untrack(ctx.inputValue) === ''
+                : mode === 'multiple' && Array.isArray(currentSelected)
+                  ? currentSelected.length === 0
+                  : currentSelected === null && untrack(ctx.inputValue) === ''
+            const details = createChangeEventDetails('escape-key', event)
+            ctx.setInputValue('', details)
+            if (mode !== 'none') {
+              ctx.setSelectedValue(mode === 'multiple' ? [] : null, details)
+            }
+            if (!isClear && !details.isPropagationAllowed) {
               event.stopPropagation()
             }
           }

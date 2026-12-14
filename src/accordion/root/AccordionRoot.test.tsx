@@ -552,25 +552,19 @@ describe('<Accordion.Root />', () => {
       ))
 
       const t1 = screen.getByRole('button', { name: 'Trigger 1' })
-      const t3 = screen.getByRole('button', { name: 'Trigger 3' })
 
       t1.focus()
       expect(document.activeElement).toBe(t1)
 
+      // Base UI removed roving arrow-key navigation from Accordion triggers per W3C APG guidance.
       fireEvent.keyDown(t1, { key: 'ArrowDown' })
-      expect(document.activeElement).toBe(t3)
-
-      fireEvent.keyDown(t3, { key: 'ArrowDown' })
       expect(document.activeElement).toBe(t1)
 
       fireEvent.keyDown(t1, { key: 'ArrowUp' })
-      expect(document.activeElement).toBe(t3)
-
-      fireEvent.keyDown(t3, { key: 'Home' })
       expect(document.activeElement).toBe(t1)
 
       fireEvent.keyDown(t1, { key: 'End' })
-      expect(document.activeElement).toBe(t3)
+      expect(document.activeElement).toBe(t1)
     })
 
     it('respects loopFocus={false}', () => {
@@ -627,13 +621,12 @@ describe('<Accordion.Root />', () => {
       expect(root.getAttribute(AccordionRootDataAttributes.orientation)).toBe('horizontal')
 
       const t1 = screen.getByRole('button', { name: 'Trigger 1' })
-      const t2 = screen.getByRole('button', { name: 'Trigger 2' })
 
       t1.focus()
       fireEvent.keyDown(t1, { key: 'ArrowLeft' })
-      expect(document.activeElement).toBe(t2)
+      expect(document.activeElement).toBe(t1)
 
-      fireEvent.keyDown(t2, { key: 'ArrowRight' })
+      fireEvent.keyDown(t1, { key: 'ArrowRight' })
       expect(document.activeElement).toBe(t1)
     })
   })

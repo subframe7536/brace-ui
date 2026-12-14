@@ -182,13 +182,21 @@ export function useNumberFieldStepperButton(
   const handlePointerDown = (
     event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element },
   ): void => {
-    if (event.defaultPrevented || untrack(readOnly) || event.button !== 0 || untrack(disabled)) {
+    if (event.defaultPrevented || event.button !== 0) {
       return
     }
 
     // Touch clicks arrive via `onClick` so scrolling isn't hijacked by pointerdown.
     if (isTouchLikePointerType(event.pointerType)) {
       skipNextClick = false
+      return
+    }
+
+    // Keep focus on the input (preventing duplicate `input-blur` commits) and prevent
+    // mouse-focusing disabled stepper buttons.
+    event.preventDefault()
+
+    if (untrack(readOnly) || untrack(disabled)) {
       return
     }
 
@@ -297,6 +305,7 @@ export function useNumberFieldStepperButton(
     'tabindex',
     'type',
     'onClick',
+    'onMouseDown',
     'onPointerDown',
     'onMouseLeave',
     'onMouseEnter',
@@ -328,6 +337,11 @@ export function useNumberFieldStepperButton(
       data-focused={buttonState.focused}
       {...rest}
       baseStyle={SELECT_NONE_STYLE}
+      onMouseDown={composeHandlers(props.onMouseDown, (event: MouseEvent) => {
+        if (event.button === 0) {
+          event.preventDefault()
+        }
+      })}
       onPointerDown={composeHandlers(props.onPointerDown, handlePointerDown)}
       onMouseLeave={composeHandlers(props.onMouseLeave, handleMouseLeave)}
       onMouseEnter={composeHandlers(props.onMouseEnter, handleMouseEnter)}

@@ -125,7 +125,7 @@ export function ComboboxPositioner(props: ComboboxPositionerProps): JSX.Element 
   const positionerRef = createElementSetterRef(ctx.setPositionerElement, ctx.positionerElement)
 
   const requestedSide = createMemo<Side>(() => props.side ?? 'bottom')
-  const requestedAlign = createMemo<Align>(() => props.align ?? 'start')
+  const requestedAlign = createMemo<Align>(() => props.align ?? 'center')
   const empty = createMemo(() => useListEmpty())
 
   createEffect(

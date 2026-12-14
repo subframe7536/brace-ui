@@ -98,6 +98,8 @@ export interface AccordionRootProps<Value = any> extends BaseUIComponentProps<
  *
  * Documentation: [Base UI Accordion](https://base-ui.com/react/components/accordion)
  */
+const handleTriggerKeyDown = (_event: KeyboardEvent): boolean => false
+
 export function AccordionRoot<Value = any>(props: AccordionRootProps<Value>): JSX.Element {
   const direction = useDirection()
 
@@ -157,13 +159,6 @@ export function AccordionRoot<Value = any>(props: AccordionRootProps<Value>): JS
     if (index !== -1) {
       triggerComposite.setActiveIndex(index)
     }
-  }
-
-  const handleTriggerKeyDown = (event: KeyboardEvent): boolean => {
-    if (untrack(disabled)) {
-      return false
-    }
-    return triggerComposite.handleKeyDown(event)
   }
 
   const handleValueChange = (

@@ -50,7 +50,7 @@ describe('<Combobox.Input />', () => {
 
     fireEvent.keyDown(input, { key: 'Enter' })
     flush()
-    expect(input.value).toBe('Apple')
+    expect(input.value).toBe('Banana')
   })
 
   it('sets aria-haspopup="grid" when root grid prop is true', () => {

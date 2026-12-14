@@ -87,8 +87,6 @@ describe('<Combobox.Root virtualized />', () => {
     // Reopen and scroll window to indices 995..999; ArrowUp wraps to index 999 and highlights mounted item
     fireEvent.keyDown(input, { key: 'ArrowUp' })
     flush()
-    fireEvent.keyDown(input, { key: 'ArrowUp' })
-    flush()
     setWindowStart(995)
     flush()
 

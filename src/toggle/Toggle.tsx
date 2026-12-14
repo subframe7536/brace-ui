@@ -93,6 +93,7 @@ export function Toggle<Value extends string = string>(props: ToggleProps<Value>)
 
   const behavior = createButtonBehavior({
     disabled,
+    composite: () => Boolean(groupContext),
     nativeButton: isNativeButton,
     tabIndex: () => {
       if (typeof props.tabindex === 'number' || typeof props.tabindex === 'string') {

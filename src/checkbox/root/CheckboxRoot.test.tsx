@@ -346,7 +346,7 @@ describe('<Checkbox.Root />', () => {
 
       expect(box.getAttribute('aria-disabled')).toBe('true')
       expect(box.hasAttribute(CheckboxRootDataAttributes.disabled)).toBe(true)
-      expect(box.getAttribute('tabindex')).toBeNull()
+      expect(box.getAttribute('tabindex')).toBe('-1')
       expect(input.disabled).toBe(true)
     })
 

@@ -384,7 +384,13 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
         {...(isNativeButton()
           ? ({ type: button.type(), disabled: button.disabled() } as Record<string, unknown>)
           : {})}
-        tabindex={button.tabIndex()}
+        tabindex={
+          disabled() && !isNativeButton()
+            ? props.tabindex === false
+              ? undefined
+              : (props.tabindex ?? -1)
+            : button.tabIndex()
+        }
         aria-checked={checked() ? 'true' : 'false'}
         aria-disabled={button.ariaDisabled()}
         aria-readonly={readOnly() ? 'true' : undefined}

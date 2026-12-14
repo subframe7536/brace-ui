@@ -2013,16 +2013,16 @@ describe('<Tabs.Root />', () => {
         </Tabs.Root>
       ))
 
-      const [, tabB, tabC] = screen.getAllByRole('tab')
+      const [tabA, tabB, , tabD] = screen.getAllByRole('tab')
       tabB!.focus()
 
       fireEvent.keyDown(tabB!, { key: 'End' })
       flush()
-      expect(document.activeElement).toBe(tabC)
+      expect(document.activeElement).toBe(tabD)
 
-      fireEvent.keyDown(tabC!, { key: 'Home' })
+      fireEvent.keyDown(tabD!, { key: 'Home' })
       flush()
-      expect(document.activeElement).toBe(tabB)
+      expect(document.activeElement).toBe(tabA)
     })
 
     it('skips multiple consecutive disabled tabs during arrow key navigation', () => {
@@ -2041,16 +2041,24 @@ describe('<Tabs.Root />', () => {
         </Tabs.Root>
       ))
 
-      const [tabA, , , tabD] = screen.getAllByRole('tab')
+      const [tabA, tabB, tabC, tabD] = screen.getAllByRole('tab')
       tabA!.focus()
 
       fireEvent.keyDown(tabA!, { key: 'ArrowRight' })
+      flush()
+      expect(document.activeElement).toBe(tabB)
+
+      fireEvent.keyDown(tabB!, { key: 'ArrowRight' })
+      flush()
+      expect(document.activeElement).toBe(tabC)
+
+      fireEvent.keyDown(tabC!, { key: 'ArrowRight' })
       flush()
       expect(document.activeElement).toBe(tabD)
 
       fireEvent.keyDown(tabD!, { key: 'ArrowLeft' })
       flush()
-      expect(document.activeElement).toBe(tabA)
+      expect(document.activeElement).toBe(tabC)
     })
 
     it('activates tabs on Home/End when activateOnFocus is true', () => {

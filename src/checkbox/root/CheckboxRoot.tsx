@@ -587,7 +587,13 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
         {...(isNativeButton()
           ? ({ type: button.type(), disabled: button.disabled() } as Record<string, unknown>)
           : {})}
-        tabindex={button.tabIndex()}
+        tabindex={
+          disabled() && !isNativeButton()
+            ? props.tabindex === false
+              ? undefined
+              : (props.tabindex ?? -1)
+            : button.tabIndex()
+        }
         aria-checked={computedIndeterminate() ? 'mixed' : checked() ? 'true' : 'false'}
         aria-disabled={button.ariaDisabled()}
         aria-readonly={readOnly() ? 'true' : undefined}

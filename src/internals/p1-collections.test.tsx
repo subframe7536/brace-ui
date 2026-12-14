@@ -454,8 +454,6 @@ describe('p1 Complex Collections', () => {
         const input = screen.getByTestId('cb-ime-input') as HTMLInputElement
         fireEvent.keyDown(input, { key: 'ArrowDown' })
         flush()
-        fireEvent.keyDown(input, { key: 'ArrowDown' })
-        flush()
 
         fireEvent.compositionStart(input)
         fireEvent.compositionEnd(input)

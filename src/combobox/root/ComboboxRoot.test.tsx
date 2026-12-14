@@ -1527,7 +1527,7 @@ describe('<Combobox.Root />', () => {
       expect(hidden.required).toBe(true)
     })
 
-    it('sets required on fallback hidden input in multiple mode when empty', () => {
+    it('sets required on validation hidden input in multiple mode when empty without submitting empty entry', () => {
       const { container } = render(() => (
         <form>
           <TestCombobox multiple name="fruits" required />
@@ -1535,8 +1535,11 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      const hidden = container.querySelector('input[name="fruits"]') as HTMLInputElement
+      const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
+      expect(hidden).not.toBeNull()
       expect(hidden.required).toBe(true)
+      expect(hidden.getAttribute('name')).toBeNull()
+      expect(container.querySelectorAll('input[name="fruits"]')).toHaveLength(0)
     })
 
     it('omits required and aria-required when required is false', () => {
@@ -3261,7 +3264,7 @@ describe('<Combobox.Root />', () => {
       expect(new FormData(form).getAll('fruits')).toEqual(['Apple', 'Cherry'])
     })
 
-    it('serializes empty string fallback input when multiple selection is empty', () => {
+    it('omits named hidden inputs when multiple selection is empty', () => {
       const { container } = render(() => (
         <form>
           <TestCombobox multiple name="fruits" defaultValue={[]} />
@@ -3270,7 +3273,7 @@ describe('<Combobox.Root />', () => {
       flush()
 
       const form = container.querySelector('form') as HTMLFormElement
-      expect(new FormData(form).getAll('fruits')).toEqual([''])
+      expect(new FormData(form).getAll('fruits')).toEqual([])
     })
 
     it('supports multiple mode with object values and custom isItemEqualToValue', () => {
@@ -4190,7 +4193,7 @@ describe('<Combobox.Root />', () => {
       )
     })
 
-    it('does not render hidden input when name prop is omitted', () => {
+    it('renders unnamed validation hidden input when name prop is omitted', () => {
       const { container } = render(() => (
         <form>
           <TestCombobox
@@ -4202,7 +4205,11 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      expect(container.querySelectorAll('input[aria-hidden="true"]')).toHaveLength(0)
+      const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
+      expect(hidden).not.toBeNull()
+      expect(hidden.getAttribute('name')).toBeNull()
+      expect(hidden.tabIndex).toBe(-1)
+      expect(hidden.value).toBe('1')
     })
 
     it('updates hidden input on controlled value changes', () => {
@@ -5147,7 +5154,7 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('listbox')).toBeNull()
     })
 
-    it('does nothing on Enter when no item is highlighted', () => {
+    it('closes popup on Enter without selecting when no item is highlighted', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       render(() => <TestCombobox items={['A', 'B']} defaultOpen onValueChange={onValueChange} />)
       flush()
@@ -5155,7 +5162,7 @@ describe('<Combobox.Root />', () => {
       fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' })
       flush()
       expect(onValueChange).not.toHaveBeenCalled()
-      expect(screen.getByRole('listbox')).toBeTruthy()
+      expect(screen.queryByRole('listbox')).toBeNull()
     })
 
     it('jumps to first and last enabled items on Home and End when input is empty', () => {
