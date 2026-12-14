@@ -808,7 +808,9 @@ export function AriaCombobox<
         if (mode === 'none') {
           fieldCtx.setDirty(inVal !== initialInputValue)
         } else {
-          fieldCtx.setDirty(isSelectedValueDirty(selVal, initialSelectedForDirty, eq))
+          fieldCtx.setDirty(
+            isSelectedValueDirty(selVal, initialSelectedForDirty, eq, mode === 'multiple'),
+          )
         }
       },
     )
@@ -859,16 +861,19 @@ export function AriaCombobox<
     () => (inputOwnsFormValue() ? inputElement() : hiddenInputElement()) ?? inputElement(),
     (event) => {
       const mode = untrack(selectionMode)
+      const isMultiple = mode === 'multiple'
       let nextSelectedAfterReset = untrack(selectedValue)
       if (mode !== 'none' && untrack(() => props.selectedValue === undefined)) {
-        const nextDefault = Array.isArray(defaultSelected) ? [...defaultSelected] : defaultSelected
+        const nextDefault =
+          isMultiple && Array.isArray(defaultSelected) ? [...defaultSelected] : defaultSelected
         const currentSelected = untrack(selectedValue)
         const eq = untrack(isItemEqualToValue)
-        const selectionUnchanged =
-          Array.isArray(nextDefault) && Array.isArray(currentSelected)
-            ? nextDefault.length === currentSelected.length &&
-              nextDefault.every((v, i) => compareItemEquality(v, currentSelected[i], eq))
-            : compareItemEquality(nextDefault, currentSelected, eq)
+        const selectionUnchanged = !isSelectedValueDirty(
+          nextDefault,
+          currentSelected,
+          eq,
+          isMultiple,
+        )
         if (!selectionUnchanged) {
           const details = createChangeEventDetails('none', event)
           setSelectedValue(nextDefault, details)

@@ -23,11 +23,32 @@ describe('compareItemEquality and collection helpers', () => {
     expect(compareItemEquality({ id: 1 }, { id: 2 }, byId)).toBe(false)
   })
 
-  it('detects dirty state for both single and array selections', () => {
+  it('detects dirty state for both single and multiple selections', () => {
     expect(isSelectedValueDirty('a', 'a', defaultItemEquality)).toBe(false)
     expect(isSelectedValueDirty('a', 'b', defaultItemEquality)).toBe(true)
-    expect(isSelectedValueDirty([{ id: 1 }, { id: 2 }], [{ id: 1 }, { id: 2 }], byId)).toBe(false)
-    expect(isSelectedValueDirty([{ id: 1 }], [{ id: 1 }, { id: 2 }], byId)).toBe(true)
+    expect(isSelectedValueDirty([{ id: 1 }, { id: 2 }], [{ id: 1 }, { id: 2 }], byId, true)).toBe(
+      false,
+    )
+    expect(isSelectedValueDirty([{ id: 1 }], [{ id: 1 }, { id: 2 }], byId, true)).toBe(true)
+
+    // Single-select array/tuple values must compare whole values rather than elements
+    const tupleA: [string, number] = ['alpha', 1]
+    const tupleAClone: [string, number] = ['alpha', 1]
+    const tupleB: [string, number] = ['beta', 2]
+    expect(isSelectedValueDirty(tupleA, tupleA, defaultItemEquality, false)).toBe(false)
+    expect(isSelectedValueDirty(tupleAClone, tupleA, defaultItemEquality, false)).toBe(true)
+
+    const seenPairs: Array<[unknown, unknown]> = []
+    const byTuple = (a: [string, number], b: [string, number]) => {
+      seenPairs.push([a, b])
+      return a[0] === b[0] && a[1] === b[1]
+    }
+    expect(isSelectedValueDirty(tupleAClone, tupleA, byTuple, false)).toBe(false)
+    expect(isSelectedValueDirty(tupleB, tupleA, byTuple, false)).toBe(true)
+    expect(seenPairs).toEqual([
+      [tupleAClone, tupleA],
+      [tupleB, tupleA],
+    ])
   })
 
   it('finds item index, checks inclusion, and removes matching items', () => {

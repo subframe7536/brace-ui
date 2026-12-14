@@ -64,8 +64,9 @@ export function isSelectedValueDirty(
   currentValue: unknown,
   initialValue: unknown,
   comparer: ItemEqualityComparer = defaultItemEquality,
+  multiple = false,
 ): boolean {
-  if (Array.isArray(currentValue) && Array.isArray(initialValue)) {
+  if (multiple && Array.isArray(currentValue) && Array.isArray(initialValue)) {
     return !areArraysEqual(currentValue, initialValue, (itemValue, initialItemValue) =>
       compareItemEquality(itemValue, initialItemValue, comparer),
     )

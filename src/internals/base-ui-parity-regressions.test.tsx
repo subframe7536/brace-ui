@@ -2200,5 +2200,319 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(new FormData(formEl!).get('sel_decline')).toBe('US')
       expect(new FormData(formEl!).get('cb_decline')).toBe('Alpha')
     })
+
+    it('follow-up P2: single-select Combobox with tuple values preserves reference identity, FormData, label, and dirty state across reset (default Object.is)', async () => {
+      const tupleA: [string, number] = ['alpha', 1]
+      const tupleAClone: [string, number] = ['alpha', 1]
+      const tupleB: [string, number] = ['beta', 2]
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+      let formEl: HTMLFormElement | undefined
+
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Field.Root name="pair" data-testid="tuple-field">
+            <Combobox.Root<[string, number]>
+              defaultValue={tupleA}
+              items={[tupleA, tupleAClone, tupleB]}
+              itemToStringLabel={(v) => `${v[0]}#${v[1]}`}
+              itemToStringValue={(v) => `${v[0]}:${v[1]}`}
+              onValueChange={onValueChange}
+            >
+              <Combobox.Input data-testid="tuple-cb-input" />
+              <Combobox.Portal>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      {(item: [string, number]) => (
+                        <Combobox.Item
+                          value={item}
+                          data-testid={
+                            item === tupleA
+                              ? 'tuple-opt-a'
+                              : item === tupleAClone
+                                ? 'tuple-opt-a-clone'
+                                : 'tuple-opt-b'
+                          }
+                        >
+                          {`${item[0]}#${item[1]}`}
+                        </Combobox.Item>
+                      )}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          </Field.Root>
+        </form>
+      ))
+      flush()
+
+      const field = screen.getByTestId('tuple-field')
+      const input = screen.getByTestId('tuple-cb-input') as HTMLInputElement
+      expect(field.hasAttribute('data-dirty')).toBe(false)
+      expect(input.value).toBe('alpha#1')
+      expect(new FormData(formEl!).get('pair')).toBe('alpha:1')
+
+      // Select distinct array reference with identical elements -> dirty under default Object.is
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      fireEvent.click(screen.getByTestId('tuple-opt-a-clone'))
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(onValueChange.mock.calls[0]?.[0]).toBe(tupleAClone)
+      expect(field.hasAttribute('data-dirty')).toBe(true)
+
+      // form.reset() must restore the exact original tupleA reference and clear dirty state
+      formEl!.reset()
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(2)
+      expect(onValueChange.mock.calls[1]?.[0]).toBe(tupleA)
+      expect(field.hasAttribute('data-dirty')).toBe(false)
+      expect(input.value).toBe('alpha#1')
+      expect(new FormData(formEl!).get('pair')).toBe('alpha:1')
+
+      // Select tupleB, then reset back to tupleA
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      fireEvent.click(screen.getByTestId('tuple-opt-b'))
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(3)
+      expect(onValueChange.mock.calls[2]?.[0]).toBe(tupleB)
+      expect(field.hasAttribute('data-dirty')).toBe(true)
+      expect(input.value).toBe('beta#2')
+      expect(new FormData(formEl!).get('pair')).toBe('beta:2')
+
+      formEl!.reset()
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(4)
+      expect(onValueChange.mock.calls[3]?.[0]).toBe(tupleA)
+      expect(field.hasAttribute('data-dirty')).toBe(false)
+      expect(input.value).toBe('alpha#1')
+      expect(new FormData(formEl!).get('pair')).toBe('alpha:1')
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+      flush()
+      expect(field.hasAttribute('data-dirty')).toBe(false)
+      expect(input.value).toBe('alpha#1')
+      expect(new FormData(formEl!).get('pair')).toBe('alpha:1')
+    })
+
+    it('follow-up P2: single-select Combobox with array values passes whole values to custom isItemEqualToValue and honors reset cancellation', async () => {
+      const arrA = ['alpha', 'one']
+      const arrAClone = ['alpha', 'one']
+      const arrB = ['beta', 'two']
+      let cancelNextReset = false
+      const eqCalls: Array<[unknown, unknown]> = []
+      const customEq = (a: Array<string>, b: Array<string>) => {
+        eqCalls.push([a, b])
+        return Array.isArray(a) && Array.isArray(b) && a[0] === b[0] && a[1] === b[1]
+      }
+      const onValueChange = vi.fn<(...args: Array<any>) => any>((_val, details) => {
+        if (cancelNextReset && details.reason === 'none') {
+          details.cancel()
+        }
+      })
+      let formEl: HTMLFormElement | undefined
+
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Field.Root name="arr_val" data-testid="arr-field">
+            <Combobox.Root<Array<string>>
+              defaultValue={arrA}
+              items={[arrA, arrAClone, arrB]}
+              isItemEqualToValue={customEq}
+              onValueChange={onValueChange}
+            >
+              <Combobox.Input data-testid="arr-cb-input" />
+              <Combobox.Portal>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      {(item: Array<string>) => (
+                        <Combobox.Item
+                          value={item}
+                          data-testid={
+                            item === arrA
+                              ? 'arr-opt-a'
+                              : item === arrAClone
+                                ? 'arr-opt-a-clone'
+                                : 'arr-opt-b'
+                          }
+                        >
+                          {JSON.stringify(item)}
+                        </Combobox.Item>
+                      )}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          </Field.Root>
+        </form>
+      ))
+      flush()
+
+      const field = screen.getByTestId('arr-field')
+      const input = screen.getByTestId('arr-cb-input') as HTMLInputElement
+      expect(field.hasAttribute('data-dirty')).toBe(false)
+      expect(input.value).toBe('["alpha","one"]')
+      expect(new FormData(formEl!).get('arr_val')).toBe('["alpha","one"]')
+
+      // Select arrB -> dirty, updated display text and FormData
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      fireEvent.click(screen.getByTestId('arr-opt-b'))
+      flush()
+      expect(field.hasAttribute('data-dirty')).toBe(true)
+      expect(input.value).toBe('["beta","two"]')
+      expect(new FormData(formEl!).get('arr_val')).toBe('["beta","two"]')
+
+      // Cancel reset -> stays arrB, stays dirty, keeps display text and FormData
+      cancelNextReset = true
+      formEl!.reset()
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(2)
+      expect(onValueChange.mock.calls[1]?.[0]).toBe(arrA)
+      expect(field.hasAttribute('data-dirty')).toBe(true)
+      expect(input.value).toBe('["beta","two"]')
+      expect(new FormData(formEl!).get('arr_val')).toBe('["beta","two"]')
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+      flush()
+      expect(field.hasAttribute('data-dirty')).toBe(true)
+      expect(input.value).toBe('["beta","two"]')
+      expect(new FormData(formEl!).get('arr_val')).toBe('["beta","two"]')
+
+      // Allow reset -> restores exact arrA reference, clears dirty, restores display text and FormData
+      cancelNextReset = false
+      formEl!.reset()
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(3)
+      expect(onValueChange.mock.calls[2]?.[0]).toBe(arrA)
+      expect(field.hasAttribute('data-dirty')).toBe(false)
+      expect(input.value).toBe('["alpha","one"]')
+      expect(new FormData(formEl!).get('arr_val')).toBe('["alpha","one"]')
+
+      // Select arrAClone (equal by customEq) -> not dirty and reset is a no-op
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      fireEvent.click(screen.getByTestId('arr-opt-a-clone'))
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(4)
+      expect(field.hasAttribute('data-dirty')).toBe(false)
+      formEl!.reset()
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(4)
+
+      // Every equality call must have received whole array values, never individual string elements
+      expect(eqCalls.length).toBeGreaterThan(0)
+      for (const [lhs, rhs] of eqCalls) {
+        expect(Array.isArray(lhs)).toBe(true)
+        expect(Array.isArray(rhs)).toBe(true)
+      }
+    })
+
+    it('follow-up P2: multiple-select Combobox preserves element-wise equality, dirty state, FormData, and reset cancellation', () => {
+      interface Tag {
+        id: number
+        label: string
+      }
+      const tag1: Tag = { id: 1, label: 'One' }
+      const tag2: Tag = { id: 2, label: 'Two' }
+      const defaultTags: Array<Tag> = [tag1]
+      let cancelNextReset = false
+      const onValueChange = vi.fn<(...args: Array<any>) => any>((_val, details) => {
+        if (cancelNextReset && details.reason === 'none') {
+          details.cancel()
+        }
+      })
+      let formEl: HTMLFormElement | undefined
+
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Field.Root name="tags" data-testid="multi-field">
+            <Combobox.Root
+              multiple
+              defaultValue={defaultTags}
+              items={[tag1, tag2]}
+              isItemEqualToValue={(a, b) => a.id === b.id}
+              itemToStringLabel={(v) => v.label}
+              itemToStringValue={(v) => String(v.id)}
+              onValueChange={onValueChange}
+            >
+              <Combobox.Input data-testid="multi-cb-input" />
+              <Combobox.Portal>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      {(item: Tag) => (
+                        <Combobox.Item value={item} data-testid={`multi-opt-${item.id}`}>
+                          {item.label}
+                        </Combobox.Item>
+                      )}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          </Field.Root>
+        </form>
+      ))
+      flush()
+
+      const field = screen.getByTestId('multi-field')
+      const input = screen.getByTestId('multi-cb-input') as HTMLInputElement
+      expect(field.hasAttribute('data-dirty')).toBe(false)
+      expect(new FormData(formEl!).getAll('tags')).toEqual(['1'])
+
+      // Add tag2 -> dirty, FormData has both entries
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      fireEvent.click(screen.getByTestId('multi-opt-2'))
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(field.hasAttribute('data-dirty')).toBe(true)
+      expect(new FormData(formEl!).getAll('tags')).toEqual(['1', '2'])
+
+      // Cancel reset -> retains ['1', '2'] and dirty state
+      cancelNextReset = true
+      formEl!.reset()
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(2)
+      expect(field.hasAttribute('data-dirty')).toBe(true)
+      expect(new FormData(formEl!).getAll('tags')).toEqual(['1', '2'])
+
+      // Allow reset -> restores [tag1] as a shallow-copied array and clears dirty state
+      cancelNextReset = false
+      formEl!.reset()
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(3)
+      const resetVal = onValueChange.mock.calls[2]?.[0] as Array<Tag>
+      expect(resetVal).toEqual([tag1])
+      expect(resetVal).not.toBe(defaultTags)
+      expect(field.hasAttribute('data-dirty')).toBe(false)
+      expect(new FormData(formEl!).getAll('tags')).toEqual(['1'])
+
+      // Subsequent reset with element-wise equal selection is a no-op
+      formEl!.reset()
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(3)
+    })
   })
 })
