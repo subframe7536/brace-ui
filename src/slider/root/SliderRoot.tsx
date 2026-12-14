@@ -13,12 +13,6 @@ import {
   useRegisterFieldControl,
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
-import { useFormContext } from '../../internals/form-context'
-import {
-  createFormResetListener,
-  getResetFormFromEvent,
-  preserveNativeControlOnReset,
-} from '../../internals/form-reset'
 import { useLabelableContext } from '../../internals/labelable-provider'
 import { compareDomPosition } from '../../internals/overlay/dom'
 import { Render } from '../../internals/render'
@@ -260,7 +254,6 @@ export function SliderRoot<
   Value extends number | ReadonlyArray<number> = number | ReadonlyArray<number>,
 >(props: SliderRootProps<Value>): JSX.Element {
   const field = useFieldRootContext(true)
-  const formContext = useFormContext()
   const labelable = useLabelableContext()
 
   const id = createId(() => props.id, 'slider')
@@ -301,7 +294,6 @@ export function SliderRoot<
     isControlled() ? (props.value as number | ReadonlyArray<number>) : uncontrolledValue(),
   )
 
-  const [sliderEl, setSliderEl] = createSignal<HTMLDivElement | null>(null)
   let sliderNode: HTMLDivElement | null = null
   let controlEl: HTMLElement | null = null
   let thumbElements: Array<HTMLElement | null> = []
@@ -399,48 +391,6 @@ export function SliderRoot<
         ? !areArraysEqual(nextValue, initialValue)
         : nextValue !== initialValue
     },
-  })
-
-  // Native <form> reset support for uncontrolled sliders.
-  createFormResetListener(sliderEl, (event) => {
-    const resetForm = getResetFormFromEvent(event)
-    const preserveOwnedThumbs = () => {
-      for (const thumbEl of thumbElements) {
-        const rangeInput = thumbEl?.querySelector<HTMLInputElement>('input[type="range"]')
-        preserveNativeControlOnReset(rangeInput, undefined, resetForm)
-      }
-    }
-    if (untrack(isControlled)) {
-      preserveOwnedThumbs()
-      return
-    }
-    const resetVal = untrack(() => props.defaultValue ?? min())
-    const normalizedReset = Array.isArray(resetVal) ? resetVal.slice() : resetVal
-    const currentVal = untrack(fieldValue)
-    const isUnchanged =
-      Array.isArray(normalizedReset) && Array.isArray(currentVal)
-        ? normalizedReset.length === currentVal.length &&
-          normalizedReset.every((v, i) => Object.is(v, currentVal[i]))
-        : Object.is(currentVal, normalizedReset)
-    if (isUnchanged) {
-      return
-    }
-    const details = createChangeEventDetails(SLIDER_REASONS.none, event, undefined, {
-      activeThumbIndex: 0,
-    })
-    ;(
-      props.onValueChange as
-        | ((val: number | ReadonlyArray<number>, d: SliderRoot.ChangeEventDetails) => void)
-        | undefined
-    )?.(normalizedReset, details)
-
-    if (details.isCanceled) {
-      preserveOwnedThumbs()
-      return
-    }
-
-    setUncontrolledValue(() => normalizedReset)
-    formContext.clearErrors(untrack(name))
   })
 
   const onValueCommitted = (
@@ -625,7 +575,6 @@ export function SliderRoot<
 
   const assignRef = (el: HTMLDivElement): void => {
     sliderNode = el
-    setSliderEl(el)
   }
 
   const rest = omit(

@@ -444,6 +444,10 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
       const input = screen.getByRole('searchbox', { name: 'Search' })
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       expect(
+        screen.getByRole('menuitem', { name: 'Disabled' }).getAttribute('data-highlighted'),
+      ).toBe('')
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      expect(
         screen.getByRole('menuitem', { name: 'Enabled' }).getAttribute('data-highlighted'),
       ).toBe('')
     })

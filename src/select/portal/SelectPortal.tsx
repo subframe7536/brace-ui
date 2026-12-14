@@ -28,7 +28,7 @@ export interface SelectPortalProps extends BaseUIComponentProps<'div', SelectPor
  */
 export function SelectPortal(props: SelectPortalProps): JSX.Element {
   const ctx = useSelectContext()
-  const shouldRender = () => Boolean(props.keepMounted) || ctx.mounted()
+  const shouldRender = () => Boolean(props.keepMounted) || ctx.mounted() || ctx.forceMounted()
   const rest = omit(props, 'container', 'keepMounted', 'ref')
   const mount = createMemo(() => resolvePortalMount(props.container, ctx.triggerElement()))
 

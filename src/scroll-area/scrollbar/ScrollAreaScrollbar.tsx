@@ -291,9 +291,9 @@ export function ScrollAreaScrollbar(props: ScrollAreaScrollbarProps): JSX.Elemen
           state={state}
           data-id={`${root.rootId()}-scrollbar`}
           aria-hidden="true"
+          hidden={root.scrollbarMode() === 'native' ? true : undefined}
           data-orientation={orientation()}
           data-hovering={root.hovering()}
-          hidden={keepMounted() && isHidden() ? true : undefined}
           data-dragging={root.dragging()}
           data-scrolling={scrolling()}
           data-has-overflow-x={!root.hiddenState().x}

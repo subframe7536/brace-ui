@@ -6,7 +6,6 @@ import { useFieldsetRootContext } from '../fieldset/root/FieldsetRootContext'
 import { createCompositeNavigation } from '../internals/composite'
 import { createControllableValue } from '../internals/controllable-value'
 import { useDirection } from '../internals/direction-context'
-import { createChangeEventDetails } from '../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../internals/event-details'
 import { invokeHandlers } from '../internals/events'
 import {
@@ -17,13 +16,8 @@ import {
 } from '../internals/field-root-context'
 import type { FieldRootState } from '../internals/field-root-context'
 import { useFormContext } from '../internals/form-context'
-import {
-  createFormResetListener,
-  getResetFormFromEvent,
-  preserveNativeControlsInContainerOnReset,
-} from '../internals/form-reset'
 import { useLabelableContext, useLabelableId } from '../internals/labelable-provider'
-import { REASONS } from '../internals/reasons'
+import type { REASONS } from '../internals/reasons'
 import { Render } from '../internals/render'
 import type { BaseUIComponentProps, ElementPropsOf } from '../internals/types'
 import { createId, mergeGetterState } from '../internals/utils'
@@ -215,7 +209,6 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
   useLabelableId({ id: null })
 
   const id = createId(() => props.id, 'radio-group')
-  const [groupElement, setGroupElement] = createSignal<HTMLDivElement | null>(null)
 
   let groupInputEl: HTMLInputElement | null = null
   let firstEnabledInputEl: HTMLInputElement | null = null
@@ -310,29 +303,6 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     },
   })
 
-  createFormResetListener(groupElement, (event) => {
-    const groupEl = untrack(groupElement)
-    const resetForm = getResetFormFromEvent(event)
-    const preserveOwned = () =>
-      preserveNativeControlsInContainerOnReset(groupEl, 'input[type="radio"]', {
-        resetForm,
-        isOwned: (el) => el.closest('[role="radiogroup"]') === groupEl,
-      })
-    if (untrack(() => props.value !== undefined)) {
-      preserveOwned()
-      return
-    }
-    const resetValue = untrack(() => props.defaultValue)
-    if (Object.is(untrack(checkedValue), resetValue)) {
-      return
-    }
-    const details = createChangeEventDetails(REASONS.none, event)
-    setCheckedValueState(resetValue, details)
-    if (details.isCanceled) {
-      preserveOwned()
-    }
-  })
-
   const [focusWithin, setFocusWithin] = createSignal(false)
 
   const composite = createCompositeNavigation<RadioCompositeItem>({
@@ -398,6 +368,32 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     },
   })
 
+  const syncNativeInputs = (): void => {
+    const items = untrack(composite.items)
+    for (const item of items) {
+      const input = item.input()
+      if (input && !untrack(item.checked)) {
+        if (input.defaultChecked) {
+          input.defaultChecked = false
+        }
+        if (input.checked) {
+          input.checked = false
+        }
+      }
+    }
+    for (const item of items) {
+      const input = item.input()
+      if (input && untrack(item.checked)) {
+        if (!input.defaultChecked) {
+          input.defaultChecked = true
+        }
+        if (!input.checked) {
+          input.checked = true
+        }
+      }
+    }
+  }
+
   const contextValue: RadioGroupContextValue<Value> = {
     disabled,
     readOnly,
@@ -415,6 +411,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     getItemTabIndex: composite.getItemTabIndex,
     setActiveItem,
     registerControlId: labelable.registerControlId,
+    syncNativeInputs,
   }
 
   const { ariaInvalid, ariaDescribedBy } = resolveFieldAriaProps({
@@ -427,7 +424,6 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
   })
 
   const assignGroupRef = (el: HTMLDivElement): void => {
-    setGroupElement(el)
     assignRef(props.ref, el)
   }
 

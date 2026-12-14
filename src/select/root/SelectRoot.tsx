@@ -1,5 +1,14 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createMemo, createSignal, untrack } from 'solid-js'
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  flush,
+  onCleanup,
+  untrack,
+} from 'solid-js'
 
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
@@ -10,7 +19,11 @@ import {
 } from '../../internals/field-root-context'
 import { getFilter } from '../../internals/filter'
 import { useFormContext } from '../../internals/form-context'
-import { createFormResetListener } from '../../internals/form-reset'
+import {
+  createFormResetListener,
+  getResetFormFromEvent,
+  preserveNativeControlOnReset,
+} from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
 import { createHighlightProjection } from '../../internals/highlight-projection'
 import { acquireAriaHideOutside } from '../../internals/overlay/aria-hide'
@@ -270,6 +283,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
 
   // The pointer type that opened the popup (`'touch'`, `'mouse'`, `''` for keyboard or virtual).
   // Held through the exit animation and reset once the popup unmounts.
+  const [forceMounted, setForceMounted] = createSignal(false)
   const [openMethod, setOpenMethod] = createSignal<string | null>((prev) =>
     mounted() ? (prev ?? null) : null,
   )
@@ -638,24 +652,148 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     )
   }
 
+  const stringifySelectValue = (entry: unknown): string => {
+    if (entry === null || entry === undefined) {
+      return ''
+    }
+    if (props.itemToStringValue) {
+      return props.itemToStringValue(entry as Value) ?? ''
+    }
+    if (typeof entry === 'object' && 'value' in entry && 'label' in entry) {
+      const inner = (entry as { value: unknown }).value
+      return inner === null || inner === undefined ? '' : String(inner)
+    }
+    return String(entry)
+  }
+
+  const serializedMultiValues = createMemo<Array<string>>(() => {
+    const current = value()
+    if (!multiple() || !Array.isArray(current)) {
+      return []
+    }
+    return current.map((entry) => stringifySelectValue(entry))
+  })
+
   const serializedFormValue = createMemo(() => {
     const current = value()
     if (current === null || current === undefined) {
       return ''
     }
-    if (Array.isArray(current)) {
-      return current
-        .map((entry) =>
-          props.itemToStringValue ? props.itemToStringValue(entry as Value) : String(entry),
-        )
-        .join(',')
+    if (multiple() && Array.isArray(current)) {
+      return serializedMultiValues().join(',')
     }
-    return props.itemToStringValue ? props.itemToStringValue(current as Value) : String(current)
+    return stringifySelectValue(current)
   })
+
+  const [hiddenInputElement, setHiddenInputElement] = createSignal<HTMLInputElement | null>(null)
+
+  createEffect(hiddenInputElement, (el) => {
+    if (!el) {
+      return
+    }
+    return field.validation.registerInput(el, {
+      getControlElement: () => untrack(triggerElement) ?? null,
+      value: undefined,
+    })
+  })
+
+  let lastAutofillInputValue: string | undefined
+  let lastAutofillTimer: ReturnType<typeof setTimeout> | undefined
+  const clearLastAutofill = (): void => {
+    if (lastAutofillTimer !== undefined) {
+      clearTimeout(lastAutofillTimer)
+      lastAutofillTimer = undefined
+    }
+    lastAutofillInputValue = undefined
+  }
+  onCleanup(clearLastAutofill)
+  const handleHiddenInputAutofill = (
+    event: Event & { currentTarget: HTMLInputElement; target: Element },
+  ): void => {
+    if (event.defaultPrevented || untrack(disabled) || untrack(readOnly) || untrack(multiple)) {
+      return
+    }
+    const inputEl = event.currentTarget
+    const nextValue = inputEl.value
+    const expectedBefore = untrack(serializedFormValue)
+    if (event.type === 'change' && lastAutofillInputValue !== undefined) {
+      const handledInputValue = lastAutofillInputValue
+      clearLastAutofill()
+      if (nextValue === handledInputValue || nextValue === expectedBefore) {
+        if (inputEl.value !== expectedBefore) {
+          inputEl.value = expectedBefore
+        }
+        return
+      }
+    }
+    if (event.type === 'input') {
+      clearLastAutofill()
+      lastAutofillInputValue = nextValue
+      lastAutofillTimer = setTimeout(() => {
+        lastAutofillTimer = undefined
+        lastAutofillInputValue = undefined
+      }, 0)
+    }
+    const nextLower = nextValue.toLowerCase()
+    const details = createChangeEventDetails(REASONS.none, event)
+    if (!untrack(forceMounted) && untrack(items).length === 0) {
+      setForceMounted(true)
+      flush()
+    }
+    const mountedItems = untrack(items)
+    let matched: Value | undefined
+    for (const item of mountedItems) {
+      const serialized = stringifySelectValue(item.value).toLowerCase()
+      const label = item.label().toLowerCase()
+      if (serialized === nextLower || label === nextLower) {
+        matched = item.value as Value
+        break
+      }
+    }
+    if (matched === undefined && props.items) {
+      const propItems = props.items
+      if (Array.isArray(propItems)) {
+        for (const entry of propItems) {
+          const candidate =
+            entry && typeof entry === 'object' && 'value' in entry && 'label' in entry
+              ? (entry as { value: Value; label: unknown }).value
+              : (entry as Value)
+          const serialized = stringifySelectValue(candidate).toLowerCase()
+          const label = String(getLabelForValue(candidate) ?? '').toLowerCase()
+          if (serialized === nextLower || label === nextLower) {
+            matched = candidate
+            break
+          }
+        }
+      } else {
+        for (const [key, label] of Object.entries(propItems)) {
+          if (key.toLowerCase() === nextLower || String(label ?? '').toLowerCase() === nextLower) {
+            matched = key as Value
+            break
+          }
+        }
+      }
+    }
+    if (matched !== undefined && !itemEquals(matched, untrack(value))) {
+      setValueState(matched as any, details)
+    }
+    const expectedAfter = untrack(serializedFormValue)
+    if (inputEl.value !== expectedAfter) {
+      inputEl.value = expectedAfter
+    }
+    queueMicrotask(() => {
+      const currentExpected = untrack(serializedFormValue)
+      if (inputEl.isConnected && inputEl.value !== currentExpected) {
+        inputEl.value = currentExpected
+      }
+    })
+  }
 
   const contextValue: SelectContextValue = {
     open,
     mounted,
+    forceMounted,
+    setForceMounted,
     transitionStatus: transition.transitionStatus,
     transition,
     value,
@@ -727,45 +865,88 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     isDirty: (nextVal, init) => !Object.is(nextVal, init),
   })
 
-  createFormResetListener(triggerElement, (event) => {
-    if (untrack(() => props.value !== undefined)) {
-      return
-    }
-    const defaultVal = untrack(() =>
-      props.defaultValue !== undefined ? props.defaultValue : untrack(multiple) ? [] : null,
-    )
-    const currentVal = untrack(value)
-    const isUnchanged =
-      Array.isArray(defaultVal) && Array.isArray(currentVal)
-        ? defaultVal.length === currentVal.length &&
-          defaultVal.every((v, i) => itemEquals(v, currentVal[i]))
-        : itemEquals(defaultVal, currentVal)
-    if (isUnchanged) {
-      return
-    }
-    const details = createChangeEventDetails(REASONS.none, event)
-    setValueState(defaultVal, details)
-    if (details.isCanceled) {
-      return
-    }
-    field.setDirty(false)
-    form.clearErrors(untrack(effectiveName))
-  })
+  createFormResetListener(
+    () => hiddenInputElement() ?? triggerElement(),
+    (event) => {
+      const resetForm = getResetFormFromEvent(event)
+      if (untrack(() => props.value !== undefined)) {
+        preserveNativeControlOnReset(
+          untrack(hiddenInputElement),
+          untrack(serializedFormValue),
+          resetForm,
+        )
+        return
+      }
+      const isMulti = untrack(multiple)
+      const defaultVal = untrack(() =>
+        props.defaultValue !== undefined ? props.defaultValue : isMulti ? [] : null,
+      )
+      const currentVal = untrack(value)
+      const isUnchanged =
+        isMulti && Array.isArray(defaultVal) && Array.isArray(currentVal)
+          ? defaultVal.length === currentVal.length &&
+            defaultVal.every((v, i) => itemEquals(v, currentVal[i]))
+          : itemEquals(defaultVal, currentVal)
+      if (isUnchanged) {
+        preserveNativeControlOnReset(
+          untrack(hiddenInputElement),
+          untrack(serializedFormValue),
+          resetForm,
+        )
+        return
+      }
+      const details = createChangeEventDetails(REASONS.none, event)
+      setValueState(defaultVal, details)
+      if (details.isCanceled) {
+        preserveNativeControlOnReset(
+          untrack(hiddenInputElement),
+          untrack(serializedFormValue),
+          resetForm,
+        )
+        return
+      }
+      const expectedAfterReset =
+        isMulti && Array.isArray(defaultVal)
+          ? defaultVal.map((entry) => stringifySelectValue(entry)).join(',')
+          : stringifySelectValue(defaultVal)
+      preserveNativeControlOnReset(untrack(hiddenInputElement), expectedAfterReset, resetForm)
+      field.setDirty(false)
+      form.clearErrors(untrack(effectiveName))
+    },
+    () => props.form,
+  )
 
   return (
     <SelectFilterProviderContextProvider value={{ config: null }}>
       <SelectProvider value={contextValue}>
         {props.children}
-        <Show when={effectiveName() !== undefined}>
-          <HiddenInput
-            name={effectiveName()}
-            value={serializedFormValue()}
-            disabled={disabled()}
-            required={required() && !hasValue()}
-            autocomplete={props.autoComplete}
-            form={props.form}
-            ref={props.inputRef}
-          />
+        <HiddenInput
+          name={multiple() ? undefined : effectiveName()}
+          value={serializedFormValue()}
+          disabled={disabled()}
+          readonly={readOnly()}
+          required={required() && !hasValue()}
+          autocomplete={props.autoComplete}
+          form={props.form}
+          ref={[props.inputRef, (el: HTMLInputElement) => setHiddenInputElement(el)]}
+          onFocus={() => untrack(triggerElement)?.focus()}
+          onInput={handleHiddenInputAutofill}
+          onChange={handleHiddenInputAutofill}
+        />
+        <Show
+          when={multiple() && effectiveName() !== undefined && serializedMultiValues().length > 0}
+        >
+          <For each={serializedMultiValues()}>
+            {(val) => (
+              <input
+                type="hidden"
+                name={effectiveName()}
+                form={props.form}
+                value={val}
+                disabled={disabled()}
+              />
+            )}
+          </For>
         </Show>
       </SelectProvider>
     </SelectFilterProviderContextProvider>

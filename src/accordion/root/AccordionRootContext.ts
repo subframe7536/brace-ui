@@ -43,9 +43,6 @@ export interface AccordionRootContextValue<Value = any> {
   value: Accessor<AccordionValue<Value>>
   registerItem: (item: CompositeItem) => () => void
   getItemIndex: (item: CompositeItem) => number
-  registerTrigger: (item: CompositeItem) => () => void
-  focusTriggerItem: (item: CompositeItem) => void
-  handleTriggerKeyDown: (event: KeyboardEvent) => boolean
 }
 
 /**

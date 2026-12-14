@@ -29,6 +29,10 @@ export interface SelectMouseSelectionState {
    * Accumulated vertical pointer movement while dragging with the button held.
    */
   dragY: number
+  /**
+   * Pending initial highlight direction when opened via ArrowUp/ArrowDown with no selected value.
+   */
+  openDirection?: 'first' | 'last' | undefined
 }
 
 export type SelectRootChangeEventReason =
@@ -78,6 +82,8 @@ export interface SelectRegisteredItem {
 export interface SelectContextValue {
   open: Accessor<boolean>
   mounted: Accessor<boolean>
+  forceMounted: Accessor<boolean>
+  setForceMounted: (value: boolean) => void
   transitionStatus: Accessor<TransitionStatus>
   transition: TransitionStatusController
   value: Accessor<unknown>

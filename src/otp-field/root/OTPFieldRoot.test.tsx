@@ -1319,10 +1319,11 @@ describe('<OTPField.Root />', () => {
       expect(onValueInvalid).toHaveBeenCalledTimes(1)
     })
 
-    it('resets uncontrolled value to defaultValue on native form reset', () => {
+    it('preserves uncontrolled value on native form reset (matching Base UI)', () => {
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
       render(() => (
         <Form data-testid="form">
-          <OTPFieldSix name="code" defaultValue="12" />
+          <OTPFieldSix name="code" defaultValue="12" onValueChange={onValueChange} />
         </Form>
       ))
       flush()
@@ -1330,10 +1331,14 @@ describe('<OTPField.Root />', () => {
       const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
       fireEvent.change(inputs[2]!, { target: { value: '34' } })
       expect(getSlotValues()).toBe('1234')
+      onValueChange.mockClear()
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      const form = screen.getByTestId('form') as HTMLFormElement
+      form.reset()
       flush()
-      expect(getSlotValues()).toBe('12')
+      expect(getSlotValues()).toBe('1234')
+      expect(new FormData(form).get('code')).toBe('1234')
+      expect(onValueChange).not.toHaveBeenCalled()
     })
 
     it('prevents native form reset when onValueChange cancels reset', () => {

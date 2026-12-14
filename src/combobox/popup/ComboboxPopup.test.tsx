@@ -25,7 +25,7 @@ describe('<Combobox.Popup />', () => {
     const popup = screen.getByTestId('popup')
     expect(popup.hasAttribute('data-open')).toBe(true)
     expect(popup.getAttribute('data-side')).toBe('bottom')
-    expect(popup.getAttribute('data-align')).toBe('start')
+    expect(popup.getAttribute('data-align')).toBe('center')
     expect(popup.hasAttribute('data-empty')).toBe(false)
   })
 

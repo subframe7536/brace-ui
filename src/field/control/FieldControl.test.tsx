@@ -169,7 +169,7 @@ describe('<Field.Control />', () => {
     expect(canceledValidate).not.toHaveBeenCalled()
   })
 
-  it('reverts uncontrolled input DOM value when onValueChange calls details.cancel()', () => {
+  it('keeps uncontrolled input DOM value and dirty/filled state when onValueChange calls details.cancel()', () => {
     render(() => (
       <Field.Root>
         <Field.Control
@@ -183,7 +183,9 @@ describe('<Field.Control />', () => {
 
     const input = screen.getByRole('textbox') as HTMLInputElement
     fireEvent.input(input, { target: { value: 'reject' } })
-    expect(input.value).toBe('keep')
+    expect(input.value).toBe('reject')
+    expect(input.hasAttribute('data-dirty')).toBe(true)
+    expect(input.hasAttribute('data-filled')).toBe(true)
   })
 
   it('shows required error when a prefilled value is cleared in onChange mode', () => {

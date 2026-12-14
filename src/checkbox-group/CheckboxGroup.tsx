@@ -4,7 +4,6 @@ import { createEffect, createSignal, omit, untrack } from 'solid-js'
 import { isEligibleInput } from '../field/root/useFieldValidation'
 import { useFieldsetRootContext } from '../fieldset/root/FieldsetRootContext'
 import { createControllableValue } from '../internals/controllable-value'
-import { createChangeEventDetails } from '../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../internals/event-details'
 import {
   createFieldValueSync,
@@ -13,14 +12,9 @@ import {
 } from '../internals/field-root-context'
 import type { FieldRootState } from '../internals/field-root-context'
 import { useFormContext } from '../internals/form-context'
-import {
-  createFormResetListener,
-  getResetFormFromEvent,
-  preserveNativeControlsInContainerOnReset,
-} from '../internals/form-reset'
 import { areArraysEqual } from '../internals/item-equality'
 import { useLabelableContext, useLabelableId } from '../internals/labelable-provider'
-import { REASONS } from '../internals/reasons'
+import type { REASONS } from '../internals/reasons'
 import { Render } from '../internals/render'
 import type { BaseUIComponentProps } from '../internals/types'
 import { createId, mergeGetterState } from '../internals/utils'
@@ -159,29 +153,6 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
         : EMPTY_ARRAY
       return !areArraysEqual(nextValue, initialValue)
     },
-  })
-
-  createFormResetListener(groupElement, (event) => {
-    const groupEl = untrack(groupElement)
-    const resetForm = getResetFormFromEvent(event)
-    const preserveOwned = () =>
-      preserveNativeControlsInContainerOnReset(groupEl, 'input[type="checkbox"]', {
-        resetForm,
-        isOwned: (el) => el.closest('[role="group"]') === groupEl,
-      })
-    if (untrack(() => props.value !== undefined)) {
-      preserveOwned()
-      return
-    }
-    const resetValue = untrack(() => props.defaultValue ?? EMPTY_ARRAY)
-    if (areArraysEqual(untrack(value), resetValue)) {
-      return
-    }
-    const details = createChangeEventDetails(REASONS.none, event)
-    setValue(resetValue, details)
-    if (details.isCanceled) {
-      preserveOwned()
-    }
   })
 
   const state: CheckboxGroupState = mergeGetterState(field.state, {

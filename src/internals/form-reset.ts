@@ -209,9 +209,9 @@ export function preserveNativeControlOnReset(
     trackPendingControlForForm(trackingForm, element)
     element.defaultChecked = keepChecked
     element.checked = keepChecked
-    queueMicrotask(() => {
+    setTimeout(() => {
       restorePendingControl(element, token)
-    })
+    }, 0)
     return
   }
 
@@ -232,9 +232,9 @@ export function preserveNativeControlOnReset(
   trackPendingControlForForm(trackingForm, element)
   element.defaultValue = keepValue
   element.value = keepValue
-  queueMicrotask(() => {
+  setTimeout(() => {
     restorePendingControl(element, token)
-  })
+  }, 0)
 }
 
 export interface PreserveContainerResetOptions {

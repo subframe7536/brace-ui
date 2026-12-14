@@ -320,6 +320,11 @@ export interface CreateCompositeNavigationOptions<T extends CompositeItem> {
    */
   defaultActiveIndex?: (items: ReadonlyArray<T>) => number
   preserveActiveIndex?: Accessor<boolean>
+  /**
+   * When `false`, keyboard navigation can visit disabled items instead of skipping them.
+   * @default true
+   */
+  skipDisabled?: Accessor<boolean>
   onActiveIndexChange?: (index: number, item: T | undefined) => void
 }
 
@@ -437,6 +442,7 @@ export function createCompositeNavigation<T extends CompositeItem>(
 
     const loop = untrack(() => options.loop?.() ?? true)
     const manageFocus = untrack(() => options.manageFocus?.() ?? true)
+    const skipDisabled = untrack(() => options.skipDisabled?.() ?? true)
     let current = untrack(activeIndex)
 
     const target = event.target
@@ -467,11 +473,11 @@ export function createCompositeNavigation<T extends CompositeItem>(
 
     let nextIndex: number
     if (action.type === 'first') {
-      nextIndex = findBoundaryEnabledIndex(list, false)
+      nextIndex = findBoundaryEnabledIndex(list, false, skipDisabled)
     } else if (action.type === 'last') {
-      nextIndex = findBoundaryEnabledIndex(list, true)
+      nextIndex = findBoundaryEnabledIndex(list, true, skipDisabled)
     } else {
-      nextIndex = findNextEnabledIndex(list, current, action.delta, loop)
+      nextIndex = findNextEnabledIndex(list, current, action.delta, loop, skipDisabled)
     }
 
     if (nextIndex === -1 || nextIndex === current) {

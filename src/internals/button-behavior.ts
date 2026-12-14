@@ -23,6 +23,7 @@ function dispatchClick(target: HTMLElement, event: KeyboardEvent): void {
 export interface ButtonBehaviorOptions {
   disabled: Accessor<boolean>
   focusableWhenDisabled?: Accessor<boolean>
+  composite?: Accessor<boolean>
   nativeButton: Accessor<boolean>
   tabIndex?: Accessor<number | string | JSX.RemoveAttribute>
   type?: Accessor<JSX.ButtonHTMLAttributes<HTMLButtonElement>['type']>
@@ -122,7 +123,13 @@ export function createButtonBehavior(options: ButtonBehaviorOptions): ButtonBeha
     }
 
     if (isSpace) {
+      if (event.defaultPrevented) {
+        return
+      }
       event.preventDefault()
+      if (options.composite?.() && !event.repeat && event.currentTarget instanceof HTMLElement) {
+        dispatchClick(event.currentTarget, event)
+      }
       return
     }
 
@@ -141,7 +148,10 @@ export function createButtonBehavior(options: ButtonBehaviorOptions): ButtonBeha
     if (event.key !== ' ') {
       return
     }
-    if (options.disabled() || options.nativeButton()) {
+    if (options.disabled() || options.nativeButton() || options.composite?.()) {
+      return
+    }
+    if (event.defaultPrevented) {
       return
     }
     if (event.target !== event.currentTarget || isEditableTarget(event.target)) {

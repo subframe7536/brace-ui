@@ -76,7 +76,7 @@ export function DialogClose(props: DialogCloseProps): JSX.Element {
           }
           ctx.setOpen(
             false,
-            createChangeEventDetails(REASONS.closePress, e, e.currentTarget as Element),
+            createChangeEventDetails(REASONS.closePress, e, untrack(ctx.triggerElement)),
           )
         })
       })}

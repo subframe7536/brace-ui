@@ -40,7 +40,7 @@ describe('<Select.Root /> x <Field.Root /> x <Form />', () => {
     flush()
     userClick(screen.getByText('Banana'))
     flush()
-    expect(trigger.textContent).toContain('banana')
+    expect(trigger.textContent).toContain('Banana')
 
     const form = screen.getByTestId('form') as HTMLFormElement
     fireEvent.submit(form)
@@ -49,7 +49,7 @@ describe('<Select.Root /> x <Field.Root /> x <Form />', () => {
 
     form.reset()
     flush()
-    expect(trigger.textContent).toContain('apple')
+    expect(trigger.textContent).toContain('Apple')
   })
 
   it('disables Select trigger when wrapped in disabled Field.Root', () => {

@@ -136,6 +136,7 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
     disabled: () => disabled() && !checked(),
     checked,
     value: () => props.value,
+    input: () => inputEl,
   }
 
   createEffect(radioElement, (el) => {
@@ -165,6 +166,9 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
     ([el, isChecked, isDisabled]) => {
       if (!el) {
         return
+      }
+      if (el.defaultChecked !== isChecked) {
+        el.defaultChecked = isChecked
       }
       if (el.checked !== isChecked) {
         el.checked = isChecked
@@ -317,15 +321,24 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
     }
     if (untrack(disabled) || untrack(readOnly) || props.value === undefined) {
       event.preventDefault()
-      event.currentTarget.checked = untrack(checked)
+      if (groupContext) {
+        groupContext.syncNativeInputs()
+      } else {
+        event.currentTarget.checked = untrack(checked)
+      }
       return
     }
 
     const details = createChangeEventDetails(REASONS.none, event)
     groupContext?.setCheckedValue(props.value, details)
 
-    if (details.isCanceled) {
+    if (groupContext) {
+      groupContext.syncNativeInputs()
+    } else if (details.isCanceled) {
       event.currentTarget.checked = untrack(checked)
+    }
+
+    if (details.isCanceled) {
       return
     }
 

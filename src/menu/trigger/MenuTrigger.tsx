@@ -188,6 +188,15 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
   const button = createButtonBehavior({
     disabled,
     nativeButton,
+    tabIndex: () => {
+      if (props.tabindex !== undefined) {
+        return props.tabindex
+      }
+      if (isInMenubar && menubarCtx) {
+        return menubarCtx.getTriggerTabIndex(triggerId())
+      }
+      return undefined
+    },
   })
 
   function handleActivate(event: MouseEvent) {
@@ -255,6 +264,9 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
     if (!ctx || untrack(disabled)) {
       return
     }
+    if (isInMenubar && menubarCtx) {
+      menubarCtx.setActiveTriggerId(untrack(triggerId))
+    }
     if (isInMenubar && menubarCtx?.hasSubmenuOpen() && !untrack(isOpenedByThisTrigger)) {
       const popupEl = untrack(ctx.popupElement)
       const related = event.relatedTarget as Node | null
@@ -304,10 +316,7 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
         if (items.length === 0) {
           return
         }
-        const targetIdx =
-          event.key === openLastKey
-            ? items.reduce((acc, item, i) => (!untrack(item.disabled) ? i : acc), -1)
-            : items.findIndex((item) => !untrack(item.disabled))
+        const targetIdx = event.key === openLastKey ? items.length - 1 : 0
         if (targetIdx >= 0) {
           ctx.setHighlightedIndex(targetIdx, REASONS.keyboard, event, true)
         }

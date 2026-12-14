@@ -21,6 +21,8 @@ export interface MenubarContextValue {
   hasSubmenuOpen: Accessor<boolean>
   rootId: Accessor<string>
   registerTrigger: (entry: MenubarTriggerEntry) => () => void
+  getTriggerTabIndex: (id: string) => 0 | -1
+  setActiveTriggerId: (id: string) => void
   navigateTriggers: (
     fromElement: HTMLElement | undefined,
     direction: 'next' | 'prev' | 'first' | 'last',

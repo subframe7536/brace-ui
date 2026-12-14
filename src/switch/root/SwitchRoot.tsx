@@ -14,11 +14,6 @@ import {
   useSetFieldFocused,
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
-import {
-  createFormResetListener,
-  getResetFormFromEvent,
-  preserveNativeControlOnReset,
-} from '../../internals/form-reset'
 import { dispatchClickWithModifiers, HiddenInput } from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
@@ -215,12 +210,12 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
   })
 
   createEffect(
-    () => [checked(), inputElement(), props.checked !== undefined] as const,
-    ([isChecked, el, isControlled]) => {
+    () => [checked(), inputElement()] as const,
+    ([isChecked, el]) => {
       if (!el) {
         return
       }
-      if (isControlled && el.defaultChecked !== isChecked) {
+      if (el.defaultChecked !== isChecked) {
         el.defaultChecked = isChecked
       }
       if (el.checked !== isChecked) {
@@ -237,35 +232,6 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
     isDirty: (nextChecked, init) => nextChecked !== Boolean(init),
   })
 
-  createFormResetListener(inputElement, (event) => {
-    if (untrack(() => props.checked) !== undefined) {
-      preserveNativeControlOnReset(
-        untrack(inputElement),
-        untrack(checked),
-        getResetFormFromEvent(event),
-      )
-      return
-    }
-    const defaultVal = Boolean(untrack(() => props.defaultChecked))
-    if (defaultVal === untrack(checked)) {
-      return
-    }
-    const details = createChangeEventDetails(REASONS.none, event)
-    setCheckedState(defaultVal, details)
-    if (details.isCanceled) {
-      preserveNativeControlOnReset(
-        untrack(inputElement),
-        untrack(checked),
-        getResetFormFromEvent(event),
-      )
-      return
-    }
-    const el = untrack(inputElement)
-    if (el) {
-      el.checked = untrack(checked)
-    }
-  })
-
   const assignRootRef = (el: HTMLElement): void => {
     switchEl = el
     setSwitchElement(el)
@@ -274,8 +240,9 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
   const assignInputRef = (el: HTMLInputElement): void => {
     inputEl = el
     field.validation.setInputElement(el)
-    el.defaultChecked = Boolean(untrack(() => props.defaultChecked))
-    el.checked = untrack(checked)
+    const initialChecked = untrack(checked)
+    el.defaultChecked = initialChecked
+    el.checked = initialChecked
     setInputElement(el)
   }
 
@@ -384,7 +351,13 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
         {...(isNativeButton()
           ? ({ type: button.type(), disabled: button.disabled() } as Record<string, unknown>)
           : {})}
-        tabindex={button.tabIndex()}
+        tabindex={
+          disabled() && !isNativeButton()
+            ? props.tabindex === false
+              ? undefined
+              : (props.tabindex ?? -1)
+            : button.tabIndex()
+        }
         aria-checked={checked() ? 'true' : 'false'}
         aria-disabled={button.ariaDisabled()}
         aria-readonly={readOnly() ? 'true' : undefined}

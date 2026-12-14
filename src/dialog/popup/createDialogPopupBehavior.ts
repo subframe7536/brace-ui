@@ -4,7 +4,10 @@ import type { Accessor } from 'solid-js'
 
 import { createElementSetterRef } from '../../internals/element-ref'
 import { attachEventListener } from '../../internals/event-listener'
-import { createOverlayChangeEventDetails } from '../../internals/overlay/dismissal'
+import {
+  createImeEscapeGuard,
+  createOverlayChangeEventDetails,
+} from '../../internals/overlay/dismissal'
 import { getActiveElement, isHTMLElement } from '../../internals/overlay/dom'
 import {
   containFocusInContainer,
@@ -197,8 +200,9 @@ export function createDialogPopupBehavior(
       }
       const doc = node.ownerDocument
 
+      const imeGuard = createImeEscapeGuard(doc)
       const releaseKeyDown = attachEventListener(doc, 'keydown', (event) => {
-        if (event.key !== 'Escape' || event.defaultPrevented) {
+        if (event.key !== 'Escape' || event.defaultPrevented || imeGuard.isImeEscape(event)) {
           return
         }
         if (!isTopOverlay(ctx.layerEntry)) {
@@ -271,6 +275,7 @@ export function createDialogPopupBehavior(
         : undefined
 
       return () => {
+        imeGuard.dispose()
         releaseKeyDown()
         releasePointerDown()
         releasePointerMove()

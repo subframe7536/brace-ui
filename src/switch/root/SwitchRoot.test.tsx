@@ -240,19 +240,22 @@ describe('<Switch.Root />', () => {
       expect(new FormData(form).get('optIn')).toBe('on')
     })
 
-    it('resets to defaultChecked on native form reset', () => {
+    it('preserves managed state on native form reset (matching Base UI)', () => {
+      const onCheckedChange = vi.fn<(...args: Array<any>) => any>()
       const { container } = render(() => (
         <form>
-          <Switch.Root name="mode" defaultChecked />
+          <Switch.Root name="mode" defaultChecked onCheckedChange={onCheckedChange} />
         </form>
       ))
       const form = container.querySelector('form')!
       const sw = screen.getByRole('switch')
       fireEvent.click(sw)
       expect(sw.getAttribute('aria-checked')).toBe('false')
+      onCheckedChange.mockClear()
       form.reset()
       flush()
-      expect(sw.getAttribute('aria-checked')).toBe('true')
+      expect(sw.getAttribute('aria-checked')).toBe('false')
+      expect(onCheckedChange).not.toHaveBeenCalled()
     })
 
     it('associates hidden input with external form via form prop', () => {

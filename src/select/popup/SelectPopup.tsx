@@ -94,7 +94,10 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
         const selectedIdx = list.findIndex(
           (item) => !item.disabled() && ctx.isValueSelected(item.value),
         )
-        initialIndex = selectedIdx >= 0 ? selectedIdx : findBoundaryEnabledIndex(list, false, false)
+        const fromEnd = ctx.selection.openDirection === 'last'
+        ctx.selection.openDirection = undefined
+        initialIndex =
+          selectedIdx >= 0 ? selectedIdx : findBoundaryEnabledIndex(list, fromEnd, false)
       }
       return {
         isOpen,

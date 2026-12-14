@@ -50,7 +50,7 @@ describe('<Combobox.Input />', () => {
 
     fireEvent.keyDown(input, { key: 'Enter' })
     flush()
-    expect(input.value).toBe('Apple')
+    expect(input.value).toBe('Banana')
   })
 
   it('sets aria-haspopup="grid" when root grid prop is true', () => {
@@ -266,13 +266,13 @@ describe('<Combobox.Input />', () => {
   })
 
   describe('prop: required', () => {
-    it('sets aria-required, required, and data-required when root required is true', () => {
+    it('sets aria-required and data-required without native required on visible search input when root required is true', () => {
       renderCombobox({ required: true })
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
       expect(input.getAttribute('aria-required')).toBe('true')
-      expect(input.required).toBe(true)
+      expect(input.required).toBe(false)
       expect(input.hasAttribute('data-required')).toBe(true)
     })
 
@@ -446,32 +446,42 @@ describe('<Combobox.Input />', () => {
       expect(screen.queryByRole('listbox')).toBeNull()
     })
 
-    it('navigates to first and last items with Home and End when input is empty and open', () => {
-      renderCombobox({ defaultOpen: true })
+    it('moves input caret on Home and End instead of navigating the listbox', () => {
+      renderCombobox({ defaultOpen: true, defaultInputValue: 'ap' })
       flush()
 
-      const input = screen.getByRole('combobox')
+      const input = screen.getByRole('combobox') as HTMLInputElement
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
+        true,
+      )
+
       fireEvent.keyDown(input, { key: 'End' })
       flush()
-      expect(screen.getByRole('option', { name: 'Cherry' }).hasAttribute('data-highlighted')).toBe(
+      expect(input.selectionStart).toBe(2)
+      expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
         true,
       )
 
       fireEvent.keyDown(input, { key: 'Home' })
       flush()
+      expect(input.selectionStart).toBe(0)
       expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
         true,
       )
     })
 
-    it('does not hijack Home/End when input has text', () => {
-      renderCombobox({ defaultOpen: true, defaultInputValue: 'a' })
+    it('handles Home/End by moving caret and preventing default', () => {
+      renderCombobox({ defaultOpen: true, defaultInputValue: 'ab' })
       flush()
 
-      const input = screen.getByRole('combobox')
+      const input = screen.getByRole('combobox') as HTMLInputElement
+      input.setSelectionRange(2, 2)
       const homeEv = new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true })
       input.dispatchEvent(homeEv)
-      expect(homeEv.defaultPrevented).toBe(false)
+      expect(homeEv.defaultPrevented).toBe(true)
+      expect(input.selectionStart).toBe(0)
     })
 
     it('defers committing input value during IME composition until compositionEnd', () => {

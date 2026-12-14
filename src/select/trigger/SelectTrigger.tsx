@@ -85,7 +85,7 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
     isDisabled: (item) => item.disabled(),
     getActiveIndex: () => ctx.items().findIndex((item) => ctx.isValueSelected(item.value)),
     onMatch(item) {
-      ctx.selectValue(item.value, createChangeEventDetails(REASONS.listNavigation))
+      ctx.selectValue(item.value, createChangeEventDetails(REASONS.none))
     },
   })
 
@@ -115,6 +115,7 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
     selection.allowSelectedMouseUp = false
     selection.allowUnselectedMouseUp = false
     selection.dragY = 0
+    selection.openDirection = undefined
     return undefined
   })
 
@@ -235,10 +236,17 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
         ) {
           event.preventDefault()
           if (!ctx.open()) {
+            const isArrow = event.key === 'ArrowDown' || event.key === 'ArrowUp'
+            ctx.selection.openDirection =
+              event.key === 'ArrowUp' ? 'last' : event.key === 'ArrowDown' ? 'first' : undefined
             ctx.setOpenMethod('')
             ctx.setOpen(
               true,
-              createChangeEventDetails(REASONS.triggerPress, event, event.currentTarget as Element),
+              createChangeEventDetails(
+                isArrow ? REASONS.listNavigation : REASONS.triggerPress,
+                event,
+                event.currentTarget as Element,
+              ),
             )
           }
           return
@@ -254,6 +262,9 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
       })}
       onFocus={composeHandlers(props.onFocus, () => {
         setFieldFocused(true)
+        if (!untrack(ctx.forceMounted)) {
+          ctx.setForceMounted(true)
+        }
       })}
       onBlur={composeHandlers(props.onBlur, (event) => {
         // Focus moving into the popup is not a blur of the field.

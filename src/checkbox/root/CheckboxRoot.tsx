@@ -16,11 +16,6 @@ import {
   useSetFieldFocused,
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
-import {
-  createFormResetListener,
-  getResetFormFromEvent,
-  preserveNativeControlOnReset,
-} from '../../internals/form-reset'
 import { dispatchClickWithModifiers, HiddenInput } from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
@@ -342,22 +337,11 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     },
   )
 
-  let initializedInput: HTMLInputElement | null = null
   createEffect(
-    () =>
-      [
-        checked(),
-        computedIndeterminate(),
-        inputElement(),
-        controlledChecked() !== undefined,
-      ] as const,
-    ([isChecked, isIndeterminate, el, isControlled]) => {
+    () => [checked(), computedIndeterminate(), inputElement()] as const,
+    ([isChecked, isIndeterminate, el]) => {
       if (el) {
-        if (initializedInput !== el) {
-          initializedInput = el
-          el.defaultChecked =
-            groupContext || isControlled ? isChecked : Boolean(untrack(() => props.defaultChecked))
-        } else if (isControlled && el.defaultChecked !== isChecked) {
+        if (el.defaultChecked !== isChecked) {
           el.defaultChecked = isChecked
         }
         if (el.checked !== isChecked) {
@@ -376,39 +360,6 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     validation,
     isFilled: (isChecked) => isChecked,
     isDirty: (nextChecked, init) => nextChecked !== Boolean(init),
-  })
-
-  createFormResetListener(inputElement, (event) => {
-    if (groupContext) {
-      return
-    }
-    if (untrack(() => props.checked) !== undefined) {
-      preserveNativeControlOnReset(
-        untrack(inputElement),
-        untrack(checked),
-        getResetFormFromEvent(event),
-      )
-      return
-    }
-    const defaultVal = Boolean(untrack(() => props.defaultChecked))
-    if (defaultVal === untrack(checked)) {
-      return
-    }
-    const details = createChangeEventDetails(REASONS.none, event)
-    props.onCheckedChange?.(defaultVal, details)
-    if (details.isCanceled) {
-      preserveNativeControlOnReset(
-        untrack(inputElement),
-        untrack(checked),
-        getResetFormFromEvent(event),
-      )
-      return
-    }
-    setCheckedState(defaultVal, details)
-    const el = untrack(inputElement)
-    if (el) {
-      el.checked = untrack(checked)
-    }
   })
 
   const assignRootRef = (el: HTMLElement): void => {
@@ -587,7 +538,13 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
         {...(isNativeButton()
           ? ({ type: button.type(), disabled: button.disabled() } as Record<string, unknown>)
           : {})}
-        tabindex={button.tabIndex()}
+        tabindex={
+          disabled() && !isNativeButton()
+            ? props.tabindex === false
+              ? undefined
+              : (props.tabindex ?? -1)
+            : button.tabIndex()
+        }
         aria-checked={computedIndeterminate() ? 'mixed' : checked() ? 'true' : 'false'}
         aria-disabled={button.ariaDisabled()}
         aria-readonly={readOnly() ? 'true' : undefined}

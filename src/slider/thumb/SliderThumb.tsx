@@ -171,13 +171,11 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   const index = createMemo(() => (!range() ? 0 : (props.index ?? registeredIndex())))
   const last = createMemo(() => index() === root.state.values.length - 1)
   const thumbValue = createMemo(() => root.state.values[index()] ?? root.state.min)
-  const defaultThumbValue = createMemo(() => root.defaultValues()[index()] ?? root.state.min)
 
-  // Keep the native <input type="range"> HTML value attribute (defaultValue) synced so
-  // native form.reset() restores the slider's default/controlled value instead of the
-  // browser midpoint `(min + max) / 2` before async reset listeners run.
+  // Keep the native <input type="range"> HTML value attribute (defaultValue) synced with the
+  // current thumb value so native form.reset() preserves managed slider state (matching Base UI).
   createEffect(
-    () => ({ el: inputElement(), def: String(defaultThumbValue()) }),
+    () => ({ el: inputElement(), def: String(thumbValue()) }),
     ({ el, def }) => {
       if (el && el.defaultValue !== def) {
         el.defaultValue = def

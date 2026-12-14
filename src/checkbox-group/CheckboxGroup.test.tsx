@@ -1115,11 +1115,12 @@ describe('<CheckboxGroup />', () => {
   })
 
   describe('form integration', () => {
-    it('resets uncontrolled CheckboxGroup to defaultValue on form reset', () => {
+    it('preserves uncontrolled CheckboxGroup managed state on form reset', () => {
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
       render(() => (
         <Form data-testid="form">
           <Field.Root name="fruits">
-            <CheckboxGroup defaultValue={['apple']}>
+            <CheckboxGroup defaultValue={['apple']} onValueChange={onValueChange}>
               <Checkbox.Root value="apple" aria-label="Apple" />
               <Checkbox.Root value="pear" aria-label="Pear" />
             </CheckboxGroup>
@@ -1134,14 +1135,16 @@ describe('<CheckboxGroup />', () => {
       fireEvent.click(apple)
       expect(apple.getAttribute('aria-checked')).toBe('false')
       expect(pear.getAttribute('aria-checked')).toBe('true')
+      onValueChange.mockClear()
 
       ;(screen.getByTestId('form') as HTMLFormElement).reset()
       flush()
-      expect(apple.getAttribute('aria-checked')).toBe('true')
-      expect(pear.getAttribute('aria-checked')).toBe('false')
+      expect(apple.getAttribute('aria-checked')).toBe('false')
+      expect(pear.getAttribute('aria-checked')).toBe('true')
+      expect(onValueChange).not.toHaveBeenCalled()
     })
 
-    it('resets uncontrolled CheckboxGroup to empty array when defaultValue is omitted', () => {
+    it('preserves uncontrolled CheckboxGroup managed state when defaultValue is omitted on form reset', () => {
       render(() => (
         <Form data-testid="form">
           <CheckboxGroup>
@@ -1157,7 +1160,7 @@ describe('<CheckboxGroup />', () => {
 
       ;(screen.getByTestId('form') as HTMLFormElement).reset()
       flush()
-      expect(apple.getAttribute('aria-checked')).toBe('false')
+      expect(apple.getAttribute('aria-checked')).toBe('true')
     })
 
     it('does not reset controlled CheckboxGroup on form reset', () => {

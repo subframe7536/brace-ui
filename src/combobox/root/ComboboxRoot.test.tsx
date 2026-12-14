@@ -1498,14 +1498,16 @@ describe('<Combobox.Root />', () => {
   })
 
   describe('prop: required', () => {
-    it('sets required, aria-required, and data-required on input when required is true', () => {
-      render(() => <TestCombobox required />)
+    it('sets aria-required and data-required on visible search input and native required on hidden input', () => {
+      const { container } = render(() => <TestCombobox required />)
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
-      expect(input.required).toBe(true)
+      const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
+      expect(input.required).toBe(false)
       expect(input.getAttribute('aria-required')).toBe('true')
       expect(input.hasAttribute('data-required')).toBe(true)
+      expect(hidden.required).toBe(true)
     })
 
     it('sets data-required on trigger when required is true', () => {
@@ -1527,7 +1529,7 @@ describe('<Combobox.Root />', () => {
       expect(hidden.required).toBe(true)
     })
 
-    it('sets required on fallback hidden input in multiple mode when empty', () => {
+    it('sets required on validation hidden input in multiple mode when empty without submitting empty entry', () => {
       const { container } = render(() => (
         <form>
           <TestCombobox multiple name="fruits" required />
@@ -1535,8 +1537,11 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      const hidden = container.querySelector('input[name="fruits"]') as HTMLInputElement
+      const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
+      expect(hidden).not.toBeNull()
       expect(hidden.required).toBe(true)
+      expect(hidden.getAttribute('name')).toBeNull()
+      expect(container.querySelectorAll('input[name="fruits"]')).toHaveLength(0)
     })
 
     it('omits required and aria-required when required is false', () => {
@@ -1549,18 +1554,21 @@ describe('<Combobox.Root />', () => {
       expect(input.hasAttribute('data-required')).toBe(false)
     })
 
-    it('reactively updates required attribute when signal toggles', () => {
+    it('reactively updates required state when signal toggles', () => {
       const [req, setReq] = createSignal(false)
-      render(() => <TestCombobox required={req()} />)
+      const { container } = render(() => <TestCombobox required={req()} />)
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
+      const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
       expect(input.required).toBe(false)
+      expect(hidden.required).toBe(false)
 
       setReq(true)
       flush()
-      expect(input.required).toBe(true)
+      expect(input.required).toBe(false)
       expect(input.getAttribute('aria-required')).toBe('true')
+      expect(hidden.required).toBe(true)
     })
 
     it('marks input as invalid when required and empty on form validation', () => {
@@ -1590,17 +1598,19 @@ describe('<Combobox.Root />', () => {
       expect(form.checkValidity()).toBe(true)
     })
 
-    it('keeps required on input even when a value is selected', () => {
-      render(() => <TestCombobox required defaultValue="Apple" />)
+    it('keeps aria-required on input and native required on hidden input when a value is selected', () => {
+      const { container } = render(() => <TestCombobox required defaultValue="Apple" />)
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
-      expect(input.required).toBe(true)
+      const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
+      expect(input.required).toBe(false)
       expect(input.getAttribute('aria-required')).toBe('true')
+      expect(hidden.required).toBe(true)
     })
 
     it('works with Field.Root and required prop together', () => {
-      render(() => (
+      const { container } = render(() => (
         <Field.Root>
           <TestCombobox required />
         </Field.Root>
@@ -1608,8 +1618,10 @@ describe('<Combobox.Root />', () => {
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
-      expect(input.required).toBe(true)
+      const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
+      expect(input.required).toBe(false)
       expect(input.getAttribute('aria-required')).toBe('true')
+      expect(hidden.required).toBe(true)
     })
   })
 
@@ -2369,7 +2381,7 @@ describe('<Combobox.Root />', () => {
       flush()
 
       const input = screen.getByRole('combobox')
-      fireEvent.keyDown(input, { key: 'End' })
+      fireEvent.keyDown(input, { key: 'ArrowUp' })
       flush()
       expect(screen.getByRole('option', { name: 'Apricot' }).hasAttribute('data-highlighted')).toBe(
         true,
@@ -2819,7 +2831,7 @@ describe('<Combobox.Root />', () => {
       expect(indices).toEqual([0, 1, 2])
     })
 
-    it('fires on Home and End keyboard navigation', () => {
+    it('does not change highlight on Home and End keys (caret navigation)', () => {
       const onItemHighlighted = vi.fn<(...args: Array<any>) => any>()
       render(() => (
         <TestCombobox items={['A', 'B', 'C']} defaultOpen onItemHighlighted={onItemHighlighted} />
@@ -2827,19 +2839,18 @@ describe('<Combobox.Root />', () => {
       flush()
 
       const input = screen.getByRole('combobox')
-      fireEvent.keyDown(input, { key: 'End' })
-      flush()
-      expect(onItemHighlighted).toHaveBeenLastCalledWith(
-        'C',
-        expect.objectContaining({ reason: 'keyboard', index: 2 }),
-      )
-
-      fireEvent.keyDown(input, { key: 'Home' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(onItemHighlighted).toHaveBeenLastCalledWith(
         'A',
         expect.objectContaining({ reason: 'keyboard', index: 0 }),
       )
+
+      onItemHighlighted.mockClear()
+      fireEvent.keyDown(input, { key: 'End' })
+      fireEvent.keyDown(input, { key: 'Home' })
+      flush()
+      expect(onItemHighlighted).not.toHaveBeenCalled()
     })
 
     it('fires with undefined when Clear button is clicked while an item is highlighted', () => {
@@ -3012,18 +3023,18 @@ describe('<Combobox.Root />', () => {
       )
     })
 
-    it('supports Home and End navigation in grid mode', () => {
+    it('supports ArrowUp and ArrowDown wrapping in grid mode', () => {
       renderGrid()
       flush()
 
       const input = screen.getByRole('combobox')
-      fireEvent.keyDown(input, { key: 'End' })
+      fireEvent.keyDown(input, { key: 'ArrowUp' })
       flush()
       expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(
         true,
       )
 
-      fireEvent.keyDown(input, { key: 'Home' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('gridcell', { name: 'A1' }).hasAttribute('data-highlighted')).toBe(
         true,
@@ -3261,7 +3272,7 @@ describe('<Combobox.Root />', () => {
       expect(new FormData(form).getAll('fruits')).toEqual(['Apple', 'Cherry'])
     })
 
-    it('serializes empty string fallback input when multiple selection is empty', () => {
+    it('omits named hidden inputs when multiple selection is empty', () => {
       const { container } = render(() => (
         <form>
           <TestCombobox multiple name="fruits" defaultValue={[]} />
@@ -3270,7 +3281,7 @@ describe('<Combobox.Root />', () => {
       flush()
 
       const form = container.querySelector('form') as HTMLFormElement
-      expect(new FormData(form).getAll('fruits')).toEqual([''])
+      expect(new FormData(form).getAll('fruits')).toEqual([])
     })
 
     it('supports multiple mode with object values and custom isItemEqualToValue', () => {
@@ -4190,7 +4201,7 @@ describe('<Combobox.Root />', () => {
       )
     })
 
-    it('does not render hidden input when name prop is omitted', () => {
+    it('renders unnamed validation hidden input when name prop is omitted', () => {
       const { container } = render(() => (
         <form>
           <TestCombobox
@@ -4202,7 +4213,11 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      expect(container.querySelectorAll('input[aria-hidden="true"]')).toHaveLength(0)
+      const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
+      expect(hidden).not.toBeNull()
+      expect(hidden.getAttribute('name')).toBeNull()
+      expect(hidden.tabIndex).toBe(-1)
+      expect(hidden.value).toBe('1')
     })
 
     it('updates hidden input on controlled value changes', () => {
@@ -4829,11 +4844,14 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('listbox')).toBeNull()
     })
 
-    it('forwards inputRef as a callback function', () => {
+    it('forwards inputRef as a callback function to the hidden submission input', () => {
       const inputRef = vi.fn<(el: HTMLInputElement | null) => void>()
-      render(() => <TestCombobox inputRef={inputRef} />)
+      render(() => <TestCombobox name="fruit" inputRef={inputRef} />)
       flush()
-      expect(inputRef).toHaveBeenCalledWith(screen.getByRole('combobox'))
+      const refEl = inputRef.mock.calls[0]?.[0]
+      expect(refEl).toBeInstanceOf(HTMLInputElement)
+      expect(refEl).not.toBe(screen.getByRole('combobox'))
+      expect(refEl?.getAttribute('name')).toBe('fruit')
     })
 
     it('calls onOpenChangeComplete when opening and closing transitions finish', () => {
@@ -4954,10 +4972,14 @@ describe('<Combobox.Root />', () => {
       expect(screen.getByRole('combobox').getAttribute('aria-autocomplete')).toBe('list')
     })
 
-    it('supports autoComplete prop forwarding to input autocomplete attribute', () => {
-      render(() => <TestCombobox autoComplete="country-name" />)
+    it('supports autoComplete prop forwarding to the hidden submission input', () => {
+      const { container } = render(() => (
+        <TestCombobox name="country" autoComplete="country-name" />
+      ))
       flush()
-      expect(screen.getByRole('combobox').getAttribute('autocomplete')).toBe('country-name')
+      const hiddenInput = container.querySelector<HTMLInputElement>('input[name="country"]')
+      expect(hiddenInput?.getAttribute('autocomplete')).toBe('country-name')
+      expect(screen.getByRole('combobox').getAttribute('autocomplete')).toBe('off')
     })
 
     it('defaults input autocomplete attribute to "off"', () => {
@@ -5147,7 +5169,7 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('listbox')).toBeNull()
     })
 
-    it('does nothing on Enter when no item is highlighted', () => {
+    it('closes popup on Enter without selecting when no item is highlighted', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       render(() => <TestCombobox items={['A', 'B']} defaultOpen onValueChange={onValueChange} />)
       flush()
@@ -5155,21 +5177,21 @@ describe('<Combobox.Root />', () => {
       fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' })
       flush()
       expect(onValueChange).not.toHaveBeenCalled()
-      expect(screen.getByRole('listbox')).toBeTruthy()
+      expect(screen.queryByRole('listbox')).toBeNull()
     })
 
-    it('jumps to first and last enabled items on Home and End when input is empty', () => {
+    it('jumps to first and last enabled items on ArrowDown and ArrowUp when unhighlighted', () => {
       render(() => (
         <TestCombobox items={['A', 'B', 'C', 'D']} disabledItems={['A', 'D']} defaultOpen />
       ))
       flush()
 
       const input = screen.getByRole('combobox')
-      fireEvent.keyDown(input, { key: 'Home' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('option', { name: 'B' }).hasAttribute('data-highlighted')).toBe(true)
 
-      fireEvent.keyDown(input, { key: 'End' })
+      fireEvent.keyDown(input, { key: 'ArrowUp' })
       flush()
       expect(screen.getByRole('option', { name: 'C' }).hasAttribute('data-highlighted')).toBe(true)
     })

@@ -1783,7 +1783,9 @@ describe('combobox.createItems', () => {
       flush()
 
       const input = screen.getByRole('combobox')
-      fireEvent.keyDown(input, { key: 'End' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('option', { name: 'Cherry' }).hasAttribute('data-highlighted')).toBe(

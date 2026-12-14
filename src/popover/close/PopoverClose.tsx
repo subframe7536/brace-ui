@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { omit, onSettled } from 'solid-js'
+import { untrack, omit, onSettled } from 'solid-js'
 
 import { composeHandlers } from '../../internals/events'
 import { REASONS } from '../../internals/reasons'
@@ -47,7 +47,7 @@ export function PopoverClose(props: PopoverCloseProps): JSX.Element {
         }
         ctx.setOpen(
           false,
-          ctx.createEventDetails(REASONS.closePress, event, event.currentTarget as Element),
+          ctx.createEventDetails(REASONS.closePress, event, untrack(ctx.triggerElement)),
         )
       })}
       onKeyDown={composeHandlers(props.onKeyDown, (event) => {
@@ -58,7 +58,7 @@ export function PopoverClose(props: PopoverCloseProps): JSX.Element {
           event.preventDefault()
           ctx.setOpen(
             false,
-            ctx.createEventDetails(REASONS.closePress, event, event.currentTarget as Element),
+            ctx.createEventDetails(REASONS.closePress, event, untrack(ctx.triggerElement)),
           )
         }
       })}

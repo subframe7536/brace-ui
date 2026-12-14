@@ -1,5 +1,14 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  flush,
+  For,
+  onCleanup,
+  Show,
+  untrack,
+} from 'solid-js'
 
 import { createLogicalCollection } from '../../internals/collection'
 import {
@@ -496,9 +505,11 @@ export function AriaCombobox<
     defaultValue: () => props.defaultOpen ?? false,
   })
 
+  const [forceMounted, setForceMounted] = createSignal(false)
   const [queryChangedAfterOpen, setQueryChangedAfterOpen] = createSignal(false)
   const [closeQuery, setCloseQuery] = createSignal<string | null>(null)
   const [activeIndex, setActiveIndexSignal] = createSignal<number | null>(null)
+  let pendingOpenHighlight: { direction: 'next' | 'prev'; event: KeyboardEvent } | null = null
   const registeredItemsMap = new Map<string, ComboboxRegisteredItem>()
   const [registeredItemsVersion, setRegisteredItemsVersion] = createSignal(0)
   const registeredItems = createMemo<Array<ComboboxRegisteredItem>>(() => {
@@ -628,8 +639,8 @@ export function AriaCombobox<
     }
   }
 
-  // Forward inputRef prop when inputElement changes
-  createEffect(inputElement, (el) => {
+  // Forward inputRef prop when hiddenInputElement changes
+  createEffect(hiddenInputElement, (el) => {
     const refProp = props.inputRef
     assignInputRef(refProp, el ?? null)
     return () => {
@@ -663,6 +674,14 @@ export function AriaCombobox<
     if (currentOpen === nextOpen) {
       return
     }
+    if (!nextOpen && !eventDetails.trigger) {
+      const closeTrigger = untrack(inputInsidePopup)
+        ? untrack(triggerElement)
+        : (untrack(inputElement) ?? untrack(triggerElement))
+      if (closeTrigger?.isConnected) {
+        eventDetails.trigger = closeTrigger
+      }
+    }
     let preventUnmount = false
     setUnmountPrevented(false)
     const openDetails: ComboboxOpenChangeEventDetails = Object.assign(eventDetails, {
@@ -683,6 +702,7 @@ export function AriaCombobox<
       setInstantType(undefined)
     }
     if (!nextOpen) {
+      pendingOpenHighlight = null
       setCloseQuery(String(untrack(inputValue)).trim())
       setQueryChangedAfterOpen(false)
       if (preventUnmount) {
@@ -691,6 +711,20 @@ export function AriaCombobox<
         return
       }
     } else {
+      if (
+        eventDetails.reason === 'list-navigation' &&
+        untrack(selectionMode) !== 'none' &&
+        eventDetails.event &&
+        'key' in eventDetails.event &&
+        (eventDetails.event.key === 'ArrowDown' || eventDetails.event.key === 'ArrowUp')
+      ) {
+        pendingOpenHighlight = {
+          direction: eventDetails.event.key === 'ArrowUp' ? 'prev' : 'next',
+          event: eventDetails.event as KeyboardEvent,
+        }
+      } else {
+        pendingOpenHighlight = null
+      }
       setCloseQuery(null)
       setQueryChangedAfterOpen(
         eventDetails.reason === 'input-change' || eventDetails.reason === 'input-clear',
@@ -737,7 +771,8 @@ export function AriaCombobox<
         !isSingle ||
         !untrack(fillInputOnItemPress) ||
         hasExplicitInputValue ||
-        props.inputValue !== undefined
+        props.inputValue !== undefined ||
+        untrack(inputInsidePopup)
       ) {
         prevSingleSelected = val
         return
@@ -773,7 +808,9 @@ export function AriaCombobox<
         if (mode === 'none') {
           fieldCtx.setDirty(inVal !== initialInputValue)
         } else {
-          fieldCtx.setDirty(isSelectedValueDirty(selVal, initialSelectedForDirty, eq))
+          fieldCtx.setDirty(
+            isSelectedValueDirty(selVal, initialSelectedForDirty, eq, mode === 'multiple'),
+          )
         }
       },
     )
@@ -791,70 +828,99 @@ export function AriaCombobox<
       untrack(selectionMode) === 'none' ? untrack(inputValue) : untrack(selectedValue),
   })
 
+  const inputOwnsFormValue = createMemo(
+    () => selectionMode() === 'none' && Boolean(inputElement()) && !inputInsidePopup(),
+  )
+  const hiddenInputOwnsValue = createMemo(() => !multiple() && !inputOwnsFormValue())
+
+  createEffect(
+    () => (inputOwnsFormValue() ? inputElement() : hiddenInputElement()),
+    (el) => {
+      if (!el) {
+        return
+      }
+      return fieldCtx.validation.registerInput(el, {
+        getControlElement: () =>
+          untrack(inputElement) ?? untrack(triggerElement) ?? untrack(hiddenInputElement) ?? null,
+        value: undefined,
+      })
+    },
+  )
+
   // Form reset listener
-  const [formResetTick, setFormResetTick] = createSignal(0)
-  const hiddenInputs = new Map<HTMLInputElement, () => string>()
+  const serializeSelectionForHiddenInput = (val: unknown): string => {
+    if (untrack(multiple)) {
+      if (!Array.isArray(val) || val.length === 0) {
+        return ''
+      }
+      return val.map((v) => stringifyAsValue(v as Value, props.itemToStringValue)).join(',')
+    }
+    return stringifyAsValue(val as Value, props.itemToStringValue)
+  }
   createFormResetListener(
-    () => hiddenInputElement() ?? inputElement(),
+    () => (inputOwnsFormValue() ? inputElement() : hiddenInputElement()) ?? inputElement(),
     (event) => {
-      if (selectionMode() !== 'none' && untrack(() => props.selectedValue === undefined)) {
-        const nextDefault = Array.isArray(defaultSelected) ? [...defaultSelected] : defaultSelected
+      const mode = untrack(selectionMode)
+      const isMultiple = mode === 'multiple'
+      let nextSelectedAfterReset = untrack(selectedValue)
+      if (mode !== 'none' && untrack(() => props.selectedValue === undefined)) {
+        const nextDefault =
+          isMultiple && Array.isArray(defaultSelected) ? [...defaultSelected] : defaultSelected
         const currentSelected = untrack(selectedValue)
         const eq = untrack(isItemEqualToValue)
-        const selectionUnchanged =
-          Array.isArray(nextDefault) && Array.isArray(currentSelected)
-            ? nextDefault.length === currentSelected.length &&
-              nextDefault.every((v, i) => compareItemEquality(v, currentSelected[i], eq))
-            : compareItemEquality(nextDefault, currentSelected, eq)
+        const selectionUnchanged = !isSelectedValueDirty(
+          nextDefault,
+          currentSelected,
+          eq,
+          isMultiple,
+        )
         if (!selectionUnchanged) {
           const details = createChangeEventDetails('none', event)
           setSelectedValue(nextDefault, details)
+          if (!details.isCanceled) {
+            nextSelectedAfterReset = nextDefault
+          }
         }
       }
       const resetForm = getResetFormFromEvent(event)
       const isInputControlled = untrack(
         () => props.isInputValueControlled ?? props.inputValue !== undefined,
       )
+      const isDerivedSingleText =
+        mode === 'single' &&
+        !hasExplicitInputValue &&
+        !isInputControlled &&
+        untrack(fillInputOnItemPress) &&
+        !untrack(inputInsidePopup)
+      let nextInputAfterReset = untrack(inputValue)
+      const targetInputAfterReset = isDerivedSingleText
+        ? nextSelectedAfterReset !== undefined && nextSelectedAfterReset !== null
+          ? stringifyAsLabel(nextSelectedAfterReset, untrack(itemToStringLabel))
+          : ''
+        : initialInputValue
       if (isInputControlled) {
-        preserveNativeControlOnReset(untrack(inputElement), untrack(inputValue), resetForm)
-      } else if (untrack(inputValue) !== initialInputValue) {
+        preserveNativeControlOnReset(untrack(inputElement), nextInputAfterReset, resetForm)
+      } else if (nextInputAfterReset !== targetInputAfterReset) {
         const inputDetails = createChangeEventDetails('none', event)
-        setInputValue(initialInputValue, inputDetails)
-        if (inputDetails.isCanceled) {
-          preserveNativeControlOnReset(untrack(inputElement), untrack(inputValue), resetForm)
+        setInputValue(targetInputAfterReset, inputDetails)
+        if (!inputDetails.isCanceled) {
+          nextInputAfterReset = targetInputAfterReset
         }
+        preserveNativeControlOnReset(untrack(inputElement), nextInputAfterReset, resetForm)
+      } else {
+        preserveNativeControlOnReset(untrack(inputElement), targetInputAfterReset, resetForm)
       }
-      for (const [el, getExpected] of hiddenInputs) {
-        if (el.isConnected) {
-          preserveNativeControlOnReset(el, getExpected(), resetForm)
-        }
+      const expectedHiddenValue =
+        mode === 'none'
+          ? String(nextInputAfterReset ?? '')
+          : serializeSelectionForHiddenInput(nextSelectedAfterReset)
+      const hiddenEl = untrack(hiddenInputElement)
+      if (hiddenEl && hiddenEl.isConnected) {
+        preserveNativeControlOnReset(hiddenEl, expectedHiddenValue, resetForm)
       }
-      setFormResetTick((t) => t + 1)
     },
+    form,
   )
-
-  createEffect(formResetTick, (tick) => {
-    if (tick === 0) {
-      return
-    }
-    for (const [el, getExpected] of hiddenInputs) {
-      if (!el.isConnected) {
-        hiddenInputs.delete(el)
-        continue
-      }
-      const expected = getExpected()
-      if (el.value !== expected) {
-        el.value = expected
-      }
-    }
-    const inputEl = untrack(inputElement)
-    if (inputEl && inputEl.isConnected) {
-      const expectedInput = untrack(inputValue)
-      if (inputEl.value !== expectedInput) {
-        inputEl.value = expectedInput
-      }
-    }
-  })
 
   // Filtering logic
   const isGrouped = createMemo(() => isGroupedItems(items()))
@@ -1181,10 +1247,24 @@ export function AriaCombobox<
     },
     ({ isOpen, mode, logical, flat, list }) => {
       if (!isOpen) {
+        pendingOpenHighlight = null
         if (untrack(activeIndex) !== null) {
           setActiveIndex(null, 'none')
         }
         return
+      }
+      if (pendingOpenHighlight !== null) {
+        const hasItems = logical
+          ? Boolean(flat && flat.length > 0)
+          : Boolean(list && list.length > 0)
+        if (hasItems) {
+          const pending = pendingOpenHighlight
+          pendingOpenHighlight = null
+          if (untrack(activeIndex) === null) {
+            navigateList(pending.direction, pending.event)
+          }
+          return
+        }
       }
       if (logical && flat) {
         const current = untrack(activeIndex)
@@ -1426,6 +1506,7 @@ export function AriaCombobox<
     multiple,
     open: () => open() || inline(),
     mounted: () => transition.mounted() || unmountPrevented() || inline(),
+    forceMounted,
     transitionStatus: transition.transitionStatus,
     transition,
     setOpen,
@@ -1525,72 +1606,188 @@ export function AriaCombobox<
     navigateList,
   }
 
+  let lastAutofillValue: string | null = null
+  let lastAutofillTimer: ReturnType<typeof setTimeout> | undefined
+  const clearLastAutofill = (): void => {
+    if (lastAutofillTimer !== undefined) {
+      clearTimeout(lastAutofillTimer)
+      lastAutofillTimer = undefined
+    }
+    lastAutofillValue = null
+  }
+
   onCleanup(() => {
+    clearLastAutofill()
     registeredItemsMap.clear()
     logicalCollection.clearMounted()
-    hiddenInputs.clear()
   })
+
+  const handleHiddenInputAutofill = (
+    event: Event & { currentTarget: HTMLInputElement; target: Element },
+  ): void => {
+    const mode = untrack(selectionMode)
+    if (
+      event.defaultPrevented ||
+      untrack(disabled) ||
+      untrack(readOnly) ||
+      untrack(multiple) ||
+      (mode === 'none' && !untrack(hiddenInputOwnsValue))
+    ) {
+      return
+    }
+    const inputEl = event.currentTarget
+    const nextValue = inputEl.value
+    const getExpectedHiddenValue = (): string =>
+      mode === 'none'
+        ? String(untrack(inputValue) ?? '')
+        : (untrack(serializedHiddenValues)[0] ?? '')
+
+    if (event.type === 'change' && lastAutofillValue !== null) {
+      const handledInputValue = lastAutofillValue
+      clearLastAutofill()
+      const currentExpected = getExpectedHiddenValue()
+      if (handledInputValue === nextValue || nextValue === currentExpected) {
+        if (inputEl.value !== currentExpected) {
+          inputEl.value = currentExpected
+        }
+        return
+      }
+    }
+    if (event.type === 'input') {
+      clearLastAutofill()
+      lastAutofillValue = nextValue
+      lastAutofillTimer = setTimeout(() => {
+        lastAutofillTimer = undefined
+        lastAutofillValue = null
+      }, 0)
+    }
+
+    const details = createChangeEventDetails('none', event)
+    if (mode === 'none') {
+      if (nextValue !== untrack(inputValue)) {
+        setInputValue(nextValue, details)
+      }
+      const currentExpected = getExpectedHiddenValue()
+      if (inputEl.value !== currentExpected) {
+        inputEl.value = currentExpected
+      }
+      queueMicrotask(() => {
+        const expected = getExpectedHiddenValue()
+        if (inputEl.isConnected && inputEl.value !== expected) {
+          inputEl.value = expected
+        }
+      })
+      return
+    }
+
+    const nextLower = nextValue.toLowerCase()
+    const toVal = props.itemToStringValue
+    const toLabel = untrack(itemToStringLabel)
+    let matched: any
+    let found = false
+    for (const candidate of untrack(flatItems)) {
+      const resolved = resolveItemValue(candidate)
+      const valStr = stringifyAsValue(resolved, toVal).toLowerCase()
+      const labelStr = stringifyAsLabel(candidate, toLabel).toLowerCase()
+      if (valStr === nextLower || labelStr === nextLower) {
+        matched = resolved
+        found = true
+        break
+      }
+    }
+    const matchRegisteredItems = (): void => {
+      for (const entry of untrack(registeredItems)) {
+        const valStr = stringifyAsValue(entry.value, toVal).toLowerCase()
+        const labelStr = (
+          entry.element()?.textContent?.trim() || stringifyAsLabel(entry.value, toLabel)
+        ).toLowerCase()
+        if (valStr === nextLower || labelStr === nextLower) {
+          matched = resolveItemValue(entry.value)
+          found = true
+          break
+        }
+      }
+    }
+    if (!found) {
+      matchRegisteredItems()
+    }
+    if (!found && !untrack(forceMounted)) {
+      setForceMounted(true)
+      flush()
+      matchRegisteredItems()
+    }
+    if (found) {
+      const eq = untrack(isItemEqualToValue)
+      if (!compareItemEquality(matched, untrack(selectedValue), eq)) {
+        setSelectedValue(matched, details)
+        const accepted =
+          !details.isCanceled && compareItemEquality(untrack(selectedValue), matched, eq)
+        if (
+          accepted &&
+          !hasExplicitInputValue &&
+          props.inputValue === undefined &&
+          untrack(fillInputOnItemPress) &&
+          !untrack(inputInsidePopup)
+        ) {
+          setInputValue(stringifyAsLabel(matched, toLabel), details)
+        }
+      }
+    }
+    const expectedAfter = getExpectedHiddenValue()
+    if (inputEl.value !== expectedAfter) {
+      inputEl.value = expectedAfter
+    }
+    queueMicrotask(() => {
+      const currentExpected = getExpectedHiddenValue()
+      if (inputEl.isConnected && inputEl.value !== currentExpected) {
+        inputEl.value = currentExpected
+      }
+    })
+  }
 
   return (
     <ComboboxRootContextProvider value={rootContextValue}>
       {props.children}
-      <Show when={Boolean(name()) && selectionMode() !== 'none'}>
-        <Show
-          when={multiple()}
-          fallback={
-            <HiddenInput
-              ref={(el) => {
-                setHiddenInputElement(el)
-                hiddenInputs.set(el, () => untrack(serializedHiddenValues)[0] ?? '')
-              }}
-              name={name()}
-              form={form()}
-              value={serializedHiddenValues()[0] ?? ''}
-              disabled={disabled()}
-              required={required()}
-            />
-          }
-        >
-          <Show
-            when={serializedHiddenValues().length > 0}
-            fallback={
-              <HiddenInput
-                ref={(el) => setHiddenInputElement(el)}
-                name={name()}
-                form={form()}
-                value=""
-                disabled={disabled()}
-                required={required()}
-              />
-            }
-          >
-            <For each={serializedHiddenValues()}>
-              {(val, idx) => {
-                let itemEl: HTMLInputElement | undefined
-                onCleanup(() => {
-                  if (itemEl) {
-                    hiddenInputs.delete(itemEl)
-                  }
-                })
-                return (
-                  <HiddenInput
-                    ref={(el) => {
-                      itemEl = el
-                      if (untrack(idx) === 0) {
-                        setHiddenInputElement(el)
-                      }
-                      hiddenInputs.set(el, () => val)
-                    }}
-                    name={name()}
-                    form={form()}
-                    value={val}
-                    disabled={disabled()}
-                  />
-                )
-              }}
-            </For>
-          </Show>
-        </Show>
+      <HiddenInput
+        ref={(el) => {
+          setHiddenInputElement(el)
+        }}
+        name={hiddenInputOwnsValue() ? name() : undefined}
+        form={form()}
+        autocomplete={hiddenInputOwnsValue() ? formAutoComplete() : undefined}
+        value={
+          selectionMode() === 'none'
+            ? String(inputValue() ?? '')
+            : multiple()
+              ? serializedHiddenValues().join(',')
+              : (serializedHiddenValues()[0] ?? '')
+        }
+        disabled={disabled()}
+        readonly={readOnly()}
+        required={
+          selectionMode() === 'none'
+            ? hiddenInputOwnsValue()
+              ? required()
+              : undefined
+            : required() && (!multiple() || !hasSelectedValue())
+        }
+        onFocus={() => (untrack(inputElement) ?? untrack(triggerElement))?.focus()}
+        onInput={handleHiddenInputAutofill}
+        onChange={handleHiddenInputAutofill}
+      />
+      <Show
+        when={
+          selectionMode() !== 'none' &&
+          multiple() &&
+          Boolean(name()) &&
+          serializedHiddenValues().length > 0
+        }
+      >
+        <For each={serializedHiddenValues()}>
+          {(val) => (
+            <input type="hidden" name={name()} form={form()} value={val} disabled={disabled()} />
+          )}
+        </For>
       </Show>
     </ComboboxRootContextProvider>
   )

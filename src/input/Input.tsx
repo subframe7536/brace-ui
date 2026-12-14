@@ -169,20 +169,9 @@ export function Input(props: InputProps): JSX.Element {
     }
 
     const el = untrack(inputElement)
-    const resetValue = serializeValue(untrack(() => props.defaultValue)) ?? el?.defaultValue ?? ''
-    const details = createChangeEventDetails(REASONS.none, event)
-    props.onValueChange?.(resetValue, details)
-
-    if (details.isCanceled) {
-      preserveNativeControlOnReset(el, uncontrolledValue, getResetFormFromEvent(event))
-      return
-    }
-
+    const resetValue = el?.defaultValue ?? ''
     uncontrolledValue = resetValue
     lastEmittedValue = resetValue
-    field.setDirty(resetValue !== (untrack(field.validityData).initialValue ?? ''))
-    field.setFilled(resetValue !== '')
-    form.clearErrors(untrack(name))
   })
 
   const assignRef = (el: HTMLInputElement): void => {
@@ -226,18 +215,13 @@ export function Input(props: InputProps): JSX.Element {
       return
     }
 
-    if (details.isCanceled) {
-      event.currentTarget.value = uncontrolledValue
-      return
-    }
-
     uncontrolledValue = inputValue
     lastEmittedValue = inputValue
 
     field.setDirty(inputValue !== (untrack(field.validityData).initialValue ?? ''))
     field.setFilled(inputValue !== '')
 
-    if (!event.defaultPrevented) {
+    if (!event.defaultPrevented && !details.isCanceled) {
       form.clearErrors(untrack(name))
       field.validation.change(inputValue)
     }

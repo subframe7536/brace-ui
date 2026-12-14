@@ -35,7 +35,7 @@ describe('<Tabs.List />', () => {
     expect(vertical.getAttribute(TabsListDataAttributes.orientation)).toBe('vertical')
   })
 
-  it('navigates horizontally with ArrowLeft/ArrowRight/Home/End and skips disabled tabs', () => {
+  it('navigates horizontally with ArrowLeft/ArrowRight/Home/End and visits disabled tabs', () => {
     render(() => (
       <Tabs.Root defaultValue="a">
         <Tabs.List>
@@ -48,19 +48,23 @@ describe('<Tabs.List />', () => {
       </Tabs.Root>
     ))
 
-    const [tabA, , tabC] = screen.getAllByRole('tab')
+    const [tabA, tabB, tabC] = screen.getAllByRole('tab')
     tabA!.focus()
     flush()
 
     fireEvent.keyDown(tabA!, { key: 'ArrowRight' })
     flush()
-    expect(document.activeElement).toBe(tabC)
+    expect(document.activeElement).toBe(tabB)
     expect(tabA?.getAttribute('aria-selected')).toBe('true')
-    expect(tabC?.getAttribute('aria-selected')).toBe('false')
+    expect(tabB?.getAttribute('aria-selected')).toBe('false')
+
+    fireEvent.keyDown(tabB!, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(tabC)
 
     fireEvent.keyDown(tabC!, { key: 'ArrowLeft' })
     flush()
-    expect(document.activeElement).toBe(tabA)
+    expect(document.activeElement).toBe(tabB)
 
     fireEvent.keyDown(tabA!, { key: 'End' })
     flush()
@@ -316,7 +320,7 @@ describe('<Tabs.List />', () => {
       expect(document.activeElement).toBe(tabB)
     })
 
-    it('skips disabled edge tabs when looping and stops at enabled boundary when loopFocus={false}', () => {
+    it('visits disabled edge tabs and stops at boundary when loopFocus={false}', () => {
       render(() => (
         <Tabs.Root defaultValue="b">
           <Tabs.List loopFocus={false}>
@@ -332,11 +336,19 @@ describe('<Tabs.List />', () => {
         </Tabs.Root>
       ))
 
-      const [, tabB, tabC] = screen.getAllByRole('tab')
+      const [tabA, tabB, tabC, tabD] = screen.getAllByRole('tab')
       tabB!.focus()
       flush()
 
       fireEvent.keyDown(tabB!, { key: 'ArrowLeft' })
+      flush()
+      expect(document.activeElement).toBe(tabA)
+
+      fireEvent.keyDown(tabA!, { key: 'ArrowLeft' })
+      flush()
+      expect(document.activeElement).toBe(tabA)
+
+      fireEvent.keyDown(tabA!, { key: 'ArrowRight' })
       flush()
       expect(document.activeElement).toBe(tabB)
 
@@ -346,7 +358,11 @@ describe('<Tabs.List />', () => {
 
       fireEvent.keyDown(tabC!, { key: 'ArrowRight' })
       flush()
-      expect(document.activeElement).toBe(tabC)
+      expect(document.activeElement).toBe(tabD)
+
+      fireEvent.keyDown(tabD!, { key: 'ArrowRight' })
+      flush()
+      expect(document.activeElement).toBe(tabD)
     })
   })
 })

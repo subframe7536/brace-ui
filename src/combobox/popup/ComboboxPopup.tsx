@@ -1,5 +1,14 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import {
+  Show,
+  createContext,
+  createEffect,
+  createMemo,
+  createSignal,
+  omit,
+  untrack,
+  useContext,
+} from 'solid-js'
 
 import { createElementSetterRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
@@ -70,6 +79,13 @@ export interface ComboboxPopupProps extends BaseUIComponentProps<'div', Combobox
  *
  * Documentation: [Base UI Combobox](https://base-ui.com/react/components/combobox)
  */
+
+const ComboboxPopupPresenceContext = createContext(false)
+
+export function useComboboxPopupPresence(): boolean {
+  return useContext(ComboboxPopupPresenceContext)
+}
+
 export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
   const ctx = useComboboxRootContext()
   const [el, setEl] = createSignal<HTMLElement>()
@@ -185,7 +201,7 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
   const showDismissButtons = (): boolean => !ctx.inputInsidePopup() || ctx.modal()
 
   return (
-    <>
+    <ComboboxPopupPresenceContext value={true}>
       <Render
         defaultTag="div"
         state={state}
@@ -204,7 +220,7 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
       <Show when={showDismissButtons()}>
         <ComboboxInternalDismissButton />
       </Show>
-    </>
+    </ComboboxPopupPresenceContext>
   )
 }
 
