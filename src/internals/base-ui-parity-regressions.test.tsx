@@ -1918,5 +1918,287 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(new FormData(formB!).get('dyn_sel')).toBe('A')
       expect(new FormData(formB!).get('dyn_cb')).toBe('Alpha')
     })
+
+    it('follow-up P1: popup Autocomplete registers hidden input for Form + Field.Root validation when closed and open', () => {
+      const onFormSubmit = vi.fn<(...args: Array<any>) => any>()
+      let formEl: HTMLFormElement | undefined
+
+      render(() => (
+        <Form
+          ref={(el: HTMLFormElement) => {
+            formEl = el
+          }}
+          onFormSubmit={onFormSubmit}
+        >
+          <Field.Root name="city">
+            <Autocomplete.Root required defaultValue="" items={['Tokyo', 'Paris']}>
+              <Autocomplete.Trigger data-testid="fup-ac-trigger">Open</Autocomplete.Trigger>
+              <Autocomplete.Portal>
+                <Autocomplete.Positioner>
+                  <Autocomplete.Popup>
+                    <Autocomplete.Input data-testid="fup-ac-input" />
+                    <Autocomplete.List>
+                      {(item: string) => <Autocomplete.Item value={item}>{item}</Autocomplete.Item>}
+                    </Autocomplete.List>
+                  </Autocomplete.Popup>
+                </Autocomplete.Positioner>
+              </Autocomplete.Portal>
+            </Autocomplete.Root>
+          </Field.Root>
+          <button type="submit" data-testid="fup-ac-submit">
+            Submit
+          </button>
+        </Form>
+      ))
+      flush()
+
+      const trigger = screen.getByTestId('fup-ac-trigger')
+      const hiddenInput = formEl!.querySelector('input[name="city"]') as HTMLInputElement
+      expect(hiddenInput).toBeTruthy()
+      expect(hiddenInput.required).toBe(true)
+
+      // Closed + empty: Form validation blocks submission and focuses the trigger
+      fireEvent.submit(formEl!)
+      flush()
+      expect(onFormSubmit).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(trigger)
+      expect(formEl!.checkValidity()).toBe(false)
+
+      // Open + empty: Form validation still blocks submission via hidden input
+      fireEvent.click(trigger)
+      flush()
+      fireEvent.submit(formEl!)
+      flush()
+      expect(onFormSubmit).not.toHaveBeenCalled()
+
+      // Fill via popup input: Form submission succeeds with expected value
+      const popupInput = screen.getByTestId('fup-ac-input') as HTMLInputElement
+      fireEvent.input(popupInput, { target: { value: 'Tokyo' } })
+      flush()
+      expect(formEl!.checkValidity()).toBe(true)
+      fireEvent.submit(formEl!)
+      flush()
+      expect(onFormSubmit).toHaveBeenCalledTimes(1)
+      expect(onFormSubmit).toHaveBeenCalledWith({ city: 'Tokyo' }, expect.anything())
+
+      // Close popup: filled value persists and still submits validly
+      fireEvent.keyDown(popupInput, { key: 'Escape' })
+      flush()
+      expect(formEl!.checkValidity()).toBe(true)
+      fireEvent.submit(formEl!)
+      flush()
+      expect(onFormSubmit).toHaveBeenCalledTimes(2)
+      expect(onFormSubmit).toHaveBeenLastCalledWith({ city: 'Tokyo' }, expect.anything())
+    })
+
+    it('follow-up P2: controlled single-select Combobox keeps derived display label after external update and form.reset()', async () => {
+      const [val, setVal] = createSignal<string | null>('Alpha')
+      let formEl: HTMLFormElement | undefined
+
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Combobox.Root name="ctrl_cb" value={val()} items={['Alpha', 'Beta']}>
+            <Combobox.Input data-testid="ctrl-cb-input" />
+          </Combobox.Root>
+        </form>
+      ))
+      flush()
+
+      const visible = screen.getByTestId('ctrl-cb-input') as HTMLInputElement
+      expect(visible.value).toBe('Alpha')
+      expect(new FormData(formEl!).get('ctrl_cb')).toBe('Alpha')
+
+      // External controlled update to 'Beta'
+      setVal('Beta')
+      flush()
+      expect(visible.value).toBe('Beta')
+      expect(new FormData(formEl!).get('ctrl_cb')).toBe('Beta')
+
+      // form.reset() must preserve both 'Beta' FormData and derived visible text 'Beta'
+      formEl!.reset()
+      flush()
+      expect(visible.value).toBe('Beta')
+      expect(new FormData(formEl!).get('ctrl_cb')).toBe('Beta')
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+      flush()
+      expect(visible.value).toBe('Beta')
+      expect(new FormData(formEl!).get('ctrl_cb')).toBe('Beta')
+    })
+
+    it('follow-up P2: autofill deduplicates input -> microtask -> change pairs and unchanged values for Select and Combobox', async () => {
+      const onSelectAccept = vi.fn<(...args: Array<any>) => any>()
+      const onComboAccept = vi.fn<(...args: Array<any>) => any>()
+      const onSelectCancel = vi.fn<(...args: Array<any>) => any>((_v, details) => details.cancel())
+      const onComboCancel = vi.fn<(...args: Array<any>) => any>((_v, details) => details.cancel())
+      const onSelectDecline = vi.fn<(...args: Array<any>) => any>()
+      const onComboDecline = vi.fn<(...args: Array<any>) => any>()
+      let formEl: HTMLFormElement | undefined
+
+      render(() => (
+        <form
+          ref={(el) => {
+            formEl = el
+          }}
+        >
+          <Select.Root
+            name="sel_accept"
+            defaultValue="US"
+            items={[
+              { value: 'US', label: 'US' },
+              { value: 'JP', label: 'JP' },
+            ]}
+            onValueChange={onSelectAccept}
+          >
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+          </Select.Root>
+          <Combobox.Root
+            name="cb_accept"
+            defaultValue="Alpha"
+            items={['Alpha', 'Beta']}
+            onValueChange={onComboAccept}
+          >
+            <Combobox.Input data-testid="cb-accept-input" />
+          </Combobox.Root>
+
+          <Select.Root
+            name="sel_cancel"
+            defaultValue="US"
+            items={[
+              { value: 'US', label: 'US' },
+              { value: 'JP', label: 'JP' },
+            ]}
+            onValueChange={onSelectCancel}
+          >
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+          </Select.Root>
+          <Combobox.Root
+            name="cb_cancel"
+            defaultValue="Alpha"
+            items={['Alpha', 'Beta']}
+            onValueChange={onComboCancel}
+          >
+            <Combobox.Input data-testid="cb-cancel-input" />
+          </Combobox.Root>
+
+          <Select.Root
+            name="sel_decline"
+            value="US"
+            items={[
+              { value: 'US', label: 'US' },
+              { value: 'JP', label: 'JP' },
+            ]}
+            onValueChange={onSelectDecline}
+          >
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+          </Select.Root>
+          <Combobox.Root
+            name="cb_decline"
+            value="Alpha"
+            items={['Alpha', 'Beta']}
+            onValueChange={onComboDecline}
+          >
+            <Combobox.Input data-testid="cb-decline-input" />
+          </Combobox.Root>
+        </form>
+      ))
+      flush()
+
+      const selAccept = formEl!.querySelector('input[name="sel_accept"]') as HTMLInputElement
+      const cbAccept = formEl!.querySelector('input[name="cb_accept"]') as HTMLInputElement
+      const selCancel = formEl!.querySelector('input[name="sel_cancel"]') as HTMLInputElement
+      const cbCancel = formEl!.querySelector('input[name="cb_cancel"]') as HTMLInputElement
+      const selDecline = formEl!.querySelector('input[name="sel_decline"]') as HTMLInputElement
+      const cbDecline = formEl!.querySelector('input[name="cb_decline"]') as HTMLInputElement
+
+      // Unchanged value autofill must not fire callbacks
+      selAccept.value = 'US'
+      fireEvent.input(selAccept)
+      cbAccept.value = 'Alpha'
+      fireEvent.input(cbAccept)
+      flush()
+      expect(onSelectAccept).not.toHaveBeenCalled()
+      expect(onComboAccept).not.toHaveBeenCalled()
+
+      // Accepted: input -> microtask -> change fires callback only once
+      selAccept.value = 'JP'
+      fireEvent.input(selAccept)
+      cbAccept.value = 'Beta'
+      fireEvent.input(cbAccept)
+      await Promise.resolve()
+      selAccept.value = 'JP'
+      fireEvent.change(selAccept)
+      cbAccept.value = 'Beta'
+      fireEvent.change(cbAccept)
+      flush()
+      expect(onSelectAccept).toHaveBeenCalledTimes(1)
+      expect(onComboAccept).toHaveBeenCalledTimes(1)
+      expect(new FormData(formEl!).get('sel_accept')).toBe('JP')
+      expect(new FormData(formEl!).get('cb_accept')).toBe('Beta')
+      expect((screen.getByTestId('cb-accept-input') as HTMLInputElement).value).toBe('Beta')
+
+      // Canceled: input -> microtask -> change fires callback only once and preserves FormData immediately
+      selCancel.value = 'JP'
+      fireEvent.input(selCancel)
+      cbCancel.value = 'Beta'
+      fireEvent.input(cbCancel)
+      expect(new FormData(formEl!).get('sel_cancel')).toBe('US')
+      expect(new FormData(formEl!).get('cb_cancel')).toBe('Alpha')
+      await Promise.resolve()
+      selCancel.value = 'JP'
+      fireEvent.change(selCancel)
+      cbCancel.value = 'Beta'
+      fireEvent.change(cbCancel)
+      flush()
+      expect(onSelectCancel).toHaveBeenCalledTimes(1)
+      expect(onComboCancel).toHaveBeenCalledTimes(1)
+      expect(new FormData(formEl!).get('sel_cancel')).toBe('US')
+      expect(new FormData(formEl!).get('cb_cancel')).toBe('Alpha')
+
+      // Controlled decline (no cancel()): input -> microtask -> change fires callback only once
+      selDecline.value = 'JP'
+      fireEvent.input(selDecline)
+      cbDecline.value = 'Beta'
+      fireEvent.input(cbDecline)
+      expect(new FormData(formEl!).get('sel_decline')).toBe('US')
+      expect(new FormData(formEl!).get('cb_decline')).toBe('Alpha')
+      await Promise.resolve()
+      selDecline.value = 'JP'
+      fireEvent.change(selDecline)
+      cbDecline.value = 'Beta'
+      fireEvent.change(cbDecline)
+      flush()
+      expect(onSelectDecline).toHaveBeenCalledTimes(1)
+      expect(onComboDecline).toHaveBeenCalledTimes(1)
+      expect(new FormData(formEl!).get('sel_decline')).toBe('US')
+      expect(new FormData(formEl!).get('cb_decline')).toBe('Alpha')
+      expect((screen.getByTestId('cb-decline-input') as HTMLInputElement).value).toBe('Alpha')
+
+      // Subsequent independent autofill after macrotask still fires normally
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+      selDecline.value = 'JP'
+      fireEvent.change(selDecline)
+      cbDecline.value = 'Beta'
+      fireEvent.change(cbDecline)
+      flush()
+      expect(onSelectDecline).toHaveBeenCalledTimes(2)
+      expect(onComboDecline).toHaveBeenCalledTimes(2)
+      expect(new FormData(formEl!).get('sel_decline')).toBe('US')
+      expect(new FormData(formEl!).get('cb_decline')).toBe('Alpha')
+    })
   })
 })

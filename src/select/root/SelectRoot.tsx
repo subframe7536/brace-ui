@@ -1,5 +1,14 @@
 import type { JSX } from '@solidjs/web'
-import { For, Show, createEffect, createMemo, createSignal, flush, untrack } from 'solid-js'
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  flush,
+  onCleanup,
+  untrack,
+} from 'solid-js'
 
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
@@ -689,7 +698,15 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   })
 
   let lastAutofillInputValue: string | undefined
-  let lastAutofillClearScheduled = false
+  let lastAutofillTimer: ReturnType<typeof setTimeout> | undefined
+  const clearLastAutofill = (): void => {
+    if (lastAutofillTimer !== undefined) {
+      clearTimeout(lastAutofillTimer)
+      lastAutofillTimer = undefined
+    }
+    lastAutofillInputValue = undefined
+  }
+  onCleanup(clearLastAutofill)
   const handleHiddenInputAutofill = (
     event: Event & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
@@ -701,7 +718,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     const expectedBefore = untrack(serializedFormValue)
     if (event.type === 'change' && lastAutofillInputValue !== undefined) {
       const handledInputValue = lastAutofillInputValue
-      lastAutofillInputValue = undefined
+      clearLastAutofill()
       if (nextValue === handledInputValue || nextValue === expectedBefore) {
         if (inputEl.value !== expectedBefore) {
           inputEl.value = expectedBefore
@@ -710,14 +727,12 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
       }
     }
     if (event.type === 'input') {
+      clearLastAutofill()
       lastAutofillInputValue = nextValue
-      if (!lastAutofillClearScheduled) {
-        lastAutofillClearScheduled = true
-        queueMicrotask(() => {
-          lastAutofillClearScheduled = false
-          lastAutofillInputValue = undefined
-        })
-      }
+      lastAutofillTimer = setTimeout(() => {
+        lastAutofillTimer = undefined
+        lastAutofillInputValue = undefined
+      }, 0)
     }
     const nextLower = nextValue.toLowerCase()
     const details = createChangeEventDetails(REASONS.none, event)

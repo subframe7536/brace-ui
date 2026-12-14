@@ -826,8 +826,13 @@ export function AriaCombobox<
       untrack(selectionMode) === 'none' ? untrack(inputValue) : untrack(selectedValue),
   })
 
+  const inputOwnsFormValue = createMemo(
+    () => selectionMode() === 'none' && Boolean(inputElement()) && !inputInsidePopup(),
+  )
+  const hiddenInputOwnsValue = createMemo(() => !multiple() && !inputOwnsFormValue())
+
   createEffect(
-    () => (selectionMode() === 'none' ? inputElement() : hiddenInputElement()),
+    () => (inputOwnsFormValue() ? inputElement() : hiddenInputElement()),
     (el) => {
       if (!el) {
         return
@@ -851,11 +856,10 @@ export function AriaCombobox<
     return stringifyAsValue(val as Value, props.itemToStringValue)
   }
   createFormResetListener(
-    () => hiddenInputElement() ?? inputElement(),
+    () => (inputOwnsFormValue() ? inputElement() : hiddenInputElement()) ?? inputElement(),
     (event) => {
       const mode = untrack(selectionMode)
       let nextSelectedAfterReset = untrack(selectedValue)
-      let selectionResetRejected = false
       if (mode !== 'none' && untrack(() => props.selectedValue === undefined)) {
         const nextDefault = Array.isArray(defaultSelected) ? [...defaultSelected] : defaultSelected
         const currentSelected = untrack(selectedValue)
@@ -868,9 +872,7 @@ export function AriaCombobox<
         if (!selectionUnchanged) {
           const details = createChangeEventDetails('none', event)
           setSelectedValue(nextDefault, details)
-          if (details.isCanceled) {
-            selectionResetRejected = true
-          } else {
+          if (!details.isCanceled) {
             nextSelectedAfterReset = nextDefault
           }
         }
@@ -886,12 +888,11 @@ export function AriaCombobox<
         untrack(fillInputOnItemPress) &&
         !untrack(inputInsidePopup)
       let nextInputAfterReset = untrack(inputValue)
-      const targetInputAfterReset =
-        isDerivedSingleText && selectionResetRejected
-          ? nextSelectedAfterReset !== undefined && nextSelectedAfterReset !== null
-            ? stringifyAsLabel(nextSelectedAfterReset, untrack(itemToStringLabel))
-            : ''
-          : initialInputValue
+      const targetInputAfterReset = isDerivedSingleText
+        ? nextSelectedAfterReset !== undefined && nextSelectedAfterReset !== null
+          ? stringifyAsLabel(nextSelectedAfterReset, untrack(itemToStringLabel))
+          : ''
+        : initialInputValue
       if (isInputControlled) {
         preserveNativeControlOnReset(untrack(inputElement), nextInputAfterReset, resetForm)
       } else if (nextInputAfterReset !== targetInputAfterReset) {
@@ -1600,18 +1601,22 @@ export function AriaCombobox<
     navigateList,
   }
 
+  let lastAutofillValue: string | null = null
+  let lastAutofillTimer: ReturnType<typeof setTimeout> | undefined
+  const clearLastAutofill = (): void => {
+    if (lastAutofillTimer !== undefined) {
+      clearTimeout(lastAutofillTimer)
+      lastAutofillTimer = undefined
+    }
+    lastAutofillValue = null
+  }
+
   onCleanup(() => {
+    clearLastAutofill()
     registeredItemsMap.clear()
     logicalCollection.clearMounted()
   })
 
-  const inputOwnsFormValue = createMemo(
-    () => selectionMode() === 'none' && Boolean(inputElement()) && !inputInsidePopup(),
-  )
-  const hiddenInputOwnsValue = createMemo(() => !multiple() && !inputOwnsFormValue())
-
-  let lastAutofillValue: string | null = null
-  let lastAutofillPending = false
   const handleHiddenInputAutofill = (
     event: Event & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
@@ -1632,9 +1637,11 @@ export function AriaCombobox<
         ? String(untrack(inputValue) ?? '')
         : (untrack(serializedHiddenValues)[0] ?? '')
 
-    if (event.type === 'change' && lastAutofillPending) {
+    if (event.type === 'change' && lastAutofillValue !== null) {
+      const handledInputValue = lastAutofillValue
+      clearLastAutofill()
       const currentExpected = getExpectedHiddenValue()
-      if (lastAutofillValue === nextValue || nextValue === currentExpected) {
+      if (handledInputValue === nextValue || nextValue === currentExpected) {
         if (inputEl.value !== currentExpected) {
           inputEl.value = currentExpected
         }
@@ -1642,17 +1649,19 @@ export function AriaCombobox<
       }
     }
     if (event.type === 'input') {
+      clearLastAutofill()
       lastAutofillValue = nextValue
-      lastAutofillPending = true
-      queueMicrotask(() => {
-        lastAutofillPending = false
+      lastAutofillTimer = setTimeout(() => {
+        lastAutofillTimer = undefined
         lastAutofillValue = null
-      })
+      }, 0)
     }
 
     const details = createChangeEventDetails('none', event)
     if (mode === 'none') {
-      setInputValue(nextValue, details)
+      if (nextValue !== untrack(inputValue)) {
+        setInputValue(nextValue, details)
+      }
       const currentExpected = getExpectedHiddenValue()
       if (inputEl.value !== currentExpected) {
         inputEl.value = currentExpected
@@ -1703,18 +1712,20 @@ export function AriaCombobox<
       matchRegisteredItems()
     }
     if (found) {
-      setSelectedValue(matched, details)
-      const accepted =
-        !details.isCanceled &&
-        compareItemEquality(untrack(selectedValue), matched, untrack(isItemEqualToValue))
-      if (
-        accepted &&
-        !hasExplicitInputValue &&
-        props.inputValue === undefined &&
-        untrack(fillInputOnItemPress) &&
-        !untrack(inputInsidePopup)
-      ) {
-        setInputValue(stringifyAsLabel(matched, toLabel), details)
+      const eq = untrack(isItemEqualToValue)
+      if (!compareItemEquality(matched, untrack(selectedValue), eq)) {
+        setSelectedValue(matched, details)
+        const accepted =
+          !details.isCanceled && compareItemEquality(untrack(selectedValue), matched, eq)
+        if (
+          accepted &&
+          !hasExplicitInputValue &&
+          props.inputValue === undefined &&
+          untrack(fillInputOnItemPress) &&
+          !untrack(inputInsidePopup)
+        ) {
+          setInputValue(stringifyAsLabel(matched, toLabel), details)
+        }
       }
     }
     const expectedAfter = getExpectedHiddenValue()
