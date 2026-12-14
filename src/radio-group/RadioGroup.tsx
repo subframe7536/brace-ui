@@ -398,6 +398,22 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     },
   })
 
+  const syncNativeInputs = (): void => {
+    const items = untrack(composite.items)
+    for (const item of items) {
+      const input = item.input()
+      if (input && !untrack(item.checked) && input.checked) {
+        input.checked = false
+      }
+    }
+    for (const item of items) {
+      const input = item.input()
+      if (input && untrack(item.checked) && !input.checked) {
+        input.checked = true
+      }
+    }
+  }
+
   const contextValue: RadioGroupContextValue<Value> = {
     disabled,
     readOnly,
@@ -415,6 +431,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     getItemTabIndex: composite.getItemTabIndex,
     setActiveItem,
     registerControlId: labelable.registerControlId,
+    syncNativeInputs,
   }
 
   const { ariaInvalid, ariaDescribedBy } = resolveFieldAriaProps({

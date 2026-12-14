@@ -10,6 +10,7 @@ import type { REASONS } from '../internals/reasons'
 export interface RadioCompositeItem extends CompositeItem {
   checked: Accessor<boolean>
   value: Accessor<unknown>
+  input: () => HTMLInputElement | null
 }
 
 export interface RadioGroupContextValue<Value = any> {
@@ -32,6 +33,7 @@ export interface RadioGroupContextValue<Value = any> {
   getItemTabIndex: (item: RadioCompositeItem) => 0 | -1
   setActiveItem: (item: RadioCompositeItem) => void
   registerControlId: LabelableContextValue['registerControlId']
+  syncNativeInputs: () => void
 }
 
 export const [RadioGroupContextProvider, useRadioGroupContext] =

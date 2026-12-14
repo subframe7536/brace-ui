@@ -69,6 +69,7 @@ interface PendingFormEntry {
 }
 
 let nextPreservationToken = 0
+let activeResetIsTrusted = false
 const pendingResetMap = new WeakMap<
   HTMLInputElement | HTMLTextAreaElement,
   PendingResetPreservation
@@ -209,9 +210,15 @@ export function preserveNativeControlOnReset(
     trackPendingControlForForm(trackingForm, element)
     element.defaultChecked = keepChecked
     element.checked = keepChecked
-    queueMicrotask(() => {
-      restorePendingControl(element, token)
-    })
+    if (activeResetIsTrusted) {
+      setTimeout(() => {
+        restorePendingControl(element, token)
+      }, 0)
+    } else {
+      queueMicrotask(() => {
+        restorePendingControl(element, token)
+      })
+    }
     return
   }
 
@@ -232,9 +239,15 @@ export function preserveNativeControlOnReset(
   trackPendingControlForForm(trackingForm, element)
   element.defaultValue = keepValue
   element.value = keepValue
-  queueMicrotask(() => {
-    restorePendingControl(element, token)
-  })
+  if (activeResetIsTrusted) {
+    setTimeout(() => {
+      restorePendingControl(element, token)
+    }, 0)
+  } else {
+    queueMicrotask(() => {
+      restorePendingControl(element, token)
+    })
+  }
 }
 
 export interface PreserveContainerResetOptions {
@@ -309,7 +322,13 @@ export function createFormResetListener(
         }
         handledEvents.add(event)
         flushPendingPreservationsForForm(form, event)
-        untrack(() => onReset(event))
+        const prevTrusted = activeResetIsTrusted
+        activeResetIsTrusted = Boolean(event.isTrusted)
+        try {
+          untrack(() => onReset(event))
+        } finally {
+          activeResetIsTrusted = prevTrusted
+        }
       }
 
       const dispatchRoot = getResetDispatchRoot(form)

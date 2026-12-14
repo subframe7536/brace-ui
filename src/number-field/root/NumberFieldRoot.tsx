@@ -581,11 +581,19 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
       return
     }
 
+    const formattedReset = formatNumber(resetValue, untrack(locale), untrack(format))
+    const resetForm = getResetFormFromEvent(event)
     allowInputSync = true
     setUncontrolledValue(resetValue)
     latestUncontrolledValue = resetValue
     lastChangedValue = resetValue
-    setInputValue(formatNumber(resetValue, untrack(locale), untrack(format)))
+    setInputValue(formattedReset)
+    preserveNativeControlOnReset(untrack(inputElement), formattedReset, resetForm)
+    preserveNativeControlOnReset(
+      hiddenInputEl,
+      resetValue === null ? '' : String(resetValue),
+      resetForm,
+    )
     field.setDirty(resetValue !== untrack(field.validityData).initialValue)
     field.setFilled(resetValue !== null)
     formContext.clearErrors(untrack(name))

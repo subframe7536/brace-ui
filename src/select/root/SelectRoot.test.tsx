@@ -811,13 +811,13 @@ describe('select.Root', () => {
       expect(onOpenChange.mock.calls[0]?.[1]?.reason).toBe(REASONS.triggerPress)
     })
 
-    it('calls onOpenChange(true) with trigger-press reason on ArrowDown', () => {
+    it('calls onOpenChange(true) with list-navigation reason on ArrowDown', () => {
       const onOpenChange = vi.fn<(...args: Array<any>) => any>()
       render(() => <BasicSelect rootProps={{ onOpenChange }} />)
 
       fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
       expect(onOpenChange.mock.calls[0]?.[0]).toBe(true)
-      expect(onOpenChange.mock.calls[0]?.[1]?.reason).toBe(REASONS.triggerPress)
+      expect(onOpenChange.mock.calls[0]?.[1]?.reason).toBe(REASONS.listNavigation)
     })
 
     it('calls onOpenChange(false) with escape-key reason on Escape', () => {
@@ -1890,7 +1890,7 @@ describe('select.Root', () => {
       expect(hidden.value).toBe('42')
     })
 
-    it('serializes multiple object values as comma-separated string in hidden input', () => {
+    it('serializes multiple object values as separate hidden inputs', () => {
       render(() => (
         <Select.Root
           multiple
@@ -1907,8 +1907,10 @@ describe('select.Root', () => {
         </Select.Root>
       ))
 
-      const hidden = document.querySelector('input[name="users"]') as HTMLInputElement
-      expect(hidden.value).toBe('1,2')
+      const hiddens = Array.from(document.querySelectorAll('input[name="users"]')).map(
+        (el) => (el as HTMLInputElement).value,
+      )
+      expect(hiddens).toEqual(['1', '2'])
     })
 
     it('treats value as placeholder when itemToStringValue returns empty string', () => {
@@ -2073,21 +2075,32 @@ describe('select.Root', () => {
         </Select.Root>
       ))
 
-      const hidden = document.querySelector('input[name="langs"]') as HTMLInputElement
-      expect(hidden.value).toBe('ts')
-      expect(hidden.required).toBe(false)
+      const validationInput = document.querySelector(
+        'input[aria-hidden="true"]',
+      ) as HTMLInputElement
+      expect(
+        Array.from(document.querySelectorAll('input[name="langs"]')).map(
+          (el) => (el as HTMLInputElement).value,
+        ),
+      ).toEqual(['ts'])
+      expect(validationInput.required).toBe(false)
 
       userClick(screen.getByRole('option', { name: 'Rust' }))
       expect(screen.getByRole('listbox')).toBeTruthy()
       expect(screen.getByRole('combobox', { hidden: true }).textContent).toContain(
         'TypeScript, Rust',
       )
-      expect(hidden.value).toBe('ts,rs')
+      expect(
+        Array.from(document.querySelectorAll('input[name="langs"]')).map(
+          (el) => (el as HTMLInputElement).value,
+        ),
+      ).toEqual(['ts', 'rs'])
 
       userClick(screen.getByRole('option', { name: 'TypeScript' }))
       userClick(screen.getByRole('option', { name: 'Rust' }))
-      expect(hidden.value).toBe('')
-      expect(hidden.required).toBe(true)
+      expect(document.querySelectorAll('input[name="langs"]')).toHaveLength(0)
+      expect(validationInput.value).toBe('')
+      expect(validationInput.required).toBe(true)
     })
 
     it('selects multiple items sequentially via click', () => {
@@ -2239,10 +2252,9 @@ describe('select.Root', () => {
       expect(onValueChange).not.toHaveBeenCalled()
     })
 
-    it('serializes empty multiple selection as empty string in hidden input', () => {
+    it('omits named hidden inputs when multiple selection is empty', () => {
       render(() => <BasicSelect rootProps={{ multiple: true, name: 'fruits' }} />)
-      const hidden = document.querySelector('input[name="fruits"]') as HTMLInputElement
-      expect(hidden.value).toBe('')
+      expect(document.querySelectorAll('input[name="fruits"]')).toHaveLength(0)
     })
   })
 
@@ -2639,9 +2651,13 @@ describe('select.Root', () => {
   })
 
   describe('prop: name, required, autoComplete, form, and inputRef', () => {
-    it('does not render hidden input when name is omitted', () => {
+    it('renders unnamed validation hidden input when name is omitted', () => {
       render(() => <BasicSelect rootProps={{ defaultValue: 'apple' }} />)
-      expect(document.querySelector('input[type="hidden"], input[aria-hidden="true"]')).toBeNull()
+      const hidden = document.querySelector('input[aria-hidden="true"]') as HTMLInputElement
+      expect(hidden).not.toBeNull()
+      expect(hidden.getAttribute('name')).toBeNull()
+      expect(hidden.tabIndex).toBe(-1)
+      expect(hidden.value).toBe('apple')
     })
 
     it('renders hidden input with name and current value when name is provided', () => {
@@ -2698,15 +2714,17 @@ describe('select.Root', () => {
       expect(hidden.value).toBe('cherry')
     })
 
-    it('updates hidden input value as comma-separated list in multiple mode', () => {
+    it('renders separate hidden inputs for each selected value in multiple mode', () => {
       render(() => (
         <BasicSelect rootProps={{ name: 'fruits', multiple: true, defaultOpen: true }} />
       ))
-      const hidden = document.querySelector('input[name="fruits"]') as HTMLInputElement
 
       userClick(screen.getByRole('option', { name: 'Apple' }))
       userClick(screen.getByRole('option', { name: 'Banana' }))
-      expect(hidden.value).toBe('apple,banana')
+      const values = Array.from(document.querySelectorAll('input[name="fruits"]')).map(
+        (el) => (el as HTMLInputElement).value,
+      )
+      expect(values).toEqual(['apple', 'banana'])
     })
 
     it('resets uncontrolled single select to defaultValue on native form.reset()', () => {
@@ -2740,12 +2758,19 @@ describe('select.Root', () => {
         </form>
       ))
       userClick(screen.getByRole('option', { name: 'Cherry' }))
-      const hidden = document.querySelector('input[name="fruits"]') as HTMLInputElement
-      expect(hidden.value).toBe('apple,cherry')
+      expect(
+        Array.from(document.querySelectorAll('input[name="fruits"]')).map(
+          (el) => (el as HTMLInputElement).value,
+        ),
+      ).toEqual(['apple', 'cherry'])
 
       ;(screen.getByTestId('form') as HTMLFormElement).reset()
       flush()
-      expect(hidden.value).toBe('apple')
+      expect(
+        Array.from(document.querySelectorAll('input[name="fruits"]')).map(
+          (el) => (el as HTMLInputElement).value,
+        ),
+      ).toEqual(['apple'])
     })
   })
 

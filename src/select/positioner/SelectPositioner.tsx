@@ -503,6 +503,7 @@ export function SelectPositioner(props: SelectPositionerProps): JSX.Element {
         defaultTag="div"
         state={state}
         role="presentation"
+        hidden={!ctx.mounted() ? true : undefined}
         {...ctx.transition.dataAttrs}
         data-side={renderedSide()}
         data-align={ctx.align()}

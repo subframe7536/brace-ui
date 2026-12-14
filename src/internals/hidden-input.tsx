@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { omit, untrack } from 'solid-js'
 
 import { VISUALLY_HIDDEN_INPUT_STYLE } from './utils'
 
@@ -29,11 +29,31 @@ export function dispatchClickWithModifiers(input: HTMLInputElement, event: Mouse
 }
 
 export function HiddenInput(props: HiddenInputProps): JSX.Element {
-  const rest = omit(props, 'style', 'visuallyHidden')
+  const rest = omit(props, 'style', 'visuallyHidden', 'ref', 'tabindex', 'aria-hidden')
+  const initialValue = untrack(() => props.value)
 
   return (
     <input
+      tabindex={props.tabindex ?? -1}
+      aria-hidden={props['aria-hidden'] ?? 'true'}
       {...rest}
+      ref={[
+        props.ref,
+        (el: HTMLInputElement) => {
+          if (
+            initialValue !== undefined &&
+            el.type !== 'checkbox' &&
+            el.type !== 'radio' &&
+            el.type !== 'file'
+          ) {
+            const strVal = String(initialValue)
+            el.defaultValue = strVal
+            if (el.value !== strVal) {
+              el.value = strVal
+            }
+          }
+        },
+      ]}
       style={
         props.visuallyHidden === false
           ? props.style
