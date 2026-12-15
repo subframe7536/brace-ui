@@ -267,9 +267,7 @@ export function SelectPositioner(props: SelectPositionerProps): JSX.Element {
         return null
       }
       const items = ctx.items()
-      const selectedItem = untrack(
-        () => items.find((item) => ctx.isValueSelected(item.value)) ?? items[0],
-      )
+      const selectedItem = items.find((item) => ctx.isValueSelected(item.value)) ?? items[0]
       return {
         positioner,
         popup,

@@ -1,4 +1,4 @@
-import { createMemo, createSignal, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
 import type { BaseUIChangeEventDetails } from '../internals/event-details'
@@ -20,7 +20,7 @@ export interface UseCheckboxGroupParentReturnValue {
    * Reports the `id` of the element a child checkbox exposes.
    */
   registerChildId: (value: string, id: string) => () => void
-  getParentProps: () => {
+  getParentProps: (forcedIndeterminate?: boolean) => {
     indeterminate: boolean
     checked: boolean
     'aria-controls': string | undefined
@@ -38,6 +38,9 @@ export interface UseCheckboxGroupParentReturnValue {
   }
 }
 
+const hasSameValues = (a: Array<string>, b: Array<string>) =>
+  a === b || (a.length === b.length && a.every((v) => b.includes(v)))
+
 export function useCheckboxGroupParent(
   params: UseCheckboxGroupParentParameters,
 ): UseCheckboxGroupParentReturnValue {
@@ -45,8 +48,31 @@ export function useCheckboxGroupParent(
   const disabledStates = new Map<string, boolean>()
   const childIds = new Map<string, ReadonlyArray<string>>()
 
-  let uncontrolledState = untrack(params.value)
-  let status: 'on' | 'off' | 'mixed' = 'mixed'
+  const [lastChange, setLastChange] = createSignal<{
+    proposed: Array<string>
+    mixed: Array<string>
+    stored?: Array<string>
+    from?: Array<string> | undefined
+  }>()
+  // Capture the selection in the commit that processed the proposal, even when the
+  // handler ignored it. A later external change must not replace this snapshot.
+  createEffect(lastChange, (change) => {
+    if (change) {
+      change.stored = untrack(params.value)
+    }
+  })
+  function changeValue(
+    proposed: Array<string>,
+    mixed: Array<string>,
+    details: BaseUIChangeEventDetails<typeof REASONS.none>,
+    from?: Array<string>,
+  ) {
+    const count = untrack(allValues).length
+    params.onValueChange?.(proposed, details)
+    if (!details.isCanceled) {
+      setLastChange({ proposed, from, mixed: mixed.length < count ? mixed : [] })
+    }
+  }
   let syncChildIdsVersion = 0
   const [childIdsVersion, setChildIdsVersion] = createSignal(0)
 
@@ -87,38 +113,44 @@ export function useCheckboxGroupParent(
     }
   }
 
-  const getParentProps: UseCheckboxGroupParentReturnValue['getParentProps'] = () => ({
+  const getParentProps: UseCheckboxGroupParentReturnValue['getParentProps'] = (
+    forcedIndeterminate,
+  ) => ({
     indeterminate: indeterminate(),
     checked: checked(),
     'aria-controls': ariaControls(),
     onCheckedChange(_, eventDetails) {
       const allVals = untrack(allValues)
       const currentValue = untrack(params.value)
-      const none = allVals.filter((v) => disabledStates.get(v) && uncontrolledState.includes(v))
-      const all = allVals.filter((v) => !disabledStates.get(v) || uncontrolledState.includes(v))
-      const allOnOrOff = uncontrolledState.length === all.length || uncontrolledState.length === 0
-
-      if (allOnOrOff) {
-        params.onValueChange?.(currentValue.length === all.length ? none : all, eventDetails)
-        return
-      }
-
-      let nextStatus: 'on' | 'off' | 'mixed' = 'mixed'
-      let nextValue = uncontrolledState
-
-      if (status === 'mixed') {
-        nextStatus = 'on'
-        nextValue = all
-      } else if (status === 'on') {
-        nextStatus = 'off'
-        nextValue = none
-      }
-
-      params.onValueChange?.(nextValue, eventDetails)
-
-      if (!eventDetails.isCanceled) {
-        status = nextStatus
-      }
+      // Restart from outside changes or a partial selection only a nested group knows about.
+      const change = untrack(lastChange)
+      const last =
+        change?.stored &&
+        (!forcedIndeterminate || untrack(indeterminate)) &&
+        (hasSameValues(currentValue, change.stored) || hasSameValues(currentValue, change.proposed))
+          ? change
+          : undefined
+      const mixed = last?.mixed ?? currentValue
+      // Retry an ignored parent change, even when the handler returned a new array.
+      const proposed = new Set(
+        last && (!last.from || !hasSameValues(currentValue, last.from))
+          ? last.proposed
+          : currentValue,
+      )
+      const remembered = new Set(mixed)
+      const enabled = allVals.filter((v) => !disabledStates.get(v))
+      const allChecked = enabled.every((v) => proposed.has(v))
+      const restore =
+        !allChecked &&
+        !enabled.some((v) => proposed.has(v)) &&
+        enabled.some((v) => remembered.has(v))
+      const next = allVals.filter((v) =>
+        disabledStates.get(v)
+          ? currentValue.includes(v)
+          : !allChecked && (!restore || remembered.has(v)),
+      )
+      // Preserve the original order for form dirty checks.
+      changeValue(hasSameValues(next, mixed) ? mixed : next, mixed, eventDetails, currentValue)
     },
   })
 
@@ -140,12 +172,7 @@ export function useCheckboxGroupParent(
         }
       }
 
-      params.onValueChange?.(newValue, eventDetails)
-
-      if (!eventDetails.isCanceled) {
-        uncontrolledState = newValue
-        status = 'mixed'
-      }
+      changeValue(newValue, newValue, eventDetails)
     },
   })
 

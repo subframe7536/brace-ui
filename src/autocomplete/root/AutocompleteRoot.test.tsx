@@ -59,6 +59,142 @@ function TestAutocomplete(props: TestAutocompleteProps) {
 }
 
 describe('<Autocomplete.Root />', () => {
+  it.each([
+    { mode: 'inline', keepHighlight: false },
+    { mode: 'inline', keepHighlight: true },
+    { mode: 'both', keepHighlight: false },
+    { mode: 'both', keepHighlight: true },
+  ] as const)(
+    'preserves typed text after a pointer choice moves in $mode mode (keepHighlight=$keepHighlight)',
+    ({ mode, keepHighlight }) => {
+      const [items, setItems] = createSignal(['Apple', 'Apricot', 'Avocado'])
+      const highlight = vi.fn<(...args: Array<any>) => void>()
+      render(() => (
+        <TestAutocomplete
+          open
+          items={items()}
+          mode={mode}
+          keepHighlight={keepHighlight}
+          onItemHighlighted={highlight}
+        />
+      ))
+      const input = screen.getByRole('combobox') as HTMLInputElement
+      fireEvent.input(input, { target: { value: 'a' } })
+      fireEvent.mouseMove(screen.getByText('Avocado'))
+      expect(input.value).toBe('a')
+      highlight.mockClear()
+      setItems(keepHighlight ? ['Avocado'] : ['Avocado', 'Apple', 'Apricot'])
+      flush()
+      if (keepHighlight) {
+        fireEvent.mouseLeave(screen.getByRole('listbox'))
+      }
+      expect(screen.getByText('Avocado').hasAttribute('data-highlighted')).toBe(true)
+      expect(input.value).toBe('a')
+      expect(highlight).toHaveBeenCalledExactlyOnceWith(
+        'Avocado',
+        expect.objectContaining({ index: 0, reason: 'none' }),
+      )
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(input.value).toBe('Avocado')
+    },
+  )
+  it('restarts autoHighlight after editing the same trimmed query', () => {
+    const [items, setItems] = createSignal(['Apple', 'Apricot'])
+    render(() => <TestAutocomplete open items={items()} filter={null} autoHighlight />)
+    const input = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.input(input, { target: { value: 'ap' } })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    expect(screen.getByText('Apple').hasAttribute('data-highlighted')).toBe(true)
+    fireEvent.input(input, { target: { value: 'ap ' } })
+    expect(input.value).toBe('ap ')
+    setItems(['Apricot', 'Apple'])
+    flush()
+    expect(screen.getByText('Apricot').hasAttribute('data-highlighted')).toBe(true)
+  })
+  describe('hidden-input autofill', () => {
+    function popupInput(state?: 'disabled' | 'readOnly') {
+      const change = vi.fn<(...args: Array<any>) => void>()
+      const { container } = render(() => (
+        <Autocomplete.Root
+          name="search"
+          disabled={state === 'disabled'}
+          readOnly={state === 'readOnly'}
+          onValueChange={change}
+        >
+          <Autocomplete.Trigger>
+            <Autocomplete.Value />
+          </Autocomplete.Trigger>
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.Input />
+                <Autocomplete.List>
+                  <Autocomplete.Item value="beta">beta</Autocomplete.Item>
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      ))
+      const hidden = container.querySelector<HTMLInputElement>('input[name="search"]')!
+      fireEvent.change(hidden, { target: { value: 'beta' } })
+      return change
+    }
+    it('updates a popup input through its named form control', () => {
+      const change = popupInput()
+      expect(change).toHaveBeenCalledExactlyOnceWith(
+        'beta',
+        expect.objectContaining({ reason: 'none' }),
+      )
+      expect(screen.getByText('beta')).toBeTruthy()
+    })
+    it.each(['disabled', 'readOnly'] as const)('ignores autofill when %s', (state) => {
+      expect(popupInput(state)).not.toHaveBeenCalled()
+    })
+    it('ignores autofill of a nameless control when the visible input owns the value', () => {
+      const change = vi.fn<(...args: Array<any>) => void>()
+      const { container } = render(() => (
+        <Field.Root name="addressLine1">
+          <TestAutocomplete onValueChange={change} />
+        </Field.Root>
+      ))
+      const input = screen.getByRole('combobox') as HTMLInputElement
+      expect(input.name).toBe('addressLine1')
+      fireEvent.input(input, { target: { value: '1 Test St' } })
+      const hidden = container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
+      expect(hidden.hasAttribute('name')).toBe(false)
+      fireEvent.change(hidden, { target: { value: 'Apt 4B' } })
+      expect(input.value).toBe('1 Test St')
+      expect(change).toHaveBeenCalledExactlyOnceWith(
+        '1 Test St',
+        expect.objectContaining({ reason: 'input-change' }),
+      )
+    })
+  })
+  it.each(['both', 'inline'] as const)(
+    'preserves keyboard completion across a %s results refresh',
+    (mode) => {
+      const [items, setItems] = createSignal(['Apple', 'Apricot', 'Banana'])
+      render(() => <TestAutocomplete defaultOpen mode={mode} items={items()} />)
+      const input = screen.getByRole('combobox') as HTMLInputElement
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      expect(input.value).toBe('Apricot')
+      setItems(['Apricot', 'Apple'])
+      flush()
+      expect(screen.getByText('Apricot').hasAttribute('data-highlighted')).toBe(true)
+      expect(input.value).toBe('Apricot')
+    },
+  )
+  it('ignores an Enter that commits composition text', () => {
+    render(() => <TestAutocomplete defaultOpen autoHighlight="always" />)
+    const input = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.compositionStart(input)
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(input.value).toBe('')
+    expect(input.getAttribute('aria-expanded')).toBe('true')
+  })
   describe('prop: value', () => {
     it('renders empty input by default when uncontrolled', () => {
       render(() => <TestAutocomplete />)

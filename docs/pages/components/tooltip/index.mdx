@@ -219,6 +219,8 @@ import { TypesTooltip } from './types'
 
 ### Provider
 
+Group triggers with `<Tooltip.Provider>` to open neighboring tooltips immediately. After a tooltip closes, the group stays active for `timeout` milliseconds (400 by default). Triggers outside a provider close other ungrouped tooltips in the same document and use their own opening delay.
+
 <TypesTooltip.Provider />
 
 ### Root

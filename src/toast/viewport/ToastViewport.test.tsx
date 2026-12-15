@@ -54,6 +54,69 @@ afterEach(() => {
 })
 
 describe('<Toast.Viewport />', () => {
+  describe('closing with the pointer', () => {
+    function setup() {
+      const { manager, outsideBtn, viewport } = renderViewport()
+      outsideBtn.focus()
+      function press(id: string) {
+        const button = screen.getByTestId(`close-${id}`)
+        mockFocusVisible(button, false)
+        fireEvent.pointerDown(button, { pointerType: 'mouse' })
+        button.focus()
+        flush()
+        return button
+      }
+      function add() {
+        const id = manager.add({ title: 'Saved' })
+        flush()
+        return id
+      }
+      return { manager, viewport, outsideBtn, press, add }
+    }
+    it('returns focus to the previous element', () => {
+      const { add, press, outsideBtn } = setup()
+      fireEvent.click(press(add()))
+      expect(document.activeElement).toBe(outsideBtn)
+    })
+    it('captures a fresh origin on every visit', () => {
+      const { add, press, outsideBtn } = setup()
+      fireEvent.click(press(add()))
+      outsideBtn.blur()
+      fireEvent.click(press(add()))
+      expect(document.activeElement).toBe(document.body)
+    })
+    it('remembers the origin before the first press', () => {
+      const { add, press, outsideBtn } = setup()
+      const id = add()
+      press(id)
+      fireEvent.click(press(id))
+      expect(document.activeElement).toBe(outsideBtn)
+    })
+    it('keeps focus in a pressed toast when another closes', () => {
+      const { add, press, manager } = setup()
+      const other = add()
+      const pressed = press(add())
+      manager.close(other)
+      flush()
+      expect(document.activeElement).toBe(pressed)
+    })
+    it('restores the origin when all toasts close', () => {
+      const { add, press, manager, outsideBtn } = setup()
+      add()
+      press(add())
+      manager.close()
+      flush()
+      expect(document.activeElement).toBe(outsideBtn)
+    })
+    it('uses the F6 origin for a pointer close following keyboard entry', () => {
+      const { add, press, viewport, outsideBtn } = setup()
+      const id = add()
+      fireEvent.keyDown(outsideBtn, { key: 'F6' })
+      expect(document.activeElement).toBe(viewport)
+      fireEvent.click(press(id))
+      expect(document.activeElement).toBe(outsideBtn)
+    })
+  })
   describe('rendering, ARIA & styling', () => {
     it('throws when rendered outside Toast.Provider', () => {
       expect(() => render(() => <Toast.Viewport />)).toThrow(

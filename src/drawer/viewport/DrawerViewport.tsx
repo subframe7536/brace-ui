@@ -27,7 +27,6 @@ import {
   clamp,
   closestComposed,
   createSwipeDismiss,
-  findScrollableTouchTarget,
   getDisplacement,
   getElementAtPoint,
   getEventTarget,
@@ -51,25 +50,10 @@ const MIN_SWIPE_RELEASE_DURATION_MS = 80
 const MAX_SWIPE_RELEASE_DURATION_MS = 360
 const MIN_SWIPE_RELEASE_SCALAR = 0.1
 const MAX_SWIPE_RELEASE_SCALAR = 1
-const AXIS_LOCK_SLOP = 6
-const AXIS_LOCK_BIAS = 2
 const DRAWER_CONTENT_SELECTOR = `[${DRAWER_CONTENT_ATTRIBUTE}]`
 const AXIS_SWIPE_IGNORE_SELECTORS: Record<ScrollAxis, string> = {
   horizontal: `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}="x"]`,
   vertical: `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}="y"]`,
-}
-
-interface TouchScrollState {
-  startX: number
-  startY: number
-  lastX: number
-  lastY: number
-  startedInPopup: boolean
-  scrollTarget: HTMLElement | null
-  hasCrossAxisGestureTarget: boolean
-  allowSwipe: boolean | null
-  preserveNativeCrossAxisScroll: boolean
-  drawerAxisAttributed: boolean
 }
 
 export interface DrawerViewportState extends Record<string, unknown> {
@@ -133,8 +117,8 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
   let nestedSwipeActive = false
   let lastPointerType = ''
   let ignoreNextTouchStartFromPen = false
-  let ignoreTouchSwipe = false
-  let touchScrollState: TouchScrollState | null = null
+  let trackingTouch = false
+  let startedInPopup = false
 
   const snapPointRange = createMemo(() => {
     const points = snapPoints()
@@ -306,7 +290,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
     drawerCtx.nestedChannel.parent?.reportSwiping(true)
   }
 
-  const settleInPlace = () => {
+  const settleInPlace = (): false => {
     applySwipeProgress(0, true, true)
     clearSwipeRelease()
     return false
@@ -315,6 +299,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
   const swipe = createSwipeDismiss({
     enabled: () => untrack(ctx.mounted) && !untrack(nestedDrawerOpen),
     directions: () => untrack(swipeDirections),
+    scrollEdgeDirections: () => [untrack(drawerCtx.swipeDirection)],
     element: () => untrack(ctx.popupElement),
     ignoreSelectorWhenTouch: false,
     ignoreScrollableAncestors: true,
@@ -369,12 +354,11 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
 
       const nativeEvent = details.nativeEvent
       const touchLike = 'touches' in nativeEvent || nativeEvent.pointerType === 'touch'
-      const touchState = touchLike ? touchScrollState : null
 
       const doc = popupElement.ownerDocument
       const elementAtPoint = getElementAtPoint(popupElement.getRootNode(), position.x, position.y)
       if (
-        !touchState?.startedInPopup &&
+        (!touchLike || !startedInPopup) &&
         elementAtPoint &&
         !containsComposed(popupElement, elementAtPoint)
       ) {
@@ -382,14 +366,6 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
       }
 
       if (touchLike && shouldIgnoreSwipeForTextSelection(doc, popupElement)) {
-        return false
-      }
-
-      if (
-        touchState?.hasCrossAxisGestureTarget &&
-        !touchState.drawerAxisAttributed &&
-        touchState.allowSwipe !== true
-      ) {
         return false
       }
 
@@ -495,7 +471,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
 
         if (getDisplacement(direction, velocityX, velocityY) >= FAST_SWIPE_VELOCITY) {
           startSwipeRelease(direction)
-          return true
+          return direction
         }
 
         const shouldClose = directionalDelta > getBaseSwipeThreshold(popupElement, direction)
@@ -504,7 +480,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
         } else {
           clearSwipeRelease()
         }
-        return shouldClose
+        return shouldClose ? direction : false
       }
 
       if (dir !== 'down' && dir !== 'up') {
@@ -552,7 +528,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
         event,
       ) as DrawerRootSnapPointChangeEventDetails
 
-      const settleOnSnapPoint = (snapPoint: ResolvedDrawerSnapPoint) => {
+      const settleOnSnapPoint = (snapPoint: ResolvedDrawerSnapPoint): false => {
         setActiveSnapPoint(snapPoint.value, snapPointEventDetails)
         return settleInPlace()
       }
@@ -567,7 +543,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
         }
         pendingSwipeCloseSnapPoint = untrack(activeSnapPoint)
         startSwipeRelease(dir)
-        return true
+        return dir
       }
 
       if (sequential) {
@@ -715,94 +691,18 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
       isOpen: ctx.open(),
       isMounted: ctx.mounted(),
       nestedOpen: nestedDrawerOpen(),
-      axis: scrollAxis(),
-      dir: drawerCtx.swipeDirection(),
     }),
-    ({ rootElement, isOpen, isMounted, nestedOpen, axis, dir }) => {
+    ({ rootElement, isOpen, isMounted, nestedOpen }) => {
       if (!rootElement || !isOpen || !isMounted) {
         return
       }
 
       const doc = ownerDocument(rootElement)
-      const vertical = axis === 'vertical'
-
-      function processTouchMove(event: TouchEvent, touchState: TouchScrollState, touch: Touch) {
-        const drawerAxisDelta = vertical
-          ? touch.clientY - touchState.lastY
-          : touch.clientX - touchState.lastX
-
-        if (event.touches.length === 2) {
-          return
-        }
-
-        const allowTouchMove = shouldIgnoreSwipeForTextSelection(doc, rootElement!)
-        if (allowTouchMove || nestedOpen) {
-          return
-        }
-
-        if (shouldYieldTouchMove(touchState, event, touch, vertical)) {
-          return
-        }
-
-        const scrollTarget = touchState.scrollTarget
-        if (!scrollTarget || scrollTarget === doc.documentElement || scrollTarget === doc.body) {
-          if (event.cancelable) {
-            event.preventDefault()
-          }
-          event.stopPropagation()
-          swipe.moveNative(event, rootElement!)
-          return
-        }
-
-        if (!hasScrollableContentOnAxis(scrollTarget, axis)) {
-          if (event.cancelable) {
-            event.preventDefault()
-          }
-          event.stopPropagation()
-          return
-        }
-
-        if (drawerAxisDelta !== 0) {
-          const canSwipeFromScrollEdge = canSwipeFromScrollEdgeOnMove(
-            scrollTarget,
-            axis,
-            dir,
-            drawerAxisDelta,
-          )
-
-          if (!touchState.allowSwipe) {
-            if (event.cancelable && canSwipeFromScrollEdge) {
-              touchState.allowSwipe = true
-              event.preventDefault()
-            } else {
-              touchState.allowSwipe = false
-            }
-          } else if (event.cancelable) {
-            event.preventDefault()
-          }
-        }
-
-        if (touchState.allowSwipe === true) {
-          event.stopPropagation()
-          swipe.moveNative(event, rootElement!)
-        }
-      }
-
       function handleNativeTouchMove(event: TouchEvent) {
         virtualKeyboard?.onTouchMove(event)
-
-        if (ignoreTouchSwipe) {
-          return
+        if (trackingTouch && !nestedOpen && !shouldIgnoreSwipeForTextSelection(doc, rootElement!)) {
+          swipe.moveNative(event)
         }
-
-        const touch = event.touches[0]
-        if (!touch || !touchScrollState) {
-          return
-        }
-
-        processTouchMove(event, touchScrollState, touch)
-        touchScrollState.lastX = touch.clientX
-        touchScrollState.lastY = touch.clientY
       }
 
       return attachEventListener(doc, 'touchmove', handleNativeTouchMove, {
@@ -874,13 +774,13 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
     },
   )
 
-  function resetTouchSwipeState(ignoreSwipe: boolean) {
-    ignoreTouchSwipe = ignoreSwipe
-    touchScrollState = null
+  function resetTouchSwipeState() {
+    trackingTouch = false
+    startedInPopup = false
   }
 
   function resetTouchTrackingState() {
-    resetTouchSwipeState(false)
+    resetTouchSwipeState()
     lastPointerType = ''
     ignoreNextTouchStartFromPen = false
   }
@@ -929,6 +829,9 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
       {...rest}
       ref={[props.ref, viewportRef]}
       onPointerDown={composeHandlers(props.onPointerDown, (event) => {
+        if (!event.composedPath().includes(event.currentTarget)) {
+          return
+        }
         lastPointerType = event.pointerType
         ignoreNextTouchStartFromPen = event.pointerType === 'pen'
 
@@ -971,12 +874,12 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
         const startedFromPenPointerDown = lastPointerType === 'pen' && ignoreNextTouchStartFromPen
         if (startedFromPenPointerDown) {
           ignoreNextTouchStartFromPen = false
-          resetTouchSwipeState(false)
+          resetTouchSwipeState()
           return
         }
 
         if (!untrack(ctx.open) || !untrack(ctx.mounted) || untrack(nestedDrawerOpen)) {
-          resetTouchSwipeState(false)
+          resetTouchSwipeState()
           return
         }
 
@@ -987,7 +890,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
 
         const rootElement = event.currentTarget as HTMLElement
         if (isEventOnRangeInput(event)) {
-          resetTouchSwipeState(false)
+          resetTouchSwipeState()
           return
         }
 
@@ -997,7 +900,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
         const eventTarget = getEventTarget(event)
         const target = isElement(eventTarget) ? eventTarget : rootElement
         if (!containsComposed(rootElement, target)) {
-          resetTouchSwipeState(true)
+          resetTouchSwipeState()
           return
         }
 
@@ -1010,40 +913,12 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
             `${BASE_UI_SWIPE_IGNORE_SELECTOR}:not(${AXIS_SWIPE_IGNORE_SELECTORS[crossAxis]})`,
           )
         ) {
-          resetTouchSwipeState(true)
+          resetTouchSwipeState()
           return
         }
-        ignoreTouchSwipe = false
-
-        const axis = untrack(scrollAxis)
-        const dir = untrack(drawerCtx.swipeDirection)
-        const scrollTarget = findScrollableTouchTarget(target, rootElement, axis)
-        const hasCrossAxisGestureTarget =
-          findScrollableTouchTarget(target, rootElement, crossAxis) !== null ||
-          closestComposed(elementAtPoint, AXIS_SWIPE_IGNORE_SELECTORS[crossAxis]) !== null
-
-        let allowSwipe: boolean | null = null
-        if (scrollTarget) {
-          const canSwipeFromEdge = isAtSwipeStartEdge(scrollTarget, axis, dir)
-          allowSwipe = canSwipeFromEdge ? null : false
-        }
-
-        const popupEl = untrack(ctx.popupElement)
-        touchScrollState = {
-          startX: touch.clientX,
-          startY: touch.clientY,
-          lastX: touch.clientX,
-          lastY: touch.clientY,
-          startedInPopup: Boolean(
-            popupEl && elementAtPoint && containsComposed(popupEl, elementAtPoint),
-          ),
-          scrollTarget,
-          hasCrossAxisGestureTarget,
-          allowSwipe,
-          preserveNativeCrossAxisScroll: false,
-          drawerAxisAttributed: false,
-        }
-
+        trackingTouch = true
+        const popup = untrack(ctx.popupElement)
+        startedInPopup = Boolean(popup && elementAtPoint && containsComposed(popup, elementAtPoint))
         swipe.onTouchStart(event)
       })}
       onTouchEnd={composeHandlers(props.onTouchEnd, (event) => {
@@ -1139,95 +1014,4 @@ function shouldIgnoreSwipeForTextSelection(doc: Document, rootElement: HTMLEleme
   }
 
   return hasExpandedSelectionWithinTarget(selection, rootElement)
-}
-
-function shouldYieldTouchMove(
-  touchState: TouchScrollState,
-  event: TouchEvent,
-  touch: Touch,
-  isVerticalScrollAxis: boolean,
-): boolean {
-  if (touchState.preserveNativeCrossAxisScroll) {
-    return true
-  }
-
-  if (
-    touchState.drawerAxisAttributed ||
-    touchState.allowSwipe === true ||
-    !touchState.hasCrossAxisGestureTarget
-  ) {
-    return false
-  }
-
-  if (!event.cancelable) {
-    touchState.preserveNativeCrossAxisScroll = true
-    return true
-  }
-
-  const drawerAxisGestureDelta = isVerticalScrollAxis
-    ? touch.clientY - touchState.startY
-    : touch.clientX - touchState.startX
-  const crossAxisGestureDelta = isVerticalScrollAxis
-    ? touch.clientX - touchState.startX
-    : touch.clientY - touchState.startY
-  const absDrawerAxisGestureDelta = Math.abs(drawerAxisGestureDelta)
-  const absCrossAxisGestureDelta = Math.abs(crossAxisGestureDelta)
-
-  if (
-    absCrossAxisGestureDelta >= AXIS_LOCK_SLOP &&
-    absCrossAxisGestureDelta > absDrawerAxisGestureDelta + AXIS_LOCK_BIAS
-  ) {
-    touchState.preserveNativeCrossAxisScroll = true
-    return true
-  }
-
-  if (absDrawerAxisGestureDelta >= AXIS_LOCK_SLOP) {
-    touchState.drawerAxisAttributed = true
-    return false
-  }
-
-  return true
-}
-
-function getScrollMetrics(scrollTarget: HTMLElement, axis: ScrollAxis) {
-  if (axis === 'vertical') {
-    const max = Math.max(0, scrollTarget.scrollHeight - scrollTarget.clientHeight)
-    return { offset: scrollTarget.scrollTop, max }
-  }
-
-  const max = Math.max(0, scrollTarget.scrollWidth - scrollTarget.clientWidth)
-  return { offset: scrollTarget.scrollLeft, max }
-}
-
-function hasScrollableContentOnAxis(scrollTarget: HTMLElement, axis: ScrollAxis): boolean {
-  return getScrollMetrics(scrollTarget, axis).max > 0
-}
-
-function shouldDismissFromStartEdge(direction: SwipeDirection, axis: ScrollAxis): boolean {
-  return axis === 'vertical' ? direction === 'down' : direction === 'right'
-}
-
-function isAtSwipeStartEdge(
-  scrollTarget: HTMLElement,
-  axis: ScrollAxis,
-  direction: SwipeDirection,
-): boolean {
-  const dismissFromStartEdge = shouldDismissFromStartEdge(direction, axis)
-  const { offset, max } = getScrollMetrics(scrollTarget, axis)
-  return dismissFromStartEdge ? offset <= 0 : offset >= max
-}
-
-function canSwipeFromScrollEdgeOnMove(
-  scrollTarget: HTMLElement,
-  axis: ScrollAxis,
-  direction: SwipeDirection,
-  delta: number,
-): boolean {
-  const dismissFromStartEdge = shouldDismissFromStartEdge(direction, axis)
-  const movingTowardDismiss = dismissFromStartEdge ? delta > 0 : delta < 0
-  if (!movingTowardDismiss) {
-    return false
-  }
-
-  return isAtSwipeStartEdge(scrollTarget, axis, direction)
 }

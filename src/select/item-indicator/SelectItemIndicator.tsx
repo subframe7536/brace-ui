@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Show, omit } from 'solid-js'
 
 import { Render } from '../../internals/render'
+import { createTransitionStatus } from '../../internals/transition-status'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { useSelectItemContext } from '../root/SelectRootContext'
@@ -28,16 +29,20 @@ export interface SelectItemIndicatorProps extends BaseUIComponentProps<
  */
 export function SelectItemIndicator(props: SelectItemIndicatorProps): JSX.Element {
   const itemCtx = useSelectItemContext()
-  const shouldRender = () => Boolean(props.keepMounted) || itemCtx.selected()
+  const transition = createTransitionStatus({ open: itemCtx.selected })
+  const transitionRef = transition.createElementRef()
+  const shouldRender = () => Boolean(props.keepMounted) || transition.mounted()
 
   const state: SelectItemIndicatorState = {
     get selected() {
       return itemCtx.selected()
     },
-    transitionStatus: 'idle',
+    get transitionStatus() {
+      return transition.transitionStatus()
+    },
   }
 
-  const rest = omit(props, 'keepMounted', 'children')
+  const rest = omit(props, 'keepMounted', 'children', 'ref')
 
   return (
     <Show when={shouldRender()}>
@@ -46,6 +51,9 @@ export function SelectItemIndicator(props: SelectItemIndicatorProps): JSX.Elemen
         state={state}
         aria-hidden="true"
         data-selected={itemCtx.selected()}
+        data-starting-style={transition.transitionStatus() === 'starting'}
+        data-ending-style={transition.transitionStatus() === 'ending'}
+        ref={[props.ref, transitionRef]}
         {...rest}
       >
         {props.children ?? '✓'}

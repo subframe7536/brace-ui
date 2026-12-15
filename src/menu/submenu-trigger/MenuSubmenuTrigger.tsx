@@ -128,10 +128,20 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
     ctx.setOpen(true, REASONS.triggerPress, event, untrack(el), { triggerId: untrack(id) })
   }
 
+  let waitingForPointerMove = false
   function handlePointerEnter(event: PointerEvent) {
     if (event.pointerType === 'touch' || untrack(disabled)) {
       return
     }
+    // A keyboard-opened popup can appear under a stationary pointer.
+    if (untrack(parentMenu)?.openedByKeyboard()) {
+      waitingForPointerMove = true
+      return
+    }
+    openFromHover(event)
+  }
+
+  function openFromHover(event: PointerEvent) {
     const p = untrack(parentMenu)
     if (p && untrack(p.highlightItemOnHover)) {
       p.highlightItemById(untrack(id), REASONS.pointer, event, !p.virtualFocus())
@@ -151,6 +161,7 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
   }
 
   function handlePointerLeave(event: PointerEvent) {
+    waitingForPointerMove = false
     if (event.pointerType === 'touch' || untrack(disabled)) {
       return
     }
@@ -190,6 +201,7 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
     'onKeyDown',
     'onKeyUp',
     'onPointerEnter',
+    'onPointerMove',
     'onPointerLeave',
     'onFocus',
   )
@@ -228,6 +240,12 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
       onKeyDown={composeHandlers(props.onKeyDown, button.handleKeyDown)}
       onKeyUp={composeHandlers(props.onKeyUp, button.handleKeyUp)}
       onPointerEnter={composeHandlers(props.onPointerEnter, handlePointerEnter)}
+      onPointerMove={composeHandlers(props.onPointerMove, (event) => {
+        if (waitingForPointerMove && !untrack(disabled) && event.pointerType !== 'touch') {
+          waitingForPointerMove = false
+          openFromHover(event)
+        }
+      })}
       onPointerLeave={composeHandlers(props.onPointerLeave, handlePointerLeave)}
       onFocus={composeHandlers(props.onFocus, handleFocus)}
     />

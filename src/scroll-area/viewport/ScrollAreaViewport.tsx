@@ -137,13 +137,16 @@ export function ScrollAreaViewport(props: ScrollAreaViewportProps): JSX.Element 
       return
     }
 
+    const isFirstMeasurement = Number.isNaN(lastMeasuredViewportMetrics[0])
+    if (isFirstMeasurement && viewport.checkVisibility?.() === false) {
+      return
+    }
     const scrollableContentHeight = viewport.scrollHeight
     const scrollableContentWidth = viewport.scrollWidth
     const viewportHeight = viewport.clientHeight
     const viewportWidth = viewport.clientWidth
     const scrollTop = viewport.scrollTop
     const scrollLeft = viewport.scrollLeft
-    const isFirstMeasurement = Number.isNaN(lastMeasuredViewportMetrics[0])
 
     lastMeasuredViewportMetrics[0] = viewportHeight
     lastMeasuredViewportMetrics[1] = scrollableContentHeight
@@ -294,7 +297,6 @@ export function ScrollAreaViewport(props: ScrollAreaViewportProps): JSX.Element 
   createEffect(
     () => viewportEl(),
     (el) => {
-      removeCSSVariableInheritance()
       if (!el) {
         return
       }
@@ -310,7 +312,7 @@ export function ScrollAreaViewport(props: ScrollAreaViewportProps): JSX.Element 
       if (typeof ResizeObserver !== 'undefined') {
         let hasInitialized = false
         resizeObserver = new ResizeObserver(() => {
-          if (!hasInitialized) {
+          if (!hasInitialized && !Number.isNaN(lastMeasuredViewportMetrics[0])) {
             hasInitialized = true
             if (
               lastMeasuredViewportMetrics[0] === el.clientHeight &&
@@ -435,6 +437,8 @@ export function ScrollAreaViewport(props: ScrollAreaViewportProps): JSX.Element 
           props.ref,
           (el) => {
             const divEl = el as HTMLDivElement
+            // Register before layout effects read styles to avoid a second document restyle.
+            removeCSSVariableInheritance()
             root.setViewportElement(divEl)
             setViewportEl(divEl)
           },

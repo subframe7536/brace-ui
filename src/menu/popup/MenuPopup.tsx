@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
+import { stopToolbarNavigation } from '../../internals/composite'
 import { composeHandlers } from '../../internals/events'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
@@ -123,6 +124,7 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
         reason !== REASONS.outsidePress &&
         reason !== REASONS.focusOut &&
         reason !== REASONS.siblingOpen &&
+        reason !== REASONS.triggerHover &&
         (untrack(ctx.parent).type !== 'menubar' ||
           (reason !== undefined && reason !== REASONS.none))
       ) {
@@ -198,6 +200,7 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
     if (node && event.target instanceof Node && !node.contains(event.target)) {
       return
     }
+    stopToolbarNavigation(event)
     if (filterCtx && event.target === untrack(filterCtx.focusOwnerElement)) {
       return
     }

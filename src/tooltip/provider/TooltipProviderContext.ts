@@ -11,31 +11,23 @@ export interface TooltipProviderContextValue {
    * Shared close delay in milliseconds.
    */
   closeDelay: Accessor<number | undefined>
-  /**
-   * Cooldown timeout in milliseconds during which adjacent tooltips open instantly.
-   */
-  timeout: Accessor<number>
-  /**
-   * The currently active tooltip ID within this provider group, or `null` when idle.
-   */
-  activeId: Accessor<string | null>
-  /**
-   * Whether the group is currently in the instant-open phase (switching between adjacent tooltips).
-   */
-  isInstantPhase: Accessor<boolean>
-  /**
-   * Registers a tooltip root with this provider so sibling opens can close it immediately.
-   */
-  registerTooltip: (id: string, closeImmediate: () => void) => () => void
-  /**
-   * Notifies the provider that a tooltip opened. Closes any other open sibling tooltip immediately.
-   */
-  notifyOpen: (id: string) => void
-  /**
-   * Notifies the provider that a tooltip closed. Starts the cooldown timer before leaving the warm phase.
-   */
-  notifyClose: (id: string) => void
+  /** A trigger session keeps the group active through the timeout following close. */
+  current: TooltipSession | undefined
+  reset: () => void
+  cancelReset: () => void
+  scheduleReset: () => void
 }
+
+export interface TooltipSession {
+  rootId: string
+  isOpen: () => boolean
+  setInstantPhase: (value: boolean) => void
+  close: () => void
+  closed: boolean
+}
+
+// Tooltips outside providers close each other, but never skip their opening delay.
+export const documentSessions = new WeakMap<Document, TooltipSession>()
 
 const [TooltipGroupProvider, useTooltipProviderContext] =
   createContextProvider<TooltipProviderContextValue>('TooltipProvider')

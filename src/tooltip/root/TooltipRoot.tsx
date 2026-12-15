@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, onCleanup, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
 import {
   createOverlayChangeEventDetails,
@@ -14,7 +14,6 @@ import {
 import { REASONS } from '../../internals/reasons'
 import type { Align, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
-import { useOptionalTooltipProviderContext } from '../provider/TooltipProviderContext'
 import type { TooltipHandle } from '../store/TooltipHandle'
 
 import { TooltipRootProvider } from './TooltipRootContext'
@@ -105,7 +104,6 @@ export interface TooltipRootProps<Payload = unknown> {
  * Documentation: [Base UI Tooltip](https://base-ui.com/react/components/tooltip)
  */
 export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>): JSX.Element {
-  const providerCtx = useOptionalTooltipProviderContext()
   const rootId = createId(undefined, 'tooltip-root')()
 
   const disabled = () => props.disabled ?? false
@@ -113,6 +111,7 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
   const trackCursorAxis = () => props.trackCursorAxis ?? 'none'
 
   const [baseInstantType, setInstantType] = createSignal<TooltipInstantType>(undefined)
+  const [isInstantPhase, setIsInstantPhase] = createSignal(false)
   const [popupId, setPopupId] = createSignal<string | undefined>(undefined)
   const [popupElement, setPopupElement] = createSignal<HTMLElement | undefined>(undefined)
   const [positionerElement, setPositionerElement] = createSignal<HTMLElement | undefined>(undefined)
@@ -239,54 +238,31 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
     }
   })
 
-  // Coordinate with Tooltip.Provider delay group.
-  if (providerCtx) {
-    onCleanup(
-      providerCtx.registerTooltip(rootId, () => {
-        if (untrack(open)) {
-          setInstantType('delay')
-          setOpen(false, createOverlayChangeEventDetails(REASONS.none))
-        }
-      }),
-    )
-  }
-
-  let prevOpenForProvider = untrack(open)
   createEffect(open, (isOpen) => {
     if (!isOpen) {
       hover.clearAll()
-    }
-    if (!providerCtx) {
-      prevOpenForProvider = isOpen
-      return
-    }
-    if (isOpen && !prevOpenForProvider) {
-      providerCtx.notifyOpen(rootId)
-    } else if (!isOpen && prevOpenForProvider) {
-      providerCtx.notifyClose(rootId)
-    }
-    prevOpenForProvider = isOpen
-  })
-
-  onCleanup(() => {
-    if (providerCtx && prevOpenForProvider) {
-      prevOpenForProvider = false
-      providerCtx.notifyClose(rootId)
+      if (untrack(baseInstantType) === 'focus') {
+        setInstantType(undefined)
+      }
+    } else if (untrack(baseInstantType) === 'dismiss') {
+      setInstantType(undefined)
     }
   })
 
-  // Derive instantType with delay group instant phase.
   const instantType = createMemo<TooltipInstantType>(() => {
-    const status = transitionStatus()
-    const inInstantPhase = providerCtx?.isInstantPhase() ?? false
-    const reason = lastOpenChangeReason()
-    if (
-      (status === 'ending' && reason === REASONS.none) ||
-      (status !== 'ending' && inInstantPhase)
-    ) {
+    const base = baseInstantType()
+    if (base === 'focus' || base === 'dismiss') {
+      return base
+    }
+    if (isInstantPhase()) {
       return 'delay'
     }
-    return baseInstantType()
+    const status = transitionStatus()
+    const reason = lastOpenChangeReason()
+    if (status === 'ending' && reason === REASONS.none) {
+      return 'delay'
+    }
+    return base
   })
 
   // Register overlay layer & Escape key dismissal.
@@ -319,6 +295,7 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
     trackCursorAxis,
     instantType,
     setInstantType,
+    setIsInstantPhase,
     lastOpenChangeReason,
     activeTriggerId,
     setActiveTriggerId,

@@ -18,6 +18,71 @@ function pasteInto(input: HTMLInputElement, text: string) {
 }
 
 describe('<NumberField.Root />', () => {
+  describe('decimal stepping', () => {
+    function stepFrom(value: number, step: number, min?: number, decrease = false) {
+      const change = vi.fn<(value: number | null) => void>()
+      render(() => (
+        <NumberField.Root
+          defaultValue={value}
+          step={step}
+          min={min}
+          snapOnStep={min !== undefined}
+          onValueChange={change}
+          name="amount"
+        >
+          <NumberField.Input />
+          <NumberField.Increment>Increase</NumberField.Increment>
+          <NumberField.Decrement>Decrease</NumberField.Decrement>
+        </NumberField.Root>
+      ))
+      const button = screen.getByText(decrease ? 'Decrease' : 'Increase')
+      fireEvent.click(button)
+      return { button, change }
+    }
+    it('cleans cancellation noise when a step leaves a small difference', () => {
+      expect(stepFrom(10.1, 10, undefined, true).change.mock.lastCall?.[0]).toBe(0.1)
+    })
+    it('keeps a difference beyond 15 significant digits', () => {
+      expect(
+        stepFrom(100_000.00000000006, 100_000, undefined, true).change.mock.lastCall?.[0],
+      ).toBe(5.82076609134674e-11)
+    })
+    it('snaps to zero from a negative min', () => {
+      expect(stepFrom(-0.1, 0.1, -0.3).change.mock.lastCall?.[0]).toBe(0)
+    })
+    it('advances consecutive ticks from a distant min', () => {
+      const { button, change } = stepFrom(0, 0.01, -10_000_000)
+      fireEvent.click(button)
+      expect(change.mock.calls.map((call) => call[0])).toEqual([0.01, 0.02])
+      expect(document.querySelector<HTMLInputElement>('[name=amount]')?.value).toBe('0.02')
+    })
+    it('increments a calculated price from the displayed cent', () => {
+      expect(stepFrom(19.99 - 19.95, 0.01, 0).change.mock.lastCall?.[0]).toBe(0.05)
+    })
+    it('advances when division lands just short of a tick', () => {
+      expect(stepFrom(16_384, 0.01, 0).change.mock.lastCall?.[0]).toBe(16_384.01)
+    })
+  })
+  it('accepts both Swiss apostrophes with grouping disabled', () => {
+    const change = vi.fn<(value: number | null) => void>()
+    render(() => (
+      <NumberField.Root locale="de-CH" format={{ useGrouping: false }} onValueChange={change}>
+        <NumberField.Input />
+      </NumberField.Root>
+    ))
+    fireEvent.input(screen.getByRole('textbox'), { target: { value: "1'234’567" } })
+    expect(change.mock.lastCall?.[0]).toBe(1_234_567)
+  })
+  it('reads spaces between digits as grouping in a comma grouping locale', () => {
+    const change = vi.fn<(value: number | null) => void>()
+    render(() => (
+      <NumberField.Root locale="en-US" onValueChange={change}>
+        <NumberField.Input />
+      </NumberField.Root>
+    ))
+    pasteInto(screen.getByRole('textbox') as HTMLInputElement, '1 234.56')
+    expect(change.mock.lastCall?.[0]).toBe(1234.56)
+  })
   describe('prop: defaultValue', () => {
     it('renders empty input when defaultValue is undefined', () => {
       render(() => (
@@ -2483,4 +2548,95 @@ describe('<NumberField.Root />', () => {
       expect(screen.getByTestId('validity').textContent).toBe('ok')
     })
   })
+})
+
+describe('grouped clipboard amounts', () => {
+  const clipboardCases: Array<{
+    name: string
+    locale: string
+    display?: Intl.NumberFormatOptions
+    source?: Intl.NumberFormatOptions
+    amount?: number
+  }> = [
+    { name: 'comma grouping', locale: 'en-US' },
+    {
+      name: 'a percentage with one thousands group',
+      locale: 'de-DE',
+      display: { style: 'percent' },
+      source: { style: 'percent' },
+      amount: 12.34,
+    },
+    { name: 'space grouping', locale: 'fr-FR' },
+    { name: 'apostrophe grouping', locale: 'de-CH' },
+    { name: 'scientific display', locale: 'en-US', display: { notation: 'scientific' } },
+    { name: 'engineering display', locale: 'fr-FR', display: { notation: 'engineering' } },
+    { name: 'compact display', locale: 'de-CH', display: { notation: 'compact' } },
+    {
+      name: 'a plain Belgian amount with English currency formatting',
+      locale: 'en-BE',
+      display: { style: 'currency', currency: 'EUR' },
+    },
+    {
+      name: 'a Belgian currency amount with English formatting',
+      locale: 'en-BE',
+      display: { style: 'currency', currency: 'EUR' },
+      source: { style: 'currency', currency: 'EUR' },
+    },
+    {
+      name: 'a plain Austrian amount in a currency field',
+      locale: 'de-AT',
+      display: { style: 'currency', currency: 'EUR' },
+    },
+    {
+      name: 'an Austrian currency amount',
+      locale: 'de-AT',
+      display: { style: 'currency', currency: 'EUR' },
+      source: { style: 'currency', currency: 'EUR' },
+    },
+    {
+      name: 'Cape Verdean monetary cents',
+      locale: 'pt-CV',
+      display: { style: 'currency', currency: 'CVE' },
+      source: { style: 'currency', currency: 'CVE' },
+    },
+    {
+      name: 'a native amount with a numbering-system override',
+      locale: 'bn-BD-u-nu-beng',
+      display: { style: 'currency', currency: 'EUR', numberingSystem: 'arab' },
+    },
+  ]
+
+  it.each(clipboardCases)(
+    'pastes and submits $name with grouping disabled',
+    ({ locale, source, display, amount = 12_345.67 }) => {
+      const onValueChange = vi.fn<(value: number | null) => void>()
+      const onValueCommitted = vi.fn<(value: number | null) => void>()
+      const format = { ...display, useGrouping: false }
+
+      render(() => (
+        <form aria-label="Amount">
+          <NumberField.Root
+            name="amount"
+            locale={locale}
+            format={format}
+            onValueChange={onValueChange}
+            onValueCommitted={onValueCommitted}
+          >
+            <NumberField.Input />
+          </NumberField.Root>
+        </form>
+      ))
+      const input = screen.getByRole('textbox') as HTMLInputElement
+      input.focus()
+      pasteInto(input, new Intl.NumberFormat(locale, source).format(amount))
+      expect(onValueChange.mock.lastCall?.[0]).toBe(amount)
+      input.blur()
+      flush()
+      expect(input.value).toBe(new Intl.NumberFormat(locale, format).format(amount))
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(amount)
+      expect(new FormData(screen.getByRole('form') as HTMLFormElement).get('amount')).toBe(
+        String(amount),
+      )
+    },
+  )
 })

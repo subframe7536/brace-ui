@@ -66,6 +66,7 @@ export type ComboboxRootProps<
   | 'onInputValueChange'
   | 'isInputValueControlled'
   | 'onItemHighlighted'
+  | 'onInlineHighlight'
   | 'onItemSelect'
 > & {
   /**

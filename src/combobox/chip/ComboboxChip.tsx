@@ -17,6 +17,8 @@ export interface ComboboxChipState extends Record<string, unknown> {
    * Whether the component should ignore user interaction.
    */
   disabled: boolean
+  /** Whether the component is readonly. */
+  readOnly: boolean
 }
 
 export interface ComboboxChipProps extends BaseUIComponentProps<'div', ComboboxChipState> {}
@@ -86,6 +88,9 @@ export function ComboboxChip(props: ComboboxChipProps): JSX.Element {
   }
 
   const state: ComboboxChipState = {
+    get readOnly() {
+      return ctx.readOnly()
+    },
     get disabled() {
       return ctx.disabled()
     },
@@ -100,7 +105,8 @@ export function ComboboxChip(props: ComboboxChipProps): JSX.Element {
         state={state}
         tabindex={props.tabindex ?? -1}
         aria-disabled={ctx.disabled() ? 'true' : undefined}
-        aria-readonly={ctx.readOnly() ? 'true' : undefined}
+        data-readonly={ctx.readOnly()}
+        data-disabled={ctx.disabled()}
         {...rest}
         ref={[props.ref, (node) => setEl(node)]}
         onMouseDown={composeHandlers(props.onMouseDown, () => {})}

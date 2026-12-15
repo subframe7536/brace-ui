@@ -126,6 +126,7 @@ export interface MenuRootContextValue<Payload = unknown> {
   align: Accessor<Align>
   setAlign: (align: Align) => void
   openReason: Accessor<MenuRootChangeEventReason | undefined>
+  openedByKeyboard: () => boolean
   instantType: Accessor<MenuInstantType>
   activationDirection: Accessor<string | undefined>
   activeHoverConfig: Accessor<MenuHoverConfig>

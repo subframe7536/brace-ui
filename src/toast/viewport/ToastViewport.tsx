@@ -226,6 +226,7 @@ export function ToastViewport(props: ToastViewportProps): JSX.Element {
   }
 
   function handlePointerDown(event: PointerEvent) {
+    ctx.recordPointerFocusOrigin()
     if (event.pointerType === 'touch') {
       touchActive = true
     }

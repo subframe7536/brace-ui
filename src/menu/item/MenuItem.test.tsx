@@ -1,9 +1,38 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
+import { createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
+import { Dialog } from '../../dialog'
 import { Menu } from '../index'
 
 describe('<Menu.Item />', () => {
+  it('keeps focus inside a dialog opened by a menu item', () => {
+    const [open, setOpen] = createSignal(false)
+    render(() => (
+      <>
+        <Menu.Root defaultOpen>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item onClick={() => setOpen(true)}>Edit</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+        <Dialog.Root open={open()}>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <button type="button">Save</button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </>
+    ))
+    fireEvent.click(screen.getByText('Edit'))
+    flush()
+    expect(document.activeElement).toBe(screen.getByText('Save'))
+  })
   it('throws when rendered outside Menu.Root', () => {
     expect(() => {
       render(() => <Menu.Item>Orphan</Menu.Item>)

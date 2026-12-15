@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, untrack } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
+import { COMPOSITE_KEYS } from '../../internals/composite'
 import { createElementSetterRef } from '../../internals/element-ref'
 import { attachEventListener } from '../../internals/event-listener'
 import {
@@ -19,11 +20,10 @@ import { createOutsidePressHandlers } from '../../internals/overlay/outside-pres
 import type { OutsidePressMode } from '../../internals/overlay/outside-press'
 import { isInsideOverlayLayer, isTopOverlay } from '../../internals/overlay/overlay-stack'
 import { REASONS } from '../../internals/reasons'
+import { useMenuPositionerContext } from '../../menu/positioner/MenuPositionerContext'
 import type { DialogContextValue } from '../root/DialogRootContext'
 
 import type { FocusTarget } from './DialogPopup'
-
-const COMPOSITE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'])
 
 function resolveTarget(target: FocusTarget): HTMLElement | undefined {
   const resolved = typeof target === 'function' ? target() : target
@@ -287,8 +287,12 @@ export function createDialogPopupBehavior(
     },
   )
 
+  const insideMenu = Boolean(useMenuPositionerContext(true))
   const handleKeyDown = (event: KeyboardEvent): void => {
-    if (COMPOSITE_KEYS.has(event.key)) {
+    if (
+      COMPOSITE_KEYS.has(event.key) &&
+      (insideMenu || untrack(el)?.closest('[data-base-ui-composite-root]'))
+    ) {
       event.stopPropagation()
     }
     if (event.key === 'Tab' && untrack(ctx.shouldTrapFocus)) {

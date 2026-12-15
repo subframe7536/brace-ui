@@ -5,6 +5,70 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Menu } from '../index'
 
 describe('<Menu.SubmenuTrigger />', () => {
+  it('waits for movement under a resting pointer after keyboard open', () => {
+    vi.useFakeTimers()
+    render(() => (
+      <Menu.Root>
+        <Menu.Trigger>Open</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.SubmenuRoot>
+                <Menu.SubmenuTrigger delay={10}>More</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup>Nested</Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ))
+    const trigger = screen.getByText('Open')
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+    fireEvent.click(trigger, { detail: 0 })
+    const more = screen.getByText('More')
+    fireEvent.pointerEnter(more, { pointerType: 'mouse' })
+    vi.advanceTimersByTime(50)
+    flush()
+    expect(screen.queryByText('Nested')).toBeNull()
+    fireEvent.pointerMove(more, { pointerType: 'mouse' })
+    vi.advanceTimersByTime(50)
+    flush()
+    expect(screen.getByText('Nested')).toBeTruthy()
+  })
+  it('does not return focus to a submenu trigger when the pointer leaves', () => {
+    vi.useFakeTimers()
+    render(() => (
+      <Menu.Root defaultOpen>
+        <Menu.Positioner>
+          <Menu.Popup>
+            <Menu.SubmenuRoot>
+              <Menu.SubmenuTrigger delay={0}>More</Menu.SubmenuTrigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>Nested</Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.SubmenuRoot>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Root>
+    ))
+    const trigger = screen.getByText('More')
+    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    vi.advanceTimersByTime(1)
+    flush()
+    expect(screen.getByText('Nested')).toBeTruthy()
+    const focus = vi.spyOn(trigger, 'focus')
+    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' })
+    vi.advanceTimersByTime(500)
+    flush()
+    expect(screen.queryByText('Nested')).toBeNull()
+    expect(focus).not.toHaveBeenCalled()
+  })
   afterEach(() => {
     vi.useRealTimers()
   })

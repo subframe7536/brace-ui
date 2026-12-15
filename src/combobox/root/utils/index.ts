@@ -54,7 +54,7 @@ export function createSingleSelectionCollatorFilter(
     const selectedValueToString = itemToStringLabel?.selected ?? itemToStringLabel
     const selectedString =
       selectedValue !== undefined && selectedValue !== null
-        ? stringifyAsLabel(selectedValue, selectedValueToString)
+        ? stringifyAsLabel(selectedValue, selectedValueToString).trim()
         : ''
 
     if (

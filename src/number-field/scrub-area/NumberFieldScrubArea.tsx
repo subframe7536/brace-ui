@@ -229,7 +229,8 @@ export function NumberFieldScrubArea(props: NumberFieldScrubAreaProps): JSX.Elem
 
           if (rawAmount !== 0) {
             root.setAllowInputSync(true)
-            root.incrementValue(Math.abs(rawAmount), {
+            root.incrementValue(Math.abs(stepAmount), {
+              steps: Math.abs(dValue),
               direction: rawAmount >= 0 ? 1 : -1,
               event,
               reason: NUMBER_FIELD_REASONS.scrub,

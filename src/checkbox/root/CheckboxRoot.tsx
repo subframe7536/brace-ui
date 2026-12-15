@@ -205,7 +205,7 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
       return undefined
     }
     if (isParent()) {
-      return pCtx.getParentProps()
+      return pCtx.getParentProps(props.indeterminate)
     }
     const v = value()
     if (v !== undefined) {

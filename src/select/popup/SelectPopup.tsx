@@ -83,6 +83,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
   }
 
   let focusedInputForOpen = false
+  let previousSelectedId: string | undefined
   createEffect(
     () => {
       const isOpen = ctx.open()
@@ -90,11 +91,13 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       const list = ctx.items()
       const input = filterCtx?.inputElement()
       let initialIndex = -1
-      if (isOpen && node && !filterCtx && list.length > 0 && !untrack(ctx.highlightedId)) {
+      let selectedId: string | undefined
+      if (isOpen && node && !filterCtx && list.length > 0) {
         const selectedIdx = list.findIndex(
           (item) => !item.disabled() && ctx.isValueSelected(item.value),
         )
         const fromEnd = ctx.selection.openDirection === 'last'
+        selectedId = list[selectedIdx]?.id
         ctx.selection.openDirection = undefined
         initialIndex =
           selectedIdx >= 0 ? selectedIdx : findBoundaryEnabledIndex(list, fromEnd, false)
@@ -105,9 +108,13 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
         count: list.length,
         input,
         initialIndex,
+        selectedId,
       }
     },
-    ({ isOpen, node, count, input, initialIndex }) => {
+    ({ isOpen, node, count, input, initialIndex, selectedId }) => {
+      const selectionAppeared =
+        selectedId !== undefined && previousSelectedId !== selectedId && !untrack(ctx.multiple)
+      previousSelectedId = selectedId
       if (!isOpen) {
         focusedInputForOpen = false
         return
@@ -124,7 +131,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
         }
         return
       }
-      if (count > 0 && !untrack(ctx.highlightedId)) {
+      if (count > 0 && (!untrack(ctx.highlightedId) || selectionAppeared)) {
         if (initialIndex >= 0) {
           highlightByIndex(initialIndex)
         } else {
@@ -354,6 +361,13 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       ref={[props.ref, transitionRef, popupRef, (node) => setEl(node)]}
       baseStyle={baseStyle()}
       onKeyDown={composeHandlers(props.onKeyDown, (event) => {
+        if (event.key === 'Tab' && event.shiftKey && !untrack(ctx.open)) {
+          const trigger = untrack(ctx.triggerElement)
+          if (trigger && focusTrigger(trigger)) {
+            event.preventDefault()
+          }
+          return
+        }
         const list = untrack(ctx.items)
         const currentId = untrack(ctx.highlightedId)
         const currentIndex = list.findIndex((item) => item.id === currentId)

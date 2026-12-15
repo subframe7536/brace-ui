@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { For, Show, createRoot, createSignal, flush } from 'solid-js'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Checkbox } from '../checkbox'
 import { createChangeEventDetails } from '../internals/event-details'
@@ -12,6 +12,299 @@ import { CheckboxGroup } from './index'
 
 describe('useCheckboxGroupParent', () => {
   const allValues = ['a', 'b', 'c']
+
+  describe('parent cycle', () => {
+    function setup(initial: Array<string> = ['a']) {
+      const [value, setValue] = createSignal(initial)
+      const [values, setValues] = createSignal(allValues)
+      const pending: Array<Array<string>> = []
+      let mode: 'normal' | 'cancel' | 'ignore' | 'defer' | 'filter' = 'normal'
+      const { hook, dispose } = createRoot((dispose) => ({
+        dispose,
+        hook: useCheckboxGroupParent({
+          value,
+          allValues: values,
+          onValueChange(next, details) {
+            if (mode === 'cancel') {
+              details.cancel()
+            } else if (mode === 'defer') {
+              pending.push(next)
+            } else if (mode === 'filter') {
+              setValue(next.filter((v) => v !== 'c'))
+            } else if (mode === 'ignore') {
+              setValue([...value()])
+            } else {
+              setValue(next)
+            }
+          },
+        }),
+      }))
+      const details = () => createChangeEventDetails(REASONS.none)
+      function click(force = false) {
+        hook.getParentProps(force).onCheckedChange(!hook.getParentProps().checked, details())
+        flush()
+        return value()
+      }
+      function child(v: string) {
+        const props = hook.getChildProps(v)
+        props.onCheckedChange(!props.checked, details())
+        flush()
+      }
+      function outside(next: Array<string>) {
+        setValue(next)
+        flush()
+      }
+      function cycle(count: number) {
+        return Array.from({ length: count }, () => click())
+      }
+      return {
+        dispose,
+        click,
+        child,
+        cycle,
+        outside,
+        value,
+        disable: (v: string, disabled = true) => hook.disabledStates.set(v, disabled),
+        resize: (next: Array<string>) => {
+          setValues(next)
+          flush()
+        },
+        mode: (next: typeof mode) => {
+          mode = next
+        },
+        land: () => outside(pending.shift()!),
+      }
+    }
+    const groups: Array<ReturnType<typeof setup>> = []
+    function group(initial?: Array<string>) {
+      const g = setup(initial)
+      groups.push(g)
+      return g
+    }
+    afterEach(() => {
+      for (const g of groups.splice(0)) {
+        g.dispose()
+      }
+    })
+    it('restores mixed values in the original order', () => {
+      expect(group(['b', 'a']).cycle(3)).toEqual([allValues, [], ['b', 'a']])
+    })
+    it('keeps newly disabled children checked after checking all', () => {
+      const g = group()
+      g.click()
+      g.disable('c')
+      expect(g.cycle(2)).toEqual([['c'], ['a', 'c']])
+    })
+    it('keeps newly disabled children unchecked after clearing', () => {
+      const g = group()
+      g.click()
+      g.click()
+      g.disable('a')
+      expect(g.cycle(2)).toEqual([['b', 'c'], []])
+    })
+    it('returns to mixed around a newly disabled child', () => {
+      const g = group(['a', 'b'])
+      g.click()
+      g.disable('b')
+      expect(g.cycle(2)).toEqual([['b'], ['a', 'b']])
+    })
+    it('checks a newly enabled child in a previously empty group', () => {
+      const g = group([])
+      g.disable('b')
+      expect(g.cycle(1)).toEqual([['a', 'c']])
+      g.disable('b', false)
+      expect(g.cycle(2)).toEqual([allValues, []])
+    })
+    it('checks all remaining children after the list shrinks', () => {
+      const g = group(allValues)
+      g.click()
+      g.resize(['b', 'c'])
+      expect(g.cycle(1)).toEqual([['b', 'c']])
+    })
+    it('does not remember a full selection as mixed when the list grows', () => {
+      const g = group(allValues)
+      g.click()
+      g.resize([...allValues, 'd'])
+      expect(g.cycle(2)).toEqual([[...allValues, 'd'], []])
+    })
+    it('clears a reenabled checked child', () => {
+      const g = group()
+      g.disable('a')
+      g.click()
+      g.disable('a', false)
+      expect(g.cycle(1)).toEqual([[]])
+    })
+    it('cycles uncontrolled children through all, none and mixed', () => {
+      render(() => (
+        <CheckboxGroup allValues={allValues} defaultValue={['a']}>
+          <Checkbox.Root parent data-testid="parent" />
+          <Checkbox.Root value="a" data-testid="a" />
+        </CheckboxGroup>
+      ))
+      for (const state of ['true', 'false', 'mixed']) {
+        fireEvent.click(screen.getByTestId('parent'))
+        expect(screen.getByTestId('parent').getAttribute('aria-checked')).toBe(state)
+      }
+      expect(screen.getByTestId('a').getAttribute('aria-checked')).toBe('true')
+    })
+    it('starts over after a child is checked and unchecked', () => {
+      const g = group()
+      expect(g.cycle(3)).toEqual([allValues, [], ['a']])
+      g.child('a')
+      g.child('b')
+      g.child('b')
+      expect(g.cycle(1)).toEqual([allValues])
+    })
+    it('does not remember a canceled child change', () => {
+      const g = group()
+      g.mode('cancel')
+      g.child('b')
+      g.mode('normal')
+      expect(g.cycle(3)).toEqual([allValues, [], ['a']])
+    })
+    it('retains mixed after canceling a child mid-cycle', () => {
+      const g = group()
+      g.click()
+      g.mode('cancel')
+      g.child('a')
+      g.mode('normal')
+      expect(g.cycle(2)).toEqual([[], ['a']])
+    })
+    it('clears all when externally checked', () => {
+      const g = group()
+      g.outside(allValues)
+      expect(g.cycle(1)).toEqual([[]])
+    })
+    it('keeps the cycle when an external update only reorders values', () => {
+      const g = group()
+      g.click()
+      g.outside([...allValues].reverse())
+      expect(g.cycle(2)).toEqual([[], ['a']])
+    })
+    it('remembers the second of two outside mixed values', () => {
+      const g = group()
+      g.outside(['b'])
+      g.click()
+      g.outside(['c'])
+      expect(g.cycle(3)).toEqual([allValues, [], ['c']])
+    })
+    it('preserves a disabled value checked from outside', () => {
+      const g = group([])
+      g.disable('b')
+      g.outside(['b'])
+      expect(g.cycle(2)).toEqual([allValues, ['b']])
+    })
+    it('includes newly enabled children around a disabled checked child', () => {
+      const g = group()
+      g.disable('a')
+      g.disable('b')
+      expect(g.cycle(1)).toEqual([['a', 'c']])
+      g.disable('b', false)
+      expect(g.cycle(1)).toEqual([allValues])
+    })
+    it('forgets a mixed selection cleared from outside', () => {
+      const g = group()
+      g.click()
+      g.outside([])
+      expect(g.cycle(3)).toEqual([allValues, [], allValues])
+    })
+    it('restarts from an outside change after cancellation', () => {
+      const g = group()
+      g.mode('cancel')
+      g.click()
+      g.mode('normal')
+      g.outside(['b'])
+      expect(g.cycle(3)).toEqual([allValues, [], ['b']])
+    })
+    it('restarts from an outside change after an ignored proposal', () => {
+      const g = group()
+      g.mode('ignore')
+      g.click()
+      g.mode('normal')
+      g.outside(['c'])
+      expect(g.cycle(3)).toEqual([allValues, [], ['c']])
+    })
+    it('keeps mixed when a forced indeterminate change is canceled', () => {
+      const g = group()
+      g.click()
+      g.click()
+      g.mode('cancel')
+      g.click(true)
+      g.mode('normal')
+      expect(g.cycle(1)).toEqual([['a']])
+    })
+    it('remembers synchronous child changes', () => {
+      const g = group([])
+      g.child('b')
+      expect(g.cycle(3)).toEqual([allValues, [], ['b']])
+    })
+    it('advances when the handler filters a proposal', () => {
+      const g = group()
+      g.mode('filter')
+      expect(g.cycle(3)).toEqual([['a', 'b'], [], ['a']])
+    })
+    it.each([
+      { initial: [], next: allValues },
+      { initial: allValues, next: [] },
+      { initial: ['a'], next: allValues },
+    ])('retries an ignored parent proposal for $initial', ({ initial, next }) => {
+      const g = group(initial)
+      g.mode('ignore')
+      expect(g.cycle(1)).toEqual([initial])
+      g.mode('normal')
+      expect(g.cycle(1)).toEqual([next])
+    })
+    it('keeps a child change that lands after the parent click', () => {
+      const g = group([])
+      g.mode('defer')
+      g.child('a')
+      g.click()
+      g.land()
+      g.land()
+      expect(g.value()).toEqual(allValues)
+      g.mode('normal')
+      expect(g.cycle(2)).toEqual([[], ['a']])
+    })
+    it('uses an outside mixed value while changes are deferred', () => {
+      const g = group([])
+      g.mode('defer')
+      g.click()
+      g.land()
+      g.outside(['b'])
+      for (const next of [allValues, [], ['b']]) {
+        g.click()
+        g.land()
+        expect(g.value()).toEqual(next)
+      }
+    })
+    it('keeps a deferred cycle across equivalent derived values', () => {
+      const g = group()
+      g.mode('defer')
+      for (const next of [allValues, [], ['a']]) {
+        g.click()
+        g.outside([...g.value()])
+        g.land()
+        expect(g.value()).toEqual(next)
+      }
+    })
+    it('restarts from a nested forced partial selection', () => {
+      const g = group()
+      g.click()
+      g.click()
+      expect(g.click(true)).toEqual(allValues)
+    })
+    it('keeps the cycle when a mixed parent is forced indeterminate', () => {
+      const g = group()
+      expect(g.click(true)).toEqual(allValues)
+      expect(g.cycle(2)).toEqual([[], ['a']])
+    })
+    it('resumes the cycle after a nested parent is no longer forced', () => {
+      const g = group()
+      expect(g.cycle(3)).toEqual([allValues, [], ['a']])
+      g.click(true)
+      expect(g.cycle(2)).toEqual([[], ['a']])
+    })
+  })
 
   it('controls child checkboxes via parent click', () => {
     const parentCheckedChange = vi.fn<(...args: Array<any>) => any>()

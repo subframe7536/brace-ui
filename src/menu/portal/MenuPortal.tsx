@@ -1,10 +1,11 @@
 import { Portal } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createMemo, omit } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, omit } from 'solid-js'
 
 import { resolvePortalMount } from '../../internals/overlay/dom'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
+import { createId, VISUALLY_HIDDEN_STYLE } from '../../internals/utils'
 import { useMenuRootContext } from '../root/MenuRootContext'
 
 import { MenuPortalProvider } from './MenuPortalContext'
@@ -34,7 +35,24 @@ export function MenuPortal(props: MenuPortalProps): JSX.Element {
   const ctx = useMenuRootContext()
   const keepMounted = () => Boolean(props.keepMounted)
   const shouldRender = () => keepMounted() || ctx.mounted()
-  const rest = omit(props, 'container', 'keepMounted', 'ref')
+  const rest = omit(props, 'container', 'keepMounted', 'ref', 'id')
+  const id = createId(() => props.id, 'menu-portal')
+  const [portal, setPortal] = createSignal<HTMLElement>()
+  const [ownedId, setOwnedId] = createSignal<string>()
+  createEffect(
+    () => (shouldRender() ? portal() : undefined),
+    (node) => {
+      if (!node) {
+        setOwnedId(undefined)
+        return
+      }
+      const sync = () => setOwnedId(node.id || undefined)
+      sync()
+      const observer = new MutationObserver(sync)
+      observer.observe(node, { attributes: true, attributeFilter: ['id'] })
+      return () => observer.disconnect()
+    },
+  )
   const mount = createMemo(() => resolvePortalMount(props.container, ctx.triggerElement()))
 
   createEffect(mount, (target) => {
@@ -47,8 +65,16 @@ export function MenuPortal(props: MenuPortalProps): JSX.Element {
   return (
     <Show when={shouldRender()}>
       <MenuPortalProvider value={{ keepMounted }}>
+        <Show when={ctx.open() && ownedId()}>
+          <span aria-owns={ownedId()} style={VISUALLY_HIDDEN_STYLE} />
+        </Show>
         <Portal mount={mount()}>
-          <Render defaultTag="div" {...rest} ref={props.ref} />
+          <Render
+            defaultTag="div"
+            id={id()}
+            {...rest}
+            ref={[props.ref, (node) => setPortal(node)]}
+          />
         </Portal>
       </MenuPortalProvider>
     </Show>

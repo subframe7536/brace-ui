@@ -73,6 +73,44 @@ function BasicSelect(props: {
 }
 
 describe('select.Root', () => {
+  it('highlights a selected item that mounts after the value changes', () => {
+    const [value, setValue] = createSignal('apple')
+    const [items, setItems] = createSignal(FRUITS.slice(0, 2))
+    render(() => (
+      <BasicSelect
+        items={items()}
+        rootProps={{
+          defaultOpen: true,
+          get value() {
+            return value()
+          },
+        }}
+      />
+    ))
+    setValue('cherry')
+    flush()
+    setItems([...FRUITS])
+    flush()
+    expect(screen.getByRole('option', { name: 'Cherry' }).hasAttribute('data-highlighted')).toBe(
+      true,
+    )
+  })
+  it('highlights an open item whose value changes to the selected value', () => {
+    const [value, setValue] = createSignal('pear')
+    render(() => (
+      <Select.Root defaultOpen defaultValue="cherry">
+        <Select.Positioner>
+          <Select.Popup>
+            <Select.Item value="apple">Apple</Select.Item>
+            <Select.Item value={value()}>Late</Select.Item>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Root>
+    ))
+    setValue('cherry')
+    flush()
+    expect(screen.getByText('Late').hasAttribute('data-highlighted')).toBe(true)
+  })
   describe('prop: defaultValue', () => {
     it('initializes uncontrolled single value to null and displays placeholder when omitted', () => {
       render(() => <BasicSelect />)

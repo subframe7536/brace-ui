@@ -100,6 +100,8 @@ export interface ComboboxRootContextValue {
   itemToStringLabel: Accessor<((itemValue: any) => string) | undefined>
   itemToStringValue: Accessor<((itemValue: any) => string) | undefined>
   isItemEqualToValue: Accessor<ItemEqualityComparer>
+  resolveItemValue: (value: any) => any
+  resolveSourceItemValue: (item: any) => any
   isValueSelected: (value: any) => boolean
   /** Checks logical item disabled metadata without reading mounted item accessors. */
   isItemDisabled: (value: unknown) => boolean

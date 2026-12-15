@@ -6,6 +6,22 @@ import { Field } from '../../field'
 import { Combobox } from '../index'
 
 describe('<Combobox.InputGroup />', () => {
+  it('opens from a non-interactive child inside a tabbable ancestor', () => {
+    render(() => (
+      <div tabindex={0}>
+        <Combobox.Root openOnInputClick>
+          <Combobox.InputGroup>
+            <span>Icon</span>
+            <Combobox.Input />
+          </Combobox.InputGroup>
+        </Combobox.Root>
+      </div>
+    ))
+    fireEvent.mouseDown(screen.getByText('Icon'))
+    const input = screen.getByRole('combobox')
+    expect(document.activeElement).toBe(input)
+    expect(input.getAttribute('aria-expanded')).toBe('true')
+  })
   it('exposes data-popup-open, data-focused, data-pressed, and data-disabled', () => {
     render(() => (
       <Combobox.Root items={['A', 'B']} defaultOpen>

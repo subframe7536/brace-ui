@@ -5,6 +5,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Menu } from '../index'
 
 describe('<Menu.Root /> detached triggers', () => {
+  describe('prop: disabled', () => {
+    it('reads its own root instead of the enclosing root', () => {
+      const handle = Menu.createHandle()
+      const [disabled, setDisabled] = createSignal(true)
+      render(() => (
+        <>
+          <Menu.Root disabled>
+            <Menu.Trigger handle={handle}>Open</Menu.Trigger>
+          </Menu.Root>
+          <Menu.Root handle={handle} disabled={disabled()} />
+        </>
+      ))
+      const button = screen.getByRole('button') as HTMLButtonElement
+      expect(button.disabled).toBe(true)
+      setDisabled(false)
+      flush()
+      expect(button.disabled).toBe(false)
+    })
+  })
   afterEach(() => {
     vi.useRealTimers()
   })

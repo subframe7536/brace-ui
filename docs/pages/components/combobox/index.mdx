@@ -166,7 +166,7 @@ Include the selected user's record in `knownUsers` so its label remains availabl
 ### Multiple select
 
 The combobox can allow multiple selections by adding the `multiple` prop to `<Combobox.Root>`.
-Selection chips are rendered with `<Combobox.Chip>` inside the input that can be removed.
+Render each selected value with `<Combobox.Chip>` and place a `<Combobox.ChipRemove>` button inside it. Use `[data-readonly]` to style chips in a read-only combobox. Both the chip and its remove button expose `[data-disabled]` when disabled.
 
 <Demo preview={<MultipleComboboxDemo />} title="MultipleCombobox.tsx" />
 
@@ -326,6 +326,8 @@ import { TypesCombobox } from './types'
 
 ### List
 
+Use `[data-empty]` on the list to style the empty state when no results match. When results refresh for the same query, a keyboard or pointer highlight follows the matching item even if its position changes.
+
 <TypesCombobox.List />
 
 ### Portal
@@ -369,6 +371,8 @@ import { TypesCombobox } from './types'
 <TypesCombobox.Item />
 
 ### ItemIndicator
+
+Use `[data-selected]` to distinguish a selected indicator from one that is kept mounted or animating out.
 
 <TypesCombobox.ItemIndicator />
 

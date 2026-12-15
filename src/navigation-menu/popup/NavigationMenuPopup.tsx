@@ -25,21 +25,48 @@ import { setPopupSize, setPositionerSize, setSharedFixedSize } from '../utils/se
 
 import * as NavigationMenuPopupCssVars from './NavigationMenuPopupCssVars'
 
-const DEFAULT_SIZE = { width: 0, height: 0 }
+interface Size {
+  width: number
+  height: number
+}
+
+const DEFAULT_SIZE: Size = { width: 0, height: 0 }
 
 function setAutoSizes(element: HTMLElement): void {
   element.style.setProperty(NavigationMenuPopupCssVars.popupWidth, 'auto')
   element.style.setProperty(NavigationMenuPopupCssVars.popupHeight, 'auto')
 }
 
-function measureWithoutFixedSizes(
-  popup: HTMLElement,
-  positioner: HTMLElement,
-): { width: number; height: number } {
+function hasFixedPopupSize(popup: HTMLElement): boolean {
+  const width = popup.style.getPropertyValue(NavigationMenuPopupCssVars.popupWidth)
+  const height = popup.style.getPropertyValue(NavigationMenuPopupCssVars.popupHeight)
+  return width !== '' && width !== 'auto' && height !== '' && height !== 'auto'
+}
+
+/**
+ * While a size transition is running the popup has fixed size variables, so its
+ * rendered size is the in-flight animated size. Otherwise the popup is sized by its
+ * content, so after the content was replaced the last observed size is used instead.
+ */
+function getCurrentSize(popup: HTMLElement, sizeBeforeContentChange: Size | null): Size {
+  const canMeasure =
+    hasFixedPopupSize(popup) ||
+    sizeBeforeContentChange === null ||
+    sizeBeforeContentChange.width === 0 ||
+    sizeBeforeContentChange.height === 0
+
+  return canMeasure ? getCssDimensions(popup) : sizeBeforeContentChange
+}
+
+function clearFixedSizes(popup: HTMLElement, positioner: HTMLElement): void {
   popup.style.removeProperty(NavigationMenuPopupCssVars.popupWidth)
   popup.style.removeProperty(NavigationMenuPopupCssVars.popupHeight)
   positioner.style.removeProperty(NavigationMenuPositionerCssVars.positionerWidth)
   positioner.style.removeProperty(NavigationMenuPositionerCssVars.positionerHeight)
+}
+
+function measureWithoutFixedSizes(popup: HTMLElement, positioner: HTMLElement): Size {
+  clearFixedSizes(popup, positioner)
   return getCssDimensions(popup)
 }
 
@@ -166,18 +193,19 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
   const resizeFrame = createAnimationFrameHandle()
   const sizeFrame = createAnimationFrameHandle()
 
-  let prevSize = DEFAULT_SIZE
-  let pendingStartSize: { width: number; height: number } | null = null
+  let renderedSize: Size = DEFAULT_SIZE
+  let sizedValue: unknown = null
   let autoSizeResetAbortController: AbortController | null = null
 
-  const cancelAutoSizeReset = (): void => {
+  const cancelPendingWork = (): void => {
+    sizeFrame.cancel()
+    mutationFrame.cancel()
     autoSizeResetAbortController?.abort()
     autoSizeResetAbortController = null
   }
 
   const scheduleAutoSizeReset = (popup: HTMLElement): void => {
-    cancelAutoSizeReset()
-
+    autoSizeResetAbortController?.abort()
     const abortController = new AbortController()
     autoSizeResetAbortController = abortController
 
@@ -188,38 +216,33 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
           autoSizeResetAbortController = null
         }
         setAutoSizes(popup)
+        const settled = getCssDimensions(popup)
+        if (settled.width > 0 && settled.height > 0) {
+          renderedSize = settled
+        }
       },
       abortController.signal,
     )
   }
 
-  const handleValueChange = (
-    popup: HTMLElement,
-    positioner: HTMLElement,
-    currentWidth: number,
-    currentHeight: number,
-  ): void => {
-    cancelAutoSizeReset()
+  const handleValueChange = (popup: HTMLElement, positioner: HTMLElement, from: Size): void => {
+    cancelPendingWork()
 
-    const { width, height } = measureWithoutFixedSizes(popup, positioner)
-    const measuredWidth = width || prevSize.width
-    const measuredHeight = height || prevSize.height
-
-    let startWidth = currentWidth
-    let startHeight = currentHeight
-    if (startHeight === 0 || startWidth === 0) {
-      startWidth = measuredWidth
-      startHeight = measuredHeight
+    const measured = measureWithoutFixedSizes(popup, positioner)
+    const target: Size = {
+      width: measured.width || renderedSize.width,
+      height: measured.height || renderedSize.height,
     }
+    const start = from.width === 0 || from.height === 0 ? target : from
 
-    setPopupSize(popup, startWidth, startHeight)
-    setPositionerSize(positioner, measuredWidth, measuredHeight)
+    setPopupSize(popup, start.width, start.height)
+    setPositionerSize(positioner, target.width, target.height)
 
     sizeFrame.request(() => {
       if (!untrack(root.open)) {
         return
       }
-      setPopupSize(popup, measuredWidth, measuredHeight)
+      setPopupSize(popup, target.width, target.height)
       scheduleAutoSizeReset(popup)
     })
   }
@@ -227,32 +250,31 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
   const handleInterruptedMutationResize = (
     popup: HTMLElement,
     positioner: HTMLElement,
-    currentWidth: number,
-    currentHeight: number,
+    from: Size,
   ): void => {
-    sizeFrame.cancel()
-    mutationFrame.cancel()
-    cancelAutoSizeReset()
+    cancelPendingWork()
 
-    if (currentWidth === 0 || currentHeight === 0) {
+    if (from.width === 0 || from.height === 0) {
       return
     }
 
-    setSharedFixedSize(popup, positioner, currentWidth, currentHeight)
+    setSharedFixedSize(popup, positioner, from.width, from.height)
 
     mutationFrame.request(() => {
       mutationFrame.request(() => {
-        const { width, height } = measureWithoutFixedSizes(popup, positioner)
-        const measuredWidth = width || currentWidth
-        const measuredHeight = height || currentHeight
+        const measured = measureWithoutFixedSizes(popup, positioner)
+        const target: Size = {
+          width: measured.width || from.width,
+          height: measured.height || from.height,
+        }
 
-        setSharedFixedSize(popup, positioner, currentWidth, currentHeight)
+        setSharedFixedSize(popup, positioner, from.width, from.height)
 
         sizeFrame.request(() => {
           if (!untrack(root.open)) {
             return
           }
-          setSharedFixedSize(popup, positioner, measuredWidth, measuredHeight)
+          setSharedFixedSize(popup, positioner, target.width, target.height)
           scheduleAutoSizeReset(popup)
         })
       })
@@ -260,53 +282,59 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
   }
 
   const syncCurrentSize = (popup: HTMLElement, positioner: HTMLElement): void => {
-    sizeFrame.cancel()
-    cancelAutoSizeReset()
+    cancelPendingWork()
 
-    const { width, height } = measureWithoutFixedSizes(popup, positioner)
+    const measured = measureWithoutFixedSizes(popup, positioner)
 
-    if (width === 0 || height === 0) {
+    if (measured.width === 0 || measured.height === 0) {
       return
     }
 
-    prevSize = { width, height }
+    renderedSize = measured
     setAutoSizes(popup)
-    setPositionerSize(positioner, width, height)
+    setPositionerSize(positioner, measured.width, measured.height)
   }
 
-  const unregisterBeforeSwitch = root.registerBeforeValueSwitch(() => {
-    const popup = untrack(root.popupElement)
-    const positioner = untrack(root.positionerElement)
-    if (!popup || !positioner) {
-      return
-    }
-    const { width, height } = getCssDimensions(popup)
-    pendingStartSize = width > 0 && height > 0 ? { width, height } : prevSize
-  })
-
   onCleanup(() => {
-    unregisterBeforeSwitch()
-    mutationFrame.cancel()
+    cancelPendingWork()
     resizeFrame.cancel()
-    sizeFrame.cancel()
-    cancelAutoSizeReset()
   })
 
   const popupRef = createElementSetterRef(root.setPopupElement)
 
-  createEffect(root.open, (isOpen) => {
-    if (!isOpen) {
-      mutationFrame.cancel()
-      sizeFrame.cancel()
-      cancelAutoSizeReset()
-      pendingStartSize = null
+  createEffect(root.mounted, (isMounted) => {
+    if (isMounted) {
+      return
+    }
+    renderedSize = DEFAULT_SIZE
+    const popup = untrack(root.popupElement)
+    const positioner = untrack(root.positionerElement)
+    // A kept-mounted popup still holds the size frozen for its exit transition,
+    // which the next open would otherwise animate from.
+    if (popup && positioner) {
+      clearFixedSizes(popup, positioner)
     }
   })
 
-  createEffect(root.mounted, (isMounted) => {
-    if (!isMounted) {
-      prevSize = DEFAULT_SIZE
-      pendingStartSize = null
+  createEffect(root.open, (isOpen) => {
+    if (!isOpen) {
+      cancelPendingWork()
+      sizedValue = null
+      const popup = untrack(root.popupElement)
+      const positioner = untrack(root.positionerElement)
+      if (!popup || !positioner) {
+        return
+      }
+      // Preserve the last positioner size during exit transitions.
+      const width = Number.parseFloat(
+        positioner.style.getPropertyValue(NavigationMenuPositionerCssVars.positionerWidth),
+      )
+      const height = Number.parseFloat(
+        positioner.style.getPropertyValue(NavigationMenuPositionerCssVars.positionerHeight),
+      )
+      if (width > 0 && height > 0) {
+        setSharedFixedSize(popup, positioner, width, height)
+      }
     }
   })
 
@@ -319,7 +347,7 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
     let resizeObserver: ResizeObserver | undefined
     if (typeof ResizeObserver === 'function') {
       resizeObserver = new ResizeObserver(() => {
-        prevSize = {
+        renderedSize = {
           width: node.offsetWidth,
           height: node.offsetHeight,
         }
@@ -377,21 +405,13 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
           return
         }
 
-        const popupWidth = popup.style.getPropertyValue(NavigationMenuPopupCssVars.popupWidth)
-        const popupHeight = popup.style.getPropertyValue(NavigationMenuPopupCssVars.popupHeight)
-
-        const isResizing =
-          popupWidth !== '' && popupWidth !== 'auto' && popupHeight !== '' && popupHeight !== 'auto'
-
-        if (isResizing) {
-          handleInterruptedMutationResize(
-            popup,
-            positioner,
-            popup.offsetWidth || prevSize.width,
-            popup.offsetHeight || prevSize.height,
-          )
+        if (hasFixedPopupSize(popup)) {
+          handleInterruptedMutationResize(popup, positioner, {
+            width: popup.offsetWidth || renderedSize.width,
+            height: popup.offsetHeight || renderedSize.height,
+          })
         } else {
-          handleValueChange(popup, positioner, prevSize.width, prevSize.height)
+          handleValueChange(popup, positioner, renderedSize)
         }
       })
 
@@ -420,13 +440,19 @@ export function NavigationMenuPopup(props: NavigationMenuPopupProps): JSX.Elemen
       status: root.transitionStatus(),
       contentEl: root.currentContentElement(),
     }),
-    ({ isOpen, popup, positioner }) => {
+    ({ isOpen, popup, positioner, value }) => {
       if (!isOpen || !popup || !positioner) {
+        sizedValue = null
         return
       }
-      const start = pendingStartSize ?? getCssDimensions(popup)
-      pendingStartSize = null
-      handleValueChange(popup, positioner, start.width, start.height)
+      if (sizedValue === value) {
+        return
+      }
+      const contentReplaced =
+        sizedValue !== null && sizedValue !== undefined && sizedValue !== value
+      sizedValue = value
+      const currentSize = getCurrentSize(popup, contentReplaced ? renderedSize : null)
+      handleValueChange(popup, positioner, currentSize)
     },
   )
 

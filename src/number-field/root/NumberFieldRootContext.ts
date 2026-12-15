@@ -26,7 +26,7 @@ export interface NumberFieldRootContextValue {
   name: Accessor<string | undefined>
   nameProp: Accessor<string | undefined>
   inputMode: Accessor<InputMode>
-  getAllowedNonNumericKeys: () => Set<string>
+  getAllowedNonNumericKeys: () => string
   min: Accessor<number | undefined>
   max: Accessor<number | undefined>
   setInputValue: Setter<string>

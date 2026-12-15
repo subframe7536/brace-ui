@@ -6,7 +6,6 @@ import type { AriaComboboxState } from '../../combobox/root/AriaCombobox'
 import type { Group } from '../../combobox/root/utils/resolveValueLabel'
 import type { BaseUIChangeEventDetails } from '../../internals/event-details'
 import { stringifyAsLabel } from '../../internals/item-equality'
-import { REASONS } from '../../internals/reasons'
 
 /**
  * Groups all parts of the autocomplete.
@@ -58,16 +57,7 @@ export function AutocompleteRoot<ItemValue = any>(
     }
   }
 
-  function handleItemHighlighted(
-    highlightedValue: any,
-    eventDetails: AriaCombobox.HighlightEventDetails,
-  ) {
-    props.onItemHighlighted?.(highlightedValue, eventDetails)
-
-    if (eventDetails.reason === REASONS.pointer) {
-      return
-    }
-
+  function handleInlineHighlight(highlightedValue: ItemValue | undefined) {
     setInlineInputValue(
       untrack(enableInline) && highlightedValue !== undefined && highlightedValue !== null
         ? stringifyAsLabel(highlightedValue, props.itemToStringValue)
@@ -96,13 +86,14 @@ export function AutocompleteRoot<ItemValue = any>(
       selectionMode="none"
       fillInputOnItemPress={props.fillInputOnItemPress ?? true}
       filter={staticItems() ? null : props.filter}
-      filterQuery={mode() === 'both' ? resolvedQuery() : undefined}
+      filterQuery={resolvedQuery()}
       autoComplete={props.readOnly ? 'none' : mode()}
       inputValue={resolvedInputValue()}
       isInputValueControlled={isControlled()}
       defaultInputValue={props.defaultValue}
       onInputValueChange={handleValueChange}
-      onItemHighlighted={handleItemHighlighted}
+      onItemHighlighted={props.onItemHighlighted}
+      onInlineHighlight={enableInline() ? handleInlineHighlight : undefined}
     />
   )
 }
@@ -128,6 +119,7 @@ export type AutocompleteRootHighlightEventDetails = AriaCombobox.HighlightEventD
 export interface AutocompleteRootProps<ItemValue = any> extends Omit<
   AriaCombobox.Props<ItemValue, 'none'>,
   | 'selectionMode'
+  | 'onInlineHighlight'
   | 'selectedValue'
   | 'defaultSelectedValue'
   | 'onSelectedValueChange'

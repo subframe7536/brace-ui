@@ -432,6 +432,7 @@ export function MenuRootInternal<Payload = unknown>(
   const [align, setAlign] = createSignal<Align>('start')
   const [openReason, setOpenReason] = createSignal<MenuRootChangeEventReason | undefined>(undefined)
   const [instantType, setInstantType] = createSignal<MenuInstantType>(undefined)
+  let openedByKeyboard = false
   const [activeHoverConfig, setActiveHoverConfig] = createSignal<MenuHoverConfig>({
     openOnHover: false,
     closeDelay: 0,
@@ -723,6 +724,9 @@ export function MenuRootInternal<Payload = unknown>(
 
     if (nextOpen) {
       setUnmountPrevented(false)
+      // A contextmenu event can also have detail 0, but its pointer is already active.
+      openedByKeyboard =
+        event?.type === 'keydown' || (event?.type === 'click' && (event as MouseEvent).detail === 0)
       setOpenReason(reason)
       if (isTriggerSwitch && options?.instant === undefined) {
         markTriggerChangeAfterMove()
@@ -1285,6 +1289,7 @@ export function MenuRootInternal<Payload = unknown>(
     align,
     setAlign,
     openReason,
+    openedByKeyboard: () => openedByKeyboard,
     instantType,
     activationDirection,
     activeHoverConfig,

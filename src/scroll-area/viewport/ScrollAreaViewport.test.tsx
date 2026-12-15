@@ -34,6 +34,27 @@ function mockScrollMetrics(
 }
 
 describe('<ScrollArea.Viewport />', () => {
+  it('defers viewport layout reads until a hidden ancestor is revealed', async () => {
+    let visible = false
+    const height = vi.fn<() => number>(() => 400)
+    render(() => (
+      <ScrollArea.Root>
+        <ScrollArea.Viewport
+          data-testid="viewport"
+          ref={(el) => {
+            Object.defineProperty(el, 'checkVisibility', { value: () => visible })
+            Object.defineProperty(el, 'scrollHeight', { get: height })
+          }}
+        />
+      </ScrollArea.Root>
+    ))
+    await Promise.resolve()
+    flush()
+    expect(height).not.toHaveBeenCalled()
+    visible = true
+    fireEvent.scroll(screen.getByTestId('viewport'))
+    expect(height).toHaveBeenCalled()
+  })
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()

@@ -21,6 +21,7 @@ export interface IncrementValueParameters {
   direction: Direction
   event?: Event | undefined
   reason: DirectionalChangeReason
+  steps?: number
   currentValue?: number | null | undefined
 }
 

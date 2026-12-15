@@ -33,6 +33,11 @@ describe('combobox root utils', () => {
   })
 
   describe('createSingleSelectionCollatorFilter', () => {
+    it('shows all items for a selected label with surrounding spaces', () => {
+      expect(
+        createSingleSelectionCollatorFilter(filter, undefined, ' Apple ')('Banana', 'apple'),
+      ).toBe(true)
+    })
     it('shows all items for an empty query and rejects nullish items', () => {
       const itemFilter = createSingleSelectionCollatorFilter(filter)
 

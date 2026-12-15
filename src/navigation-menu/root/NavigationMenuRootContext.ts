@@ -68,7 +68,7 @@ export interface NavigationMenuRootContextValue<Value = any> {
   setBeforeOutsideElement: (element: HTMLSpanElement | null) => void
   getAfterOutsideElement: () => HTMLSpanElement | null
   setAfterOutsideElement: (element: HTMLSpanElement | null) => void
-  registerBeforeValueSwitch: (listener: (() => void) | undefined) => () => void
+
   layerEntry: OverlayStackEntry
   scheduleHoverOpen: (
     itemValue: Value,

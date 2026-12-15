@@ -452,6 +452,9 @@ export function DrawerSwipeArea(props: DrawerSwipeAreaProps): JSX.Element {
       ref={[props.ref, (node) => setEl(node)]}
       baseStyle={baseStyle()}
       onPointerDown={composeHandlers(props.onPointerDown, (event) => {
+        if (!event.composedPath().includes(event.currentTarget)) {
+          return
+        }
         if (event.pointerType === 'touch') {
           return
         }

@@ -35,6 +35,12 @@ export default () => (
 )
 ```
 
+## Grouped numbers and decimal steps
+
+`format={{ useGrouping: false }}` hides grouping separators in the displayed value. Users can still paste grouped numbers in the field's locale. A space between digits is treated as a grouping separator in any locale, so `1 234.56` in `en-US` is read as `1234.56`.
+
+Use `step={0.01}` for changes of one cent. With `snapOnStep`, the step grid starts at `min` (or zero if omitted). For example, `min={0.05}` and `step={0.1}` give successive values of `0.05`, `0.15`, and `0.25`.
+
 ## API reference
 
 import { TypesNumberField } from './types'
