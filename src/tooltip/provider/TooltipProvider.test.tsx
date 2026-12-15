@@ -411,5 +411,177 @@ describe('<Tooltip.Provider />', () => {
       flush()
       expect(screen.queryByText('Content Two')).not.toBeNull()
     })
+
+    it('sets data-instant="delay" on externally controlled opens in a warm group', () => {
+      const [openB, setOpenB] = createSignal(false)
+      render(() => (
+        <Tooltip.Provider delay={100} timeout={400}>
+          <Tooltip.Root>
+            <Tooltip.Trigger>A</Tooltip.Trigger>
+            <Tooltip.Portal keepMounted>
+              <Tooltip.Positioner>
+                <Tooltip.Popup data-testid="tip-a">Tip A</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+          <Tooltip.Root open={openB()} onOpenChange={setOpenB}>
+            <Tooltip.Trigger>B</Tooltip.Trigger>
+            <Tooltip.Portal keepMounted>
+              <Tooltip.Positioner>
+                <Tooltip.Popup data-testid="tip-b">Tip B</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        </Tooltip.Provider>
+      ))
+
+      fireEvent.mouseEnter(screen.getByRole('button', { name: 'A' }))
+      vi.advanceTimersByTime(100)
+      flush()
+      expect(screen.getByTestId('tip-a').hasAttribute('data-open')).toBe(true)
+      expect(screen.getByTestId('tip-a').getAttribute('data-instant')).toBeNull()
+
+      // Externally open B while group is warm (bypasses trigger hover handler).
+      setOpenB(true)
+      flush()
+      expect(screen.getByTestId('tip-b').hasAttribute('data-open')).toBe(true)
+      expect(screen.getByTestId('tip-b').getAttribute('data-instant')).toBe('delay')
+      expect(screen.getByTestId('tip-a').hasAttribute('data-closed')).toBe(true)
+      expect(screen.getByTestId('tip-a').getAttribute('data-instant')).toBe('delay')
+
+      // Close B and wait for cooldown to expire; reopening B cold resets instant state.
+      setOpenB(false)
+      flush()
+      vi.advanceTimersByTime(400)
+      flush()
+
+      setOpenB(true)
+      flush()
+      expect(screen.getByTestId('tip-b').hasAttribute('data-open')).toBe(true)
+      expect(screen.getByTestId('tip-b').getAttribute('data-instant')).toBeNull()
+    })
+
+    it('updates instant phase when a shared root moves across providers', () => {
+      const handle = Tooltip.createHandle<string>()
+      render(() => (
+        <div>
+          <Tooltip.Provider delay={100} timeout={400}>
+            <Tooltip.Trigger handle={handle} payload="From Provider 1">
+              Trigger 1
+            </Tooltip.Trigger>
+          </Tooltip.Provider>
+          <Tooltip.Provider delay={100} timeout={400}>
+            <Tooltip.Root>
+              <Tooltip.Trigger>Warm 2</Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Positioner>
+                  <Tooltip.Popup>Warm Tip 2</Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+            <Tooltip.Trigger handle={handle} payload="From Provider 2">
+              Trigger 2
+            </Tooltip.Trigger>
+          </Tooltip.Provider>
+          <Tooltip.Root handle={handle}>
+            {({ payload }) => (
+              <Tooltip.Portal>
+                <Tooltip.Positioner>
+                  <Tooltip.Popup data-testid="shared-popup">{payload}</Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            )}
+          </Tooltip.Root>
+        </div>
+      ))
+
+      // Warm up Provider 2 first.
+      fireEvent.mouseEnter(screen.getByRole('button', { name: 'Warm 2' }))
+      vi.advanceTimersByTime(100)
+      flush()
+      expect(screen.getByText('Warm Tip 2')).toBeTruthy()
+      fireEvent.mouseLeave(screen.getByRole('button', { name: 'Warm 2' }))
+      flush()
+
+      // Open shared root via Trigger 1 (cold Provider 1).
+      fireEvent.mouseEnter(screen.getByRole('button', { name: 'Trigger 1' }))
+      vi.advanceTimersByTime(100)
+      flush()
+      expect(screen.getByTestId('shared-popup').textContent).toBe('From Provider 1')
+      expect(screen.getByTestId('shared-popup').getAttribute('data-instant')).toBeNull()
+
+      // Move shared root to Trigger 2 (warm Provider 2).
+      fireEvent.mouseEnter(screen.getByRole('button', { name: 'Trigger 2' }))
+      flush()
+      expect(screen.getByTestId('shared-popup').textContent).toBe('From Provider 2')
+      expect(screen.getByTestId('shared-popup').getAttribute('data-instant')).toBe('delay')
+
+      // Close and reopen in cold Provider 1 after timeout expires.
+      fireEvent.mouseLeave(screen.getByRole('button', { name: 'Trigger 2' }))
+      vi.advanceTimersByTime(400)
+      flush()
+      fireEvent.mouseEnter(screen.getByRole('button', { name: 'Trigger 1' }))
+      vi.advanceTimersByTime(100)
+      flush()
+      expect(screen.getByTestId('shared-popup').textContent).toBe('From Provider 1')
+      expect(screen.getByTestId('shared-popup').getAttribute('data-instant')).toBeNull()
+    })
+
+    it('resets instant state cleanly after close and reopen while preserving focus and dismiss semantics', () => {
+      render(() => (
+        <Tooltip.Provider delay={100} timeout={400}>
+          <Tooltip.Root>
+            <Tooltip.Trigger>A</Tooltip.Trigger>
+            <Tooltip.Portal keepMounted>
+              <Tooltip.Positioner>
+                <Tooltip.Popup data-testid="tip-a">Tip A</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+          <Tooltip.Root>
+            <Tooltip.Trigger>B</Tooltip.Trigger>
+            <Tooltip.Portal keepMounted>
+              <Tooltip.Positioner>
+                <Tooltip.Popup data-testid="tip-b">Tip B</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        </Tooltip.Provider>
+      ))
+
+      const btnA = screen.getByRole('button', { name: 'A' })
+      const btnB = screen.getByRole('button', { name: 'B' })
+
+      // Warm switch A -> B sets data-instant="delay" on B.
+      fireEvent.mouseEnter(btnA)
+      vi.advanceTimersByTime(100)
+      flush()
+      fireEvent.mouseLeave(btnA)
+      fireEvent.mouseEnter(btnB)
+      flush()
+      expect(screen.getByTestId('tip-b').getAttribute('data-instant')).toBe('delay')
+
+      // Escape closes B with data-instant="dismiss".
+      fireEvent.keyDown(btnB, { key: 'Escape' })
+      flush()
+      expect(screen.getByTestId('tip-b').hasAttribute('data-closed')).toBe(true)
+      expect(screen.getByTestId('tip-b').getAttribute('data-instant')).toBe('dismiss')
+
+      // Focus reopens B with data-instant="focus".
+      fireEvent.focus(btnB)
+      flush()
+      expect(screen.getByTestId('tip-b').hasAttribute('data-open')).toBe(true)
+      expect(screen.getByTestId('tip-b').getAttribute('data-instant')).toBe('focus')
+
+      // Blur closes B and after cooldown expires, hover reopen has no stale data-instant.
+      fireEvent.blur(btnB)
+      vi.advanceTimersByTime(400)
+      flush()
+      fireEvent.mouseEnter(btnB)
+      vi.advanceTimersByTime(100)
+      flush()
+      expect(screen.getByTestId('tip-b').hasAttribute('data-open')).toBe(true)
+      expect(screen.getByTestId('tip-b').getAttribute('data-instant')).toBeNull()
+    })
   })
 })

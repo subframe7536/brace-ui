@@ -5967,4 +5967,204 @@ describe('<Combobox.Root />', () => {
       expect(onValueChange).toHaveBeenCalledWith(a2, expect.any(Object))
     })
   })
+
+  describe('query-clear highlight restoration and value replacement reconciliation', () => {
+    it('restores the just-toggled non-first item after selection-driven query clearing in multiple mode', () => {
+      const items = ['Apple', 'Banana', 'Cherry', 'Date']
+      render(() => <TestCombobox items={items} multiple defaultOpen />)
+      flush()
+
+      const input = screen.getByRole('combobox')
+      fireEvent.input(input, { target: { value: 'ch' } })
+      flush()
+
+      // Highlight and select Cherry while filtered (index 0 in filtered list, index 2 in full list).
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      fireEvent.keyDown(input, { key: 'Enter' })
+      flush()
+
+      // Query clears on selection; full list returns and Cherry (index 2) remains highlighted.
+      expect((input as HTMLInputElement).value).toBe('')
+      expect(screen.getByRole('option', { name: 'Cherry' }).hasAttribute('data-highlighted')).toBe(
+        true,
+      )
+      expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
+        false,
+      )
+    })
+
+    it('restores remaining selection anchor or clears highlight when deselecting in filtered multiple mode', () => {
+      const items = ['Apple', 'Banana', 'Cherry', 'Date']
+      render(() => (
+        <TestCombobox items={items} multiple defaultValue={['Banana', 'Cherry']} defaultOpen />
+      ))
+      flush()
+
+      const input = screen.getByRole('combobox')
+      fireEvent.input(input, { target: { value: 'ch' } })
+      flush()
+
+      // Deselect Cherry via click; query clears and highlight restores to remaining selected anchor (Banana).
+      fireEvent.click(screen.getByRole('option', { name: 'Cherry' }))
+      flush()
+      expect((input as HTMLInputElement).value).toBe('')
+      expect(screen.getByRole('option', { name: 'Banana' }).hasAttribute('data-highlighted')).toBe(
+        true,
+      )
+
+      // Now filter and deselect the last remaining item (Banana); highlight drops cleanly.
+      fireEvent.input(input, { target: { value: 'ban' } })
+      flush()
+      fireEvent.click(screen.getByRole('option', { name: 'Banana' }))
+      flush()
+      expect((input as HTMLInputElement).value).toBe('')
+      for (const opt of screen.getAllByRole('option')) {
+        expect(opt.hasAttribute('data-highlighted')).toBe(false)
+      }
+    })
+
+    it('restores selected anchor when clearing a query and drops highlight when selection is missing', () => {
+      const [items, setItems] = createSignal(['Apple', 'Banana', 'Cherry', 'Date'])
+      render(() => <TestCombobox items={items()} multiple defaultValue={['Cherry']} defaultOpen />)
+      flush()
+
+      const input = screen.getByRole('combobox')
+      fireEvent.input(input, { target: { value: 'ap' } })
+      flush()
+      fireEvent.input(input, { target: { value: '' } })
+      flush()
+
+      expect(screen.getByRole('option', { name: 'Cherry' }).hasAttribute('data-highlighted')).toBe(
+        true,
+      )
+
+      // Remove the selected item from the collection, type a query, then clear it.
+      setItems(['Apple', 'Banana', 'Date'])
+      flush()
+      fireEvent.input(input, { target: { value: 'ap' } })
+      flush()
+      fireEvent.input(input, { target: { value: '' } })
+      flush()
+
+      for (const opt of screen.getAllByRole('option')) {
+        expect(opt.hasAttribute('data-highlighted')).toBe(false)
+      }
+    })
+
+    it('does not restore highlight when a controlled input rejects clearing', () => {
+      const items = ['Apple', 'Banana', 'Cherry', 'Date']
+      const [inputValue, setInputValue] = createSignal('ap')
+      const onItemHighlighted = vi.fn<(...args: Array<any>) => any>()
+
+      render(() => (
+        <TestCombobox
+          items={items}
+          multiple
+          defaultValue={['Cherry']}
+          defaultOpen
+          inputValue={inputValue()}
+          onInputValueChange={(next) => {
+            // Reject clearing back to empty string.
+            if (next !== '') {
+              setInputValue(next)
+            }
+          }}
+          onItemHighlighted={onItemHighlighted}
+        />
+      ))
+      flush()
+
+      const input = screen.getByRole('combobox')
+      onItemHighlighted.mockClear()
+
+      // Attempt to clear input, which is rejected by controlled onInputValueChange.
+      fireEvent.input(input, { target: { value: '' } })
+      flush()
+
+      expect(screen.queryByRole('option', { name: 'Cherry' })).toBeNull()
+      expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
+        false,
+      )
+      expect(onItemHighlighted).not.toHaveBeenCalledWith('Cherry', expect.anything())
+    })
+
+    it('notifies onItemHighlighted with reason none when collection refresh replaces value at unchanged active index and respects isItemEqualToValue', () => {
+      interface FruitItem {
+        id: string
+        label: string
+      }
+
+      const [items, setItems] = createSignal<Array<FruitItem>>([
+        { id: '1', label: 'Apple' },
+        { id: '2', label: 'Banana' },
+        { id: '3', label: 'Cherry' },
+      ])
+      const onItemHighlighted = vi.fn<(...args: Array<any>) => any>()
+
+      render(() => (
+        <Combobox.Root<FruitItem, true>
+          items={items()}
+          multiple
+          defaultValue={[{ id: '2', label: 'Banana' }]}
+          defaultOpen
+          autoHighlight={false}
+          isItemEqualToValue={(a, b) => a.id === b.id}
+          itemToStringLabel={(item) => item.label}
+          onItemHighlighted={onItemHighlighted}
+        >
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: FruitItem) => (
+                    <Combobox.Item value={item} data-testid={`item-${item.id}`}>
+                      {item.label}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ))
+      flush()
+
+      const input = screen.getByRole('combobox')
+      // Restore highlight to index 1 (Banana, id '2') via query clear so there is no manual highlight.
+      fireEvent.input(input, { target: { value: 'ap' } })
+      flush()
+      fireEvent.input(input, { target: { value: '' } })
+      flush()
+      expect(screen.getByTestId('item-2').hasAttribute('data-highlighted')).toBe(true)
+
+      onItemHighlighted.mockClear()
+
+      // Refresh collection with a new object that has the SAME id ('2') at index 1.
+      setItems([
+        { id: '1', label: 'Apple' },
+        { id: '2', label: 'Banana (fresh)' },
+        { id: '3', label: 'Cherry' },
+      ])
+      flush()
+      expect(screen.getByTestId('item-2').hasAttribute('data-highlighted')).toBe(true)
+      expect(onItemHighlighted).not.toHaveBeenCalled()
+
+      // Now replace index 1 with a DIFFERENT item (id '4', Date) while activeIndex stays 1.
+      const replacement: FruitItem = { id: '4', label: 'Date' }
+      setItems([{ id: '1', label: 'Apple' }, replacement, { id: '3', label: 'Cherry' }])
+      flush()
+
+      expect(screen.getByTestId('item-4').hasAttribute('data-highlighted')).toBe(true)
+      expect(onItemHighlighted).toHaveBeenCalledTimes(1)
+      expect(onItemHighlighted).toHaveBeenCalledWith(
+        replacement,
+        expect.objectContaining({
+          reason: 'none',
+          index: 1,
+        }),
+      )
+    })
+  })
 })

@@ -111,6 +111,7 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
   const trackCursorAxis = () => props.trackCursorAxis ?? 'none'
 
   const [baseInstantType, setInstantType] = createSignal<TooltipInstantType>(undefined)
+  const [isInstantPhase, setIsInstantPhase] = createSignal(false)
   const [popupId, setPopupId] = createSignal<string | undefined>(undefined)
   const [popupElement, setPopupElement] = createSignal<HTMLElement | undefined>(undefined)
   const [positionerElement, setPositionerElement] = createSignal<HTMLElement | undefined>(undefined)
@@ -240,16 +241,28 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
   createEffect(open, (isOpen) => {
     if (!isOpen) {
       hover.clearAll()
+      if (untrack(baseInstantType) === 'focus') {
+        setInstantType(undefined)
+      }
+    } else if (untrack(baseInstantType) === 'dismiss') {
+      setInstantType(undefined)
     }
   })
 
   const instantType = createMemo<TooltipInstantType>(() => {
+    const base = baseInstantType()
+    if (base === 'focus' || base === 'dismiss') {
+      return base
+    }
+    if (isInstantPhase()) {
+      return 'delay'
+    }
     const status = transitionStatus()
     const reason = lastOpenChangeReason()
     if (status === 'ending' && reason === REASONS.none) {
       return 'delay'
     }
-    return baseInstantType()
+    return base
   })
 
   // Register overlay layer & Escape key dismissal.
@@ -282,6 +295,7 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
     trackCursorAxis,
     instantType,
     setInstantType,
+    setIsInstantPhase,
     lastOpenChangeReason,
     activeTriggerId,
     setActiveTriggerId,

@@ -735,8 +735,18 @@ export function AriaCombobox<
     setOpenInternal(nextOpen)
   }
 
+  let pendingQueryHighlight:
+    | {
+        hasQuery: boolean
+        selection?: boolean
+        toggledValue?: any
+      }
+    | undefined
+  const [queryTransitionTick, setQueryTransitionTick] = createSignal(0)
+
   const setInputValue = (nextValue: string, eventDetails: ComboboxChangeEventDetails) => {
-    if (eventDetails.reason === 'input-change' && nextValue === untrack(inputValue)) {
+    const prevValue = untrack(inputValue)
+    if (eventDetails.reason === 'input-change' && nextValue === prevValue) {
       return
     }
     props.onInputValueChange?.(nextValue, eventDetails)
@@ -744,11 +754,16 @@ export function AriaCombobox<
       return
     }
     setInputValueInternal(nextValue)
-    if (eventDetails.reason === 'input-change' || eventDetails.reason === 'input-clear') {
+    const isTyped = eventDetails.reason === 'input-change' || eventDetails.reason === 'input-clear'
+    const hadQuery = prevValue.trim() !== ''
+    const hasQuery = nextValue.trim() !== ''
+    if (isTyped && (hasQuery || hadQuery)) {
       manualHighlight = undefined
+      pendingQueryHighlight = { hasQuery }
+      setQueryTransitionTick((t) => t + 1)
     }
     if (untrack(open)) {
-      setQueryChangedAfterOpen(true)
+      setQueryChangedAfterOpen(isTyped ? hasQuery : hasQuery || untrack(queryChangedAfterOpen))
     }
   }
 
@@ -1085,6 +1100,9 @@ export function AriaCombobox<
     return rawValue
   }
 
+  const resolveItemValueUntracked = (rawValue: any): any =>
+    untrack(() => resolveItemValue(rawValue))
+
   const isValueSelected = (val: any): boolean => {
     const mode = selectionMode()
     if (mode === 'none') {
@@ -1228,7 +1246,8 @@ export function AriaCombobox<
         ? { value: nextVal, reason, query: untrack(navigationQuery) }
         : undefined
 
-    if (nextIdx !== lastNotifiedIndex || !Object.is(nextVal, lastNotifiedValue)) {
+    const eq = untrack(isItemEqualToValue)
+    if (nextIdx !== lastNotifiedIndex || !compareItemEquality(nextVal, lastNotifiedValue, eq)) {
       lastNotifiedIndex = nextIdx
       lastNotifiedValue = nextVal
       props.onItemHighlighted?.(
@@ -1243,7 +1262,57 @@ export function AriaCombobox<
     }
   }
 
-  // Auto-highlight effect
+  const findEnabledIndexByValue = (
+    target: any,
+    flat: ReadonlyArray<Item> | undefined,
+    list: ReadonlyArray<ComboboxRegisteredItem> | undefined,
+  ): number => {
+    if (target === undefined || target === null) {
+      return -1
+    }
+    const eq = untrack(isItemEqualToValue)
+    const resolvedTarget = resolveItemValueUntracked(target)
+    const match = (value: any) =>
+      compareItemEquality(value, target, eq) ||
+      compareItemEquality(resolveItemValueUntracked(value), resolvedTarget, eq)
+    if (flat) {
+      return flat.findIndex((item) => match(item) && !isOptionDisabled(item))
+    }
+    if (list) {
+      return list.findIndex((item) => match(item.value) && !untrack(item.disabled))
+    }
+    return -1
+  }
+
+  const findSelectionAnchorIndex = (
+    flat: ReadonlyArray<Item> | undefined,
+    list: ReadonlyArray<ComboboxRegisteredItem> | undefined,
+  ): number => {
+    const selMode = untrack(selectionMode)
+    if (selMode === 'none') {
+      return -1
+    }
+    const currentSelected = untrack(selectedValue)
+    const eq = untrack(isItemEqualToValue)
+    if (selMode === 'multiple' && Array.isArray(currentSelected)) {
+      if (currentSelected.length === 0) {
+        return -1
+      }
+      const isSelectedItem = (value: any) =>
+        selectedValueIncludes(currentSelected, value, eq) ||
+        selectedValueIncludes(currentSelected, resolveItemValueUntracked(value), eq)
+      if (flat) {
+        return flat.findIndex((item) => isSelectedItem(item) && !isOptionDisabled(item))
+      }
+      if (list) {
+        return list.findIndex((item) => isSelectedItem(item.value) && !untrack(item.disabled))
+      }
+      return -1
+    }
+    return findEnabledIndexByValue(currentSelected, flat, list)
+  }
+
+  // Auto-highlight and query/collection highlight reconciliation effect
   createEffect(
     () => {
       const isOpen = open() || inline()
@@ -1251,6 +1320,7 @@ export function AriaCombobox<
       const q = navigationQuery()
       // Typing can restart autoHighlight even when the trimmed search text is unchanged.
       inputValue()
+      queryTransitionTick()
       const logical = isLogicalVirtualized()
       const list = logical ? undefined : registeredItems()
       if (isOpen) {
@@ -1259,22 +1329,59 @@ export function AriaCombobox<
           item.disabled()
         }
       }
+      const expectedFlat =
+        !logical && (hasItems() || props.filteredItems !== undefined)
+          ? flatFilteredItems()
+          : undefined
       return {
         isOpen,
         mode,
         q,
         logical,
         flat: logical ? flatFilteredItems() : undefined,
+        expectedFlat,
         list,
       }
     },
-    ({ isOpen, mode, logical, flat, list, q }) => {
+    ({ isOpen, mode, logical, flat, expectedFlat, list, q }) => {
       if (!isOpen) {
         pendingOpenHighlight = null
+        pendingQueryHighlight = undefined
         if (untrack(activeIndex) !== null) {
           setActiveIndex(null, 'none')
         }
         return
+      }
+      if (!logical && expectedFlat !== undefined && list !== undefined) {
+        if (list.length !== expectedFlat.length) {
+          return
+        }
+        const eq = untrack(isItemEqualToValue)
+        const allMatch = list.every((entry, idx) => {
+          const expected = expectedFlat[idx]
+          if (
+            compareItemEquality(entry.value, expected, eq) ||
+            compareItemEquality(
+              resolveItemValueUntracked(entry.value),
+              resolveItemValueUntracked(expected),
+              eq,
+            )
+          ) {
+            return true
+          }
+          if (
+            expected !== null &&
+            expected !== undefined &&
+            typeof expected === 'object' &&
+            'value' in expected
+          ) {
+            return compareItemEquality(entry.value, (expected as { value: unknown }).value, eq)
+          }
+          return false
+        })
+        if (!allMatch) {
+          return
+        }
       }
       if (pendingOpenHighlight !== null) {
         const hasItems = logical
@@ -1285,6 +1392,55 @@ export function AriaCombobox<
           pendingOpenHighlight = null
           if (untrack(activeIndex) === null) {
             navigateList(pending.direction, pending.event)
+          }
+          return
+        }
+      }
+      const pendingQuery = pendingQueryHighlight
+      if (pendingQuery) {
+        pendingQueryHighlight = undefined
+        if (pendingQuery.hasQuery) {
+          if (mode === 'always' || mode === 'input-change') {
+            const firstEnabled =
+              logical && flat
+                ? logicalCollection.getFirstEnabledIndex()
+                : (list?.findIndex((item) => !untrack(item.disabled)) ?? -1)
+            setActiveIndex(firstEnabled >= 0 ? firstEnabled : null, 'none')
+            return
+          }
+        } else if (String(q).trim() === '') {
+          const clearedBySelection = Boolean(pendingQuery.selection)
+          const selMode = untrack(selectionMode)
+          const currentSelected = untrack(selectedValue)
+          const hasSelection =
+            selMode === 'multiple'
+              ? Array.isArray(currentSelected) && currentSelected.length > 0
+              : selMode !== 'none' && currentSelected !== null && currentSelected !== undefined
+
+          if (hasSelection) {
+            const toggledIndex =
+              pendingQuery.toggledValue !== undefined
+                ? findEnabledIndexByValue(pendingQuery.toggledValue, flat, list)
+                : -1
+            const targetIndex =
+              toggledIndex >= 0 ? toggledIndex : findSelectionAnchorIndex(flat, list)
+            setActiveIndex(targetIndex >= 0 ? targetIndex : null, 'none')
+            return
+          }
+          if (clearedBySelection) {
+            setActiveIndex(null, 'none')
+            return
+          }
+          if (mode === 'always' || mode === 'input-change') {
+            const firstEnabled =
+              logical && flat
+                ? logicalCollection.getFirstEnabledIndex()
+                : (list?.findIndex((item) => !untrack(item.disabled)) ?? -1)
+            setActiveIndex(firstEnabled >= 0 ? firstEnabled : null, 'none')
+            return
+          }
+          if (untrack(activeIndex) !== null) {
+            setActiveIndex(null, 'none')
           }
           return
         }
@@ -1318,11 +1474,15 @@ export function AriaCombobox<
           } else if (current !== null) {
             setActiveIndex(null, 'none')
           }
-        } else if (
-          current !== null &&
-          (current < 0 || current >= flat.length || isOptionDisabled(flat[current]))
-        ) {
-          setActiveIndex(null, 'none')
+        } else if (current !== null) {
+          if (current < 0 || current >= flat.length || isOptionDisabled(flat[current])) {
+            setActiveIndex(null, 'none')
+          } else if (
+            current !== lastNotifiedIndex ||
+            !compareItemEquality(flat[current], lastNotifiedValue, untrack(isItemEqualToValue))
+          ) {
+            setActiveIndex(current, 'none')
+          }
         }
         return
       }
@@ -1334,8 +1494,16 @@ export function AriaCombobox<
         if (mode === 'always' || (mode === 'input-change' && untrack(queryChangedAfterOpen))) {
           const first = list.findIndex((item) => !untrack(item.disabled))
           setActiveIndex(first < 0 ? null : first, 'none')
-        } else if (current !== null && (!list[current] || untrack(list[current].disabled))) {
-          setActiveIndex(null, 'none')
+        } else if (current !== null) {
+          const entry = list[current]
+          if (!entry || untrack(entry.disabled)) {
+            setActiveIndex(null, 'none')
+          } else if (
+            current !== lastNotifiedIndex ||
+            !compareItemEquality(entry.value, lastNotifiedValue, untrack(isItemEqualToValue))
+          ) {
+            setActiveIndex(current, 'none')
+          }
         }
       }
     },
@@ -1437,7 +1605,18 @@ export function AriaCombobox<
 
       setSelectedValue(nextValues, details)
       if (!details.isCanceled && untrack(fillInputOnItemPress) && untrack(inputValue) !== '') {
-        setInputValue('', createChangeEventDetails('item-press', event))
+        const clearDetails = createChangeEventDetails('item-press', event)
+        setInputValue('', clearDetails)
+        if (!clearDetails.isCanceled) {
+          manualHighlight = undefined
+          setQueryChangedAfterOpen(false)
+          pendingQueryHighlight = {
+            hasQuery: false,
+            selection: true,
+            toggledValue: alreadySelected ? undefined : resolvedItemValue,
+          }
+          setQueryTransitionTick((t) => t + 1)
+        }
       }
       return
     }

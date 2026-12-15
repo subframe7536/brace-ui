@@ -18,8 +18,10 @@ export interface TooltipProviderContextValue {
   scheduleReset: () => void
 }
 
-interface TooltipSession {
+export interface TooltipSession {
   rootId: string
+  isOpen: () => boolean
+  setInstantPhase: (value: boolean) => void
   close: () => void
   closed: boolean
 }

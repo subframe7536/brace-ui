@@ -53,6 +53,7 @@ export interface TooltipContextValue<Payload = unknown> {
   trackCursorAxis: Accessor<'none' | 'x' | 'y' | 'both'>
   instantType: Accessor<TooltipInstantType>
   setInstantType: (value: TooltipInstantType) => void
+  setIsInstantPhase: (value: boolean) => void
   lastOpenChangeReason: Accessor<TooltipRootChangeEventReason | undefined>
   activeTriggerId: Accessor<string | null>
   setActiveTriggerId: (id: string | null) => void
