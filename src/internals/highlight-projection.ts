@@ -1,4 +1,4 @@
-import { createEffect, createSignal } from 'solid-js'
+import { createEffect, createSignal, untrack } from 'solid-js'
 import type { Accessor, Setter } from 'solid-js'
 
 export interface HighlightProjection<Key = string> {
@@ -19,6 +19,29 @@ export interface HighlightProjection<Key = string> {
    * active key, cleaning up stale registry entries automatically on key change or unmount.
    */
   useHighlighted: (getKey: Accessor<Key | null | undefined>) => Accessor<boolean>
+  /**
+   * Number of keys currently tracked in the internal registry (for leak-free cleanup verification).
+   */
+  entryCount: () => number
+}
+
+/**
+ * Sentinel representing an absent selection key, distinct from a legitimate `undefined` value.
+ */
+export const ABSENT_SELECTION_KEY: unique symbol = Symbol('absent-selection-key')
+
+export type SelectionKeyInput<Key> = Key | typeof ABSENT_SELECTION_KEY
+
+export interface SelectionProjection<Key = unknown> {
+  /**
+   * Checks whether `key` is currently selected, tracking the underlying selection source.
+   */
+  isSelected: (key: SelectionKeyInput<Key>) => boolean
+  /**
+   * Returns a reactive O(1) boolean accessor that becomes `true` only when `getKey()` is in the
+   * active selection set, cleaning up stale registry entries automatically on key change or unmount.
+   */
+  useSelected: (getKey: Accessor<SelectionKeyInput<Key>>) => Accessor<boolean>
   /**
    * Number of keys currently tracked in the internal registry (for leak-free cleanup verification).
    */
@@ -117,6 +140,98 @@ export function createHighlightProjection<Key = string>(
     getActiveKey: () => currentKey,
     setActive,
     useHighlighted,
+    entryCount: () => cells.size,
+  }
+}
+
+/**
+ * Ref-counted per-key selection projection built on Solid 2 signals (`Map<Key, HighlightCell>`).
+ *
+ * Complexity:
+ * - Per-key lookup: amortized O(1).
+ * - Single-selection registry update: amortized O(1), excluding subscriber notification cost.
+ * - Multiple-selection update: O(M_old + M_new).
+ * - Subscriber notification: proportional to the number of affected subscribers.
+ * - Registry space: O(K), where K is the number of distinct keys with active subscribers.
+ */
+export function createSelectionProjection<Key = unknown>(
+  getSelectedKeys: Accessor<ReadonlySet<Key>>,
+): SelectionProjection<Key> {
+  let currentKeys: ReadonlySet<Key> = untrack(getSelectedKeys)
+  const cells = new Map<Key, HighlightCell>()
+
+  function getCell(key: Key): HighlightCell {
+    let cell = cells.get(key)
+    if (!cell) {
+      const [read, write] = createSignal(untrack(getSelectedKeys).has(key))
+      cell = { count: 0, read, write }
+      cells.set(key, cell)
+    }
+    return cell
+  }
+
+  createEffect(
+    () => getSelectedKeys(),
+    (nextKeys) => {
+      const prevKeys = currentKeys
+      currentKeys = nextKeys
+
+      for (const prevKey of prevKeys) {
+        if (!nextKeys.has(prevKey)) {
+          cells.get(prevKey)?.write(false)
+        }
+      }
+
+      for (const nextKey of nextKeys) {
+        if (!prevKeys.has(nextKey)) {
+          cells.get(nextKey)?.write(true)
+        }
+      }
+    },
+  )
+
+  function isSelected(key: SelectionKeyInput<Key>): boolean {
+    if (key === ABSENT_SELECTION_KEY) {
+      return false
+    }
+    return getSelectedKeys().has(key)
+  }
+
+  function useSelected(getKey: Accessor<SelectionKeyInput<Key>>): Accessor<boolean> {
+    const [cell, setCell] = createSignal<HighlightCell | undefined>(undefined)
+
+    createEffect(
+      () => getKey(),
+      (key) => {
+        if (key === ABSENT_SELECTION_KEY) {
+          setCell(undefined)
+          return
+        }
+        const entry = getCell(key)
+        entry.count += 1
+        setCell(entry)
+        return () => {
+          entry.count -= 1
+          if (entry.count <= 0) {
+            cells.delete(key)
+          }
+          setCell(undefined)
+        }
+      },
+    )
+
+    return () => {
+      const currentCell = cell()
+      if (currentCell) {
+        return currentCell.read()
+      }
+      return isSelected(getKey())
+    }
+  }
+
+  return {
+    isSelected,
+    useSelected,
     entryCount: () => cells.size,
   }
 }

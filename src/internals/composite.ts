@@ -99,49 +99,62 @@ export interface DomCollection<T extends CompositeItem> {
 
 /**
  * SolidJS 2.0 DOM-ordered item collection.
- * Uses functional signal setters with `latest(items)` so concurrent `registerItem` calls within a
- * microtask flush accumulate without overwriting earlier registrations.
+ * Backed by a `Set` and a dirty-flagged lazy snapshot so batched `registerItem` / cleanup calls
+ * run in amortized O(1) each and only sort on read (`items()` / `sortItems()`).
+ * Rebuilding an invalidated snapshot is O(N) when items are already in DOM order and O(N log N)
+ * otherwise, so callers that read on every registration (e.g. via `onItemsChange`) still pay
+ * per-read sorting cost.
  */
 export function createDomCollection<T extends CompositeItem>(
   options: CreateDomCollectionOptions<T> = {},
 ): DomCollection<T> {
-  const [items, setItems] = createSignal<Array<T>>([])
+  const registered = new Set<T>()
+  const [version, setVersion] = createSignal(0)
+  let currentItems: Array<T> = []
+  let itemsDirty = false
+
+  const readSortedItems = (): Array<T> => {
+    if (itemsDirty) {
+      currentItems = sortItemsByDOMPosition(Array.from(registered))
+      itemsDirty = false
+    }
+    return currentItems
+  }
+
+  const items: Accessor<Array<T>> = () => {
+    version()
+    return readSortedItems()
+  }
 
   const notify = (): void => {
     if (options.onItemsChange) {
-      untrack(() => options.onItemsChange?.(latest(items)))
+      untrack(() => options.onItemsChange?.(readSortedItems()))
     }
   }
 
   function registerItem(item: T): () => void {
-    setItems((prev) => {
-      if (prev.includes(item)) {
-        return prev
-      }
-      const index = findDOMIndex(prev, item)
-      return index >= 0 && index < prev.length
-        ? [...prev.slice(0, index), item, ...prev.slice(index)]
-        : [...prev, item]
-    })
-    notify()
+    if (!registered.has(item)) {
+      registered.add(item)
+      itemsDirty = true
+      setVersion((v) => v + 1)
+      notify()
+    }
 
     return () => {
-      setItems((prev) => {
-        const next = prev.filter((candidate) => candidate !== item)
-        return next.length === prev.length ? prev : next
-      })
-      notify()
+      if (registered.delete(item)) {
+        itemsDirty = true
+        setVersion((v) => v + 1)
+        notify()
+      }
     }
   }
 
   function sortItems(): void {
-    let changed = false
-    setItems((prev) => {
-      const next = sortItemsByDOMPosition(prev)
-      changed = next !== prev
-      return next
-    })
-    if (changed) {
+    const prev = readSortedItems()
+    const next = sortItemsByDOMPosition(prev)
+    if (next !== prev) {
+      currentItems = next
+      setVersion((v) => v + 1)
       notify()
     }
   }

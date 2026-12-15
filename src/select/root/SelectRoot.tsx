@@ -9,6 +9,7 @@ import {
   onCleanup,
   untrack,
 } from 'solid-js'
+import type { Accessor } from 'solid-js'
 
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
@@ -25,7 +26,11 @@ import {
   preserveNativeControlOnReset,
 } from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
-import { createHighlightProjection } from '../../internals/highlight-projection'
+import {
+  ABSENT_SELECTION_KEY,
+  createHighlightProjection,
+  createSelectionProjection,
+} from '../../internals/highlight-projection'
 import { acquireAriaHideOutside } from '../../internals/overlay/aria-hide'
 import { compareDomPosition } from '../../internals/overlay/dom'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
@@ -203,6 +208,12 @@ export interface SelectRootProps<Value = string, Multiple extends boolean | unde
    */
   actionsRef?: ((actions: SelectRootActions) => void) | undefined
   children?: JSX.Element
+}
+
+const NEGATIVE_ZERO_KEY = Symbol('select-negative-zero')
+
+function toSelectionKey(val: unknown): unknown {
+  return Object.is(val, -0) ? NEGATIVE_ZERO_KEY : val
 }
 
 function sortItemsByDomOrder(list: Array<SelectRegisteredItem>): Array<SelectRegisteredItem> {
@@ -486,12 +497,51 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     return true
   })
 
-  function isValueSelected(itemValue: unknown): boolean {
+  const selectedKeys = createMemo<ReadonlySet<unknown>>(() => {
+    const nextKeys = new Set<unknown>()
+    if (props.isItemEqualToValue) {
+      return nextKeys
+    }
+    const current = value()
+    if (multiple()) {
+      if (Array.isArray(current)) {
+        current.forEach((entry) => {
+          nextKeys.add(toSelectionKey(entry))
+        })
+      }
+    } else if (current !== null && current !== undefined) {
+      nextKeys.add(toSelectionKey(current))
+    }
+    return nextKeys
+  })
+  const selectionProjection = createSelectionProjection(selectedKeys)
+
+  function isValueSelectedCustom(itemValue: unknown): boolean {
     const current = value()
     if (multiple()) {
       return Array.isArray(current) && current.some((entry) => itemEquals(itemValue, entry))
     }
     return current !== null && current !== undefined && itemEquals(itemValue, current)
+  }
+
+  function isValueSelected(itemValue: unknown): boolean {
+    if (props.isItemEqualToValue) {
+      return isValueSelectedCustom(itemValue)
+    }
+    return selectionProjection.isSelected(toSelectionKey(itemValue))
+  }
+
+  function useItemSelected(getItemValue: Accessor<unknown>): Accessor<boolean> {
+    const projectedSelected = selectionProjection.useSelected(() =>
+      props.isItemEqualToValue ? ABSENT_SELECTION_KEY : toSelectionKey(getItemValue()),
+    )
+    const customSelected = createMemo((): boolean => {
+      if (!props.isItemEqualToValue) {
+        return false
+      }
+      return isValueSelectedCustom(getItemValue())
+    })
+    return () => (props.isItemEqualToValue ? customSelected() : projectedSelected())
   }
 
   function selectValue(itemValue: unknown, eventDetails: SelectRootChangeEventDetails): void {
@@ -805,6 +855,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     highlightItemOnHover,
     hasValue,
     isValueSelected,
+    useItemSelected,
     selectValue,
     setOpen,
     getLabelForValue,

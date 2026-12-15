@@ -97,6 +97,41 @@ export function ScrollAreaFixture(props: {
   )
 }
 
+export function SelectionProjectionFixture(): JSX.Element {
+  return (
+    <div data-testid="selection-projection-ssr">
+      <Select.Root defaultOpen defaultValue="b">
+        <Select.Positioner>
+          <Select.Popup>
+            <Select.Item value="a" data-testid="ssr-select-a">
+              <Select.ItemText>Alpha</Select.ItemText>
+            </Select.Item>
+            <Select.Item value="b" data-testid="ssr-select-b">
+              <Select.ItemText>Beta</Select.ItemText>
+            </Select.Item>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Root>
+      <Tabs.Root defaultValue="b">
+        <Tabs.List>
+          <Tabs.Tab value="a" data-testid="ssr-tab-a">
+            Tab A
+          </Tabs.Tab>
+          <Tabs.Tab value="b" data-testid="ssr-tab-b">
+            Tab B
+          </Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="a" keepMounted data-testid="ssr-panel-a">
+          Panel A
+        </Tabs.Panel>
+        <Tabs.Panel value="b" keepMounted data-testid="ssr-panel-b">
+          Panel B
+        </Tabs.Panel>
+      </Tabs.Root>
+    </div>
+  )
+}
+
 export function PortalFixture(): JSX.Element {
   return (
     <div data-testid="portal-wrapper">

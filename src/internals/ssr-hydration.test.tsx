@@ -12,6 +12,7 @@ import {
   OTPFieldFixture,
   PortalFixture,
   ScrollAreaFixture,
+  SelectionProjectionFixture,
 } from './ssr-hydration.fixtures'
 
 interface SSRModuleSnapshot {
@@ -27,6 +28,7 @@ interface SSRRenderedSnapshots {
   scrollAreaNonced: string
   scrollAreaDisabled: string
   portal: string
+  selectionProjection: string
   modules: Record<string, SSRModuleSnapshot>
 }
 
@@ -81,6 +83,7 @@ function renderFixturesInNodeSSR(): SSRRenderedSnapshots {
         scrollAreaNonced: web.renderToString(() => fixtures.ScrollAreaFixture({ nonce: 'ssr-nonce' })),
         scrollAreaDisabled: web.renderToString(() => fixtures.ScrollAreaFixture({ disableStyleElements: true })),
         portal: web.renderToString(() => fixtures.PortalFixture()),
+        selectionProjection: web.renderToString(() => fixtures.SelectionProjectionFixture()),
         modules,
       }
       process.stdout.write(JSON.stringify(out))
@@ -233,6 +236,50 @@ describe('real SSR and client hydration', () => {
     expect(container.querySelector('[data-testid="after"]')).toBe(afterBefore)
     expect(container.querySelector('[data-testid="portal-trigger"]')).toBe(triggerBefore)
     expect(document.body.querySelector('[data-testid="hydrated-portal-content"]')).not.toBeNull()
+
+    dispose()
+    container.remove()
+  })
+
+  it('sSR renders and hydrates initially selected Select items and active Tabs panels', () => {
+    const container = document.createElement('div')
+    container.innerHTML = snapshots.selectionProjection
+    document.body.append(container)
+
+    const selectABefore = container.querySelector('[data-testid="ssr-select-a"]')
+    const selectBBefore = container.querySelector('[data-testid="ssr-select-b"]')
+    const tabABefore = container.querySelector('[data-testid="ssr-tab-a"]')
+    const tabBBefore = container.querySelector('[data-testid="ssr-tab-b"]')
+    const panelABefore = container.querySelector('[data-testid="ssr-panel-a"]')
+    const panelBBefore = container.querySelector('[data-testid="ssr-panel-b"]')
+
+    // Verify SSR HTML already reflects initial selection before hydration runs
+    expect(selectABefore?.getAttribute('aria-selected')).toBe('false')
+    expect(selectBBefore?.getAttribute('aria-selected')).toBe('true')
+    expect(selectBBefore?.hasAttribute('data-selected')).toBe(true)
+    expect(tabABefore?.getAttribute('aria-selected')).toBe('false')
+    expect(tabBBefore?.getAttribute('aria-selected')).toBe('true')
+    expect(tabBBefore?.hasAttribute('data-active')).toBe(true)
+    expect(panelABefore?.hasAttribute('hidden')).toBe(true)
+    expect(panelBBefore?.hasAttribute('hidden')).toBe(false)
+
+    const dispose = hydrate(() => SelectionProjectionFixture(), container)
+    flush()
+
+    // DOM nodes are preserved and selection remains consistent after hydration
+    expect(container.querySelector('[data-testid="ssr-select-b"]')).toBe(selectBBefore)
+    expect(container.querySelector('[data-testid="ssr-tab-b"]')).toBe(tabBBefore)
+    expect(selectBBefore?.getAttribute('aria-selected')).toBe('true')
+    expect(tabBBefore?.getAttribute('aria-selected')).toBe('true')
+    expect(panelBBefore?.hasAttribute('hidden')).toBe(false)
+
+    // Post-hydration interaction switches active tab and panel cleanly
+    tabABefore?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    flush()
+    expect(tabABefore?.getAttribute('aria-selected')).toBe('true')
+    expect(tabBBefore?.getAttribute('aria-selected')).toBe('false')
+    expect(panelABefore?.hasAttribute('hidden')).toBe(false)
+    expect(panelBBefore?.hasAttribute('hidden')).toBe(true)
 
     dispose()
     container.remove()
