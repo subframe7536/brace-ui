@@ -12,9 +12,23 @@ function isHtmlFormElement(node: unknown): node is HTMLFormElement {
   )
 }
 
-function getFormElement(element: Element | null | undefined): HTMLFormElement | null {
+function getFormElement(
+  element: Element | null | undefined,
+  explicitFormId?: string,
+): HTMLFormElement | null {
   if (!element) {
     return null
+  }
+
+  if (explicitFormId !== undefined) {
+    if (explicitFormId) {
+      const ownerDoc = element.ownerDocument ?? document
+      const linkedForm = ownerDoc.getElementById(explicitFormId)
+      if (isHtmlFormElement(linkedForm)) {
+        return linkedForm
+      }
+    }
+    return element.closest('form')
   }
 
   if ('form' in element) {
@@ -294,8 +308,8 @@ export function createFormResetListener(
 ): void {
   createEffect(
     () => [getElement(), formId?.()] as const,
-    ([element]) => {
-      const form = getFormElement(element)
+    ([element, explicitFormId]) => {
+      const form = getFormElement(element, formId ? explicitFormId : undefined)
       if (!form) {
         return
       }

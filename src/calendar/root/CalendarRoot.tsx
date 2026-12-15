@@ -24,7 +24,11 @@ import {
   useRegisterFieldControl,
   useSetFieldFocused,
 } from '../../internals/field-root-context'
-import { createFormResetListener } from '../../internals/form-reset'
+import {
+  createFormResetListener,
+  getResetFormFromEvent,
+  preserveNativeControlOnReset,
+} from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
 import { useLabelableContext } from '../../internals/labelable-provider'
 import { REASONS } from '../../internals/reasons'
@@ -96,16 +100,54 @@ function clampView(view: CalendarView, minView: CalendarView, maxView: CalendarV
   return VIEW_ORDER[clamped] ?? 'day'
 }
 
-function serializeCalendarValue(mode: CalendarSelectionMode, value: CalendarValue): string {
+function isCalendarDateLike(value: unknown): value is CalendarDate {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    'year' in value &&
+    'month' in value &&
+    'day' in value
+  )
+}
+
+function isCalendarDateRangeLike(value: unknown): value is CalendarDateRange {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    'start' in value &&
+    isCalendarDateLike((value as CalendarDateRange).start)
+  )
+}
+
+function normalizeCalendarValueForMode(
+  mode: CalendarSelectionMode,
+  value: CalendarValue,
+): CalendarValue {
+  if (mode === 'multiple') {
+    if (Array.isArray(value)) {
+      return value
+    }
+    return EMPTY_DATES
+  }
   if (mode === 'single') {
-    const d = value as CalendarDate | null
+    return isCalendarDateLike(value) ? value : null
+  }
+  return isCalendarDateRangeLike(value) ? value : null
+}
+
+function serializeCalendarValue(mode: CalendarSelectionMode, value: CalendarValue): string {
+  const normalized = normalizeCalendarValueForMode(mode, value)
+  if (mode === 'single') {
+    const d = normalized as CalendarDate | null
     return d ? formatCalendarDate(d) : ''
   }
   if (mode === 'multiple') {
-    const arr = value as ReadonlyArray<CalendarDate>
+    const arr = normalized as ReadonlyArray<CalendarDate>
     return arr.map(formatCalendarDate).join(',')
   }
-  const range = value as CalendarDateRange | null
+  const range = normalized as CalendarDateRange | null
   if (!range) {
     return ''
   }
@@ -606,7 +648,10 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     return mode() === 'multiple' ? EMPTY_DATES : null
   }
 
-  const [value, setValue] = createControllableValue<CalendarValue, CalendarRootChangeEventDetails>({
+  const [rawValue, setValue] = createControllableValue<
+    CalendarValue,
+    CalendarRootChangeEventDetails
+  >({
     value: () => props.value as CalendarValue | undefined,
     defaultValue: resolvedDefaultValue,
     onChange: (nextValue, details) => {
@@ -618,6 +663,8 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     },
     equals: isCalendarValueEqual,
   })
+
+  const value = createMemo<CalendarValue>(() => normalizeCalendarValueForMode(mode(), rawValue()))
 
   const [rawView, setRawView] = createControllableValue<
     CalendarView,
@@ -839,9 +886,34 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     return false
   }
 
+  const effectiveFocusedDate = createMemo<CalendarDate>(() => {
+    const current = focusedDate()
+    if (view() !== 'day') {
+      return current
+    }
+    const first = visibleMonth()
+    const last = addMonthsToYearMonth(first, numberOfMonths() - 1)
+    const targetYm: CalendarYearMonth = { year: current.year, month: current.month }
+    if (compareYearMonth(targetYm, first) >= 0 && compareYearMonth(targetYm, last) <= 0) {
+      return current
+    }
+    const anchorYm = compareYearMonth(targetYm, first) < 0 ? first : last
+    const clampedDay = Math.min(current.day, getDaysInMonth(anchorYm.year, anchorYm.month))
+    const candidate = clampCalendarDate(
+      { year: anchorYm.year, month: anchorYm.month, day: clampedDay },
+      minDate(),
+      maxDate(),
+    )
+    const candidateYm: CalendarYearMonth = { year: candidate.year, month: candidate.month }
+    if (compareYearMonth(candidateYm, first) >= 0 && compareYearMonth(candidateYm, last) <= 0) {
+      return candidate
+    }
+    return { year: anchorYm.year, month: anchorYm.month, day: clampedDay }
+  })
+
   let prevFocusedDayKey: string | undefined
   const focusedDayMap = createProjection<Record<string, boolean>>((draft) => {
-    const next = toDayKey(focusedDate())
+    const next = toDayKey(effectiveFocusedDate())
     if (prevFocusedDayKey !== undefined && prevFocusedDayKey !== next) {
       delete draft[prevFocusedDayKey]
     }
@@ -1061,27 +1133,42 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     return viewIndex(view()) < viewIndex(maxView())
   })
 
+  let pendingFocusKey: string | null = null
+  let pendingFocusToken = 0
+
   const scheduleFocusCell = (targetView: CalendarView, date: CalendarDate): void => {
     const key = `${targetView}:${getCellKey(targetView, date)}`
+    const token = ++pendingFocusToken
+    pendingFocusKey = key
     queueMicrotask(() => {
+      if (pendingFocusToken !== token || pendingFocusKey !== key) {
+        return
+      }
       const el = cellElements.get(key)
       if (el && el.isConnected) {
+        pendingFocusKey = null
         el.focus()
       }
     })
   }
 
+  const isDateInVisibleWindow = (date: CalendarDate): boolean => {
+    const first = visibleMonth()
+    const last = addMonthsToYearMonth(first, numberOfMonths() - 1)
+    const target: CalendarYearMonth = { year: date.year, month: date.month }
+    return compareYearMonth(target, first) >= 0 && compareYearMonth(target, last) <= 0
+  }
+
   const syncVisibleMonthForDate = (
     date: CalendarDate,
     details: CalendarRootChangeEventDetails,
-  ): void => {
-    const first = visibleMonth()
-    const count = numberOfMonths()
-    const last = addMonthsToYearMonth(first, count - 1)
-    const target: CalendarYearMonth = { year: date.year, month: date.month }
-    if (compareYearMonth(target, first) < 0 || compareYearMonth(target, last) > 0) {
-      setVisibleMonth(target, details)
+  ): boolean => {
+    if (isDateInVisibleWindow(date)) {
+      return true
     }
+    const target: CalendarYearMonth = { year: date.year, month: date.month }
+    setVisibleMonth(target, details)
+    return !details.isCanceled
   }
 
   const focusDateInternal = (
@@ -1097,12 +1184,25 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     const reason =
       options?.reason ??
       (options?.event instanceof KeyboardEvent ? REASONS.keyboard : REASONS.imperativeAction)
+    const currentView = view()
+    if (currentView === 'day' && !isDateInVisibleWindow(clamped)) {
+      const monthDetails = createChangeEventDetails(
+        reason,
+        options?.event as never,
+        options?.trigger,
+      )
+      if (!syncVisibleMonthForDate(clamped, monthDetails)) {
+        return
+      }
+    }
     const details = createChangeEventDetails(reason, options?.event as never, options?.trigger)
     setFocusedDate(clamped, details)
     if (!details.isCanceled) {
-      syncVisibleMonthForDate(clamped, details)
+      if (currentView !== 'day') {
+        syncVisibleMonthForDate(clamped, details)
+      }
       if (options?.moveDomFocus) {
-        scheduleFocusCell(view(), clamped)
+        scheduleFocusCell(currentView, clamped)
       }
     }
   }
@@ -1152,6 +1252,7 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     event?: Event,
     trigger?: Element,
     moveDomFocus = false,
+    focusTargetDate?: CalendarDate,
   ): void => {
     const clamped = clampView(nextView, minView(), maxView())
     if (clamped === view()) {
@@ -1166,7 +1267,7 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     const details = createChangeEventDetails(reason, event as never, trigger)
     setRawView(clamped, details)
     if (!details.isCanceled && moveDomFocus) {
-      scheduleFocusCell(clamped, focusedDate())
+      scheduleFocusCell(clamped, focusTargetDate ?? untrack(focusedDate))
     }
   }
 
@@ -1271,6 +1372,47 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     }
   }
 
+  const findSelectableDateInMonth = (year: number, month: number): CalendarDate | null => {
+    const firstCandidate = clampCalendarDate({ year, month, day: 1 }, minDate(), maxDate())
+    if (
+      firstCandidate.year === year &&
+      firstCandidate.month === month &&
+      !isDateDisabled(firstCandidate) &&
+      !isDateUnavailable(firstCandidate)
+    ) {
+      return firstCandidate
+    }
+    const totalDays = getDaysInMonth(year, month)
+    for (let day = 1; day <= totalDays; day += 1) {
+      const candidate: CalendarDate = { year, month, day }
+      if (!isDateDisabled(candidate) && !isDateUnavailable(candidate)) {
+        return candidate
+      }
+    }
+    return null
+  }
+
+  const findSelectableDateInYear = (year: number): CalendarDate | null => {
+    const firstCandidate = clampCalendarDate({ year, month: 1, day: 1 }, minDate(), maxDate())
+    if (
+      firstCandidate.year === year &&
+      !isDateDisabled(firstCandidate) &&
+      !isDateUnavailable(firstCandidate)
+    ) {
+      return firstCandidate
+    }
+    for (let month = 1; month <= 12; month += 1) {
+      if (isMonthDisabled(year, month)) {
+        continue
+      }
+      const found = findSelectableDateInMonth(year, month)
+      if (found) {
+        return found
+      }
+    }
+    return null
+  }
+
   const selectMonth = (year: number, month: number, event?: Event, trigger?: Element): void => {
     if (disabled() || isMonthDisabled(year, month)) {
       return
@@ -1278,14 +1420,20 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     const targetDay = Math.min(focusedDate().day, getDaysInMonth(year, month))
     const targetDate = clampCalendarDate({ year, month, day: targetDay }, minDate(), maxDate())
     if (minView() === 'month') {
-      selectDate({ year, month, day: 1 }, event, trigger)
+      const representative = findSelectableDateInMonth(year, month)
+      if (representative) {
+        selectDate(representative, event, trigger)
+      }
       return
     }
     const reason = event instanceof KeyboardEvent ? REASONS.keyboard : REASONS.itemPress
     const details = createChangeEventDetails(reason, event as never, trigger)
     setVisibleMonth({ year, month }, details)
+    if (details.isCanceled) {
+      return
+    }
     setFocusedDate(targetDate, details)
-    setViewInternal('day', event, trigger, true)
+    setViewInternal('day', event, trigger, true, targetDate)
   }
 
   const selectYear = (year: number, event?: Event, trigger?: Element): void => {
@@ -1300,15 +1448,21 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
       maxDate(),
     )
     if (minView() === 'year') {
-      selectDate({ year, month: 1, day: 1 }, event, trigger)
+      const representative = findSelectableDateInYear(year)
+      if (representative) {
+        selectDate(representative, event, trigger)
+      }
       return
     }
     const reason = event instanceof KeyboardEvent ? REASONS.keyboard : REASONS.itemPress
     const details = createChangeEventDetails(reason, event as never, trigger)
     setVisibleMonth({ year, month: targetMonth }, details)
+    if (details.isCanceled) {
+      return
+    }
     setFocusedDate(targetDate, details)
     const nextView = clampView('month', minView(), maxView())
-    setViewInternal(nextView, event, trigger, true)
+    setViewInternal(nextView, event, trigger, true, targetDate)
   }
 
   const navigateToMonth = (ym: CalendarYearMonth, event?: Event, trigger?: Element): void => {
@@ -1361,7 +1515,7 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     const key = event.key
 
     if (key === 'Escape') {
-      if (gridView === 'day' && mode() === 'range') {
+      if (gridView === 'day' && mode() === 'range' && !readOnly()) {
         const range = value() as CalendarDateRange | null
         if (range && range.end === null) {
           event.preventDefault()
@@ -1468,6 +1622,10 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     const compositeKey = `${gridView}:${key}`
     if (element) {
       cellElements.set(compositeKey, element)
+      if (pendingFocusKey === compositeKey && element.isConnected) {
+        pendingFocusKey = null
+        element.focus()
+      }
     } else {
       cellElements.delete(compositeKey)
     }
@@ -1517,19 +1675,41 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
   createFormResetListener(
     () => hiddenInputElement() ?? rootElement(),
     (event) => {
+      const resetForm = getResetFormFromEvent(event)
+      const currentMode = untrack(mode)
+      const currentVal = untrack(value)
       if (untrack(() => props.value !== undefined)) {
+        preserveNativeControlOnReset(
+          untrack(hiddenInputElement),
+          serializeCalendarValue(currentMode, currentVal),
+          resetForm,
+        )
         return
       }
-      const nextDefault = resolvedDefaultValue()
-      const currentVal = untrack(value)
-      if (Object.is(currentVal, nextDefault)) {
+      const nextDefault = normalizeCalendarValueForMode(currentMode, resolvedDefaultValue())
+      if (isCalendarValueEqual(currentVal, nextDefault)) {
+        preserveNativeControlOnReset(
+          untrack(hiddenInputElement),
+          serializeCalendarValue(currentMode, currentVal),
+          resetForm,
+        )
         return
       }
       const details = createChangeEventDetails(REASONS.none, event)
       setValue(nextDefault, details)
       if (details.isCanceled) {
+        preserveNativeControlOnReset(
+          untrack(hiddenInputElement),
+          serializeCalendarValue(currentMode, currentVal),
+          resetForm,
+        )
         return
       }
+      preserveNativeControlOnReset(
+        untrack(hiddenInputElement),
+        serializeCalendarValue(currentMode, nextDefault),
+        resetForm,
+      )
       setHoveredDate(null)
     },
     () => props.form,
@@ -1690,7 +1870,11 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
         ref={[props.ref, setRootRef]}
         role={props.role ?? 'application'}
         aria-roledescription={props['aria-roledescription'] ?? 'calendar'}
-        aria-labelledby={props['aria-labelledby'] ?? labelable.labelId() ?? headingId()}
+        aria-labelledby={
+          props['aria-labelledby'] ??
+          labelable.labelId() ??
+          (props['aria-label'] !== undefined ? undefined : headingId())
+        }
         aria-describedby={ariaDescribedBy()}
         aria-invalid={ariaInvalid()}
         data-mode={mode()}
@@ -1709,17 +1893,38 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
         {typeof props.children === 'function'
           ? (props.children as (calendar: CalendarInstance) => JSX.Element)(instance)
           : props.children}
-        <Show when={fieldName() !== undefined}>
+        <Show
+          when={
+            fieldName() !== undefined ||
+            Boolean(props.required) ||
+            props.form !== undefined ||
+            field.hasProvider
+          }
+        >
           <HiddenInput
             ref={setHiddenInputRef}
             name={fieldName()}
             form={props.form}
             required={props.required}
             disabled={disabled()}
+            readonly={readOnly()}
             value={serializeCalendarValue(mode(), value())}
             tabindex={-1}
             aria-hidden="true"
-            readonly
+            onFocus={() => {
+              const currentView = untrack(view)
+              const target = untrack(effectiveFocusedDate)
+              const key = `${currentView}:${getCellKey(currentView, target)}`
+              const cellEl = cellElements.get(key)
+              if (cellEl && cellEl.isConnected) {
+                cellEl.focus()
+                return
+              }
+              const fallback = rootElement()?.querySelector<HTMLElement>(
+                'td button[tabindex="0"], td button:not(:disabled)',
+              )
+              fallback?.focus()
+            }}
           />
         </Show>
       </Render>

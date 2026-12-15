@@ -45,7 +45,7 @@ function getCachedFormatter(
   const key = `${locale}|${kind}`
   let formatter = formatterCache.get(key)
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat(locale, options)
+    formatter = new Intl.DateTimeFormat(locale, { calendar: 'gregory', ...options })
     formatterCache.set(key, formatter)
   }
   return formatter
