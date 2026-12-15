@@ -27,9 +27,9 @@ import {
 } from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
 import {
+  ABSENT_SELECTION_KEY,
   createHighlightProjection,
   createSelectionProjection,
-  createValueKeyMapper,
 } from '../../internals/highlight-projection'
 import { acquireAriaHideOutside } from '../../internals/overlay/aria-hide'
 import { compareDomPosition } from '../../internals/overlay/dom'
@@ -208,6 +208,12 @@ export interface SelectRootProps<Value = string, Multiple extends boolean | unde
    */
   actionsRef?: ((actions: SelectRootActions) => void) | undefined
   children?: JSX.Element
+}
+
+const NEGATIVE_ZERO_KEY = Symbol('select-negative-zero')
+
+function toSelectionKey(val: unknown): unknown {
+  return Object.is(val, -0) ? NEGATIVE_ZERO_KEY : val
 }
 
 function sortItemsByDomOrder(list: Array<SelectRegisteredItem>): Array<SelectRegisteredItem> {
@@ -491,9 +497,8 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     return true
   })
 
-  const getSelectionKey = createValueKeyMapper()
-  const selectedKeys = createMemo<ReadonlySet<PropertyKey>>(() => {
-    const nextKeys = new Set<PropertyKey>()
+  const selectedKeys = createMemo<ReadonlySet<unknown>>(() => {
+    const nextKeys = new Set<unknown>()
     if (props.isItemEqualToValue) {
       return nextKeys
     }
@@ -501,11 +506,11 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     if (multiple()) {
       if (Array.isArray(current)) {
         current.forEach((entry) => {
-          nextKeys.add(getSelectionKey(entry))
+          nextKeys.add(toSelectionKey(entry))
         })
       }
     } else if (current !== null && current !== undefined) {
-      nextKeys.add(getSelectionKey(current))
+      nextKeys.add(toSelectionKey(current))
     }
     return nextKeys
   })
@@ -523,12 +528,12 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     if (props.isItemEqualToValue) {
       return isValueSelectedCustom(itemValue)
     }
-    return selectionProjection.isSelected(getSelectionKey(itemValue))
+    return selectionProjection.isSelected(toSelectionKey(itemValue))
   }
 
   function useItemSelected(getItemValue: Accessor<unknown>): Accessor<boolean> {
     const projectedSelected = selectionProjection.useSelected(() =>
-      props.isItemEqualToValue ? undefined : getSelectionKey(getItemValue()),
+      props.isItemEqualToValue ? ABSENT_SELECTION_KEY : toSelectionKey(getItemValue()),
     )
     const customSelected = createMemo((): boolean => {
       if (!props.isItemEqualToValue) {

@@ -25,16 +25,23 @@ export interface HighlightProjection<Key = string> {
   entryCount: () => number
 }
 
-export interface SelectionProjection<Key = PropertyKey> {
+/**
+ * Sentinel representing an absent selection key, distinct from a legitimate `undefined` value.
+ */
+export const ABSENT_SELECTION_KEY: unique symbol = Symbol('absent-selection-key')
+
+export type SelectionKeyInput<Key> = Key | typeof ABSENT_SELECTION_KEY
+
+export interface SelectionProjection<Key = unknown> {
   /**
    * Checks whether `key` is currently selected, tracking the underlying selection source.
    */
-  isSelected: (key: Key | undefined) => boolean
+  isSelected: (key: SelectionKeyInput<Key>) => boolean
   /**
    * Returns a reactive O(1) boolean accessor that becomes `true` only when `getKey()` is in the
    * active selection set, cleaning up stale registry entries automatically on key change or unmount.
    */
-  useSelected: (getKey: Accessor<Key | undefined>) => Accessor<boolean>
+  useSelected: (getKey: Accessor<SelectionKeyInput<Key>>) => Accessor<boolean>
   /**
    * Number of keys currently tracked in the internal registry (for leak-free cleanup verification).
    */
@@ -142,7 +149,7 @@ export function createHighlightProjection<Key = string>(
  * (`Map<Key, HighlightCell>`). Guarantees bounded memory under high-cardinality value changes by
  * only tracking keys with active subscribers and removing cells when subscribers unmount or change.
  */
-export function createSelectionProjection<Key = PropertyKey>(
+export function createSelectionProjection<Key = unknown>(
   getSelectedKeys: Accessor<ReadonlySet<Key>>,
 ): SelectionProjection<Key> {
   let currentKeys: ReadonlySet<Key> = untrack(getSelectedKeys)
@@ -151,7 +158,7 @@ export function createSelectionProjection<Key = PropertyKey>(
   function getCell(key: Key): HighlightCell {
     let cell = cells.get(key)
     if (!cell) {
-      const [read, write] = createSignal(currentKeys.has(key))
+      const [read, write] = createSignal(untrack(getSelectedKeys).has(key))
       cell = { count: 0, read, write }
       cells.set(key, cell)
     }
@@ -178,20 +185,20 @@ export function createSelectionProjection<Key = PropertyKey>(
     },
   )
 
-  function isSelected(key: Key | undefined): boolean {
-    if (key === undefined) {
+  function isSelected(key: SelectionKeyInput<Key>): boolean {
+    if (key === ABSENT_SELECTION_KEY) {
       return false
     }
     return getSelectedKeys().has(key)
   }
 
-  function useSelected(getKey: Accessor<Key | undefined>): Accessor<boolean> {
+  function useSelected(getKey: Accessor<SelectionKeyInput<Key>>): Accessor<boolean> {
     const [cell, setCell] = createSignal<HighlightCell | undefined>(undefined)
 
     createEffect(
       () => getKey(),
       (key) => {
-        if (key === undefined) {
+        if (key === ABSENT_SELECTION_KEY) {
           setCell(undefined)
           return
         }
@@ -221,47 +228,5 @@ export function createSelectionProjection<Key = PropertyKey>(
     isSelected,
     useSelected,
     entryCount: () => cells.size,
-  }
-}
-
-/**
- * Maps arbitrary JS values (primitives and object references) to stable `PropertyKey`s
- * using `Object.is` semantics (distinguishing `-0` from `0` and equating `NaN` with `NaN`).
- */
-export function createValueKeyMapper(): (val: unknown) => PropertyKey {
-  const objectKeys = new WeakMap<object, string>()
-  let nextObjectKey = 1
-
-  return (val: unknown): PropertyKey => {
-    if (val === null) {
-      return 'null'
-    }
-    if (val === undefined) {
-      return 'undefined'
-    }
-    const type = typeof val
-    if (type === 'string') {
-      return `s:${val as string}`
-    }
-    if (type === 'number') {
-      return Object.is(val, -0) ? 'n:-0' : `n:${val as number}`
-    }
-    if (type === 'boolean') {
-      return (val as boolean) ? 'b:1' : 'b:0'
-    }
-    if (type === 'bigint') {
-      return `bi:${val as bigint}`
-    }
-    if (type === 'symbol') {
-      return val as symbol
-    }
-    const obj = val as object
-    let key = objectKeys.get(obj)
-    if (key === undefined) {
-      key = `o:${nextObjectKey}`
-      nextObjectKey += 1
-      objectKeys.set(obj, key)
-    }
-    return key
   }
 }

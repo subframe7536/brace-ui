@@ -7,8 +7,8 @@ import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails } from '../../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../../internals/event-details'
 import {
+  ABSENT_SELECTION_KEY,
   createSelectionProjection,
-  createValueKeyMapper,
 } from '../../internals/highlight-projection'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
@@ -84,6 +84,15 @@ export interface TabsRootProps extends BaseUIComponentProps<'div', TabsRootState
   onValueChange?:
     | ((value: TabsTabValue, eventDetails: TabsRootChangeEventDetails) => void)
     | undefined
+}
+
+function resolveTabSelectionKey(
+  tabValue: TabsTabValue,
+): TabsTabValue | typeof ABSENT_SELECTION_KEY {
+  if (typeof tabValue === 'number' && Number.isNaN(tabValue)) {
+    return ABSENT_SELECTION_KEY
+  }
+  return tabValue
 }
 
 function computeActivationDirection(
@@ -444,16 +453,11 @@ export function TabsRoot(props: TabsRootProps): JSX.Element {
   const getPanelIndex = (item: TabsPanelRegistration): number =>
     panelsCollection.items().indexOf(item)
 
-  const getTabValueKey = createValueKeyMapper()
-  const resolveTabSelectionKey = (tabValue: TabsTabValue): PropertyKey | undefined => {
-    if (typeof tabValue === 'number' && Number.isNaN(tabValue)) {
-      return undefined
-    }
-    return getTabValueKey(tabValue === 0 ? 0 : tabValue)
-  }
-  const selectedTabKeys = createMemo<ReadonlySet<PropertyKey>>(() => {
+  const selectedTabKeys = createMemo<ReadonlySet<TabsTabValue>>(() => {
     const nextKey = resolveTabSelectionKey(value())
-    return nextKey === undefined ? new Set<PropertyKey>() : new Set<PropertyKey>([nextKey])
+    return nextKey === ABSENT_SELECTION_KEY
+      ? new Set<TabsTabValue>()
+      : new Set<TabsTabValue>([nextKey])
   })
   const tabSelectionProjection = createSelectionProjection(selectedTabKeys)
 

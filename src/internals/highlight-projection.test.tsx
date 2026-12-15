@@ -3,9 +3,9 @@ import { Show, createEffect, createMemo, createRoot, createSignal, flush } from 
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  ABSENT_SELECTION_KEY,
   createHighlightProjection,
   createSelectionProjection,
-  createValueKeyMapper,
 } from './highlight-projection'
 
 describe('createHighlightProjection', () => {
@@ -102,36 +102,112 @@ describe('createHighlightProjection', () => {
   })
 })
 
-describe('createSelectionProjection & createValueKeyMapper', () => {
-  it('maps primitives, signed zero, NaN, symbols, bigints, and objects with Object.is semantics', () => {
-    const getKey = createValueKeyMapper()
-    const symA = Symbol('a')
-    const symB = Symbol('a')
+describe('createSelectionProjection', () => {
+  it('supports native JS keys, distinguishes ABSENT_SELECTION_KEY from undefined, and preserves reference identity', () => {
     const objA = { id: 1 }
     const objB = { id: 1 }
+    const fnA = () => 1
+    const fnB = () => 1
+    const symA = Symbol('a')
+    const [selected, setSelected] = createSignal<Array<unknown>>([undefined])
 
-    expect(getKey(-0)).not.toBe(getKey(0))
-    expect(getKey(Number.NaN)).toBe(getKey(Number.NaN))
-    expect(getKey(symA)).toBe(getKey(symA))
-    expect(getKey(symA)).not.toBe(getKey(symB))
-    expect(getKey(10n)).toBe(getKey(10n))
-    expect(getKey(10n)).not.toBe(getKey(10))
-    expect(getKey('10')).not.toBe(getKey(10))
-    expect(getKey(objA)).toBe(getKey(objA))
-    expect(getKey(objA)).not.toBe(getKey(objB))
+    let projection!: ReturnType<typeof createSelectionProjection<unknown>>
+    let undefSelected!: () => boolean
+    let absentSelected!: () => boolean
+    let objASelected!: () => boolean
+    let objBSelected!: () => boolean
+    let fnASelected!: () => boolean
+    let fnBSelected!: () => boolean
+    let symASelected!: () => boolean
+
+    const dispose = createRoot((d) => {
+      const selectedSet = createMemo<ReadonlySet<unknown>>(() => new Set(selected()))
+      projection = createSelectionProjection(selectedSet)
+
+      undefSelected = projection.useSelected(() => undefined)
+      absentSelected = projection.useSelected(() => ABSENT_SELECTION_KEY)
+      objASelected = projection.useSelected(() => objA)
+      objBSelected = projection.useSelected(() => objB)
+      fnASelected = projection.useSelected(() => fnA)
+      fnBSelected = projection.useSelected(() => fnB)
+      symASelected = projection.useSelected(() => symA)
+      return d
+    })
+
+    flush()
+    // ABSENT_SELECTION_KEY does not allocate a cell, whereas undefined is a legitimate key
+    expect(projection.entryCount()).toBe(6)
+    expect(undefSelected()).toBe(true)
+    expect(absentSelected()).toBe(false)
+    expect(projection.isSelected(undefined)).toBe(true)
+    expect(projection.isSelected(ABSENT_SELECTION_KEY)).toBe(false)
+
+    setSelected([objA, fnA, symA])
+    flush()
+    expect(undefSelected()).toBe(false)
+    expect(objASelected()).toBe(true)
+    expect(objBSelected()).toBe(false)
+    expect(fnASelected()).toBe(true)
+    expect(fnBSelected()).toBe(false)
+    expect(symASelected()).toBe(true)
+
+    dispose()
+    expect(projection.entryCount()).toBe(0)
+  })
+
+  it('handles simultaneous root selection and subscriber key updates in the same reactive batch', () => {
+    const [selected, setSelected] = createSignal<Array<unknown>>(['a'])
+    const [itemKey, setItemKey] = createSignal<unknown>('a')
+
+    let isItemSelected!: () => boolean
+    let projection!: ReturnType<typeof createSelectionProjection<unknown>>
+
+    const dispose = createRoot((d) => {
+      const selectedSet = createMemo<ReadonlySet<unknown>>(() => new Set(selected()))
+      projection = createSelectionProjection(selectedSet)
+      isItemSelected = projection.useSelected(itemKey)
+      return d
+    })
+
+    flush()
+    expect(isItemSelected()).toBe(true)
+    expect(projection.entryCount()).toBe(1)
+
+    // Both root selection and item key move to 'b' in the same batch
+    setSelected(['b'])
+    setItemKey('b')
+    flush()
+    expect(isItemSelected()).toBe(true)
+    expect(projection.entryCount()).toBe(1)
+
+    // Root moves to 'c' while item moves to 'd' in the same batch
+    setSelected(['c'])
+    setItemKey('d')
+    flush()
+    expect(isItemSelected()).toBe(false)
+    expect(projection.entryCount()).toBe(1)
+
+    // Root moves to 'e' while item becomes absent in the same batch
+    setSelected(['e'])
+    setItemKey(ABSENT_SELECTION_KEY)
+    flush()
+    expect(isItemSelected()).toBe(false)
+    expect(projection.entryCount()).toBe(0)
+
+    dispose()
   })
 
   it('notifies only changed keys, ref-counts duplicate subscribers, and keeps registry bounded', () => {
-    const [selected, setSelected] = createSignal<Array<PropertyKey>>(['a'])
+    const [selected, setSelected] = createSignal<Array<unknown>>(['a'])
     const a1Updates = vi.fn<(val: boolean) => void>()
     const a2Updates = vi.fn<(val: boolean) => void>()
     const bUpdates = vi.fn<(val: boolean) => void>()
     const cUpdates = vi.fn<(val: boolean) => void>()
 
-    let projection!: ReturnType<typeof createSelectionProjection<PropertyKey>>
+    let projection!: ReturnType<typeof createSelectionProjection<unknown>>
 
     const dispose = createRoot((d) => {
-      const selectedSet = createMemo<ReadonlySet<PropertyKey>>(() => new Set(selected()))
+      const selectedSet = createMemo<ReadonlySet<unknown>>(() => new Set(selected()))
       projection = createSelectionProjection(selectedSet)
 
       const a1 = projection.useSelected(() => 'a')

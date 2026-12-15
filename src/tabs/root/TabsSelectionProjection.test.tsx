@@ -72,11 +72,13 @@ describe('tabs selection projection regressions & lifecycle', () => {
     expect(screen.getByText('Uncontrolled Panel One').hasAttribute('hidden')).toBe(false)
   })
 
-  it('excludes NaN and supports symbols, bigints, reference identity, and duplicate tab values', () => {
+  it('excludes NaN and supports symbols, bigints, object/function identity, and duplicate tab values', () => {
     const symA = Symbol('tab-a')
     const symB = Symbol('tab-a')
     const objA = { key: 'a' }
     const objB = { key: 'a' }
+    const fnA = () => 'a'
+    const fnB = () => 'a'
     const [val, setVal] = createSignal<any>(Number.NaN)
 
     render(() => (
@@ -88,6 +90,8 @@ describe('tabs selection projection regressions & lifecycle', () => {
           <Tabs.Tab value={42n}>BigInt 42</Tabs.Tab>
           <Tabs.Tab value={objA}>Obj A</Tabs.Tab>
           <Tabs.Tab value={objB}>Obj B</Tabs.Tab>
+          <Tabs.Tab value={fnA}>Fn A</Tabs.Tab>
+          <Tabs.Tab value={fnB}>Fn B</Tabs.Tab>
           <Tabs.Tab value="dup">Dup 1</Tabs.Tab>
           <Tabs.Tab value="dup">Dup 2</Tabs.Tab>
         </Tabs.List>
@@ -113,15 +117,21 @@ describe('tabs selection projection regressions & lifecycle', () => {
     expect(screen.getByRole('tab', { name: 'Obj A' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('tab', { name: 'Obj B' }).getAttribute('aria-selected')).toBe('false')
 
+    setVal(() => fnA)
+    flush()
+    expect(screen.getByRole('tab', { name: 'Fn A' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: 'Fn B' }).getAttribute('aria-selected')).toBe('false')
+
     setVal('dup')
     flush()
     expect(screen.getByRole('tab', { name: 'Dup 1' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('tab', { name: 'Dup 2' }).getAttribute('aria-selected')).toBe('true')
   })
 
-  it('handles dynamic tab values, repeated mount/unmount, and high-cardinality value changes', () => {
+  it('handles same-batch root+tab updates, dynamic tab registration, repeated mount/unmount, and high-cardinality changes', () => {
     const [val, setVal] = createSignal('a')
     const [tabValue, setTabValue] = createSignal('a')
+    const [showExtra, setShowExtra] = createSignal(false)
     const [mounted, setMounted] = createSignal(true)
 
     render(() => (
@@ -130,21 +140,55 @@ describe('tabs selection projection regressions & lifecycle', () => {
           <Tabs.List>
             <Tabs.Tab value={tabValue()}>Dynamic</Tabs.Tab>
             <Tabs.Tab value="b">Static B</Tabs.Tab>
+            <Show when={showExtra()}>
+              <Tabs.Tab value="extra">Extra Tab</Tabs.Tab>
+            </Show>
           </Tabs.List>
+          <Tabs.Panel value={tabValue()} keepMounted>
+            Dynamic Panel
+          </Tabs.Panel>
+          <Show when={showExtra()}>
+            <Tabs.Panel value="extra" keepMounted>
+              Extra Panel
+            </Tabs.Panel>
+          </Show>
         </Tabs.Root>
       </Show>
     ))
 
     flush()
     expect(screen.getByRole('tab', { name: 'Dynamic' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText('Dynamic Panel').hasAttribute('hidden')).toBe(false)
 
     setTabValue('c')
     flush()
     expect(screen.getByRole('tab', { name: 'Dynamic' }).getAttribute('aria-selected')).toBe('false')
+    expect(screen.getByText('Dynamic Panel').hasAttribute('hidden')).toBe(true)
 
     setVal('c')
     flush()
     expect(screen.getByRole('tab', { name: 'Dynamic' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText('Dynamic Panel').hasAttribute('hidden')).toBe(false)
+
+    // Root value and tab/panel value change together in the same reactive batch
+    setVal('d')
+    setTabValue('d')
+    flush()
+    expect(screen.getByRole('tab', { name: 'Dynamic' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText('Dynamic Panel').hasAttribute('hidden')).toBe(false)
+
+    // Dynamically register a new tab+panel and activate it in the same batch
+    setVal('extra')
+    setShowExtra(true)
+    flush()
+    expect(screen.getByRole('tab', { name: 'Extra Tab' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+    expect(screen.getByText('Extra Panel').hasAttribute('hidden')).toBe(false)
+    expect(screen.getByText('Dynamic Panel').hasAttribute('hidden')).toBe(true)
+
+    setShowExtra(false)
+    flush()
 
     for (let i = 0; i < 500; i += 1) {
       setVal(`transient-${i}`)

@@ -219,10 +219,22 @@ describe('runtime hot-path benchmarks', () => {
       }
     })
 
+    const fallbackFilter = getFilter({ locale: 'lt', usage: 'sort', sensitivity: 'base' })
+    let fallbackMatches = 0
+    const fallbackMs = measureMedian(() => {
+      fallbackMatches = 0
+      for (let i = 0; i < items.length; i += 1) {
+        if (fallbackFilter.contains(items[i]!, query)) {
+          fallbackMatches += 1
+        }
+      }
+    })
+
     process.stdout.write(
-      `[bench] getFilter().contains (2,000 items, "${query}"): reference=${refMs.toFixed(3)}ms, optimized=${fastMs.toFixed(3)}ms, speedup=${(refMs / fastMs).toFixed(1)}x, matches=${fastMatches}\n`,
+      `[bench] getFilter().contains (2,000 items, "${query}"): reference=${refMs.toFixed(3)}ms, optimized=${fastMs.toFixed(3)}ms (${(refMs / fastMs).toFixed(1)}x), fallback(lt/sort)=${fallbackMs.toFixed(3)}ms, matches=${fastMatches}/${fallbackMatches}\n`,
     )
     expect(fastMatches).toBe(refMatches)
     expect(fastMatches).toBe(11)
+    expect(fallbackMatches).toBe(11)
   })
 })

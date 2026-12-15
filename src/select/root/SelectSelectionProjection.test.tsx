@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vitest'
 import { Select } from '../index'
 
 describe('select selection projection regressions & lifecycle', () => {
-  it('preserves Object.is semantics for -0/0, NaN, symbols, bigints, objects, and duplicate values', () => {
+  it('preserves Object.is semantics for -0/0, NaN, symbols, bigints, objects, functions, and duplicate values', () => {
     const symA = Symbol('opt-a')
     const symB = Symbol('opt-a')
     const objA = { id: 1 }
     const objB = { id: 1 }
+    const fnA = () => 'a'
+    const fnB = () => 'a'
     const [val, setVal] = createSignal<any>(-0)
 
     render(() => (
@@ -24,6 +26,8 @@ describe('select selection projection regressions & lifecycle', () => {
             <Select.Item value={7n}>BigInt 7</Select.Item>
             <Select.Item value={objA}>Obj A</Select.Item>
             <Select.Item value={objB}>Obj B</Select.Item>
+            <Select.Item value={fnA}>Fn A</Select.Item>
+            <Select.Item value={fnB}>Fn B</Select.Item>
             <Select.Item value="dup">Dup 1</Select.Item>
             <Select.Item value="dup">Dup 2</Select.Item>
           </Select.Popup>
@@ -65,13 +69,18 @@ describe('select selection projection regressions & lifecycle', () => {
       'false',
     )
 
+    setVal(() => fnA)
+    flush()
+    expect(screen.getByRole('option', { name: 'Fn A' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('option', { name: 'Fn B' }).getAttribute('aria-selected')).toBe('false')
+
     setVal('dup')
     flush()
     expect(screen.getByRole('option', { name: 'Dup 1' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('option', { name: 'Dup 2' }).getAttribute('aria-selected')).toBe('true')
   })
 
-  it('preserves sparse-array semantics and handles multiple selection replacement', () => {
+  it('preserves sparse-array semantics, legitimate undefined values, and multiple selection replacement', () => {
     const sparse: Array<unknown> = []
     sparse[1] = 'b'
     const [val, setVal] = createSignal<Array<unknown>>(sparse)
@@ -97,13 +106,26 @@ describe('select selection projection regressions & lifecycle', () => {
       'true',
     )
 
-    setVal(['a', 'c'])
+    // Explicit undefined element in array must still match an item whose value is undefined
+    setVal([undefined, 'a'])
     flush()
+    expect(
+      screen.getByRole('option', { name: 'Undefined Item' }).getAttribute('aria-selected'),
+    ).toBe('true')
     expect(screen.getByRole('option', { name: 'Option A' }).getAttribute('aria-selected')).toBe(
       'true',
     )
     expect(screen.getByRole('option', { name: 'Option B' }).getAttribute('aria-selected')).toBe(
       'false',
+    )
+
+    setVal(['a', 'c'])
+    flush()
+    expect(
+      screen.getByRole('option', { name: 'Undefined Item' }).getAttribute('aria-selected'),
+    ).toBe('false')
+    expect(screen.getByRole('option', { name: 'Option A' }).getAttribute('aria-selected')).toBe(
+      'true',
     )
     expect(screen.getByRole('option', { name: 'Option C' }).getAttribute('aria-selected')).toBe(
       'true',
@@ -119,12 +141,13 @@ describe('select selection projection regressions & lifecycle', () => {
     )
   })
 
-  it('handles dynamic item values, comparator switching, and repeated mount/unmount cycles', () => {
+  it('handles same-batch root+item updates, comparator switching, dynamic items, and repeated mount/unmount', () => {
     const itemA = { id: 1, label: 'A' }
     const itemAClone = { id: 1, label: 'A-clone' }
     const [val, setVal] = createSignal<any>(itemA)
     const [itemVal, setItemVal] = createSignal<any>(itemAClone)
     const [useCustomEq, setUseCustomEq] = createSignal(false)
+    const [showExtra, setShowExtra] = createSignal(false)
     const [open, setOpen] = createSignal(true)
 
     render(() => (
@@ -140,6 +163,9 @@ describe('select selection projection regressions & lifecycle', () => {
             <Select.Popup>
               <Select.Item value={itemVal()}>Dynamic Item</Select.Item>
               <Select.Item value="static">Static Item</Select.Item>
+              <Show when={showExtra()}>
+                <Select.Item value="extra">Extra Item</Select.Item>
+              </Show>
             </Select.Popup>
           </Show>
         </Select.Positioner>
@@ -162,11 +188,28 @@ describe('select selection projection regressions & lifecycle', () => {
     expect(screen.getByRole('option', { name: 'Dynamic Item' }).getAttribute('aria-selected')).toBe(
       'false',
     )
-    setItemVal(itemA)
+
+    // Root value and item value change together in the same reactive batch
+    setVal('batched')
+    setItemVal('batched')
     flush()
     expect(screen.getByRole('option', { name: 'Dynamic Item' }).getAttribute('aria-selected')).toBe(
       'true',
     )
+
+    // Dynamically mount an item while selecting its value in the same batch
+    setVal('extra')
+    setShowExtra(true)
+    flush()
+    expect(screen.getByRole('option', { name: 'Extra Item' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+    expect(screen.getByRole('option', { name: 'Dynamic Item' }).getAttribute('aria-selected')).toBe(
+      'false',
+    )
+
+    setShowExtra(false)
+    flush()
 
     for (let i = 0; i < 500; i += 1) {
       setVal(`transient-${i}`)

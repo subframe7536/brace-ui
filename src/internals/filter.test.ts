@@ -57,42 +57,45 @@ describe('getFilter', () => {
     expect(filter1).toBe(filter2)
   })
 
-  it('exports useFilter as an alias for getFilter', () => {
-    expect(useFilter).toBe(getFilter)
+  it('matches locale-aware substrings without accent sensitivity', () => {
+    const { contains } = getFilter({ locale: 'en-US' })
+
+    expect(contains('Résumé', 'resume')).toBe(true)
   })
 
-  it('matches case- and diacritic-insensitively with contains()', () => {
+  it('supports startsWith, endsWith, empty queries, and custom itemToString', () => {
     const filter = getFilter({ locale: 'en-US' })
-    expect(filter.contains('Café', 'cafe')).toBe(true)
-    expect(filter.contains('Hello World', 'WORLD')).toBe(true)
-    expect(filter.contains('Hello', '')).toBe(true)
-    expect(filter.contains('Hello', 'xyz')).toBe(false)
-  })
+    const item = { id: 1, name: 'Café Latte' }
+    const itemToString = (entry: typeof item) => entry.name
 
-  it('supports startsWith() and endsWith() with optional itemToString', () => {
-    const filter = getFilter({ locale: 'en-US' })
-    const item = { label: 'Café Latte' }
-    const itemToString = (entry: { label: string }) => entry.label
+    expect(filter).toBe(useFilter({ locale: 'en-US' }))
+
+    expect(filter.contains(item, '', itemToString)).toBe(true)
+    expect(filter.startsWith(item, '', itemToString)).toBe(true)
+    expect(filter.endsWith(item, '', itemToString)).toBe(true)
+
+    expect(filter.contains(item, 'latte', itemToString)).toBe(true)
+    expect(filter.contains(item, 'mocha', itemToString)).toBe(false)
 
     expect(filter.startsWith(item, 'cafe', itemToString)).toBe(true)
     expect(filter.startsWith(item, 'latte', itemToString)).toBe(false)
-    expect(filter.startsWith(item, '', itemToString)).toBe(true)
 
     expect(filter.endsWith(item, 'latte', itemToString)).toBe(true)
     expect(filter.endsWith(item, 'cafe', itemToString)).toBe(false)
-    expect(filter.endsWith(item, '', itemToString)).toBe(true)
+    expect(filter.endsWith('ab', 'abc')).toBe(false)
   })
 
-  it('respects custom collator options', () => {
+  it('respects custom collator options with custom itemToString', () => {
     const filter = getFilter({ locale: 'en-US', sensitivity: 'variant' })
-    const item = { label: 'Café' }
-    const itemToString = (entry: { label: string }) => entry.label
+    const item = { id: 1, title: 'Café' }
+    const itemToString = (entry: typeof item) => entry.title
 
     expect(filter.contains(item, 'Café', itemToString)).toBe(true)
     expect(filter.contains(item, 'cafe', itemToString)).toBe(false)
+    expect(filter.startsWith(item, 'Café', itemToString)).toBe(true)
     expect(filter.startsWith(item, 'cafe', itemToString)).toBe(false)
+    expect(filter.endsWith(item, 'Café', itemToString)).toBe(true)
     expect(filter.endsWith(item, 'cafe', itemToString)).toBe(false)
-    expect(filter.endsWith('ab', 'abc')).toBe(false)
   })
 
   it('preserves Intl.Collator space-ignoring and fixed-length window semantics', () => {
@@ -107,7 +110,25 @@ describe('getFilter', () => {
     expect(filter.contains('United States', 'canada')).toBe(false)
   })
 
-  it('matches reference Intl.Collator differentially across locales, Unicode extensions, and options', () => {
+  it('falls back to Intl.Collator for locales with ASCII equivalences (lt, fy, fi)', () => {
+    const ltSort = getFilter({ locale: 'lt', usage: 'sort', sensitivity: 'base' })
+    expect(ltSort.contains('i', 'y')).toBe(true)
+    expect(ltSort.startsWith('i', 'y')).toBe(true)
+    expect(ltSort.endsWith('i', 'y')).toBe(true)
+
+    const fySort = getFilter({ locale: 'fy', usage: 'sort', sensitivity: 'base' })
+    expect(fySort.contains('i', 'y')).toBe(true)
+    expect(fySort.startsWith('i', 'y')).toBe(true)
+    expect(fySort.endsWith('i', 'y')).toBe(true)
+
+    const fiSearch = getFilter({ locale: 'fi', usage: 'search', sensitivity: 'base' })
+    const fiRef = createReferenceFilter('fi', { usage: 'search', sensitivity: 'base' })
+    expect(fiSearch.contains('v', 'w')).toBe(fiRef.contains('v', 'w'))
+    expect(fiSearch.startsWith('v', 'w')).toBe(fiRef.startsWith('v', 'w'))
+    expect(fiSearch.endsWith('v', 'w')).toBe(fiRef.endsWith('v', 'w'))
+  })
+
+  it('matches reference Intl.Collator differentially across locales, collations, Unicode extensions, and options', () => {
     const locales = [
       'en-US',
       'en-US-u-kn-true',
@@ -116,12 +137,19 @@ describe('getFilter', () => {
       'en-US-u-ks-level3',
       'tr-TR',
       'de-DE',
+      'de-DE-u-co-phonebk',
       'es-u-co-trad',
+      'lt',
+      'fy',
+      'fi',
     ]
     const optionSets: Array<Intl.CollatorOptions> = [
       {},
       { ignorePunctuation: false },
       { numeric: true },
+      { usage: 'sort', sensitivity: 'base' },
+      { usage: 'sort', collation: 'trad' },
+      { usage: 'sort', collation: 'phonebk' },
       { sensitivity: 'accent' },
       { sensitivity: 'case' },
       { sensitivity: 'variant' },
@@ -134,6 +162,11 @@ describe('getFilter', () => {
       'A',
       'I',
       'i',
+      'y',
+      'v',
+      'w',
+      'ch',
+      'll',
       'a b',
       ' ab',
       'ab ',
