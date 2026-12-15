@@ -311,7 +311,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     }
     const metrics = scrollMetrics()
     if (metrics.hasMeasured) {
-      return index() > 0 || metrics.canScrollPrev
+      return metrics.canScrollPrev
     }
     return index() > 0
   })
@@ -343,24 +343,16 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     return Math.min(1, Math.max(0, index() / (total - 1)))
   })
 
-  const resolveTargetIndex = (rawTarget: number): number => {
-    const total = count()
-    if (total <= 0) {
-      return 0
-    }
-    const truncated = Math.trunc(rawTarget)
-    if (loop()) {
-      return ((truncated % total) + total) % total
-    }
-    return Math.min(Math.max(0, truncated), total - 1)
-  }
-
   // Track the last index already synced to the viewport so commitIndex and the
   // controlled-index effect never trigger duplicate scrollToSlide calls.
   let lastSyncedIndex = untrack(index)
+  let pendingControlledScroll: {
+    target: number
+    options?: CarouselScrollOptions | undefined
+  } | null = null
 
   const commitIndex = (
-    targetIndex: number,
+    targetOrUpdater: number | ((current: number) => number),
     reason: CarouselRootChangeEventReason,
     event?: Event,
     trigger?: Element,
@@ -376,9 +368,13 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       return false
     }
 
-    const next = resolveTargetIndex(targetIndex)
-    if (next === index()) {
-      return false
+    const canLoop = loop()
+    const normalizeIndex = (raw: number): number => {
+      const truncated = Math.trunc(raw)
+      if (canLoop) {
+        return ((truncated % total) + total) % total
+      }
+      return Math.min(Math.max(0, truncated), total - 1)
     }
 
     const details = createChangeEventDetails(
@@ -386,11 +382,28 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       event as never,
       trigger,
     ) as CarouselRootChangeEventDetails
-    const accepted = setRawIndex(next, details)
-    if (accepted) {
-      lastSyncedIndex = next
-      if (shouldScroll) {
-        scrollToSlideImpl?.(next, scrollOptions)
+    const isControlled = untrack(() => props.index !== undefined)
+    let resolvedNext: number | null = null
+
+    const accepted = setRawIndex((prev) => {
+      const current = normalizeIndex(prev)
+      const rawTarget =
+        typeof targetOrUpdater === 'function' ? targetOrUpdater(current) : targetOrUpdater
+      const next = normalizeIndex(rawTarget)
+      resolvedNext = next
+      return next
+    }, details)
+
+    if (accepted && resolvedNext !== null) {
+      if (isControlled) {
+        if (shouldScroll) {
+          pendingControlledScroll = { target: resolvedNext, options: scrollOptions }
+        }
+      } else {
+        lastSyncedIndex = resolvedNext
+        if (shouldScroll) {
+          scrollToSlideImpl?.(resolvedNext, scrollOptions)
+        }
       }
     }
     return accepted
@@ -410,12 +423,9 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       return false
     }
     const moveStep = step()
-    const current = index()
-    if (!loop() && current >= total - 1) {
-      return false
-    }
+    const isLoop = loop()
     return commitIndex(
-      current + moveStep,
+      (current) => (!isLoop && current >= total - 1 ? current : current + moveStep),
       reason ?? 'imperative-action',
       event,
       trigger,
@@ -430,12 +440,9 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       return false
     }
     const moveStep = step()
-    const current = index()
-    if (!loop() && current <= 0) {
-      return false
-    }
+    const isLoop = loop()
     return commitIndex(
-      current - moveStep,
+      (current) => (!isLoop && current <= 0 ? current : current - moveStep),
       reason ?? 'imperative-action',
       event,
       trigger,
@@ -490,7 +497,12 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     (currentIndex) => {
       if (currentIndex !== lastSyncedIndex) {
         lastSyncedIndex = currentIndex
-        scrollToSlideImpl?.(currentIndex)
+        const pending =
+          pendingControlledScroll && pendingControlledScroll.target === currentIndex
+            ? pendingControlledScroll.options
+            : undefined
+        pendingControlledScroll = null
+        scrollToSlideImpl?.(currentIndex, pending)
       }
     },
   )

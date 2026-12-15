@@ -54,13 +54,9 @@ export function PaginationItem(props: PaginationItemProps): JSX.Element {
 
   const isCurrent = () => root.page() === props.page
   const isDisabled = () => Boolean(props.disabled) || root.disabled()
-  const isLink = () => Boolean(root.getHref())
-  const href = () => {
-    if (isDisabled()) {
-      return undefined
-    }
-    return root.getHref()?.(props.page)
-  }
+  const rawHref = () => root.getHref()?.(props.page)
+  const isLink = () => rawHref() !== undefined
+  const href = () => (isDisabled() ? undefined : rawHref())
   const focusableWhenDisabled = () => Boolean(props.focusableWhenDisabled)
   const isNativeButton = () => props.nativeButton ?? true
 

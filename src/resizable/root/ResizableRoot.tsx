@@ -60,6 +60,7 @@ interface DragState {
   panelSpacePx: number
   initialSizes: Array<number>
   lastSizes: Array<number>
+  lastAcceptedSizes: Array<number>
   specs: Array<ResizableResolvedPanel>
   floorSpecs: Array<ResizableResolvedPanel>
   hasCollapsible: boolean
@@ -145,8 +146,7 @@ function resolveLayoutFractions(
   }
 
   const remainder = 1 - knownSum
-  const missingShare =
-    missingCount === 0 ? 0 : remainder > EPSILON ? remainder / missingCount : 1 / panelCount
+  const missingShare = missingCount === 0 ? 0 : Math.max(0, remainder) / missingCount
 
   return normalizePanelSizes({
     panelCount,
@@ -300,8 +300,6 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
 
   let seq = 0
   let drag: DragState | null = null
-  let cachedUncontrolledRecord: ResizableLayout | undefined
-  let cachedUncontrolledFractions: Array<number> | undefined
   const lastExpandedSizes = new Map<string, number>()
   const previousCollapsed = new Map<string, boolean>()
 
@@ -336,17 +334,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
   const sourceLayout = (): ResizableLayout | undefined => props.value ?? uncontrolledLayout()
 
   const rawResolved = (): Array<number> => {
-    const panels = orderedPanels()
-    const layout = sourceLayout()
-    if (
-      layout !== undefined &&
-      layout === cachedUncontrolledRecord &&
-      cachedUncontrolledFractions &&
-      cachedUncontrolledFractions.length === panels.length
-    ) {
-      return cachedUncontrolledFractions
-    }
-    return resolveLayoutFractions(panels, layout)
+    return resolveLayoutFractions(orderedPanels(), sourceLayout())
   }
   const resolved = createResizableMemo(rawResolved)
 
@@ -390,8 +378,6 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     }
 
     if (props.value === undefined) {
-      cachedUncontrolledRecord = record
-      cachedUncontrolledFractions = next
       setUncontrolledLayout(record)
     }
     return true
@@ -455,6 +441,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
         panelSpacePx: Math.max(measurePanelSpacePx(), 1),
         initialSizes: sizes,
         lastSizes: sizes,
+        lastAcceptedSizes: drag?.started === true ? drag.lastAcceptedSizes : sizes,
         specs,
         floorSpecs,
         hasCollapsible: specs.some((spec) => spec.collapsible),
@@ -478,6 +465,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     drag.lastSizes = next
 
     if (applyLayout(next, REASONS.pointer, event)) {
+      drag.lastAcceptedSizes = next
       if (!drag.started) {
         drag.started = true
         setResizing(true)
@@ -490,8 +478,8 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     drag = null
     setResizing(false)
 
-    if (session?.started && hasSizeChange(session.commitBaseline, session.lastSizes)) {
-      commitLayout(session.lastSizes, REASONS.pointer, event)
+    if (session?.started && hasSizeChange(session.commitBaseline, session.lastAcceptedSizes)) {
+      commitLayout(session.lastAcceptedSizes, REASONS.pointer, event)
     }
   }
 

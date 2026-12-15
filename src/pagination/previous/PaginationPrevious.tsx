@@ -41,13 +41,9 @@ export function PaginationPrevious(props: PaginationPreviousProps): JSX.Element 
   const root = usePaginationRootContext()
 
   const isDisabled = () => Boolean(props.disabled) || root.disabled() || root.page() <= 1
-  const isLink = () => Boolean(root.getHref())
-  const href = () => {
-    if (isDisabled()) {
-      return undefined
-    }
-    return root.getHref()?.(root.page() - 1)
-  }
+  const rawHref = () => root.getHref()?.(root.page() - 1)
+  const isLink = () => rawHref() !== undefined
+  const href = () => (isDisabled() ? undefined : rawHref())
   const focusableWhenDisabled = () => Boolean(props.focusableWhenDisabled)
   const isNativeButton = () => props.nativeButton ?? true
 

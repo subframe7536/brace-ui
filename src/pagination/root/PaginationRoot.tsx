@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, omit } from 'solid-js'
+import { untrack, createEffect, createMemo, omit } from 'solid-js'
 
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails } from '../../internals/event-details'
@@ -233,15 +233,28 @@ export function PaginationRoot(props: PaginationRootProps): JSX.Element {
     setRawPageSize(next, details)
   }
 
+  const stepPage = (delta: number): void => {
+    const details = createChangeEventDetails(
+      REASONS.imperativeAction,
+      undefined as never,
+      undefined,
+    ) as PaginationRootChangeEventDetails
+    const maxPages = untrack(totalPages)
+    setRawPage((prev) => {
+      const current = clampPage(normalizeInteger(prev, 1, 1, Number.MAX_SAFE_INTEGER), maxPages)
+      return clampPage(current + delta, maxPages)
+    }, details)
+  }
+
   const actions: PaginationRootActions = {
     goToPage(nextPage) {
       selectPage(nextPage, REASONS.imperativeAction)
     },
     previous() {
-      selectPage(page() - 1, REASONS.imperativeAction)
+      stepPage(-1)
     },
     next() {
-      selectPage(page() + 1, REASONS.imperativeAction)
+      stepPage(1)
     },
     setPageSize(nextPageSize) {
       selectPageSize(nextPageSize, REASONS.imperativeAction)
