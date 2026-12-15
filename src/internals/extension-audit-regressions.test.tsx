@@ -978,5 +978,183 @@ describe('extension components audit regressions (R01–R25)', () => {
       expect(year2039Btn.getAttribute('tabindex')).toBe('0')
       expect(yearView.container.querySelectorAll('[role="grid"] [tabindex="0"]').length).toBe(1)
     })
+
+    it('keeps pending FileField restore active when a reset listener reads FormData before native clear', async () => {
+      const originalDataTransfer = globalThis.DataTransfer
+      class StubDataTransfer {
+        private list: Array<File> = []
+        items = {
+          add: (f: File) => {
+            this.list.push(f)
+          },
+        }
+        get files(): FileList {
+          const arr = [...this.list]
+          return Object.assign(arr, {
+            item: (i: number) => arr[i] ?? null,
+          }) as unknown as FileList
+        }
+      }
+      globalThis.DataTransfer = StubDataTransfer as unknown as typeof DataTransfer
+
+      try {
+        const file = new File(['hello'], 'keep.txt', { type: 'text/plain' })
+        const { container } = render(() => (
+          <form>
+            <FileField.Root name="doc" value={[file]}>
+              <FileField.HiddenInput />
+            </FileField.Root>
+          </form>
+        ))
+        flush()
+
+        const form = container.querySelector('form')!
+        const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
+        let currentFiles: FileList = Object.assign([file], {
+          item: (i: number) => (i === 0 ? file : null),
+        }) as unknown as FileList
+        Object.defineProperty(input, 'files', {
+          configurable: true,
+          get: () => currentFiles,
+          set: (next: FileList) => {
+            currentFiles = next
+          },
+        })
+
+        // Another reset listener reads FormData synchronously before browser clears input.files
+        form.addEventListener('reset', () => {
+          const earlyFd = new FormData(form)
+          const fdEvent = new Event('formdata', { bubbles: true }) as FormDataEvent
+          Object.defineProperty(fdEvent, 'formData', { value: earlyFd })
+          form.dispatchEvent(fdEvent)
+        })
+
+        form.dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }))
+        await Promise.resolve()
+
+        // Browser default reset clears input.files after reset listeners & microtask
+        currentFiles = Object.assign([], { item: () => null }) as unknown as FileList
+        expect(input.files?.length).toBe(0)
+
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0)
+        })
+        expect(input.files?.length).toBe(1)
+        expect(input.files?.[0]?.name).toBe('keep.txt')
+      } finally {
+        globalThis.DataTransfer = originalDataTransfer
+      }
+    })
+
+    it('advances month view across years when numberOfMonths=2 and preserves tabindex=0', async () => {
+      const { container } = render(() => (
+        <MiniCalendar
+          locale="en-US"
+          numberOfMonths={2}
+          defaultView="month"
+          defaultVisibleMonth={{ year: 2025, month: 12 }}
+          defaultFocusedDate={{ year: 2025, month: 12, day: 15 }}
+        />
+      ))
+      flush()
+
+      const decBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => b.textContent?.trim() === 'Dec',
+      )!
+      decBtn.focus()
+      fireEvent.keyDown(decBtn, { key: 'ArrowRight' })
+      flush()
+      await Promise.resolve()
+
+      expect(container.querySelector('[data-testid="cal-heading"]')?.textContent).toContain('2026')
+      const janBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => b.textContent?.trim() === 'Jan',
+      )!
+      expect(janBtn.getAttribute('tabindex')).toBe('0')
+      expect(container.querySelectorAll('[role="grid"] [tabindex="0"]').length).toBe(1)
+    })
+
+    it('preserves tabindex=0 when controlled visibleMonth rejects page changes in month and year views', async () => {
+      // Month view with controlled visibleMonth that ignores updates (does not call cancel)
+      const monthView = render(() => (
+        <MiniCalendar
+          locale="en-US"
+          defaultView="month"
+          visibleMonth={{ year: 2025, month: 12 }}
+          defaultFocusedDate={{ year: 2025, month: 12, day: 15 }}
+        />
+      ))
+      flush()
+
+      const decBtn = Array.from(
+        monthView.container.querySelectorAll<HTMLButtonElement>('button'),
+      ).find((b) => b.textContent?.trim() === 'Dec')!
+      decBtn.focus()
+      fireEvent.keyDown(decBtn, { key: 'ArrowRight' })
+      flush()
+      await Promise.resolve()
+
+      expect(
+        monthView.container.querySelector('[data-testid="cal-heading"]')?.textContent,
+      ).toContain('2025')
+      expect(decBtn.getAttribute('tabindex')).toBe('0')
+      expect(monthView.container.querySelectorAll('[role="grid"] [tabindex="0"]').length).toBe(1)
+      monthView.unmount()
+
+      // Year view with controlled visibleMonth that ignores updates
+      const yearView = render(() => (
+        <MiniCalendar
+          locale="en-US"
+          defaultView="year"
+          visibleMonth={{ year: 2039, month: 1 }}
+          defaultFocusedDate={{ year: 2039, month: 1, day: 1 }}
+        />
+      ))
+      flush()
+
+      const year2039Btn = Array.from(
+        yearView.container.querySelectorAll<HTMLButtonElement>('button'),
+      ).find((b) => b.textContent?.trim() === '2039')!
+      year2039Btn.focus()
+      fireEvent.keyDown(year2039Btn, { key: 'ArrowRight' })
+      flush()
+      await Promise.resolve()
+
+      expect(year2039Btn.getAttribute('tabindex')).toBe('0')
+      expect(yearView.container.querySelectorAll('[role="grid"] [tabindex="0"]').length).toBe(1)
+      yearView.unmount()
+
+      // Controlled visibleMonth that DOES accept updates advances normally
+      const [ym, setYm] = createSignal({ year: 2025, month: 12 })
+      const acceptedView = render(() => (
+        <MiniCalendar
+          locale="en-US"
+          defaultView="month"
+          visibleMonth={ym()}
+          onVisibleMonthChange={(next) => {
+            setYm(next)
+          }}
+          defaultFocusedDate={{ year: 2025, month: 12, day: 15 }}
+        />
+      ))
+      flush()
+
+      const decBtn2 = Array.from(
+        acceptedView.container.querySelectorAll<HTMLButtonElement>('button'),
+      ).find((b) => b.textContent?.trim() === 'Dec')!
+      decBtn2.focus()
+      fireEvent.keyDown(decBtn2, { key: 'ArrowRight' })
+      flush()
+      await Promise.resolve()
+
+      expect(
+        acceptedView.container.querySelector('[data-testid="cal-heading"]')?.textContent,
+      ).toContain('2026')
+      const janBtn2 = Array.from(
+        acceptedView.container.querySelectorAll<HTMLButtonElement>('button'),
+      ).find((b) => b.textContent?.trim() === 'Jan')!
+      expect(janBtn2.getAttribute('tabindex')).toBe('0')
+      expect(acceptedView.container.querySelectorAll('[role="grid"] [tabindex="0"]').length).toBe(1)
+    })
   })
 })

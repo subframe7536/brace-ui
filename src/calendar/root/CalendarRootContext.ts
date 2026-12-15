@@ -113,6 +113,7 @@ export interface CalendarRootContextValue {
   readonly maxDate: Accessor<CalendarDate | undefined>
   readonly visibleMonth: Accessor<CalendarYearMonth>
   readonly focusedDate: Accessor<CalendarDate>
+  readonly effectiveFocusedDate: Accessor<CalendarDate>
   readonly hoveredDate: Accessor<CalendarDate | null>
   setHoveredDate: (date: CalendarDate | null) => void
   readonly months: Accessor<ReadonlyArray<CalendarMonthGrid>>

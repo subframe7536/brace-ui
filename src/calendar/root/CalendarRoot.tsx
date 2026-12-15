@@ -942,10 +942,43 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
 
   const effectiveFocusedDate = createMemo<CalendarDate>(() => {
     const current = focusedDate()
-    if (view() !== 'day') {
-      return current
-    }
+    const currentView = view()
     const first = visibleMonth()
+    if (currentView === 'month') {
+      if (current.year === first.year) {
+        return current
+      }
+      const anchorMonth = current.year < first.year ? 1 : 12
+      const clampedDay = Math.min(current.day, getDaysInMonth(first.year, anchorMonth))
+      const candidate = clampCalendarDate(
+        { year: first.year, month: anchorMonth, day: clampedDay },
+        minDate(),
+        maxDate(),
+      )
+      if (candidate.year === first.year) {
+        return candidate
+      }
+      return { year: first.year, month: anchorMonth, day: clampedDay }
+    }
+    if (currentView === 'year') {
+      const pageSize = yearPageSize()
+      const startYear = getYearPageStart(first.year, pageSize)
+      const endYear = startYear + pageSize - 1
+      if (current.year >= startYear && current.year <= endYear) {
+        return current
+      }
+      const anchorYear = current.year < startYear ? startYear : endYear
+      const clampedDay = Math.min(current.day, getDaysInMonth(anchorYear, current.month))
+      const candidate = clampCalendarDate(
+        { year: anchorYear, month: current.month, day: clampedDay },
+        minDate(),
+        maxDate(),
+      )
+      if (candidate.year >= startYear && candidate.year <= endYear) {
+        return candidate
+      }
+      return { year: anchorYear, month: current.month, day: clampedDay }
+    }
     const last = addMonthsToYearMonth(first, numberOfMonths() - 1)
     const targetYm: CalendarYearMonth = { year: current.year, month: current.month }
     if (compareYearMonth(targetYm, first) >= 0 && compareYearMonth(targetYm, last) <= 0) {
@@ -1228,8 +1261,9 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
   const syncVisibleMonthForDate = (
     date: CalendarDate,
     details: CalendarRootChangeEventDetails,
+    currentView: CalendarView = view(),
   ): boolean => {
-    if (isDateInVisibleWindow(date)) {
+    if (isDateInVisibleViewPage(date, currentView)) {
       return true
     }
     const target: CalendarYearMonth = { year: date.year, month: date.month }
@@ -1257,14 +1291,13 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     if (details.isCanceled) {
       return
     }
-    if (!isDateInVisibleWindow(clamped)) {
-      const needsPageChange = !isDateInVisibleViewPage(clamped, currentView)
+    if (!isDateInVisibleViewPage(clamped, currentView)) {
       const monthDetails = createChangeEventDetails(
         reason,
         options?.event as never,
         options?.trigger,
       )
-      if (!syncVisibleMonthForDate(clamped, monthDetails) && needsPageChange) {
+      if (!syncVisibleMonthForDate(clamped, monthDetails, currentView)) {
         if (props.focusedDate === undefined) {
           syncingInitialToday = true
           try {
@@ -1799,6 +1832,7 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     maxDate,
     visibleMonth,
     focusedDate,
+    effectiveFocusedDate,
     hoveredDate,
     setHoveredDate,
     months,

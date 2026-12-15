@@ -538,7 +538,6 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
         return
       }
       if (!input.files || input.files.length > 0) {
-        cleanup()
         return
       }
       const fieldName = input.name
