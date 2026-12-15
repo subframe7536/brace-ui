@@ -854,10 +854,7 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     return Boolean(props.isDateDisabled?.(date))
   }
 
-  const isMonthDisabled = (year: number, month: number): boolean => {
-    if (disabled()) {
-      return true
-    }
+  const isMonthOutOfBounds = (year: number, month: number): boolean => {
     const min = minDate()
     const max = maxDate()
     const monthStart: CalendarDate = { year, month, day: 1 }
@@ -866,6 +863,60 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
       return true
     }
     if (max && compareCalendarDate(monthStart, max) > 0) {
+      return true
+    }
+    return false
+  }
+
+  const findSelectableDateInMonth = (year: number, month: number): CalendarDate | null => {
+    if (isMonthOutOfBounds(year, month)) {
+      return null
+    }
+    const firstCandidate = clampCalendarDate({ year, month, day: 1 }, minDate(), maxDate())
+    if (
+      firstCandidate.year === year &&
+      firstCandidate.month === month &&
+      !isDateDisabled(firstCandidate) &&
+      !isDateUnavailable(firstCandidate)
+    ) {
+      return firstCandidate
+    }
+    const totalDays = getDaysInMonth(year, month)
+    for (let day = 1; day <= totalDays; day += 1) {
+      const candidate: CalendarDate = { year, month, day }
+      if (!isDateDisabled(candidate) && !isDateUnavailable(candidate)) {
+        return candidate
+      }
+    }
+    return null
+  }
+
+  const findSelectableDateInYear = (year: number): CalendarDate | null => {
+    const firstCandidate = clampCalendarDate({ year, month: 1, day: 1 }, minDate(), maxDate())
+    if (
+      firstCandidate.year === year &&
+      !isDateDisabled(firstCandidate) &&
+      !isDateUnavailable(firstCandidate)
+    ) {
+      return firstCandidate
+    }
+    for (let month = 1; month <= 12; month += 1) {
+      if (isMonthOutOfBounds(year, month)) {
+        continue
+      }
+      const found = findSelectableDateInMonth(year, month)
+      if (found) {
+        return found
+      }
+    }
+    return null
+  }
+
+  const isMonthDisabled = (year: number, month: number): boolean => {
+    if (disabled() || isMonthOutOfBounds(year, month)) {
+      return true
+    }
+    if (minView() === 'month' && findSelectableDateInMonth(year, month) === null) {
       return true
     }
     return false
@@ -881,6 +932,9 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
       return true
     }
     if (max && year > max.year) {
+      return true
+    }
+    if (minView() === 'year' && findSelectableDateInYear(year) === null) {
       return true
     }
     return false
@@ -1185,6 +1239,12 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
       options?.reason ??
       (options?.event instanceof KeyboardEvent ? REASONS.keyboard : REASONS.imperativeAction)
     const currentView = view()
+    const prevFocused = untrack(focusedDate)
+    const details = createChangeEventDetails(reason, options?.event as never, options?.trigger)
+    setFocusedDate(clamped, details)
+    if (details.isCanceled) {
+      return
+    }
     if (currentView === 'day' && !isDateInVisibleWindow(clamped)) {
       const monthDetails = createChangeEventDetails(
         reason,
@@ -1192,18 +1252,21 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
         options?.trigger,
       )
       if (!syncVisibleMonthForDate(clamped, monthDetails)) {
+        if (props.focusedDate === undefined) {
+          syncingInitialToday = true
+          try {
+            setFocusedDate(prevFocused)
+          } finally {
+            syncingInitialToday = false
+          }
+        }
         return
       }
+    } else if (currentView !== 'day') {
+      syncVisibleMonthForDate(clamped, details)
     }
-    const details = createChangeEventDetails(reason, options?.event as never, options?.trigger)
-    setFocusedDate(clamped, details)
-    if (!details.isCanceled) {
-      if (currentView !== 'day') {
-        syncVisibleMonthForDate(clamped, details)
-      }
-      if (options?.moveDomFocus) {
-        scheduleFocusCell(currentView, clamped)
-      }
+    if (options?.moveDomFocus) {
+      scheduleFocusCell(currentView, clamped)
     }
   }
 
@@ -1370,47 +1433,6 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
       syncVisibleMonthForDate(date, details)
       field.setTouched(true)
     }
-  }
-
-  const findSelectableDateInMonth = (year: number, month: number): CalendarDate | null => {
-    const firstCandidate = clampCalendarDate({ year, month, day: 1 }, minDate(), maxDate())
-    if (
-      firstCandidate.year === year &&
-      firstCandidate.month === month &&
-      !isDateDisabled(firstCandidate) &&
-      !isDateUnavailable(firstCandidate)
-    ) {
-      return firstCandidate
-    }
-    const totalDays = getDaysInMonth(year, month)
-    for (let day = 1; day <= totalDays; day += 1) {
-      const candidate: CalendarDate = { year, month, day }
-      if (!isDateDisabled(candidate) && !isDateUnavailable(candidate)) {
-        return candidate
-      }
-    }
-    return null
-  }
-
-  const findSelectableDateInYear = (year: number): CalendarDate | null => {
-    const firstCandidate = clampCalendarDate({ year, month: 1, day: 1 }, minDate(), maxDate())
-    if (
-      firstCandidate.year === year &&
-      !isDateDisabled(firstCandidate) &&
-      !isDateUnavailable(firstCandidate)
-    ) {
-      return firstCandidate
-    }
-    for (let month = 1; month <= 12; month += 1) {
-      if (isMonthDisabled(year, month)) {
-        continue
-      }
-      const found = findSelectableDateInMonth(year, month)
-      if (found) {
-        return found
-      }
-    }
-    return null
   }
 
   const selectMonth = (year: number, month: number, event?: Event, trigger?: Element): void => {

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Calendar } from '../calendar'
 import { Carousel } from '../carousel'
 import { Field } from '../field'
+import { FileField } from '../file-field'
 import { matchesDraggedItemType } from '../file-field/utils/validate'
 import { Pagination } from '../pagination'
 import { Rating } from '../rating'
@@ -663,6 +664,109 @@ describe('extension components audit regressions (R01–R25)', () => {
       flush()
 
       expect(onIndexChange.mock.calls.map((c) => c[0])).toEqual([1, 2])
+    })
+  })
+
+  describe('pR #90 review follow-ups', () => {
+    it('preserves same-name FileFields and sibling inputs in FormData immediately after form.reset()', () => {
+      const f1 = new File(['alpha'], 'a.txt', { type: 'text/plain' })
+      const f2 = new File(['beta'], 'b.txt', { type: 'text/plain' })
+      const { container } = render(() => (
+        <form>
+          <input type="text" name="shared" value="keep-me" />
+          <FileField.Root name="shared" value={[f1]}>
+            <FileField.HiddenInput />
+          </FileField.Root>
+          <FileField.Root name="shared" value={[f2]}>
+            <FileField.HiddenInput />
+          </FileField.Root>
+        </form>
+      ))
+      flush()
+
+      const form = container.querySelector('form')!
+      form.reset()
+      const fd = new FormData(form)
+      // jsdom does not auto-dispatch `formdata` from `new FormData(form)`; dispatch it to match browser behavior.
+      const fdEvent = new Event('formdata', { bubbles: true }) as FormDataEvent
+      Object.defineProperty(fdEvent, 'formData', { value: fd })
+      form.dispatchEvent(fdEvent)
+
+      const entries = fd.getAll('shared')
+      expect(entries[0]).toBe('keep-me')
+      expect((entries[1] as File).name).toBe('a.txt')
+      expect((entries[2] as File).name).toBe('b.txt')
+      expect(entries).toHaveLength(3)
+    })
+
+    it('does not flip visibleMonth when onFocusedDateChange cancels cross-month ArrowRight', async () => {
+      const onVisibleMonthChange = vi.fn<(...args: Array<any>) => void>()
+      const onFocusedDateChange = vi.fn<(...args: Array<any>) => void>((_next, details) => {
+        details.cancel()
+      })
+      render(() => (
+        <MiniCalendar
+          locale="en-US"
+          defaultVisibleMonth={{ year: 2025, month: 12 }}
+          defaultFocusedDate={{ year: 2025, month: 12, day: 31 }}
+          onVisibleMonthChange={onVisibleMonthChange}
+          onFocusedDateChange={onFocusedDateChange}
+        />
+      ))
+      flush()
+
+      const dec31 = screen.getByRole('button', { name: /December 31, 2025/i })
+      dec31.focus()
+      fireEvent.keyDown(dec31, { key: 'ArrowRight' })
+      flush()
+      await Promise.resolve()
+
+      expect(onFocusedDateChange).toHaveBeenCalledTimes(1)
+      expect(onVisibleMonthChange).not.toHaveBeenCalled()
+      expect(screen.getByTestId('cal-heading').textContent).toContain('December 2025')
+      expect(dec31.getAttribute('tabindex')).toBe('0')
+    })
+
+    it('disables month button in minView="month" when every day in that month is disabled', () => {
+      const { container } = render(() => (
+        <MiniCalendar
+          locale="en-US"
+          minView="month"
+          defaultView="month"
+          defaultVisibleMonth={{ year: 2026, month: 1 }}
+          isDateDisabled={(d) => d.year === 2026 && d.month === 2}
+        />
+      ))
+      flush()
+
+      const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>('button'))
+      const janBtn = buttons.find((b) => b.textContent?.trim() === 'Jan')!
+      const febBtn = buttons.find((b) => b.textContent?.trim() === 'Feb')!
+      expect(janBtn.getAttribute('aria-disabled')).toBeNull()
+      expect(janBtn.hasAttribute('data-disabled')).toBe(false)
+      expect(febBtn.getAttribute('aria-disabled')).toBe('true')
+      expect(febBtn.hasAttribute('data-disabled')).toBe(true)
+    })
+
+    it('does not reset Textarea on outer form reset when explicit form ID does not exist', () => {
+      const onValueChange = vi.fn<(...args: Array<any>) => void>()
+      const { container } = render(() => (
+        <form id="outer-form">
+          <Textarea form="nonexistent-form" defaultValue="init" onValueChange={onValueChange} />
+        </form>
+      ))
+      flush()
+
+      const textarea = container.querySelector('textarea')!
+      fireEvent.input(textarea, { target: { value: 'edited' } })
+      flush()
+      onValueChange.mockClear()
+
+      const outerForm = container.querySelector<HTMLFormElement>('#outer-form')!
+      outerForm.reset()
+      flush()
+
+      expect(onValueChange).not.toHaveBeenCalled()
     })
   })
 })

@@ -261,6 +261,12 @@ export interface FileFieldRootProps extends Omit<
   id?: string | undefined
 }
 
+const compensatedFormDataInputs = new WeakMap<FormData, WeakSet<HTMLInputElement>>()
+
+function isFileInputDisabled(el: HTMLInputElement): boolean {
+  return el.disabled || (typeof el.matches === 'function' && el.matches(':disabled'))
+}
+
 const EMPTY_FILES: Array<File> = []
 
 function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
@@ -512,16 +518,67 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
     }
 
     const onFormData = (fdEvent: FormDataEvent): void => {
-      if (!active || disposed || input.disabled || (resetForm && input.form !== resetForm)) {
+      if (
+        !active ||
+        disposed ||
+        isFileInputDisabled(input) ||
+        (resetForm && input.form !== resetForm)
+      ) {
         return
       }
-      if (input.files && input.files.length === 0) {
-        syncInputFiles(input, filesToRestore)
+      if (!input.files || input.files.length > 0) {
+        cleanup()
+        return
       }
-      if (input.name) {
-        fdEvent.formData.delete(input.name)
-        for (const f of filesToRestore) {
-          fdEvent.formData.append(input.name, f)
+      const fieldName = input.name
+      let compensated = compensatedFormDataInputs.get(fdEvent.formData)
+      if (!compensated) {
+        compensated = new WeakSet<HTMLInputElement>()
+        compensatedFormDataInputs.set(fdEvent.formData, compensated)
+      }
+      let emptyIndex = 0
+      if (fieldName && resetForm) {
+        for (const el of Array.from(resetForm.elements)) {
+          if (el === input) {
+            break
+          }
+          if (
+            el instanceof HTMLInputElement &&
+            el.type === 'file' &&
+            el.name === fieldName &&
+            !isFileInputDisabled(el) &&
+            !compensated.has(el) &&
+            el.files?.length === 0
+          ) {
+            emptyIndex += 1
+          }
+        }
+      }
+      compensated.add(input)
+      syncInputFiles(input, filesToRestore)
+      cleanup()
+      if (fieldName) {
+        const existingValues = fdEvent.formData.getAll(fieldName)
+        const nextValues: Array<FormDataEntryValue> = []
+        let seenEmpty = 0
+        let replaced = false
+        for (const entry of existingValues) {
+          if (!replaced && entry instanceof File && entry.name === '' && entry.size === 0) {
+            if (seenEmpty === emptyIndex) {
+              nextValues.push(...filesToRestore)
+              replaced = true
+              continue
+            }
+            seenEmpty += 1
+          }
+          nextValues.push(entry)
+        }
+        if (!replaced) {
+          nextValues.push(...filesToRestore)
+        }
+        fdEvent.formData.delete(fieldName)
+        for (const value of nextValues) {
+          fdEvent.formData.append(fieldName, value)
         }
       }
     }

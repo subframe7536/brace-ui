@@ -28,7 +28,7 @@ function getFormElement(
         return linkedForm
       }
     }
-    return element.closest('form')
+    return null
   }
 
   if ('form' in element) {
@@ -40,13 +40,16 @@ function getFormElement(
     }
   }
 
-  const formId = element.getAttribute('form')
-  if (formId) {
-    const ownerDoc = element.ownerDocument ?? document
-    const linkedForm = ownerDoc.getElementById(formId)
-    if (isHtmlFormElement(linkedForm)) {
-      return linkedForm
+  if (element.hasAttribute('form')) {
+    const formId = element.getAttribute('form')
+    if (formId) {
+      const ownerDoc = element.ownerDocument ?? document
+      const linkedForm = ownerDoc.getElementById(formId)
+      if (isHtmlFormElement(linkedForm)) {
+        return linkedForm
+      }
     }
+    return null
   }
 
   return element.closest('form')
