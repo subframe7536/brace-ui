@@ -83,7 +83,7 @@ export function TabsTab(props: TabsTabProps): JSX.Element {
   const list = useTabsListContext()
 
   const disabled = (): boolean => Boolean(props.disabled)
-  const active = root.useTabSelected(() => props.value)
+  const active = (): boolean => props.value === root.value()
   const nativeButton = (): boolean => props.nativeButton ?? true
 
   const id = createId(() => props.id, 'tab')

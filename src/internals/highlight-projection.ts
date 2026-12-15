@@ -145,9 +145,14 @@ export function createHighlightProjection<Key = string>(
 }
 
 /**
- * Lightweight O(1) single/multi selection projection built on ref-counted per-key Solid 2 signals
- * (`Map<Key, HighlightCell>`). Guarantees bounded memory under high-cardinality value changes by
- * only tracking keys with active subscribers and removing cells when subscribers unmount or change.
+ * Ref-counted per-key selection projection built on Solid 2 signals (`Map<Key, HighlightCell>`).
+ *
+ * Complexity:
+ * - Per-key lookup: amortized O(1).
+ * - Single-selection registry update: amortized O(1), excluding subscriber notification cost.
+ * - Multiple-selection update: O(M_old + M_new).
+ * - Subscriber notification: proportional to the number of affected subscribers.
+ * - Registry space: O(K), where K is the number of distinct keys with active subscribers.
  */
 export function createSelectionProjection<Key = unknown>(
   getSelectedKeys: Accessor<ReadonlySet<Key>>,

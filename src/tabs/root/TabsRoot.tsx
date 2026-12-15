@@ -1,15 +1,10 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
-import type { Accessor } from 'solid-js'
 
 import { createDomCollection } from '../../internals/composite'
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails } from '../../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../../internals/event-details'
-import {
-  ABSENT_SELECTION_KEY,
-  createSelectionProjection,
-} from '../../internals/highlight-projection'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, Orientation as BaseOrientation } from '../../internals/types'
@@ -84,15 +79,6 @@ export interface TabsRootProps extends BaseUIComponentProps<'div', TabsRootState
   onValueChange?:
     | ((value: TabsTabValue, eventDetails: TabsRootChangeEventDetails) => void)
     | undefined
-}
-
-function resolveTabSelectionKey(
-  tabValue: TabsTabValue,
-): TabsTabValue | typeof ABSENT_SELECTION_KEY {
-  if (typeof tabValue === 'number' && Number.isNaN(tabValue)) {
-    return ABSENT_SELECTION_KEY
-  }
-  return tabValue
 }
 
 function computeActivationDirection(
@@ -453,24 +439,8 @@ export function TabsRoot(props: TabsRootProps): JSX.Element {
   const getPanelIndex = (item: TabsPanelRegistration): number =>
     panelsCollection.items().indexOf(item)
 
-  const selectedTabKeys = createMemo<ReadonlySet<TabsTabValue>>(() => {
-    const nextKey = resolveTabSelectionKey(value())
-    return nextKey === ABSENT_SELECTION_KEY
-      ? new Set<TabsTabValue>()
-      : new Set<TabsTabValue>([nextKey])
-  })
-  const tabSelectionProjection = createSelectionProjection(selectedTabKeys)
-
-  const isTabSelected = (tabValue: TabsTabValue): boolean =>
-    tabSelectionProjection.isSelected(resolveTabSelectionKey(tabValue))
-
-  const useTabSelected = (getTabValue: Accessor<TabsTabValue>): Accessor<boolean> =>
-    tabSelectionProjection.useSelected(() => resolveTabSelectionKey(getTabValue()))
-
   const contextValue: TabsRootContextValue = {
     value,
-    isTabSelected,
-    useTabSelected,
     onValueChange,
     orientation,
     tabActivationDirection,

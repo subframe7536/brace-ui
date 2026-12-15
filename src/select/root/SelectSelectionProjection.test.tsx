@@ -1,5 +1,5 @@
 import { render, screen } from '@solidjs/testing-library'
-import { Show, createSignal, flush } from 'solid-js'
+import { For, Show, createSignal, flush } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
 import { Select } from '../index'
@@ -228,5 +228,79 @@ describe('select selection projection regressions & lifecycle', () => {
     expect(screen.getByRole('option', { name: 'Static Item' }).getAttribute('aria-selected')).toBe(
       'true',
     )
+  })
+
+  it('notifies only affected items during single and multiple selection updates', () => {
+    const itemCount = 50
+    const switches = 10
+    const options = Array.from({ length: itemCount }, (_, i) => `opt-${i}`)
+
+    let singleCallbacks = 0
+    const [singleVal, setSingleVal] = createSignal('opt-0')
+    const singleRender = render(() => (
+      <Select.Root open value={singleVal()}>
+        <Select.Positioner>
+          <Select.Popup>
+            <For each={options}>
+              {(opt) => (
+                <Select.Item
+                  value={opt}
+                  class={(state) => {
+                    singleCallbacks += 1
+                    return state.selected ? 'sel' : ''
+                  }}
+                >
+                  {opt}
+                </Select.Item>
+              )}
+            </For>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Root>
+    ))
+    flush()
+
+    singleCallbacks = 0
+    for (let i = 1; i <= switches; i += 1) {
+      setSingleVal(`opt-${i}`)
+      flush()
+    }
+    expect(singleCallbacks).toBe(switches * 2)
+    singleRender.unmount()
+
+    let multiCallbacks = 0
+    const [multiVal, setMultiVal] = createSignal(options.slice(0, 10))
+    const multiRender = render(() => (
+      <Select.Root open multiple value={multiVal()}>
+        <Select.Positioner>
+          <Select.Popup>
+            <For each={options}>
+              {(opt) => (
+                <Select.Item
+                  value={opt}
+                  class={(state) => {
+                    multiCallbacks += 1
+                    return state.selected ? 'sel' : ''
+                  }}
+                >
+                  {opt}
+                </Select.Item>
+              )}
+            </For>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Root>
+    ))
+    flush()
+
+    multiCallbacks = 0
+    for (let i = 0; i < switches; i += 1) {
+      const next = options.slice(0, 9)
+      next.push(`opt-${10 + i}`)
+      setMultiVal(next)
+      flush()
+    }
+    expect(multiCallbacks).toBe(switches * 2)
+    multiRender.unmount()
   })
 })

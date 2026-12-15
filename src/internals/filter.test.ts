@@ -2,6 +2,36 @@ import { describe, expect, it } from 'vitest'
 
 import { getFilter, useFilter } from './filter'
 
+const ALLOWLISTED_FAST_PATH_LANGUAGES = [
+  'en',
+  'fr',
+  'de',
+  'es',
+  'it',
+  'pt',
+  'nl',
+  'pl',
+  'ro',
+  'ru',
+  'uk',
+  'zh',
+  'ja',
+  'ko',
+  'ar',
+  'he',
+  'hi',
+  'th',
+  'vi',
+  'id',
+  'ms',
+  'el',
+  'und',
+] as const
+
+const ASCII_ALNUM_CHARS = Array.from(
+  'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
+)
+
 function createReferenceFilter(
   locale?: Intl.LocalesArgument,
   restOptions: Intl.CollatorOptions = {},
@@ -110,25 +140,106 @@ describe('getFilter', () => {
     expect(filter.contains('United States', 'canada')).toBe(false)
   })
 
-  it('falls back to Intl.Collator for locales with ASCII equivalences (lt, fy, fi)', () => {
-    const ltSort = getFilter({ locale: 'lt', usage: 'sort', sensitivity: 'base' })
-    expect(ltSort.contains('i', 'y')).toBe(true)
-    expect(ltSort.startsWith('i', 'y')).toBe(true)
-    expect(ltSort.endsWith('i', 'y')).toBe(true)
+  it('matches reference Intl.Collator for locales with ASCII equivalences (lt, fy, fi)', () => {
+    const cases: Array<[string, Intl.CollatorOptions, string, string]> = [
+      ['lt', { usage: 'sort', sensitivity: 'base' }, 'i', 'y'],
+      ['fy', { usage: 'sort', sensitivity: 'base' }, 'i', 'y'],
+      ['fi', { usage: 'search', sensitivity: 'base' }, 'v', 'w'],
+    ]
 
-    const fySort = getFilter({ locale: 'fy', usage: 'sort', sensitivity: 'base' })
-    expect(fySort.contains('i', 'y')).toBe(true)
-    expect(fySort.startsWith('i', 'y')).toBe(true)
-    expect(fySort.endsWith('i', 'y')).toBe(true)
-
-    const fiSearch = getFilter({ locale: 'fi', usage: 'search', sensitivity: 'base' })
-    const fiRef = createReferenceFilter('fi', { usage: 'search', sensitivity: 'base' })
-    expect(fiSearch.contains('v', 'w')).toBe(fiRef.contains('v', 'w'))
-    expect(fiSearch.startsWith('v', 'w')).toBe(fiRef.startsWith('v', 'w'))
-    expect(fiSearch.endsWith('v', 'w')).toBe(fiRef.endsWith('v', 'w'))
+    for (const [locale, opts, item, query] of cases) {
+      const actual = getFilter({ locale, ...opts })
+      const reference = createReferenceFilter(locale, opts)
+      expect(actual.contains(item, query)).toBe(reference.contains(item, query))
+      expect(actual.startsWith(item, query)).toBe(reference.startsWith(item, query))
+      expect(actual.endsWith(item, query)).toBe(reference.endsWith(item, query))
+    }
   })
 
-  it('matches reference Intl.Collator differentially across locales, collations, Unicode extensions, and options', () => {
+  it('matches reference Intl.Collator across every allowlisted fast-path language', () => {
+    const optionSets: Array<Intl.CollatorOptions> = [
+      { usage: 'search', sensitivity: 'base', ignorePunctuation: true, numeric: false },
+      { usage: 'search', sensitivity: 'base', ignorePunctuation: false, numeric: false },
+      { usage: 'search', sensitivity: 'accent', ignorePunctuation: true, numeric: false },
+      { usage: 'sort', sensitivity: 'base', ignorePunctuation: true, numeric: false },
+      { usage: 'sort', sensitivity: 'accent', ignorePunctuation: false, numeric: false },
+      { usage: 'search', sensitivity: 'base', ignorePunctuation: true, numeric: true },
+    ]
+
+    const multiCharSamples = [
+      '',
+      ' ',
+      '  ',
+      ' a',
+      'a ',
+      ' a ',
+      'a b',
+      'a  b',
+      ' ab',
+      'ab ',
+      'ab',
+      'A B',
+      'AB ',
+      'ch',
+      'll',
+      'ij',
+      'dz',
+      'ss',
+      'ae',
+      'oe',
+      'ue',
+      '02',
+      '2',
+      ' 2',
+      'Item 02',
+      'Item 2',
+      'Option 199',
+      'option 199',
+      'option199',
+      'a-b',
+      'a.b',
+      'a,b',
+      'café',
+    ]
+
+    for (const locale of ALLOWLISTED_FAST_PATH_LANGUAGES) {
+      for (const opts of optionSets) {
+        const fast = getFilter({ locale, ...opts })
+        const reference = createReferenceFilter(locale, opts)
+
+        // Verify all ASCII letters and digits (a-z, A-Z, 0-9) against each other's case/digit counterparts
+        for (const ch of ASCII_ALNUM_CHARS) {
+          const lower = ch.toLowerCase()
+          const upper = ch.toUpperCase()
+          expect(fast.contains(ch, lower)).toBe(reference.contains(ch, lower))
+          expect(fast.contains(ch, upper)).toBe(reference.contains(ch, upper))
+          expect(fast.startsWith(ch, lower)).toBe(reference.startsWith(ch, lower))
+          expect(fast.endsWith(ch, upper)).toBe(reference.endsWith(ch, upper))
+          // Check distinct neighbor to catch unexpected ASCII equivalences (e.g. i≡y, v≡w)
+          const neighbor =
+            ch === 'z'
+              ? 'a'
+              : ch === 'Z'
+                ? 'A'
+                : ch === '9'
+                  ? '0'
+                  : String.fromCodePoint((ch.codePointAt(0) ?? 0) + 1)
+          expect(fast.contains(ch, neighbor)).toBe(reference.contains(ch, neighbor))
+        }
+
+        // Verify multi-character strings, leading/trailing/repeated spaces, punctuation, and numeric
+        for (const item of multiCharSamples) {
+          for (const query of multiCharSamples) {
+            expect(fast.contains(item, query)).toBe(reference.contains(item, query))
+            expect(fast.startsWith(item, query)).toBe(reference.startsWith(item, query))
+            expect(fast.endsWith(item, query)).toBe(reference.endsWith(item, query))
+          }
+        }
+      }
+    }
+  })
+
+  it('matches reference Intl.Collator differentially across non-allowlisted locales, collations, and Unicode extensions', () => {
     const locales = [
       'en-US',
       'en-US-u-kn-true',
