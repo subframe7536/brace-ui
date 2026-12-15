@@ -12,6 +12,21 @@ import { clamp, fixToPrecision } from '../utils/size'
 import { ResizablePanelProvider } from './ResizablePanelContext'
 import type { ResizablePanelContextValue } from './ResizablePanelContext'
 
+function getActiveFlexBasisTransitions(el: HTMLElement): Array<Animation> {
+  if (typeof el.getAnimations !== 'function') {
+    return []
+  }
+  return el.getAnimations().filter((animation) => {
+    if (animation.playState === 'finished' || animation.playState === 'idle') {
+      return false
+    }
+    if ('transitionProperty' in animation) {
+      return (animation as CSSTransition).transitionProperty === 'flex-basis'
+    }
+    return false
+  })
+}
+
 export interface ResizablePanelState extends Record<string, unknown> {
   /**
    * The layout axis of the owning resizable group.
@@ -141,7 +156,41 @@ export function ResizablePanel(props: ResizablePanelProps): JSX.Element {
   const size = (): number | undefined => ctx.panelSize(registration)
   const collapsed = (): boolean => ctx.panelCollapsed(registration)
   const expanded = (): boolean => registration.collapsible() && !collapsed()
-  const transitioning = (): boolean => ctx.panelTransitioning(registration)
+  const transitionToken = (): number => ctx.panelTransitionToken(registration)
+  const transitioning = (): boolean => transitionToken() > 0
+
+  createEffect(
+    () => [element(), transitionToken()] as const,
+    ([el, token]) => {
+      if (!el || token <= 0) {
+        return
+      }
+      let cancelled = false
+      const id = untrack(panelId)
+      const frame = requestAnimationFrame(() => {
+        if (cancelled) {
+          return
+        }
+        const active = getActiveFlexBasisTransitions(el)
+        if (active.length === 0) {
+          ctx.clearPanelTransition(id, token)
+          return
+        }
+        void Promise.allSettled(active.map((animation) => animation.finished)).then(() => {
+          if (cancelled) {
+            return
+          }
+          if (getActiveFlexBasisTransitions(el).length === 0) {
+            ctx.clearPanelTransition(id, token)
+          }
+        })
+      })
+      return () => {
+        cancelled = true
+        cancelAnimationFrame(frame)
+      }
+    },
+  )
 
   const flexStyle = (): JSX.CSSProperties => {
     if (!ctx.settled()) {
@@ -216,15 +265,25 @@ export function ResizablePanel(props: ResizablePanelProps): JSX.Element {
   }
 
   const onInternalTransitionEnd = (event: TransitionEvent) => {
-    if (event.propertyName === 'flex-basis' && event.target === event.currentTarget) {
-      ctx.clearPanelTransition(panelId())
+    if (event.propertyName !== 'flex-basis' || event.target !== event.currentTarget) {
+      return
     }
+    const el = element()
+    if (el && getActiveFlexBasisTransitions(el).length > 0) {
+      return
+    }
+    ctx.clearPanelTransition(panelId(), transitionToken())
   }
 
   const onInternalTransitionCancel = (event: TransitionEvent) => {
-    if (event.target === event.currentTarget) {
-      ctx.clearPanelTransition(panelId())
+    if (event.propertyName !== 'flex-basis' || event.target !== event.currentTarget) {
+      return
     }
+    const el = element()
+    if (el && getActiveFlexBasisTransitions(el).length > 0) {
+      return
+    }
+    ctx.clearPanelTransition(panelId(), transitionToken())
   }
 
   const elementProps = omit(

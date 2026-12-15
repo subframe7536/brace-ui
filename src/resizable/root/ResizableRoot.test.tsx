@@ -670,4 +670,173 @@ describe('<Resizable.Root />', () => {
       window.cancelAnimationFrame = originalCancelRaf
     }
   })
+
+  it('clears data-transitioning on the next animation frame when no flex-basis transition runs', () => {
+    const queuedFrames = new Map<number, FrameRequestCallback>()
+    const originalRaf = window.requestAnimationFrame
+    const originalCancelRaf = window.cancelAnimationFrame
+    let nextRafId = 1
+
+    window.requestAnimationFrame = vi.fn<(cb: FrameRequestCallback) => number>((cb) => {
+      const id = nextRafId++
+      queuedFrames.set(id, cb)
+      return id
+    })
+    window.cancelAnimationFrame = vi.fn<(handle: number) => void>((handle) => {
+      queuedFrames.delete(handle)
+    })
+
+    try {
+      let actions: ResizablePanelActions | undefined
+      const { container } = render(() => (
+        <Resizable.Root defaultValue={{ a: 40, b: 60 }}>
+          <Resizable.Panel
+            id="a"
+            collapsible
+            min={20}
+            actionsRef={(api) => {
+              actions = api
+            }}
+          >
+            A
+          </Resizable.Panel>
+          <Resizable.Handle />
+          <Resizable.Panel id="b">B</Resizable.Panel>
+        </Resizable.Root>
+      ))
+
+      const panelA = container.querySelector<HTMLElement>('#a')!
+      Object.defineProperty(panelA, 'getAnimations', {
+        configurable: true,
+        value: () => [],
+      })
+
+      actions!.collapse()
+      flush()
+      expect(panelA.hasAttribute('data-transitioning')).toBe(true)
+
+      const pending = Array.from(queuedFrames.values())
+      queuedFrames.clear()
+      for (const cb of pending) {
+        cb(16)
+      }
+      flush()
+      expect(panelA.hasAttribute('data-transitioning')).toBe(false)
+    } finally {
+      window.requestAnimationFrame = originalRaf
+      window.cancelAnimationFrame = originalCancelRaf
+    }
+  })
+
+  it('settles active flex-basis transitions and ignores stale cancellations from interrupted toggles', async () => {
+    const queuedFrames = new Map<number, FrameRequestCallback>()
+    const originalRaf = window.requestAnimationFrame
+    const originalCancelRaf = window.cancelAnimationFrame
+    let nextRafId = 1
+
+    window.requestAnimationFrame = vi.fn<(cb: FrameRequestCallback) => number>((cb) => {
+      const id = nextRafId++
+      queuedFrames.set(id, cb)
+      return id
+    })
+    window.cancelAnimationFrame = vi.fn<(handle: number) => void>((handle) => {
+      queuedFrames.delete(handle)
+    })
+
+    try {
+      let actions: ResizablePanelActions | undefined
+      const { container } = render(() => (
+        <Resizable.Root defaultValue={{ a: 40, b: 60 }}>
+          <Resizable.Panel
+            id="a"
+            collapsible
+            min={20}
+            actionsRef={(api) => {
+              actions = api
+            }}
+          >
+            A
+          </Resizable.Panel>
+          <Resizable.Handle />
+          <Resizable.Panel id="b">B</Resizable.Panel>
+        </Resizable.Root>
+      ))
+
+      const panelA = container.querySelector<HTMLElement>('#a')!
+
+      let rejectFirst!: (reason?: unknown) => void
+      const firstFinished = new Promise<void>((_, reject) => {
+        rejectFirst = reject
+      })
+      const firstAnimation = {
+        transitionProperty: 'flex-basis',
+        playState: 'running',
+        finished: firstFinished,
+      }
+
+      let resolveSecond!: () => void
+      const secondFinished = new Promise<void>((resolve) => {
+        resolveSecond = resolve
+      })
+      const secondAnimation = {
+        transitionProperty: 'flex-basis',
+        playState: 'running',
+        finished: secondFinished,
+      }
+
+      let activeAnimations: Array<unknown> = [firstAnimation]
+      Object.defineProperty(panelA, 'getAnimations', {
+        configurable: true,
+        value: () => activeAnimations,
+      })
+
+      // First toggle starts a running flex-basis transition
+      actions!.collapse()
+      flush()
+      expect(panelA.hasAttribute('data-transitioning')).toBe(true)
+
+      const pending = Array.from(queuedFrames.values())
+      queuedFrames.clear()
+      for (const cb of pending) {
+        cb(16)
+      }
+      flush()
+      expect(panelA.hasAttribute('data-transitioning')).toBe(true)
+
+      // Interrupt mid-flight with a second toggle; old transition cancels while new one runs
+      activeAnimations = [secondAnimation]
+      actions!.expand()
+      flush()
+
+      rejectFirst(new DOMException('aborted', 'AbortError'))
+      const staleCancel = new Event('transitioncancel', { bubbles: true })
+      Object.defineProperty(staleCancel, 'propertyName', { value: 'flex-basis' })
+      panelA.dispatchEvent(staleCancel)
+
+      const nextFrames = Array.from(queuedFrames.values())
+      queuedFrames.clear()
+      for (const cb of nextFrames) {
+        cb(32)
+      }
+      await Promise.resolve()
+      await Promise.resolve()
+      flush()
+
+      // Newer toggle must still be marked transitioning
+      expect(panelA.hasAttribute('data-transitioning')).toBe(true)
+
+      // Once the newer transition finishes, data-transitioning clears
+      secondAnimation.playState = 'finished'
+      activeAnimations = []
+      resolveSecond()
+      await Promise.resolve()
+      await Promise.resolve()
+      flush()
+
+      expect(panelA.hasAttribute('data-transitioning')).toBe(false)
+    } finally {
+      window.requestAnimationFrame = originalRaf
+      window.cancelAnimationFrame = originalCancelRaf
+    }
+  })
 })

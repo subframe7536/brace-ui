@@ -244,11 +244,30 @@ export interface TreeState<T> {
   getItem: (key: string) => TreeItemInstance<T> | undefined
 }
 
+function isKeyboardClickEvent(event: Event): boolean {
+  if (event.type !== 'click') {
+    return false
+  }
+  if (typeof PointerEvent !== 'undefined' && event instanceof PointerEvent) {
+    return event.pointerType === '' && event.detail === 0
+  }
+  if (typeof MouseEvent !== 'undefined' && event instanceof MouseEvent) {
+    if ('pointerType' in event && typeof event.pointerType === 'string') {
+      return event.pointerType === '' && event.detail === 0
+    }
+    return event.isTrusted && event.detail === 0
+  }
+  return false
+}
+
 function reasonFromEvent(event?: Event): TreeRootChangeEventReason {
   if (!event) {
     return REASONS.imperativeAction
   }
-  if (typeof KeyboardEvent !== 'undefined' && event instanceof KeyboardEvent) {
+  if (
+    (typeof KeyboardEvent !== 'undefined' && event instanceof KeyboardEvent) ||
+    isKeyboardClickEvent(event)
+  ) {
     return REASONS.keyboard
   }
   return REASONS.pointer

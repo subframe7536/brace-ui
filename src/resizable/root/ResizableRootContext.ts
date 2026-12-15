@@ -88,7 +88,8 @@ export interface ResizableRootContextValue {
   panelPreSettleBasis: (panel: ResizablePanelRegistration) => number | undefined
   panelCollapsed: (panel: ResizablePanelRegistration) => boolean
   panelTransitioning: (panel: ResizablePanelRegistration) => boolean
-  clearPanelTransition: (id: string) => void
+  panelTransitionToken: (panel: ResizablePanelRegistration) => number
+  clearPanelTransition: (id: string, expectedToken?: number) => void
   /** Drag a handle by a pixel delta; `precedingIndex` is the index of the panel before the handle. */
   dragHandle: (precedingIndex: number, deltaPx: number, altKey: boolean, event: Event) => void
   endHandleDrag: (event: Event) => void

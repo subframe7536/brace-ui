@@ -84,6 +84,10 @@ export interface PaginationRootProps extends BaseUIComponentProps<'nav', Paginat
   defaultPage?: number | undefined
   /**
    * Event handler called when the page number changes.
+   * Calling `eventDetails.cancel()` prevents the page state update only; when rendering
+   * pagination items as links via `getHref`, it does not block browser navigation. To
+   * cancel navigation in link mode, call `event.preventDefault()` on the click event or
+   * use a router guard.
    */
   onPageChange?:
     | ((page: number, eventDetails: PaginationRootChangeEventDetails) => void)

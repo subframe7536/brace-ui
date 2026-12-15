@@ -290,7 +290,8 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
 
   const [settled, setSettled] = createSignal(false)
   const [resizing, setResizing] = createSignal(false)
-  const [transitioningIds, setTransitioningIds] = createSignal<Array<string>>([])
+  const [transitionTokens, setTransitionTokens] = createSignal<Record<string, number>>({})
+  let nextTransitionToken = 0
   const [clientItems, setClientItems] = createSignal<Array<ResizableItem>>([])
   const serverItems: Array<ResizableItem> = []
   const items = isServer ? () => serverItems : clientItems
@@ -393,7 +394,24 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
   }
 
   function markTransitioning(id: string): void {
-    setTransitioningIds((previous) => (previous.includes(id) ? previous : [...previous, id]))
+    nextTransitionToken += 1
+    const token = nextTransitionToken
+    setTransitionTokens((previous) => ({ ...previous, [id]: token }))
+  }
+
+  function clearPanelTransition(id: string, expectedToken?: number): void {
+    setTransitionTokens((previous) => {
+      const current = previous[id]
+      if (current === undefined) {
+        return previous
+      }
+      if (expectedToken !== undefined && current !== expectedToken) {
+        return previous
+      }
+      const next = { ...previous }
+      delete next[id]
+      return next
+    })
   }
 
   function panelIndexOf(panel: ResizablePanelRegistration): number {
@@ -708,8 +726,10 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
         registered = false
         setClientItems((previous) => previous.filter((entry) => entry !== stored))
         if (stored.kind === 'panel') {
-          previousCollapsed.delete(stored.panel.id())
-          lastExpandedSizes.delete(stored.panel.id())
+          const panelId = stored.panel.id()
+          previousCollapsed.delete(panelId)
+          lastExpandedSizes.delete(panelId)
+          clearPanelTransition(panelId)
         }
       }
     })
@@ -728,8 +748,10 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
         registered = false
         setClientItems((previous) => previous.filter((entry) => entry !== stored))
         if (stored.kind === 'panel') {
-          previousCollapsed.delete(stored.panel.id())
-          lastExpandedSizes.delete(stored.panel.id())
+          const panelId = stored.panel.id()
+          previousCollapsed.delete(panelId)
+          lastExpandedSizes.delete(panelId)
+          clearPanelTransition(panelId)
         }
       }
     }
@@ -790,9 +812,9 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     panelSize,
     panelPreSettleBasis,
     panelCollapsed,
-    panelTransitioning: (panel) => transitioningIds().includes(panel.id()),
-    clearPanelTransition: (id) =>
-      setTransitioningIds((previous) => previous.filter((entry) => entry !== id)),
+    panelTransitioning: (panel) => (transitionTokens()[panel.id()] ?? 0) > 0,
+    panelTransitionToken: (panel) => transitionTokens()[panel.id()] ?? 0,
+    clearPanelTransition,
     dragHandle,
     endHandleDrag,
     handleKeyDown,
