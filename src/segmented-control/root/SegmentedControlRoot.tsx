@@ -346,7 +346,7 @@ export function SegmentedControlRoot<T extends string = string>(
   ): void => {
     const validationInput = untrack(validationInputElement)
     if (validationInput && validationInput.isConnected) {
-      preserveNativeControlOnReset(validationInput, targetValue ?? '', resetForm)
+      preserveNativeControlOnReset(validationInput, targetValue === null ? '' : '1', resetForm)
     }
     const root = untrack(rootElement)
     const groupInputName = untrack(name)
@@ -556,7 +556,7 @@ export function SegmentedControlRoot<T extends string = string>(
           ref={setValidationInputElement}
           type="text"
           form={formAttr()}
-          value={checkedValue() ?? ''}
+          value={checkedValue() === null ? '' : '1'}
           disabled={disabled()}
           required
           tabindex={-1}

@@ -1232,5 +1232,33 @@ describe('extension components audit regressions (R01–R25)', () => {
       flush()
       expect(form.checkValidity()).toBe(true)
     })
+
+    it('treats empty-string option as valid for nameless required SegmentedControl including after form.reset()', () => {
+      const [val, setVal] = createSignal<string | null>('')
+      const { container } = render(() => (
+        <form>
+          <SegmentedControl.Root required value={val()} onValueChange={setVal}>
+            <SegmentedControl.Item value="">All</SegmentedControl.Item>
+            <SegmentedControl.Item value="A">A</SegmentedControl.Item>
+          </SegmentedControl.Root>
+        </form>
+      ))
+      flush()
+
+      const form = container.querySelector('form')!
+      expect(form.checkValidity()).toBe(true)
+
+      setVal(null)
+      flush()
+      expect(form.checkValidity()).toBe(false)
+
+      setVal('')
+      flush()
+      expect(form.checkValidity()).toBe(true)
+
+      form.reset()
+      flush()
+      expect(form.checkValidity()).toBe(true)
+    })
   })
 })
