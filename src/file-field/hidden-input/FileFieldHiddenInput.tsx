@@ -41,7 +41,7 @@ export interface FileFieldHiddenInputProps extends Omit<
   capture?: 'user' | 'environment' | undefined
 }
 
-function syncInputFiles(input: HTMLInputElement, files: ReadonlyArray<File>): void {
+export function syncInputFiles(input: HTMLInputElement, files: ReadonlyArray<File>): void {
   if (files.length === 0) {
     try {
       input.value = ''

@@ -336,10 +336,11 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
     if (untrack(root.directory)) {
       const entries = getDroppedEntries(event.dataTransfer)
       if (entries.some((entry) => entry.isDirectory)) {
+        const asyncToken = root.beginAsyncSelection()
         void Promise.all(entries.map((entry) => collectFilesFromEntry(entry))).then((groups) => {
           const extractedFiles = groups.flat()
           if (extractedFiles.length > 0) {
-            root.addFiles(extractedFiles, 'drop', event, triggerEl)
+            root.addFiles(extractedFiles, 'drop', event, triggerEl, asyncToken)
           }
         })
         return

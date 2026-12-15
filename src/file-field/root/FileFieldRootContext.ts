@@ -52,11 +52,16 @@ export interface FileFieldRootContextValue {
   /**
    * Validates and adds incoming files, firing `onReject` and/or `onValueChange`.
    */
+  /**
+   * Starts an asynchronous selection batch and returns a token used to detect stale/superseded results.
+   */
+  beginAsyncSelection: () => number
   addFiles: (
     incomingFiles: ReadonlyArray<File>,
     reason: FileFieldRoot.ChangeEventReason,
     event: Event,
     trigger?: Element,
+    asyncToken?: number,
   ) => void
   /**
    * Removes a specific file from the selected file list.

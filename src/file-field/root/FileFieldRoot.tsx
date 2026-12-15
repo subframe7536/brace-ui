@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createSignal, omit, untrack } from 'solid-js'
+import { onCleanup, Show, createSignal, omit, untrack } from 'solid-js'
 
 import { useFieldsetRootContext } from '../../fieldset/root/FieldsetRootContext'
 import { createControllableValue } from '../../internals/controllable-value'
@@ -12,7 +12,7 @@ import {
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
 import { useFormContext } from '../../internals/form-context'
-import { createFormResetListener } from '../../internals/form-reset'
+import { createFormResetListener, getResetFormFromEvent } from '../../internals/form-reset'
 import {
   LabelableProvider,
   useLabelableContext,
@@ -21,6 +21,7 @@ import {
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { VISUALLY_HIDDEN_STYLE, mergeGetterState } from '../../internals/utils'
+import { syncInputFiles } from '../hidden-input/FileFieldHiddenInput'
 import {
   areFileArraysEqual,
   normalizeAccept,
@@ -329,14 +330,40 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
     inputEl?.click()
   }
 
+  let disposed = false
+  let selectionEpoch = 0
+  let cleanupPendingResetFormData: (() => void) | null = null
+
+  onCleanup(() => {
+    disposed = true
+    selectionEpoch += 1
+    cleanupPendingResetFormData?.()
+    cleanupPendingResetFormData = null
+  })
+
+  const beginAsyncSelection = (): number => {
+    if (!untrack(multiple)) {
+      selectionEpoch += 1
+    }
+    return selectionEpoch
+  }
+
   const addFiles = (
     incomingFiles: ReadonlyArray<File>,
     reason: FileFieldRoot.ChangeEventReason,
     event: Event,
     trigger?: Element,
+    asyncToken?: number,
   ): void => {
-    if (untrack(disabled) || untrack(readOnly) || incomingFiles.length === 0) {
+    if (disposed || untrack(disabled) || untrack(readOnly) || incomingFiles.length === 0) {
       return
+    }
+    if (asyncToken !== undefined) {
+      if (asyncToken !== selectionEpoch) {
+        return
+      }
+    } else if (!untrack(multiple)) {
+      selectionEpoch += 1
     }
 
     const currentFiles = untrack(files)
@@ -416,6 +443,7 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
     if (untrack(disabled) || untrack(readOnly)) {
       return
     }
+    selectionEpoch += 1
 
     const currentFiles = untrack(files)
     if (currentFiles.length === 0) {
@@ -454,25 +482,91 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
     },
   })
 
+  const preserveFileInputOnReset = (
+    retainedFiles: ReadonlyArray<File>,
+    resetForm: HTMLFormElement | null,
+  ): void => {
+    const input = untrack(inputElement)
+    if (!input || retainedFiles.length === 0) {
+      return
+    }
+    if (resetForm && input.form !== resetForm) {
+      return
+    }
+    const filesToRestore = [...retainedFiles]
+    cleanupPendingResetFormData?.()
+    cleanupPendingResetFormData = null
+
+    let active = true
+    const cleanup = (): void => {
+      if (!active) {
+        return
+      }
+      active = false
+      if (resetForm) {
+        resetForm.removeEventListener('formdata', onFormData)
+      }
+      if (cleanupPendingResetFormData === cleanup) {
+        cleanupPendingResetFormData = null
+      }
+    }
+
+    const onFormData = (fdEvent: FormDataEvent): void => {
+      if (!active || disposed || input.disabled || (resetForm && input.form !== resetForm)) {
+        return
+      }
+      if (input.files && input.files.length === 0) {
+        syncInputFiles(input, filesToRestore)
+      }
+      if (input.name) {
+        fdEvent.formData.delete(input.name)
+        for (const f of filesToRestore) {
+          fdEvent.formData.append(input.name, f)
+        }
+      }
+    }
+
+    if (resetForm) {
+      resetForm.addEventListener('formdata', onFormData)
+      cleanupPendingResetFormData = cleanup
+    }
+
+    queueMicrotask(() => {
+      cleanup()
+      if (disposed) {
+        return
+      }
+      if (input.files && input.files.length === 0) {
+        syncInputFiles(input, filesToRestore)
+      }
+    })
+  }
+
   createFormResetListener(
     () => inputElement() ?? rootElement(),
     (event) => {
+      const resetForm = getResetFormFromEvent(event)
+      const currentFiles = untrack(files)
       if (untrack(() => props.value !== undefined)) {
+        preserveFileInputOnReset(currentFiles, resetForm)
         return
       }
-      const currentFiles = untrack(files)
+      selectionEpoch += 1
       if (
         currentFiles.length === initialFiles.length &&
         currentFiles.every((f, i) => f === initialFiles[i])
       ) {
+        preserveFileInputOnReset(currentFiles, resetForm)
         return
       }
       const eventDetails = createChangeEventDetails('form-reset', event)
       const resetFiles = [...initialFiles]
       setFiles(resetFiles, eventDetails)
       if (eventDetails.isCanceled) {
+        preserveFileInputOnReset(currentFiles, resetForm)
         return
       }
+      preserveFileInputOnReset(resetFiles, resetForm)
       formContext.clearErrors(untrack(name))
       field.setDirty(false)
       field.setTouched(false)
@@ -524,6 +618,7 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
     directory,
     maxFiles,
     openFilePicker,
+    beginAsyncSelection,
     addFiles,
     removeFile,
     clearFiles,

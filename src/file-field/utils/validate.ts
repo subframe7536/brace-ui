@@ -116,16 +116,16 @@ export function matchesDraggedItemType(mimeType: string, tokens: ReadonlyArray<s
   if (normalizedType === 'application/x-moz-file') {
     return true
   }
-  let hasExtensionOnly = true
+  let hasExtensionToken = false
 
   for (const token of tokens) {
     if (token === '*' || token === '*/*') {
       return true
     }
     if (token.startsWith('.')) {
+      hasExtensionToken = true
       continue
     }
-    hasExtensionOnly = false
     if (token.endsWith('/*')) {
       if (normalizedType.startsWith(token.slice(0, -1))) {
         return true
@@ -135,7 +135,7 @@ export function matchesDraggedItemType(mimeType: string, tokens: ReadonlyArray<s
     }
   }
 
-  return hasExtensionOnly
+  return hasExtensionToken
 }
 
 /**

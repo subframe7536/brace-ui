@@ -262,7 +262,9 @@ export function RatingItem(props: RatingItemProps): JSX.Element {
     if (props['aria-label'] !== undefined || props['aria-labelledby'] !== undefined) {
       return props['aria-label'] as string | undefined
     }
-    return getItemAriaLabel(index())
+    const committed = value()
+    const isCommittedHalf = allowHalf() && checked() && committed === index() - 0.5
+    return getItemAriaLabel(isCommittedHalf ? committed : index())
   })
 
   const state: RatingItemState = {
