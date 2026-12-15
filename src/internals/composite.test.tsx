@@ -1,8 +1,12 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createEffect, createSignal, flush } from 'solid-js'
+import { createEffect, createRoot, createSignal, flush } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
-import { createCompositeNavigation, resolveCompositeNavigationKey } from './composite'
+import {
+  createCompositeNavigation,
+  createDomCollection,
+  resolveCompositeNavigationKey,
+} from './composite'
 
 describe('composite navigation', () => {
   it('mirrors horizontal arrow keys in RTL direction', () => {
@@ -208,5 +212,55 @@ describe('composite navigation', () => {
     flush()
     expect(activeIdx()).toBe(2)
     expect(document.activeElement).toBe(input)
+  })
+
+  it('maintains DOM order, deduplicates registrations, and re-sorts on sortItems()', () => {
+    const container = document.createElement('div')
+    const elA = document.createElement('button')
+    const elB = document.createElement('button')
+    const elC = document.createElement('button')
+    container.append(elA, elB, elC)
+    document.body.append(container)
+
+    const itemA = { element: () => elA }
+    const itemB = { element: () => elB }
+    const itemC = { element: () => elC }
+    const observed: Array<number> = []
+
+    let col!: ReturnType<typeof createDomCollection<typeof itemA>>
+    let dispose!: () => void
+    createRoot((d) => {
+      dispose = d
+      col = createDomCollection<typeof itemA>({
+        onItemsChange(next) {
+          observed.push(next.length)
+        },
+      })
+    })
+
+    const unsubC = col.registerItem(itemC)
+    const unsubA = col.registerItem(itemA)
+    const unsubADup = col.registerItem(itemA)
+    const unsubB = col.registerItem(itemB)
+    flush()
+
+    expect(col.items()).toEqual([itemA, itemB, itemC])
+    expect(observed).toEqual([1, 2, 3])
+
+    // Move elC before elA in the DOM and trigger sortItems()
+    container.insertBefore(elC, elA)
+    col.sortItems()
+    flush()
+    expect(col.items()).toEqual([itemC, itemA, itemB])
+
+    unsubADup()
+    unsubA()
+    unsubB()
+    unsubC()
+    flush()
+    expect(col.items()).toEqual([])
+
+    dispose()
+    container.remove()
   })
 })

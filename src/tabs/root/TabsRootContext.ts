@@ -20,6 +20,10 @@ export interface TabsRootContextValue {
    */
   value: Accessor<TabsTabValue>
   /**
+   * O(1) reactive check for whether the given tab value is currently active.
+   */
+  isTabSelected: (tabValue: TabsTabValue) => boolean
+  /**
    * Callback for setting new value.
    */
   onValueChange: (value: TabsTabValue, eventDetails: TabsRootChangeEventDetails) => void

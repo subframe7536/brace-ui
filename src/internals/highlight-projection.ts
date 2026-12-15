@@ -120,3 +120,45 @@ export function createHighlightProjection<Key = string>(
     entryCount: () => cells.size,
   }
 }
+
+/**
+ * Maps arbitrary JS values (primitives and object references) to stable `PropertyKey`s
+ * for O(1) `createProjection<Record<PropertyKey, boolean>>` lookup tables.
+ */
+export function createValueKeyMapper(): (val: unknown) => PropertyKey {
+  const objectKeys = new WeakMap<object, string>()
+  let nextObjectKey = 1
+
+  return (val: unknown): PropertyKey => {
+    if (val === null) {
+      return 'null'
+    }
+    if (val === undefined) {
+      return 'undefined'
+    }
+    const type = typeof val
+    if (type === 'string') {
+      return `s:${val as string}`
+    }
+    if (type === 'number') {
+      return Object.is(val, -0) ? 'n:-0' : `n:${val as number}`
+    }
+    if (type === 'boolean') {
+      return (val as boolean) ? 'b:1' : 'b:0'
+    }
+    if (type === 'bigint') {
+      return `bi:${val as bigint}`
+    }
+    if (type === 'symbol') {
+      return val as symbol
+    }
+    const obj = val as object
+    let key = objectKeys.get(obj)
+    if (key === undefined) {
+      key = `o:${nextObjectKey}`
+      nextObjectKey += 1
+      objectKeys.set(obj, key)
+    }
+    return key
+  }
+}

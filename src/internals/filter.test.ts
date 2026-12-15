@@ -44,4 +44,27 @@ describe('getFilter', () => {
     expect(filter.endsWith(item, 'cafe', itemToString)).toBe(false)
     expect(filter.endsWith('ab', 'abc')).toBe(false)
   })
+
+  it('handles ASCII fast path and falls back to Intl.Collator for numeric, case-sensitive, and locale-specific rules', () => {
+    const baseFilter = getFilter({ locale: 'en-US' })
+    expect(baseFilter.contains('United States Option 199', 'option 199')).toBe(true)
+    expect(baseFilter.startsWith('United States', 'united')).toBe(true)
+    expect(baseFilter.endsWith('United States', 'states')).toBe(true)
+    expect(baseFilter.contains('United States', 'canada')).toBe(false)
+
+    const numericFilter = getFilter({ locale: 'en-US', numeric: true })
+    expect(numericFilter.contains('Item 02', '2')).toBe(true)
+
+    const caseSensitiveFilter = getFilter({ locale: 'en-US', sensitivity: 'case' })
+    expect(caseSensitiveFilter.contains('Apple', 'apple')).toBe(false)
+    expect(caseSensitiveFilter.contains('Apple', 'Apple')).toBe(true)
+
+    const trFilter = getFilter({ locale: 'tr-TR' })
+    const trCollator = new Intl.Collator('tr-TR', {
+      usage: 'search',
+      sensitivity: 'base',
+      ignorePunctuation: true,
+    })
+    expect(trFilter.contains('I', 'i')).toBe(trCollator.compare('I', 'i') === 0)
+  })
 })

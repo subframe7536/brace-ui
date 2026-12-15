@@ -105,43 +105,53 @@ export interface DomCollection<T extends CompositeItem> {
 export function createDomCollection<T extends CompositeItem>(
   options: CreateDomCollectionOptions<T> = {},
 ): DomCollection<T> {
-  const [items, setItems] = createSignal<Array<T>>([])
+  const registered = new Set<T>()
+  const [version, setVersion] = createSignal(0)
+  let currentItems: Array<T> = []
+  let itemsDirty = false
+
+  const readSortedItems = (): Array<T> => {
+    if (itemsDirty) {
+      currentItems = sortItemsByDOMPosition(Array.from(registered))
+      itemsDirty = false
+    }
+    return currentItems
+  }
+
+  const items: Accessor<Array<T>> = () => {
+    version()
+    return readSortedItems()
+  }
 
   const notify = (): void => {
     if (options.onItemsChange) {
-      untrack(() => options.onItemsChange?.(latest(items)))
+      untrack(() => options.onItemsChange?.(readSortedItems()))
     }
   }
 
   function registerItem(item: T): () => void {
-    setItems((prev) => {
-      if (prev.includes(item)) {
-        return prev
-      }
-      const index = findDOMIndex(prev, item)
-      return index >= 0 && index < prev.length
-        ? [...prev.slice(0, index), item, ...prev.slice(index)]
-        : [...prev, item]
-    })
-    notify()
+    if (!registered.has(item)) {
+      registered.add(item)
+      itemsDirty = true
+      setVersion((v) => v + 1)
+      notify()
+    }
 
     return () => {
-      setItems((prev) => {
-        const next = prev.filter((candidate) => candidate !== item)
-        return next.length === prev.length ? prev : next
-      })
-      notify()
+      if (registered.delete(item)) {
+        itemsDirty = true
+        setVersion((v) => v + 1)
+        notify()
+      }
     }
   }
 
   function sortItems(): void {
-    let changed = false
-    setItems((prev) => {
-      const next = sortItemsByDOMPosition(prev)
-      changed = next !== prev
-      return next
-    })
-    if (changed) {
+    const prev = readSortedItems()
+    const next = sortItemsByDOMPosition(prev)
+    if (next !== prev) {
+      currentItems = next
+      setVersion((v) => v + 1)
       notify()
     }
   }

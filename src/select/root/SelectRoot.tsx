@@ -4,6 +4,7 @@ import {
   Show,
   createEffect,
   createMemo,
+  createProjection,
   createSignal,
   flush,
   onCleanup,
@@ -25,7 +26,10 @@ import {
   preserveNativeControlOnReset,
 } from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
-import { createHighlightProjection } from '../../internals/highlight-projection'
+import {
+  createHighlightProjection,
+  createValueKeyMapper,
+} from '../../internals/highlight-projection'
 import { acquireAriaHideOutside } from '../../internals/overlay/aria-hide'
 import { compareDomPosition } from '../../internals/overlay/dom'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
@@ -486,12 +490,44 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     return true
   })
 
-  function isValueSelected(itemValue: unknown): boolean {
-    const current = value()
-    if (multiple()) {
-      return Array.isArray(current) && current.some((entry) => itemEquals(itemValue, entry))
+  const getSelectionKey = createValueKeyMapper()
+  let previousSelectedKeys = new Set<PropertyKey>()
+  const selectedMap = createProjection<Record<PropertyKey, boolean>>((draft) => {
+    const nextKeys = new Set<PropertyKey>()
+    if (!props.isItemEqualToValue) {
+      const current = value()
+      if (multiple()) {
+        if (Array.isArray(current)) {
+          for (let i = 0; i < current.length; i += 1) {
+            nextKeys.add(getSelectionKey(current[i]))
+          }
+        }
+      } else if (current !== null && current !== undefined) {
+        nextKeys.add(getSelectionKey(current))
+      }
     }
-    return current !== null && current !== undefined && itemEquals(itemValue, current)
+    for (const prevKey of previousSelectedKeys) {
+      if (!nextKeys.has(prevKey)) {
+        delete draft[prevKey]
+      }
+    }
+    for (const nextKey of nextKeys) {
+      if (!previousSelectedKeys.has(nextKey)) {
+        draft[nextKey] = true
+      }
+    }
+    previousSelectedKeys = nextKeys
+  }, {})
+
+  function isValueSelected(itemValue: unknown): boolean {
+    if (props.isItemEqualToValue) {
+      const current = value()
+      if (multiple()) {
+        return Array.isArray(current) && current.some((entry) => itemEquals(itemValue, entry))
+      }
+      return current !== null && current !== undefined && itemEquals(itemValue, current)
+    }
+    return selectedMap[getSelectionKey(itemValue)] === true
   }
 
   function selectValue(itemValue: unknown, eventDetails: SelectRootChangeEventDetails): void {

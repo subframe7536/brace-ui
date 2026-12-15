@@ -71,7 +71,7 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
   const id = createId(() => props.id, 'select-item')
 
   const disabled = (): boolean => ctx.disabled() || Boolean(props.disabled)
-  const selected = (): boolean => ctx.isValueSelected(props.value)
+  const selected = createMemo((): boolean => ctx.isValueSelected(props.value))
   const highlighted = ctx.useItemHighlighted
     ? ctx.useItemHighlighted(id)
     : () => ctx.highlightedId() === id()

@@ -5,6 +5,7 @@ export { stringifyLocale }
 
 const MAX_FILTER_CACHE_SIZE = 100
 const filterCache = new Map<string, Filter>()
+const ASCII_ALNUM_SPACE_RE = /^[a-zA-Z0-9 ]*$/
 
 /**
  * Creates or returns a cached locale-aware string filter powered by `Intl.Collator`.
@@ -28,6 +29,11 @@ export function getFilter(options: GetFilterParameters = {}): Filter {
   }
 
   const collator = new Intl.Collator(locale, collatorOptions)
+  const canUseAsciiFastPath =
+    !collatorOptions.numeric &&
+    (collatorOptions.sensitivity === 'base' || collatorOptions.sensitivity === 'accent') &&
+    collator.compare('a', 'A') === 0 &&
+    collator.compare('I', 'i') === 0
 
   const filter: Filter = {
     contains<Item>(item: Item, query: string, itemToString?: (item: Item) => string) {
@@ -36,6 +42,13 @@ export function getFilter(options: GetFilterParameters = {}): Filter {
       }
 
       const itemString = stringifyAsLabel(item, itemToString)
+      if (
+        canUseAsciiFastPath &&
+        ASCII_ALNUM_SPACE_RE.test(query) &&
+        ASCII_ALNUM_SPACE_RE.test(itemString)
+      ) {
+        return itemString.toLowerCase().includes(query.toLowerCase())
+      }
 
       for (let i = 0; i <= itemString.length - query.length; i += 1) {
         if (collator.compare(itemString.slice(i, i + query.length), query) === 0) {
@@ -51,6 +64,16 @@ export function getFilter(options: GetFilterParameters = {}): Filter {
       }
 
       const itemString = stringifyAsLabel(item, itemToString)
+      if (
+        canUseAsciiFastPath &&
+        ASCII_ALNUM_SPACE_RE.test(query) &&
+        ASCII_ALNUM_SPACE_RE.test(itemString)
+      ) {
+        return (
+          itemString.length >= query.length &&
+          itemString.slice(0, query.length).toLowerCase() === query.toLowerCase()
+        )
+      }
 
       return collator.compare(itemString.slice(0, query.length), query) === 0
     },
@@ -61,6 +84,16 @@ export function getFilter(options: GetFilterParameters = {}): Filter {
 
       const itemString = stringifyAsLabel(item, itemToString)
       const queryLength = query.length
+      if (
+        canUseAsciiFastPath &&
+        ASCII_ALNUM_SPACE_RE.test(query) &&
+        ASCII_ALNUM_SPACE_RE.test(itemString)
+      ) {
+        return (
+          itemString.length >= queryLength &&
+          itemString.slice(itemString.length - queryLength).toLowerCase() === query.toLowerCase()
+        )
+      }
 
       return (
         itemString.length >= queryLength &&

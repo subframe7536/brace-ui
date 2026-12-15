@@ -1,10 +1,11 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import { createEffect, createMemo, createProjection, createSignal, omit, untrack } from 'solid-js'
 
 import { createDomCollection } from '../../internals/composite'
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails } from '../../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../../internals/event-details'
+import { createValueKeyMapper } from '../../internals/highlight-projection'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, Orientation as BaseOrientation } from '../../internals/types'
@@ -439,8 +440,31 @@ export function TabsRoot(props: TabsRootProps): JSX.Element {
   const getPanelIndex = (item: TabsPanelRegistration): number =>
     panelsCollection.items().indexOf(item)
 
+  const getTabValueKey = createValueKeyMapper()
+  let previousSelectedTabKey: PropertyKey | undefined
+  const selectedTabMap = createProjection<Record<PropertyKey, boolean>>((draft) => {
+    const next = value()
+    const nextKey =
+      typeof next === 'number' && Number.isNaN(next) ? undefined : getTabValueKey(next)
+    if (previousSelectedTabKey !== undefined && previousSelectedTabKey !== nextKey) {
+      delete draft[previousSelectedTabKey]
+    }
+    if (nextKey !== undefined) {
+      draft[nextKey] = true
+    }
+    previousSelectedTabKey = nextKey
+  }, {})
+
+  const isTabSelected = (tabValue: TabsTabValue): boolean => {
+    if (typeof tabValue === 'number' && Number.isNaN(tabValue)) {
+      return false
+    }
+    return selectedTabMap[getTabValueKey(tabValue)] === true
+  }
+
   const contextValue: TabsRootContextValue = {
     value,
+    isTabSelected,
     onValueChange,
     orientation,
     tabActivationDirection,
