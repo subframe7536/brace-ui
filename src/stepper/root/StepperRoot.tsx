@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, omit, untrack } from 'solid-js'
+import { onCleanup, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { createDomCollection } from '../../internals/composite'
 import { createControllableValue } from '../../internals/controllable-value'
@@ -246,24 +246,30 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
     setValue(() => nextValue)
   }
 
-  const requestValueChange = (
-    nextValue: StepperValue,
-    eventDetails: StepperRootChangeEventDetails,
-  ): void => {
-    if (untrack(disabled)) {
-      return
-    }
+  let disposed = false
+  onCleanup(() => {
+    disposed = true
+    transitionSeq += 1
+  })
 
-    const currentValue = untrack(value)
-    if (Object.is(currentValue, nextValue)) {
-      return
-    }
-
+  const resolveForwardTransition = (
+    fromValue: StepperValue,
+    toValue: StepperValue,
+  ): {
+    isForward: boolean
+    targetValid: boolean
+    skippedIntermediate: Array<{ value: StepperValue; skip: boolean }>
+  } | null => {
     const items = untrack(itemsCollection.items)
-    const currentIdx = items.findIndex((item) => Object.is(untrack(item.value), currentValue))
-    const nextIdx = items.findIndex((item) => Object.is(untrack(item.value), nextValue))
-    const isForward = currentIdx >= 0 && nextIdx > currentIdx
+    const currentIdx = items.findIndex((item) => Object.is(untrack(item.value), fromValue))
+    const nextIdx = items.findIndex((item) => Object.is(untrack(item.value), toValue))
+    const targetItem = nextIdx >= 0 ? items[nextIdx] : undefined
 
+    if (items.length > 0 && (!targetItem || untrack(targetItem.disabled))) {
+      return null
+    }
+
+    const isForward = currentIdx >= 0 && nextIdx > currentIdx
     const skippedIntermediate: Array<{ value: StepperValue; skip: boolean }> = []
     if (isForward) {
       const isLinear = untrack(linear)
@@ -280,15 +286,40 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
         if (untrack(() => Boolean(props.canSkipStep?.(intermediateValue)))) {
           skippedIntermediate.push({ value: intermediateValue, skip: true })
         } else if (isLinear) {
-          return
+          return null
         }
       }
+    }
+
+    return {
+      isForward,
+      targetValid: true,
+      skippedIntermediate,
+    }
+  }
+
+  const requestValueChange = (
+    nextValue: StepperValue,
+    eventDetails: StepperRootChangeEventDetails,
+  ): void => {
+    if (disposed || untrack(disabled)) {
+      return
+    }
+
+    const currentValue = untrack(value)
+    if (Object.is(currentValue, nextValue)) {
+      return
+    }
+
+    const initialPath = resolveForwardTransition(currentValue, nextValue)
+    if (!initialPath) {
+      return
     }
 
     const seq = ++transitionSeq
     const validateFn = untrack(() => props.validateStep)
 
-    if (!isForward) {
+    if (!initialPath.isForward) {
       commitTransition(nextValue, eventDetails, [])
       return
     }
@@ -297,13 +328,23 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
       clearStepInvalid(currentValue)
       commitTransition(nextValue, eventDetails, [
         { value: currentValue, skip: false },
-        ...skippedIntermediate,
+        ...initialPath.skippedIntermediate,
       ])
       return
     }
 
     const handleValidationResult = (isValid: boolean): void => {
-      if (seq !== transitionSeq || untrack(disabled) || !Object.is(untrack(value), currentValue)) {
+      if (
+        disposed ||
+        seq !== transitionSeq ||
+        untrack(disabled) ||
+        !Object.is(untrack(value), currentValue)
+      ) {
+        return
+      }
+
+      const livePath = resolveForwardTransition(currentValue, nextValue)
+      if (!livePath || !livePath.isForward) {
         return
       }
 
@@ -311,7 +352,7 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
         clearStepInvalid(currentValue)
         commitTransition(nextValue, eventDetails, [
           { value: currentValue, skip: false },
-          ...skippedIntermediate,
+          ...livePath.skippedIntermediate,
         ])
         return
       }
@@ -320,7 +361,7 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
         clearStepInvalid(currentValue)
         commitTransition(nextValue, eventDetails, [
           { value: currentValue, skip: true },
-          ...skippedIntermediate,
+          ...livePath.skippedIntermediate,
         ])
         return
       }
@@ -330,7 +371,17 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
     }
 
     const handleValidationThrow = (error: unknown): void => {
-      if (seq !== transitionSeq || untrack(disabled) || !Object.is(untrack(value), currentValue)) {
+      if (
+        disposed ||
+        seq !== transitionSeq ||
+        untrack(disabled) ||
+        !Object.is(untrack(value), currentValue)
+      ) {
+        return
+      }
+
+      const livePath = resolveForwardTransition(currentValue, nextValue)
+      if (!livePath || !livePath.isForward) {
         return
       }
 
