@@ -21,6 +21,9 @@ describe('<NavigationMenu.Popup />', () => {
       callbacks.delete(id)
     })
     return {
+      pendingCount() {
+        return callbacks.size
+      },
       step() {
         const batch = [...callbacks.entries()]
         callbacks.clear()
@@ -193,26 +196,55 @@ describe('<NavigationMenu.Popup />', () => {
       two: { width: 240, height: 160 },
       three: { width: 320, height: 200 },
     }
-    const { change, popup, positioner } = sizedPopup(sizes)
+    const { change, popup, positioner, setInFlightSize } = sizedPopup(sizes)
 
-    // Keep popup in fixed-size mode (before rAF resets to auto) so MutationObserver
-    // schedules handleInterruptedMutationResize (which uses nested mutationFrame).
-    const contentOne = screen.getByTestId('content-one')
-    sizes.one = { width: 180, height: 95 }
-    contentOne.append(document.createTextNode(' updated'))
-    await Promise.resolve()
-
-    // Switch value before mutationFrame fires; stale mutation work must be canceled.
-    change('two')
-    expect(popup.style.getPropertyValue('--popup-width')).toBe('120px')
-    expect(positioner.style.getPropertyValue('--positioner-width')).toBe('240px')
-    expect(positioner.style.getPropertyValue('--positioner-height')).toBe('160px')
-
-    // Flushing all frames settles to auto with panel two's dimensions (never panel one's mutated 180x95).
+    // Settle initial panel A to auto sizing, then establish a genuine in-flight A -> B transition.
     raf.flushAll()
     expect(popup.style.getPropertyValue('--popup-width')).toBe('auto')
-    expect(positioner.style.getPropertyValue('--positioner-width')).toBe('240px')
-    expect(positioner.style.getPropertyValue('--positioner-height')).toBe('160px')
+
+    let animations: Array<Animation> = [
+      {
+        effect: { getComputedTiming: () => ({ duration: 200 }) },
+        finished: new Promise<void>(() => {}),
+      } as unknown as Animation,
+    ]
+    popup.getAnimations = () => animations
+
+    change('two')
+    raf.step()
+    raf.step()
+    expect(popup.style.getPropertyValue('--popup-width')).toBe('240px')
+    expect(popup.style.getPropertyValue('--popup-height')).toBe('160px')
+
+    // Mutate panel B while the popup is mid-transition at 170x110 so handleInterruptedMutationResize runs.
+    setInFlightSize({ width: 170, height: 110 })
+    const contentTwo = screen.getByTestId('content-two')
+    sizes.two = { width: 185, height: 95 }
+    contentTwo.append(document.createTextNode(' updated'))
+    await Promise.resolve()
+
+    expect(popup.style.getPropertyValue('--popup-width')).toBe('170px')
+    expect(positioner.style.getPropertyValue('--positioner-width')).toBe('170px')
+    expect(raf.pendingCount()).toBeGreaterThan(0)
+
+    // Advance outer mutationFrame into the nested inner mutationFrame (still pending).
+    raf.step()
+    expect(popup.style.getPropertyValue('--popup-width')).toBe('170px')
+    expect(raf.pendingCount()).toBeGreaterThan(0)
+
+    // Switch value to panel C while inner mutationFrame is pending; stale mutation work must be canceled.
+    change('three')
+    expect(popup.style.getPropertyValue('--popup-width')).toBe('170px')
+    expect(positioner.style.getPropertyValue('--positioner-width')).toBe('320px')
+    expect(positioner.style.getPropertyValue('--positioner-height')).toBe('200px')
+
+    // Flushing all frames settles to auto with panel C's dimensions (never panel B's mutated 185x95).
+    setInFlightSize(null)
+    animations = []
+    raf.flushAll()
+    expect(popup.style.getPropertyValue('--popup-width')).toBe('auto')
+    expect(positioner.style.getPropertyValue('--positioner-width')).toBe('320px')
+    expect(positioner.style.getPropertyValue('--positioner-height')).toBe('200px')
   })
 
   it('cancels pending mutation resize work when the window resizes', async () => {
@@ -222,15 +254,43 @@ describe('<NavigationMenu.Popup />', () => {
       two: { width: 240, height: 160 },
       three: { width: 320, height: 200 },
     }
-    const { popup, positioner } = sizedPopup(sizes)
+    const { change, popup, positioner, setInFlightSize } = sizedPopup(sizes)
 
-    const contentOne = screen.getByTestId('content-one')
-    sizes.one = { width: 190, height: 115 }
-    contentOne.append(document.createTextNode(' mutated'))
+    // Settle initial panel A to auto sizing, then establish an in-flight A -> B fixed-size transition.
+    raf.flushAll()
+    expect(popup.style.getPropertyValue('--popup-width')).toBe('auto')
+
+    let animations: Array<Animation> = [
+      {
+        effect: { getComputedTiming: () => ({ duration: 200 }) },
+        finished: new Promise<void>(() => {}),
+      } as unknown as Animation,
+    ]
+    popup.getAnimations = () => animations
+
+    change('two')
+    raf.step()
+    raf.step()
+    expect(popup.style.getPropertyValue('--popup-width')).toBe('240px')
+
+    // Mutate panel B while in-flight at 170x110 so handleInterruptedMutationResize queues mutationFrame.
+    setInFlightSize({ width: 170, height: 110 })
+    const contentTwo = screen.getByTestId('content-two')
+    sizes.two = { width: 190, height: 115 }
+    contentTwo.append(document.createTextNode(' mutated'))
     await Promise.resolve()
 
-    // Trigger window resize while mutationFrame is pending.
-    sizes.one = { width: 210, height: 130 }
+    expect(popup.style.getPropertyValue('--popup-width')).toBe('170px')
+    expect(positioner.style.getPropertyValue('--positioner-width')).toBe('170px')
+    expect(raf.pendingCount()).toBeGreaterThan(0)
+
+    // Step into the nested mutationFrame, then trigger window resize while it is pending.
+    raf.step()
+    expect(raf.pendingCount()).toBeGreaterThan(0)
+
+    setInFlightSize(null)
+    animations = []
+    sizes.two = { width: 210, height: 130 }
     fireEvent(window, new Event('resize'))
 
     raf.flushAll()

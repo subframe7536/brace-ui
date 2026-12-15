@@ -6166,5 +6166,205 @@ describe('<Combobox.Root />', () => {
         }),
       )
     })
+
+    it('restores selected anchor when a controlled input accepts clearing on a deferred task', async () => {
+      const items = ['Apple', 'Banana', 'Cherry', 'Date']
+      const [inputValue, setInputValue] = createSignal('ap')
+      let commitDeferredClear: (() => void) | undefined
+
+      render(() => (
+        <TestCombobox
+          items={items}
+          multiple
+          defaultValue={['Cherry']}
+          defaultOpen
+          inputValue={inputValue()}
+          onInputValueChange={(next) => {
+            if (next === '') {
+              commitDeferredClear = () => {
+                setInputValue('')
+                flush()
+              }
+            } else {
+              setInputValue(next)
+            }
+          }}
+        />
+      ))
+      flush()
+
+      const input = screen.getByRole('combobox')
+      // User clears input; parent defers accepting the empty value to the next task.
+      fireEvent.input(input, { target: { value: '' } })
+      flush()
+
+      // While input is still 'ap', Cherry is not rendered and Apple is not falsely highlighted.
+      expect(screen.queryByRole('option', { name: 'Cherry' })).toBeNull()
+      expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
+        false,
+      )
+
+      // Once the deferred empty value commits, pending restore runs and highlights Cherry.
+      await Promise.resolve()
+      commitDeferredClear?.()
+      expect(screen.getByRole('option', { name: 'Cherry' }).hasAttribute('data-highlighted')).toBe(
+        true,
+      )
+    })
+
+    it('normalizes createItems() source objects into projected primitive values before invoking strict isItemEqualToValue', () => {
+      interface FruitRecord {
+        id: string
+        label: string
+      }
+
+      const [records, setRecords] = createSignal<Array<FruitRecord>>([
+        { id: 'f-apple', label: 'Apple' },
+        { id: 'f-banana', label: 'Banana' },
+        { id: 'f-cherry', label: 'Cherry' },
+      ])
+      const collection = () =>
+        Combobox.createItems(records(), {
+          getValue: (item) => item.id,
+          getLabel: (item) => item.label,
+        })
+      const strictEqual = vi.fn<(a: string, b: string) => boolean>(
+        (a, b) => a.toLowerCase() === b.toLowerCase(),
+      )
+      const onItemHighlighted = vi.fn<(...args: Array<any>) => any>()
+
+      render(() => (
+        <Combobox.Root<string, true, FruitRecord>
+          items={collection()}
+          multiple
+          defaultValue={['F-CHERRY']}
+          defaultOpen
+          autoHighlight={false}
+          isItemEqualToValue={strictEqual}
+          onItemHighlighted={onItemHighlighted}
+        >
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: FruitRecord) => (
+                    <Combobox.Item value={item.id} data-testid={`proj-${item.id}`}>
+                      {item.label}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ))
+      flush()
+
+      const input = screen.getByRole('combobox')
+      // Filter and then clear back to full list; must restore F-CHERRY without throwing in strictEqual.
+      fireEvent.input(input, { target: { value: 'ap' } })
+      flush()
+      expect(screen.queryByTestId('proj-f-cherry')).toBeNull()
+
+      fireEvent.input(input, { target: { value: '' } })
+      flush()
+      expect(screen.getByTestId('proj-f-cherry').hasAttribute('data-highlighted')).toBe(true)
+
+      // Replace index 2 with a different projected ID while activeIndex stays 2.
+      onItemHighlighted.mockClear()
+      setRecords([
+        { id: 'f-apple', label: 'Apple' },
+        { id: 'f-banana', label: 'Banana' },
+        { id: 'f-date', label: 'Date' },
+      ])
+      flush()
+      expect(screen.getByTestId('proj-f-date').hasAttribute('data-highlighted')).toBe(true)
+      expect(onItemHighlighted).toHaveBeenCalledTimes(1)
+      expect(onItemHighlighted).toHaveBeenCalledWith(
+        'f-date',
+        expect.objectContaining({ reason: 'none', index: 2 }),
+      )
+
+      // Every call to strictEqual must have received primitive strings, never raw objects.
+      for (const [a, b] of strictEqual.mock.calls) {
+        expect(typeof a).toBe('string')
+        expect(typeof b).toBe('string')
+      }
+    })
+
+    it('supports virtualized createItems() with strict custom comparer across open, filter, query clear, and replacement', () => {
+      interface FruitRecord {
+        id: string
+        label: string
+      }
+
+      const [records, setRecords] = createSignal<Array<FruitRecord>>([
+        { id: 'f-apple', label: 'Apple' },
+        { id: 'f-banana', label: 'Banana' },
+        { id: 'f-cherry', label: 'Cherry' },
+      ])
+      const collection = () =>
+        Combobox.createItems(records(), {
+          getValue: (item) => item.id,
+          getLabel: (item) => item.label,
+        })
+      const strictEqual = vi.fn<(a: string, b: string) => boolean>(
+        (a, b) => a.toLowerCase() === b.toLowerCase(),
+      )
+      const onItemHighlighted = vi.fn<(...args: Array<any>) => any>()
+
+      render(() => (
+        <Combobox.Root<string, true, FruitRecord>
+          items={collection()}
+          multiple
+          virtualized
+          defaultValue={['F-CHERRY']}
+          defaultOpen
+          autoHighlight={false}
+          isItemEqualToValue={strictEqual}
+          onItemHighlighted={onItemHighlighted}
+        >
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: FruitRecord) => (
+                    <Combobox.Item value={item.id} data-testid={`virt-${item.id}`}>
+                      {item.label}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ))
+      flush()
+
+      const input = screen.getByRole('combobox')
+      fireEvent.input(input, { target: { value: 'ap' } })
+      flush()
+      fireEvent.input(input, { target: { value: '' } })
+      flush()
+
+      expect(screen.getByTestId('virt-f-cherry').hasAttribute('data-highlighted')).toBe(true)
+
+      onItemHighlighted.mockClear()
+      setRecords([
+        { id: 'f-apple', label: 'Apple' },
+        { id: 'f-banana', label: 'Banana' },
+        { id: 'f-date', label: 'Date' },
+      ])
+      flush()
+
+      expect(screen.getByTestId('virt-f-date').hasAttribute('data-highlighted')).toBe(true)
+      expect(onItemHighlighted).toHaveBeenCalledTimes(1)
+      for (const [a, b] of strictEqual.mock.calls) {
+        expect(typeof a).toBe('string')
+        expect(typeof b).toBe('string')
+      }
+    })
   })
 })

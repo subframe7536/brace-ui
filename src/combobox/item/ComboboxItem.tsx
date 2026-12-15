@@ -70,8 +70,10 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
     }
     const list = ctx.flatFilteredItems()
     const eq = ctx.isItemEqualToValue()
-    const val = itemValue()
-    const idx = list.findIndex((entry) => compareItemEquality(entry, val, eq))
+    const resolvedVal = ctx.resolveItemValue(itemValue())
+    const idx = list.findIndex((entry) =>
+      compareItemEquality(ctx.resolveSourceItemValue(entry), resolvedVal, eq),
+    )
     return idx >= 0 ? idx : undefined
   })
   const highlightedById = ctx.useItemHighlighted
