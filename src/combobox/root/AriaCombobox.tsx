@@ -1137,17 +1137,11 @@ export function AriaCombobox<
 
   const logicalDisabledItems = createMemo(() => flatItems().filter(hasDisabledMetadata))
 
-  // Non-circular logical disabled check shared with ComboboxItem so item metadata (`{ disabled: true }`)
-  // applies consistently across rendered ARIA/state, pointer highlight, virtualized navigation, and selection.
-  const isLogicalItemDisabled = (itemOrValue: unknown): boolean => {
-    if (hasDisabledMetadata(itemOrValue)) {
-      return true
-    }
+  const isLogicalValueDisabled = (resolvedVal: any): boolean => {
     const disabledEntries = logicalDisabledItems()
     if (disabledEntries.length === 0) {
       return false
     }
-    const resolvedVal = resolveItemValue(itemOrValue)
     const eq = isItemEqualToValue()
     for (let i = 0; i < disabledEntries.length; i += 1) {
       const entry = disabledEntries[i]
@@ -1158,11 +1152,19 @@ export function AriaCombobox<
     return false
   }
 
-  const isOptionDisabled = (item: any): boolean => {
-    if (untrack(() => isLogicalItemDisabled(item))) {
+  // Non-circular logical disabled check shared with ComboboxItem so item metadata (`{ disabled: true }`)
+  // applies consistently across rendered ARIA/state, pointer highlight, virtualized navigation, and selection.
+  const isLogicalItemDisabled = (itemOrValue: unknown): boolean => {
+    if (hasDisabledMetadata(itemOrValue)) {
       return true
     }
-    const resolvedVal = resolveSourceItemValueUntracked(item)
+    return isLogicalValueDisabled(resolveItemValue(itemOrValue))
+  }
+
+  const isValueDisabledUntracked = (resolvedVal: any): boolean => {
+    if (untrack(() => isLogicalValueDisabled(resolvedVal))) {
+      return true
+    }
     const eq = untrack(isItemEqualToValue)
     const mounted = untrack(registeredItems)
     for (let i = 0; i < mounted.length; i += 1) {
@@ -1176,9 +1178,16 @@ export function AriaCombobox<
     return false
   }
 
+  const isSourceItemDisabled = (item: any): boolean => {
+    if (hasDisabledMetadata(item)) {
+      return true
+    }
+    return isValueDisabledUntracked(resolveSourceItemValueUntracked(item))
+  }
+
   const logicalCollection = createLogicalCollection<Item, ComboboxRegisteredItem>({
     items: flatFilteredItems,
-    isItemDisabled: (item) => isOptionDisabled(item),
+    isItemDisabled: (item) => isSourceItemDisabled(item),
     onMountIndex: (idx, item) => {
       if (untrack(isLogicalVirtualized) && untrack(activeIndex) === idx) {
         highlightProjection.setActive(item.id)
@@ -1233,28 +1242,24 @@ export function AriaCombobox<
     setActiveIndexSignal(index)
     indexHighlightProjection.setActive(index)
 
-    let nextVal: any
     let resolvedNextVal: any
     if (untrack(isLogicalVirtualized)) {
       const mounted =
         index !== undefined && index !== null ? logicalCollection.getMountedAt(index) : undefined
       highlightProjection.setActive(mounted?.id)
       if (mounted !== undefined) {
-        nextVal = mounted.value
         resolvedNextVal = resolveItemValueUntracked(mounted.value)
       } else if (index !== undefined && index !== null) {
-        nextVal = untrack(() => logicalCollection.getItemAt(index))
-        resolvedNextVal = resolveSourceItemValueUntracked(nextVal)
+        const sourceItem = untrack(() => logicalCollection.getItemAt(index))
+        resolvedNextVal = resolveSourceItemValueUntracked(sourceItem)
       } else {
-        nextVal = undefined
         resolvedNextVal = undefined
       }
     } else {
       const list = untrack(registeredItems)
       const item = index !== undefined && index !== null ? list[index] : undefined
       highlightProjection.setActive(item?.id)
-      nextVal = item ? item.value : undefined
-      resolvedNextVal = resolveItemValueUntracked(nextVal)
+      resolvedNextVal = item ? resolveItemValueUntracked(item.value) : undefined
     }
 
     const nextIdx = index ?? -1
@@ -1273,13 +1278,13 @@ export function AriaCombobox<
       lastNotifiedIndex = nextIdx
       lastNotifiedValue = resolvedNextVal
       props.onItemHighlighted?.(
-        nextVal,
+        resolvedNextVal,
         createGenericEventDetails(event ? reason : 'none', event, {
           index: nextIdx,
         }) as ComboboxHighlightEventDetails,
       )
       if (reason !== 'pointer') {
-        props.onInlineHighlight?.(nextVal)
+        props.onInlineHighlight?.(resolvedNextVal)
       }
     }
   }
@@ -1293,18 +1298,17 @@ export function AriaCombobox<
       return -1
     }
     const eq = untrack(isItemEqualToValue)
-    const resolvedTarget = resolveItemValueUntracked(target)
     if (flat) {
       return flat.findIndex(
         (item) =>
-          compareItemEquality(resolveSourceItemValueUntracked(item), resolvedTarget, eq) &&
-          !isOptionDisabled(item),
+          compareItemEquality(resolveSourceItemValueUntracked(item), target, eq) &&
+          !isSourceItemDisabled(item),
       )
     }
     if (list) {
       return list.findIndex(
         (item) =>
-          compareItemEquality(resolveItemValueUntracked(item.value), resolvedTarget, eq) &&
+          compareItemEquality(resolveItemValueUntracked(item.value), target, eq) &&
           !untrack(item.disabled),
       )
     }
@@ -1329,7 +1333,7 @@ export function AriaCombobox<
         return flat.findIndex(
           (item) =>
             selectedValueIncludes(currentSelected, resolveSourceItemValueUntracked(item), eq) &&
-            !isOptionDisabled(item),
+            !isSourceItemDisabled(item),
         )
       }
       if (list) {
@@ -1499,7 +1503,7 @@ export function AriaCombobox<
         const item = list?.[index]
         if (
           index >= 0 &&
-          (flat ? !isOptionDisabled(flat[index]) : item && !untrack(item.disabled))
+          (flat ? !isSourceItemDisabled(flat[index]) : item && !untrack(item.disabled))
         ) {
           setActiveIndex(index, manual.reason)
           return
@@ -1526,7 +1530,7 @@ export function AriaCombobox<
             setActiveIndex(null, 'none')
           }
         } else if (current !== null) {
-          if (current < 0 || current >= flat.length || isOptionDisabled(flat[current])) {
+          if (current < 0 || current >= flat.length || isSourceItemDisabled(flat[current])) {
             setActiveIndex(null, 'none')
           } else if (
             current !== lastNotifiedIndex ||
@@ -1631,16 +1635,15 @@ export function AriaCombobox<
   }
 
   const handleSelection = (
-    itemValue: any,
+    resolvedItemValue: any,
     event: MouseEvent | PointerEvent | KeyboardEvent,
     reason: ComboboxChangeEventReason = 'item-press',
   ) => {
-    if (untrack(disabled) || untrack(readOnly) || isOptionDisabled(itemValue)) {
+    if (untrack(disabled) || untrack(readOnly) || isValueDisabledUntracked(resolvedItemValue)) {
       return
     }
 
     const mode = untrack(selectionMode)
-    const resolvedItemValue = resolveItemValue(itemValue)
     const details = createChangeEventDetails(reason, event)
 
     if (mode === 'none') {
@@ -1930,7 +1933,7 @@ export function AriaCombobox<
     let matched: any
     let found = false
     for (const candidate of untrack(flatItems)) {
-      const resolved = resolveItemValue(candidate)
+      const resolved = resolveSourceItemValueUntracked(candidate)
       const valStr = stringifyAsValue(resolved, toVal).toLowerCase()
       const labelStr = stringifyAsLabel(candidate, toLabel).toLowerCase()
       if (valStr === nextLower || labelStr === nextLower) {

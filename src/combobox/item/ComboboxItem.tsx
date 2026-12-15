@@ -173,7 +173,11 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
             return
           }
           const originatingEvent = ctx.getSelectionEvent() ?? event
-          ctx.handleSelection(untrack(itemValue), originatingEvent, 'item-press')
+          ctx.handleSelection(
+            untrack(() => ctx.resolveItemValue(itemValue())),
+            originatingEvent,
+            'item-press',
+          )
         })}
       />
     </ComboboxItemContextProvider>

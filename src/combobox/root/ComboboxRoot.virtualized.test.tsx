@@ -198,4 +198,119 @@ describe('<Combobox.Root virtualized />', () => {
       expect.objectContaining({ reason: 'item-press' }),
     )
   })
+
+  it('emits projected primitive values for unmounted virtualized createItems(), avoids redundant highlight callbacks on mount, and selects via Enter without double projection', () => {
+    interface StrictVirtualRecord {
+      id: string
+      label: string
+      disabled?: boolean
+    }
+
+    const records: Array<StrictVirtualRecord> = Array.from({ length: 20 }, (_, i) => ({
+      id: `ITEM-${String(i).padStart(2, '0')}`,
+      label: `Item ${i + 1}`,
+      disabled: i === 18,
+    }))
+    const collection = Combobox.createItems(records, {
+      getValue: (item) => item.id.toLowerCase(),
+      getLabel: (item) => item.label,
+    })
+    const strictEqual = vi.fn<(a: string, b: string) => boolean>(
+      (a, b) => a.toLowerCase() === b.toLowerCase(),
+    )
+    const onItemHighlighted = vi.fn<(...args: Array<any>) => any>()
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    const [windowStart, setWindowStart] = createSignal(0)
+
+    function ProjectedVirtualWindow() {
+      const filtered = createMemo(() => Combobox.useFilteredItems<StrictVirtualRecord>())
+      const slice = createMemo(() => {
+        const start = windowStart()
+        return filtered()
+          .slice(start, start + 4)
+          .map((item, offset) => ({ item, index: start + offset }))
+      })
+      return (
+        <For each={slice()}>
+          {(entry) => (
+            <Combobox.Item index={entry.index} value={entry.item.id.toLowerCase()}>
+              {entry.item.label}
+            </Combobox.Item>
+          )}
+        </For>
+      )
+    }
+
+    render(() => (
+      <Combobox.Root<string, false, StrictVirtualRecord>
+        virtualized
+        items={collection}
+        defaultOpen
+        isItemEqualToValue={strictEqual}
+        onItemHighlighted={onItemHighlighted}
+        onValueChange={onValueChange}
+      >
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <ProjectedVirtualWindow />
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByRole('combobox')
+    expect(screen.getAllByRole('option')).toHaveLength(4)
+
+    // Navigate to unmounted index 19 via ArrowUp wrap; callback must emit projected primitive ID.
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    flush()
+
+    expect(onItemHighlighted).toHaveBeenCalledTimes(1)
+    expect(onItemHighlighted).toHaveBeenLastCalledWith(
+      'item-19',
+      expect.objectContaining({ index: 19, reason: 'keyboard' }),
+    )
+
+    // Mounting the window containing index 19 updates DOM highlight without redundant notification.
+    onItemHighlighted.mockClear()
+    setWindowStart(16)
+    flush()
+
+    const item20 = screen.getByRole('option', { name: 'Item 20' })
+    expect(item20.hasAttribute('data-highlighted')).toBe(true)
+    expect(input.getAttribute('aria-activedescendant')).toBe(item20.id)
+    expect(onItemHighlighted).not.toHaveBeenCalled()
+
+    // Scroll back so indices 17..19 are unmounted, navigate past disabled index 18 to index 17, and select via Enter.
+    setWindowStart(0)
+    flush()
+    expect(screen.queryByRole('option', { name: 'Item 18' })).toBeNull()
+
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    flush()
+    expect(onItemHighlighted).toHaveBeenCalledTimes(1)
+    expect(onItemHighlighted).toHaveBeenLastCalledWith(
+      'item-17',
+      expect.objectContaining({ index: 17, reason: 'keyboard' }),
+    )
+
+    fireEvent.keyDown(input, { key: 'Enter' })
+    flush()
+    expect(onValueChange).toHaveBeenCalledTimes(1)
+    expect(onValueChange).toHaveBeenLastCalledWith(
+      'item-17',
+      expect.objectContaining({ reason: 'item-press' }),
+    )
+
+    for (const [a, b] of strictEqual.mock.calls) {
+      expect(typeof a).toBe('string')
+      expect(typeof b).toBe('string')
+    }
+  })
 })

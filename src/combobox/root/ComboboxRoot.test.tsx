@@ -6366,5 +6366,103 @@ describe('<Combobox.Root />', () => {
         expect(typeof b).toBe('string')
       }
     })
+
+    it('supports mouse and Enter selection with createItems() strict accessor and projected item values, including disabled items', () => {
+      interface StrictFruitRecord {
+        id: string
+        label: string
+        disabled?: boolean
+      }
+
+      const records: Array<StrictFruitRecord> = [
+        { id: 'APPLE', label: 'Apple' },
+        { id: 'BANANA', label: 'Banana', disabled: true },
+        { id: 'CHERRY', label: 'Cherry' },
+        { id: 'DATE', label: 'Date' },
+      ]
+      const getValue = vi.fn<(item: StrictFruitRecord) => string>((item) => item.id.toLowerCase())
+      const collection = Combobox.createItems(records, {
+        getValue,
+        getLabel: (item) => item.label,
+      })
+      const strictEqual = vi.fn<(a: string, b: string) => boolean>(
+        (a, b) => a.toLowerCase() === b.toLowerCase(),
+      )
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+
+      render(() => (
+        <Combobox.Root<string, true, StrictFruitRecord>
+          items={collection}
+          multiple
+          defaultOpen
+          autoHighlight={false}
+          isItemEqualToValue={strictEqual}
+          onValueChange={onValueChange}
+        >
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: StrictFruitRecord) => (
+                    <Combobox.Item
+                      value={item.id.toLowerCase()}
+                      disabled={item.id === 'DATE'}
+                      data-testid={`strict-sel-${item.id.toLowerCase()}`}
+                    >
+                      {item.label}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ))
+      flush()
+
+      const input = screen.getByRole('combobox')
+      const appleOption = screen.getByTestId('strict-sel-apple')
+      const bananaOption = screen.getByTestId('strict-sel-banana')
+      const dateOption = screen.getByTestId('strict-sel-date')
+
+      // Mouse selection of enabled projected-value item must not re-project the string value.
+      fireEvent.click(appleOption)
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        ['apple'],
+        expect.objectContaining({ reason: 'item-press' }),
+      )
+
+      // Disabled items (logical metadata and item disabled prop) cannot be selected.
+      expect(bananaOption.getAttribute('aria-disabled')).toBe('true')
+      expect(dateOption.getAttribute('aria-disabled')).toBe('true')
+      onValueChange.mockClear()
+      fireEvent.click(bananaOption)
+      fireEvent.click(dateOption)
+      flush()
+      expect(onValueChange).not.toHaveBeenCalled()
+
+      // Keyboard navigation skips logically disabled Banana and selects Cherry via Enter.
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      expect(screen.getByTestId('strict-sel-cherry').hasAttribute('data-highlighted')).toBe(true)
+
+      fireEvent.keyDown(input, { key: 'Enter' })
+      flush()
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        ['apple', 'cherry'],
+        expect.objectContaining({ reason: 'item-press' }),
+      )
+
+      for (const [a, b] of strictEqual.mock.calls) {
+        expect(typeof a).toBe('string')
+        expect(typeof b).toBe('string')
+      }
+    })
   })
 })

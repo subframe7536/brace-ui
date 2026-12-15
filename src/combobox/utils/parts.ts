@@ -59,7 +59,11 @@ export function clickHighlightedItem(
     }
     const logicalItems = untrack(ctx.flatFilteredItems)
     if (activeIndex >= 0 && activeIndex < logicalItems.length) {
-      ctx.handleSelection(logicalItems[activeIndex], nativeEvent, 'item-press')
+      ctx.handleSelection(
+        untrack(() => ctx.resolveSourceItemValue(logicalItems[activeIndex])),
+        nativeEvent,
+        'item-press',
+      )
     }
     return
   }
