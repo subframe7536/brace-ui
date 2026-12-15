@@ -1,11 +1,15 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createProjection, createSignal, omit, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import type { Accessor } from 'solid-js'
 
 import { createDomCollection } from '../../internals/composite'
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails } from '../../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../../internals/event-details'
-import { createValueKeyMapper } from '../../internals/highlight-projection'
+import {
+  createSelectionProjection,
+  createValueKeyMapper,
+} from '../../internals/highlight-projection'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, Orientation as BaseOrientation } from '../../internals/types'
@@ -441,30 +445,28 @@ export function TabsRoot(props: TabsRootProps): JSX.Element {
     panelsCollection.items().indexOf(item)
 
   const getTabValueKey = createValueKeyMapper()
-  let previousSelectedTabKey: PropertyKey | undefined
-  const selectedTabMap = createProjection<Record<PropertyKey, boolean>>((draft) => {
-    const next = value()
-    const nextKey =
-      typeof next === 'number' && Number.isNaN(next) ? undefined : getTabValueKey(next)
-    if (previousSelectedTabKey !== undefined && previousSelectedTabKey !== nextKey) {
-      delete draft[previousSelectedTabKey]
-    }
-    if (nextKey !== undefined) {
-      draft[nextKey] = true
-    }
-    previousSelectedTabKey = nextKey
-  }, {})
-
-  const isTabSelected = (tabValue: TabsTabValue): boolean => {
+  const resolveTabSelectionKey = (tabValue: TabsTabValue): PropertyKey | undefined => {
     if (typeof tabValue === 'number' && Number.isNaN(tabValue)) {
-      return false
+      return undefined
     }
-    return selectedTabMap[getTabValueKey(tabValue)] === true
+    return getTabValueKey(tabValue === 0 ? 0 : tabValue)
   }
+  const selectedTabKeys = createMemo<ReadonlySet<PropertyKey>>(() => {
+    const nextKey = resolveTabSelectionKey(value())
+    return nextKey === undefined ? new Set<PropertyKey>() : new Set<PropertyKey>([nextKey])
+  })
+  const tabSelectionProjection = createSelectionProjection(selectedTabKeys)
+
+  const isTabSelected = (tabValue: TabsTabValue): boolean =>
+    tabSelectionProjection.isSelected(resolveTabSelectionKey(tabValue))
+
+  const useTabSelected = (getTabValue: Accessor<TabsTabValue>): Accessor<boolean> =>
+    tabSelectionProjection.useSelected(() => resolveTabSelectionKey(getTabValue()))
 
   const contextValue: TabsRootContextValue = {
     value,
     isTabSelected,
+    useTabSelected,
     onValueChange,
     orientation,
     tabActivationDirection,

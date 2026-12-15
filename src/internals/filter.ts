@@ -29,11 +29,13 @@ export function getFilter(options: GetFilterParameters = {}): Filter {
   }
 
   const collator = new Intl.Collator(locale, collatorOptions)
+  const resolved = collator.resolvedOptions()
   const canUseAsciiFastPath =
-    !collatorOptions.numeric &&
-    (collatorOptions.sensitivity === 'base' || collatorOptions.sensitivity === 'accent') &&
+    !resolved.numeric &&
+    (resolved.sensitivity === 'base' || resolved.sensitivity === 'accent') &&
     collator.compare('a', 'A') === 0 &&
     collator.compare('I', 'i') === 0
+  const ignoresAsciiSpaces = canUseAsciiFastPath && collator.compare(' ', '') === 0
 
   const filter: Filter = {
     contains<Item>(item: Item, query: string, itemToString?: (item: Item) => string) {
@@ -42,16 +44,41 @@ export function getFilter(options: GetFilterParameters = {}): Filter {
       }
 
       const itemString = stringifyAsLabel(item, itemToString)
+      const queryLength = query.length
+      if (itemString.length < queryLength) {
+        return false
+      }
+
       if (
         canUseAsciiFastPath &&
         ASCII_ALNUM_SPACE_RE.test(query) &&
         ASCII_ALNUM_SPACE_RE.test(itemString)
       ) {
-        return itemString.toLowerCase().includes(query.toLowerCase())
+        const itemLower = itemString.toLowerCase()
+        const queryLower = query.toLowerCase()
+        if (!ignoresAsciiSpaces || !queryLower.includes(' ')) {
+          return itemLower.includes(queryLower)
+        }
+        if (itemLower.includes(queryLower)) {
+          return true
+        }
+        const queryCompact = queryLower.replaceAll(' ', '')
+        if (queryCompact.length === 0) {
+          return false
+        }
+        if (!itemLower.replaceAll(' ', '').includes(queryCompact)) {
+          return false
+        }
+        for (let i = 0; i <= itemLower.length - queryLength; i += 1) {
+          if (itemLower.slice(i, i + queryLength).replaceAll(' ', '') === queryCompact) {
+            return true
+          }
+        }
+        return false
       }
 
-      for (let i = 0; i <= itemString.length - query.length; i += 1) {
-        if (collator.compare(itemString.slice(i, i + query.length), query) === 0) {
+      for (let i = 0; i <= itemString.length - queryLength; i += 1) {
+        if (collator.compare(itemString.slice(i, i + queryLength), query) === 0) {
           return true
         }
       }
@@ -69,10 +96,12 @@ export function getFilter(options: GetFilterParameters = {}): Filter {
         ASCII_ALNUM_SPACE_RE.test(query) &&
         ASCII_ALNUM_SPACE_RE.test(itemString)
       ) {
-        return (
-          itemString.length >= query.length &&
-          itemString.slice(0, query.length).toLowerCase() === query.toLowerCase()
-        )
+        const prefixLower = itemString.slice(0, query.length).toLowerCase()
+        const queryLower = query.toLowerCase()
+        if (!ignoresAsciiSpaces) {
+          return itemString.length >= query.length && prefixLower === queryLower
+        }
+        return prefixLower.replaceAll(' ', '') === queryLower.replaceAll(' ', '')
       }
 
       return collator.compare(itemString.slice(0, query.length), query) === 0
@@ -84,21 +113,24 @@ export function getFilter(options: GetFilterParameters = {}): Filter {
 
       const itemString = stringifyAsLabel(item, itemToString)
       const queryLength = query.length
+      if (itemString.length < queryLength) {
+        return false
+      }
+
       if (
         canUseAsciiFastPath &&
         ASCII_ALNUM_SPACE_RE.test(query) &&
         ASCII_ALNUM_SPACE_RE.test(itemString)
       ) {
-        return (
-          itemString.length >= queryLength &&
-          itemString.slice(itemString.length - queryLength).toLowerCase() === query.toLowerCase()
-        )
+        const suffixLower = itemString.slice(itemString.length - queryLength).toLowerCase()
+        const queryLower = query.toLowerCase()
+        if (!ignoresAsciiSpaces) {
+          return suffixLower === queryLower
+        }
+        return suffixLower.replaceAll(' ', '') === queryLower.replaceAll(' ', '')
       }
 
-      return (
-        itemString.length >= queryLength &&
-        collator.compare(itemString.slice(itemString.length - queryLength), query) === 0
-      )
+      return collator.compare(itemString.slice(itemString.length - queryLength), query) === 0
     },
   }
 

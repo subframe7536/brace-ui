@@ -95,6 +95,7 @@ export interface SelectContextValue {
   highlightItemOnHover: Accessor<boolean>
   hasValue: Accessor<boolean>
   isValueSelected: (itemValue: unknown) => boolean
+  useItemSelected?: (getItemValue: Accessor<unknown>) => Accessor<boolean>
   selectValue: (itemValue: unknown, eventDetails: SelectRootChangeEventDetails) => void
   setOpen: (nextOpen: boolean, eventDetails: SelectRootChangeEventDetails) => void
   getLabelForValue: (itemValue: unknown) => JSX.Element | undefined

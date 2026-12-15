@@ -1,8 +1,12 @@
 import { render } from '@solidjs/testing-library'
-import { Show, createEffect, createRoot, createSignal, flush } from 'solid-js'
+import { Show, createEffect, createMemo, createRoot, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createHighlightProjection } from './highlight-projection'
+import {
+  createHighlightProjection,
+  createSelectionProjection,
+  createValueKeyMapper,
+} from './highlight-projection'
 
 describe('createHighlightProjection', () => {
   it('notifies only the previous and newly highlighted keys in O(1)', () => {
@@ -95,5 +99,90 @@ describe('createHighlightProjection', () => {
     projection.setActive(null)
     flush()
     expect(projection.activeKey()).toBeUndefined()
+  })
+})
+
+describe('createSelectionProjection & createValueKeyMapper', () => {
+  it('maps primitives, signed zero, NaN, symbols, bigints, and objects with Object.is semantics', () => {
+    const getKey = createValueKeyMapper()
+    const symA = Symbol('a')
+    const symB = Symbol('a')
+    const objA = { id: 1 }
+    const objB = { id: 1 }
+
+    expect(getKey(-0)).not.toBe(getKey(0))
+    expect(getKey(Number.NaN)).toBe(getKey(Number.NaN))
+    expect(getKey(symA)).toBe(getKey(symA))
+    expect(getKey(symA)).not.toBe(getKey(symB))
+    expect(getKey(10n)).toBe(getKey(10n))
+    expect(getKey(10n)).not.toBe(getKey(10))
+    expect(getKey('10')).not.toBe(getKey(10))
+    expect(getKey(objA)).toBe(getKey(objA))
+    expect(getKey(objA)).not.toBe(getKey(objB))
+  })
+
+  it('notifies only changed keys, ref-counts duplicate subscribers, and keeps registry bounded', () => {
+    const [selected, setSelected] = createSignal<Array<PropertyKey>>(['a'])
+    const a1Updates = vi.fn<(val: boolean) => void>()
+    const a2Updates = vi.fn<(val: boolean) => void>()
+    const bUpdates = vi.fn<(val: boolean) => void>()
+    const cUpdates = vi.fn<(val: boolean) => void>()
+
+    let projection!: ReturnType<typeof createSelectionProjection<PropertyKey>>
+
+    const dispose = createRoot((d) => {
+      const selectedSet = createMemo<ReadonlySet<PropertyKey>>(() => new Set(selected()))
+      projection = createSelectionProjection(selectedSet)
+
+      const a1 = projection.useSelected(() => 'a')
+      const b = projection.useSelected(() => 'b')
+      const c = projection.useSelected(() => 'c')
+
+      createEffect(a1, (v) => a1Updates(v))
+      createEffect(b, (v) => bUpdates(v))
+      createEffect(c, (v) => cUpdates(v))
+
+      return d
+    })
+
+    const disposeA2 = createRoot((d) => {
+      const a2 = projection.useSelected(() => 'a')
+      createEffect(a2, (v) => a2Updates(v))
+      return d
+    })
+
+    flush()
+    expect(projection.entryCount()).toBe(3)
+    a1Updates.mockClear()
+    a2Updates.mockClear()
+    bUpdates.mockClear()
+    cUpdates.mockClear()
+
+    // Switch selection from ['a'] to ['b']: only a1, a2, b update; c never re-runs
+    setSelected(['b'])
+    flush()
+    expect(a1Updates).toHaveBeenCalledTimes(1)
+    expect(a1Updates).toHaveBeenCalledWith(false)
+    expect(a2Updates).toHaveBeenCalledTimes(1)
+    expect(a2Updates).toHaveBeenCalledWith(false)
+    expect(bUpdates).toHaveBeenCalledTimes(1)
+    expect(bUpdates).toHaveBeenCalledWith(true)
+    expect(cUpdates).not.toHaveBeenCalled()
+
+    // Unmount duplicate subscriber a2; 'a' remains tracked for a1
+    disposeA2()
+    flush()
+    expect(projection.entryCount()).toBe(3)
+
+    // High-cardinality value changes (2,000 unique keys) must not grow the registry
+    for (let i = 0; i < 2000; i += 1) {
+      setSelected([`transient-${i}`])
+      flush()
+    }
+    expect(projection.entryCount()).toBe(3)
+
+    // Disposing the root cleans up all cells
+    dispose()
+    expect(projection.entryCount()).toBe(0)
   })
 })

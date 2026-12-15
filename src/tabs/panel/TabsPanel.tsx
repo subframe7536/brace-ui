@@ -51,7 +51,7 @@ export function TabsPanel(props: TabsPanelProps): JSX.Element {
   const id = createId(() => props.id, 'tabpanel')
   const [panelElement, setPanelElement] = createSignal<HTMLDivElement | null>(null)
 
-  const open = (): boolean => root.isTabSelected(props.value)
+  const open = root.useTabSelected(() => props.value)
   const transition = createTransitionStatus({ open })
   const transitionRef = transition.createElementRef()
   const hidden = (): boolean => !transition.mounted()

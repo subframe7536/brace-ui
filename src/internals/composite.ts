@@ -99,8 +99,11 @@ export interface DomCollection<T extends CompositeItem> {
 
 /**
  * SolidJS 2.0 DOM-ordered item collection.
- * Uses functional signal setters with `latest(items)` so concurrent `registerItem` calls within a
- * microtask flush accumulate without overwriting earlier registrations.
+ * Backed by a `Set` and a dirty-flagged lazy snapshot so batched `registerItem` / cleanup calls
+ * run in amortized O(1) each and only sort on read (`items()` / `sortItems()`).
+ * Rebuilding an invalidated snapshot is O(N) when items are already in DOM order and O(N log N)
+ * otherwise, so callers that read on every registration (e.g. via `onItemsChange`) still pay
+ * per-read sorting cost.
  */
 export function createDomCollection<T extends CompositeItem>(
   options: CreateDomCollectionOptions<T> = {},

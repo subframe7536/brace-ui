@@ -20,9 +20,13 @@ export interface TabsRootContextValue {
    */
   value: Accessor<TabsTabValue>
   /**
-   * O(1) reactive check for whether the given tab value is currently active.
+   * Checks whether the given tab value is currently active.
    */
   isTabSelected: (tabValue: TabsTabValue) => boolean
+  /**
+   * O(1) reactive per-tab selection accessor with automatic cleanup.
+   */
+  useTabSelected: (getTabValue: Accessor<TabsTabValue>) => Accessor<boolean>
   /**
    * Callback for setting new value.
    */

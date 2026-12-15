@@ -1,0 +1,189 @@
+import { render, screen } from '@solidjs/testing-library'
+import { Show, createSignal, flush } from 'solid-js'
+import { describe, expect, it } from 'vitest'
+
+import { Select } from '../index'
+
+describe('select selection projection regressions & lifecycle', () => {
+  it('preserves Object.is semantics for -0/0, NaN, symbols, bigints, objects, and duplicate values', () => {
+    const symA = Symbol('opt-a')
+    const symB = Symbol('opt-a')
+    const objA = { id: 1 }
+    const objB = { id: 1 }
+    const [val, setVal] = createSignal<any>(-0)
+
+    render(() => (
+      <Select.Root open value={val()}>
+        <Select.Positioner>
+          <Select.Popup>
+            <Select.Item value={-0}>Neg Zero</Select.Item>
+            <Select.Item value={0}>Pos Zero</Select.Item>
+            <Select.Item value={Number.NaN}>NaN Item</Select.Item>
+            <Select.Item value={symA}>Sym A</Select.Item>
+            <Select.Item value={symB}>Sym B</Select.Item>
+            <Select.Item value={7n}>BigInt 7</Select.Item>
+            <Select.Item value={objA}>Obj A</Select.Item>
+            <Select.Item value={objB}>Obj B</Select.Item>
+            <Select.Item value="dup">Dup 1</Select.Item>
+            <Select.Item value="dup">Dup 2</Select.Item>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Root>
+    ))
+
+    flush()
+    expect(screen.getByRole('option', { name: 'Neg Zero' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+    expect(screen.getByRole('option', { name: 'Pos Zero' }).getAttribute('aria-selected')).toBe(
+      'false',
+    )
+
+    setVal(Number.NaN)
+    flush()
+    expect(screen.getByRole('option', { name: 'NaN Item' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+
+    setVal(symA)
+    flush()
+    expect(screen.getByRole('option', { name: 'Sym A' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('option', { name: 'Sym B' }).getAttribute('aria-selected')).toBe(
+      'false',
+    )
+
+    setVal(7n)
+    flush()
+    expect(screen.getByRole('option', { name: 'BigInt 7' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+
+    setVal(objA)
+    flush()
+    expect(screen.getByRole('option', { name: 'Obj A' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('option', { name: 'Obj B' }).getAttribute('aria-selected')).toBe(
+      'false',
+    )
+
+    setVal('dup')
+    flush()
+    expect(screen.getByRole('option', { name: 'Dup 1' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('option', { name: 'Dup 2' }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('preserves sparse-array semantics and handles multiple selection replacement', () => {
+    const sparse: Array<unknown> = []
+    sparse[1] = 'b'
+    const [val, setVal] = createSignal<Array<unknown>>(sparse)
+
+    render(() => (
+      <Select.Root open multiple value={val()}>
+        <Select.Positioner>
+          <Select.Popup>
+            <Select.Item value={undefined}>Undefined Item</Select.Item>
+            <Select.Item value="a">Option A</Select.Item>
+            <Select.Item value="b">Option B</Select.Item>
+            <Select.Item value="c">Option C</Select.Item>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Root>
+    ))
+
+    flush()
+    expect(
+      screen.getByRole('option', { name: 'Undefined Item' }).getAttribute('aria-selected'),
+    ).toBe('false')
+    expect(screen.getByRole('option', { name: 'Option B' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+
+    setVal(['a', 'c'])
+    flush()
+    expect(screen.getByRole('option', { name: 'Option A' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+    expect(screen.getByRole('option', { name: 'Option B' }).getAttribute('aria-selected')).toBe(
+      'false',
+    )
+    expect(screen.getByRole('option', { name: 'Option C' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+
+    setVal([])
+    flush()
+    expect(screen.getByRole('option', { name: 'Option A' }).getAttribute('aria-selected')).toBe(
+      'false',
+    )
+    expect(screen.getByRole('option', { name: 'Option C' }).getAttribute('aria-selected')).toBe(
+      'false',
+    )
+  })
+
+  it('handles dynamic item values, comparator switching, and repeated mount/unmount cycles', () => {
+    const itemA = { id: 1, label: 'A' }
+    const itemAClone = { id: 1, label: 'A-clone' }
+    const [val, setVal] = createSignal<any>(itemA)
+    const [itemVal, setItemVal] = createSignal<any>(itemAClone)
+    const [useCustomEq, setUseCustomEq] = createSignal(false)
+    const [open, setOpen] = createSignal(true)
+
+    render(() => (
+      <Select.Root
+        open={open()}
+        value={val()}
+        isItemEqualToValue={
+          useCustomEq() ? (a: { id?: number }, b: { id?: number }) => a?.id === b?.id : undefined
+        }
+      >
+        <Select.Positioner>
+          <Show when={open()}>
+            <Select.Popup>
+              <Select.Item value={itemVal()}>Dynamic Item</Select.Item>
+              <Select.Item value="static">Static Item</Select.Item>
+            </Select.Popup>
+          </Show>
+        </Select.Positioner>
+      </Select.Root>
+    ))
+
+    flush()
+    expect(screen.getByRole('option', { name: 'Dynamic Item' }).getAttribute('aria-selected')).toBe(
+      'false',
+    )
+
+    setUseCustomEq(true)
+    flush()
+    expect(screen.getByRole('option', { name: 'Dynamic Item' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+
+    setUseCustomEq(false)
+    flush()
+    expect(screen.getByRole('option', { name: 'Dynamic Item' }).getAttribute('aria-selected')).toBe(
+      'false',
+    )
+    setItemVal(itemA)
+    flush()
+    expect(screen.getByRole('option', { name: 'Dynamic Item' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+
+    for (let i = 0; i < 500; i += 1) {
+      setVal(`transient-${i}`)
+      flush()
+    }
+    setVal('static')
+    flush()
+    expect(screen.getByRole('option', { name: 'Static Item' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+
+    setOpen(false)
+    flush()
+    setOpen(true)
+    flush()
+    expect(screen.getByRole('option', { name: 'Static Item' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+  })
+})

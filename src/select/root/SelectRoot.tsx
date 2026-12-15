@@ -4,12 +4,12 @@ import {
   Show,
   createEffect,
   createMemo,
-  createProjection,
   createSignal,
   flush,
   onCleanup,
   untrack,
 } from 'solid-js'
+import type { Accessor } from 'solid-js'
 
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
@@ -28,6 +28,7 @@ import {
 import { HiddenInput } from '../../internals/hidden-input'
 import {
   createHighlightProjection,
+  createSelectionProjection,
   createValueKeyMapper,
 } from '../../internals/highlight-projection'
 import { acquireAriaHideOutside } from '../../internals/overlay/aria-hide'
@@ -491,43 +492,51 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   })
 
   const getSelectionKey = createValueKeyMapper()
-  let previousSelectedKeys = new Set<PropertyKey>()
-  const selectedMap = createProjection<Record<PropertyKey, boolean>>((draft) => {
+  const selectedKeys = createMemo<ReadonlySet<PropertyKey>>(() => {
     const nextKeys = new Set<PropertyKey>()
-    if (!props.isItemEqualToValue) {
-      const current = value()
-      if (multiple()) {
-        if (Array.isArray(current)) {
-          for (let i = 0; i < current.length; i += 1) {
-            nextKeys.add(getSelectionKey(current[i]))
-          }
-        }
-      } else if (current !== null && current !== undefined) {
-        nextKeys.add(getSelectionKey(current))
-      }
+    if (props.isItemEqualToValue) {
+      return nextKeys
     }
-    for (const prevKey of previousSelectedKeys) {
-      if (!nextKeys.has(prevKey)) {
-        delete draft[prevKey]
+    const current = value()
+    if (multiple()) {
+      if (Array.isArray(current)) {
+        current.forEach((entry) => {
+          nextKeys.add(getSelectionKey(entry))
+        })
       }
+    } else if (current !== null && current !== undefined) {
+      nextKeys.add(getSelectionKey(current))
     }
-    for (const nextKey of nextKeys) {
-      if (!previousSelectedKeys.has(nextKey)) {
-        draft[nextKey] = true
-      }
+    return nextKeys
+  })
+  const selectionProjection = createSelectionProjection(selectedKeys)
+
+  function isValueSelectedCustom(itemValue: unknown): boolean {
+    const current = value()
+    if (multiple()) {
+      return Array.isArray(current) && current.some((entry) => itemEquals(itemValue, entry))
     }
-    previousSelectedKeys = nextKeys
-  }, {})
+    return current !== null && current !== undefined && itemEquals(itemValue, current)
+  }
 
   function isValueSelected(itemValue: unknown): boolean {
     if (props.isItemEqualToValue) {
-      const current = value()
-      if (multiple()) {
-        return Array.isArray(current) && current.some((entry) => itemEquals(itemValue, entry))
-      }
-      return current !== null && current !== undefined && itemEquals(itemValue, current)
+      return isValueSelectedCustom(itemValue)
     }
-    return selectedMap[getSelectionKey(itemValue)] === true
+    return selectionProjection.isSelected(getSelectionKey(itemValue))
+  }
+
+  function useItemSelected(getItemValue: Accessor<unknown>): Accessor<boolean> {
+    const projectedSelected = selectionProjection.useSelected(() =>
+      props.isItemEqualToValue ? undefined : getSelectionKey(getItemValue()),
+    )
+    const customSelected = createMemo((): boolean => {
+      if (!props.isItemEqualToValue) {
+        return false
+      }
+      return isValueSelectedCustom(getItemValue())
+    })
+    return () => (props.isItemEqualToValue ? customSelected() : projectedSelected())
   }
 
   function selectValue(itemValue: unknown, eventDetails: SelectRootChangeEventDetails): void {
@@ -841,6 +850,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     highlightItemOnHover,
     hasValue,
     isValueSelected,
+    useItemSelected,
     selectValue,
     setOpen,
     getLabelForValue,
