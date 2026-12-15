@@ -61,6 +61,23 @@ function MiniCalendar(props: Calendar.Root.Props) {
               </For>
             </Calendar.GridBody>
           </Calendar.Grid>
+          <Calendar.Grid view="year">
+            <Calendar.GridBody>
+              <For each={calendar.yearRows()}>
+                {(row) => (
+                  <Calendar.GridRow>
+                    <For each={row}>
+                      {(item) => (
+                        <Calendar.Cell date={item.date}>
+                          <Calendar.CellTrigger>{item.label}</Calendar.CellTrigger>
+                        </Calendar.Cell>
+                      )}
+                    </For>
+                  </Calendar.GridRow>
+                )}
+              </For>
+            </Calendar.GridBody>
+          </Calendar.Grid>
         </>
       )}
     </Calendar.Root>
@@ -767,6 +784,199 @@ describe('extension components audit regressions (R01–R25)', () => {
       flush()
 
       expect(onValueChange).not.toHaveBeenCalled()
+    })
+
+    it('restores FileField files after a native reset button click whose default clear runs after microtasks', async () => {
+      const originalDataTransfer = globalThis.DataTransfer
+      class StubDataTransfer {
+        private list: Array<File> = []
+        items = {
+          add: (f: File) => {
+            this.list.push(f)
+          },
+        }
+        get files(): FileList {
+          const arr = [...this.list]
+          return Object.assign(arr, {
+            item: (i: number) => arr[i] ?? null,
+          }) as unknown as FileList
+        }
+      }
+      globalThis.DataTransfer = StubDataTransfer as unknown as typeof DataTransfer
+
+      try {
+        const file = new File(['hello'], 'keep.txt', { type: 'text/plain' })
+        const { container } = render(() => (
+          <form>
+            <FileField.Root name="doc" value={[file]}>
+              <FileField.HiddenInput />
+            </FileField.Root>
+            <button type="reset">Reset</button>
+          </form>
+        ))
+        flush()
+
+        const form = container.querySelector('form')!
+        const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
+        let currentFiles: FileList = Object.assign([file], {
+          item: (i: number) => (i === 0 ? file : null),
+        }) as unknown as FileList
+        Object.defineProperty(input, 'files', {
+          configurable: true,
+          get: () => currentFiles,
+          set: (next: FileList) => {
+            currentFiles = next
+          },
+        })
+        expect(input.files?.length).toBe(1)
+
+        // Simulate native <button type="reset"> ordering: reset event dispatches,
+        // microtask checkpoint runs while input.files is still populated, then browser clears input.files.
+        form.dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }))
+        await Promise.resolve()
+        expect(input.files?.length).toBe(1)
+
+        // Browser default action clears input.files after the microtask checkpoint
+        currentFiles = Object.assign([], { item: () => null }) as unknown as FileList
+        expect(input.files?.length).toBe(0)
+
+        // Next macrotask restores the retained file after native reset finishes
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0)
+        })
+        expect(input.files?.length).toBe(1)
+        expect(input.files?.[0]?.name).toBe('keep.txt')
+      } finally {
+        globalThis.DataTransfer = originalDataTransfer
+      }
+    })
+
+    it('does not restore stale FileField files if controlled value is cleared after form.reset()', async () => {
+      const originalDataTransfer = globalThis.DataTransfer
+      class StubDataTransfer {
+        private list: Array<File> = []
+        items = {
+          add: (f: File) => {
+            this.list.push(f)
+          },
+        }
+        get files(): FileList {
+          const arr = [...this.list]
+          return Object.assign(arr, {
+            item: (i: number) => arr[i] ?? null,
+          }) as unknown as FileList
+        }
+      }
+      globalThis.DataTransfer = StubDataTransfer as unknown as typeof DataTransfer
+
+      try {
+        const file = new File(['hello'], 'stale.txt', { type: 'text/plain' })
+        const [controlled, setControlled] = createSignal<Array<File>>([file])
+        const { container } = render(() => (
+          <form>
+            <FileField.Root name="doc" required value={controlled()} onValueChange={setControlled}>
+              <FileField.HiddenInput />
+            </FileField.Root>
+          </form>
+        ))
+        flush()
+
+        const form = container.querySelector('form')!
+        const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
+        let currentFiles: FileList = Object.assign([file], {
+          item: (i: number) => (i === 0 ? file : null),
+        }) as unknown as FileList
+        Object.defineProperty(input, 'files', {
+          configurable: true,
+          get: () => currentFiles,
+          set: (next: FileList) => {
+            currentFiles = next
+          },
+        })
+        expect(input.files?.length).toBe(1)
+
+        // Reset form (clearing native input.files), then actively clear controlled value to [] in the same turn
+        form.reset()
+        currentFiles = Object.assign([], { item: () => null }) as unknown as FileList
+        setControlled([])
+        flush()
+
+        const immediateFd = new FormData(form)
+        const fdEvent = new Event('formdata', { bubbles: true }) as FormDataEvent
+        Object.defineProperty(fdEvent, 'formData', { value: immediateFd })
+        form.dispatchEvent(fdEvent)
+        expect(
+          immediateFd
+            .getAll('doc')
+            .some((entry) => entry instanceof File && entry.name === 'stale.txt'),
+        ).toBe(false)
+
+        await Promise.resolve()
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0)
+        })
+        flush()
+
+        expect(input.files?.length).toBe(0)
+      } finally {
+        globalThis.DataTransfer = originalDataTransfer
+      }
+    })
+
+    it('rolls back focusedDate and preserves tabindex=0 when cross-page onVisibleMonthChange is canceled in month and year views', async () => {
+      // Month view: Dec 2025 -> ArrowRight (Jan 2026) canceled
+      const monthView = render(() => (
+        <MiniCalendar
+          locale="en-US"
+          defaultView="month"
+          defaultVisibleMonth={{ year: 2025, month: 12 }}
+          defaultFocusedDate={{ year: 2025, month: 12, day: 15 }}
+          onVisibleMonthChange={(_next, details) => {
+            details.cancel()
+          }}
+        />
+      ))
+      flush()
+
+      const decBtn = Array.from(
+        monthView.container.querySelectorAll<HTMLButtonElement>('button'),
+      ).find((b) => b.textContent?.trim() === 'Dec')!
+      decBtn.focus()
+      fireEvent.keyDown(decBtn, { key: 'ArrowRight' })
+      flush()
+      await Promise.resolve()
+
+      expect(
+        monthView.container.querySelector('[data-testid="cal-heading"]')?.textContent,
+      ).toContain('2025')
+      expect(decBtn.getAttribute('tabindex')).toBe('0')
+      expect(monthView.container.querySelectorAll('[role="grid"] [tabindex="0"]').length).toBe(1)
+      monthView.unmount()
+
+      // Year view: 2039 (end of 2028-2039 page) -> ArrowRight (2040, next page) canceled
+      const yearView = render(() => (
+        <MiniCalendar
+          locale="en-US"
+          defaultView="year"
+          defaultVisibleMonth={{ year: 2039, month: 1 }}
+          defaultFocusedDate={{ year: 2039, month: 1, day: 1 }}
+          onVisibleMonthChange={(_next, details) => {
+            details.cancel()
+          }}
+        />
+      ))
+      flush()
+
+      const year2039Btn = Array.from(
+        yearView.container.querySelectorAll<HTMLButtonElement>('button'),
+      ).find((b) => b.textContent?.trim() === '2039')!
+      year2039Btn.focus()
+      fireEvent.keyDown(year2039Btn, { key: 'ArrowRight' })
+      flush()
+      await Promise.resolve()
+
+      expect(year2039Btn.getAttribute('tabindex')).toBe('0')
+      expect(yearView.container.querySelectorAll('[role="grid"] [tabindex="0"]').length).toBe(1)
     })
   })
 })

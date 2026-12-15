@@ -1213,6 +1213,18 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     return compareYearMonth(target, first) >= 0 && compareYearMonth(target, last) <= 0
   }
 
+  const isDateInVisibleViewPage = (date: CalendarDate, currentView: CalendarView): boolean => {
+    if (currentView === 'day') {
+      return isDateInVisibleWindow(date)
+    }
+    if (currentView === 'month') {
+      return date.year === visibleMonth().year
+    }
+    const pageSize = yearPageSize()
+    const startYear = getYearPageStart(visibleMonth().year, pageSize)
+    return date.year >= startYear && date.year < startYear + pageSize
+  }
+
   const syncVisibleMonthForDate = (
     date: CalendarDate,
     details: CalendarRootChangeEventDetails,
@@ -1245,13 +1257,14 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     if (details.isCanceled) {
       return
     }
-    if (currentView === 'day' && !isDateInVisibleWindow(clamped)) {
+    if (!isDateInVisibleWindow(clamped)) {
+      const needsPageChange = !isDateInVisibleViewPage(clamped, currentView)
       const monthDetails = createChangeEventDetails(
         reason,
         options?.event as never,
         options?.trigger,
       )
-      if (!syncVisibleMonthForDate(clamped, monthDetails)) {
+      if (!syncVisibleMonthForDate(clamped, monthDetails) && needsPageChange) {
         if (props.focusedDate === undefined) {
           syncingInitialToday = true
           try {
@@ -1262,8 +1275,6 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
         }
         return
       }
-    } else if (currentView !== 'day') {
-      syncVisibleMonthForDate(clamped, details)
     }
     if (options?.moveDomFocus) {
       scheduleFocusCell(currentView, clamped)

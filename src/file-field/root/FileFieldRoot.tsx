@@ -504,11 +504,18 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
     cleanupPendingResetFormData = null
 
     let active = true
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    const isSnapshotCurrent = (): boolean => areFileArraysEqual(untrack(files), filesToRestore)
+
     const cleanup = (): void => {
       if (!active) {
         return
       }
       active = false
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId)
+        timeoutId = undefined
+      }
       if (resetForm) {
         resetForm.removeEventListener('formdata', onFormData)
       }
@@ -524,6 +531,10 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
         isFileInputDisabled(input) ||
         (resetForm && input.form !== resetForm)
       ) {
+        return
+      }
+      if (!isSnapshotCurrent()) {
+        cleanup()
         return
       }
       if (!input.files || input.files.length > 0) {
@@ -585,18 +596,35 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
 
     if (resetForm) {
       resetForm.addEventListener('formdata', onFormData)
-      cleanupPendingResetFormData = cleanup
     }
+    cleanupPendingResetFormData = cleanup
 
-    queueMicrotask(() => {
-      cleanup()
-      if (disposed) {
+    const restoreIfCleared = (finalPass: boolean): void => {
+      if (!active || disposed) {
+        cleanup()
+        return
+      }
+      if (!isSnapshotCurrent()) {
+        cleanup()
         return
       }
       if (input.files && input.files.length === 0) {
         syncInputFiles(input, filesToRestore)
+        cleanup()
+        return
       }
+      if (finalPass) {
+        cleanup()
+      }
+    }
+
+    queueMicrotask(() => {
+      restoreIfCleared(false)
     })
+    timeoutId = setTimeout(() => {
+      timeoutId = undefined
+      restoreIfCleared(true)
+    }, 0)
   }
 
   createFormResetListener(
