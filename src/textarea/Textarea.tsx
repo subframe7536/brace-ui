@@ -257,6 +257,29 @@ export interface TextareaProps extends BaseUIComponentProps<'textarea', Textarea
  * and supports optional content-based auto-resizing.
  * Renders a `<textarea>` element.
  */
+function syncControlledElementValue(el: HTMLTextAreaElement, controlledVal: string): void {
+  if (el.defaultValue !== controlledVal) {
+    el.defaultValue = controlledVal
+  }
+  if (el.value !== controlledVal) {
+    const isActive = el.ownerDocument?.activeElement === el
+    const prevStart = isActive ? el.selectionStart : null
+    const prevEnd = isActive ? el.selectionEnd : null
+    const prevDir = isActive ? el.selectionDirection : null
+    el.value = controlledVal
+    if (isActive && prevStart !== null && prevEnd !== null) {
+      const nextLen = controlledVal.length
+      const nextStart = Math.min(prevStart, nextLen)
+      const nextEnd = Math.min(prevEnd, nextLen)
+      try {
+        el.setSelectionRange(nextStart, nextEnd, prevDir ?? undefined)
+      } catch {
+        // Ignore environments where selection APIs are unavailable.
+      }
+    }
+  }
+}
+
 export function Textarea(props: TextareaProps): JSX.Element {
   const field = useFieldRootContext(true)
   const form = useFormContext()
@@ -271,6 +294,7 @@ export function Textarea(props: TextareaProps): JSX.Element {
   const serializedValue = (): string | undefined => serializeValue(props.value)
 
   const [textareaElement, setTextareaElement] = createSignal<HTMLTextAreaElement | null>(null)
+  const [inputSyncCount, setInputSyncCount] = createSignal(0)
   let textareaEl: HTMLTextAreaElement | null = null
   let disposed = false
   onCleanup(() => {
@@ -305,15 +329,11 @@ export function Textarea(props: TextareaProps): JSX.Element {
   })
 
   createEffect(
-    () => [serializedValue(), textareaElement()] as const,
+    () => [serializedValue(), textareaElement(), inputSyncCount()] as const,
     ([controlledVal, el]) => {
       if (controlledVal !== undefined && el) {
-        if (el.defaultValue !== controlledVal) {
-          el.defaultValue = controlledVal
-        }
-        if (el.value !== controlledVal) {
-          el.value = controlledVal
-        }
+        syncControlledElementValue(el, controlledVal)
+        lastEmittedValue = controlledVal
       }
     },
   )
@@ -364,32 +384,36 @@ export function Textarea(props: TextareaProps): JSX.Element {
     { defer: true },
   )
 
-  createFormResetListener(textareaElement, (event) => {
-    if (untrack(isControlled)) {
-      preserveNativeControlOnReset(
-        untrack(textareaElement),
-        untrack(serializedValue) ?? '',
-        getResetFormFromEvent(event),
-      )
-      return
-    }
+  createFormResetListener(
+    textareaElement,
+    (event) => {
+      if (untrack(isControlled)) {
+        preserveNativeControlOnReset(
+          untrack(textareaElement),
+          untrack(serializedValue) ?? '',
+          getResetFormFromEvent(event),
+        )
+        return
+      }
 
-    const el = untrack(textareaElement)
-    const resetValue = serializeValue(untrack(() => props.defaultValue)) ?? el?.defaultValue ?? ''
-    const details = createChangeEventDetails(REASONS.none, event)
-    props.onValueChange?.(resetValue, details)
+      const el = untrack(textareaElement)
+      const resetValue = el?.defaultValue ?? serializeValue(untrack(() => props.defaultValue)) ?? ''
+      const details = createChangeEventDetails(REASONS.none, event)
+      props.onValueChange?.(resetValue, details)
 
-    if (details.isCanceled) {
-      preserveNativeControlOnReset(el, uncontrolledValue, getResetFormFromEvent(event))
-      return
-    }
+      if (details.isCanceled) {
+        preserveNativeControlOnReset(el, uncontrolledValue, getResetFormFromEvent(event))
+        return
+      }
 
-    uncontrolledValue = resetValue
-    lastEmittedValue = resetValue
-    field.setDirty(resetValue !== (untrack(field.validityData).initialValue ?? ''))
-    field.setFilled(resetValue !== '')
-    form.clearErrors(untrack(name))
-  })
+      uncontrolledValue = resetValue
+      lastEmittedValue = resetValue
+      field.setDirty(resetValue !== (untrack(field.validityData).initialValue ?? ''))
+      field.setFilled(resetValue !== '')
+      form.clearErrors(untrack(name))
+    },
+    () => (typeof props.form === 'string' ? props.form : undefined),
+  )
 
   const assignRef = (el: HTMLTextAreaElement): void => {
     textareaEl = el
@@ -425,11 +449,14 @@ export function Textarea(props: TextareaProps): JSX.Element {
     props.onValueChange?.(textareaValue, details)
 
     if (untrack(isControlled)) {
-      const controlledVal = untrack(serializedValue) ?? ''
-      if (details.isCanceled || event.currentTarget.value !== controlledVal) {
-        event.currentTarget.value = controlledVal
+      if (details.isCanceled) {
+        const controlledVal = untrack(serializedValue) ?? ''
+        syncControlledElementValue(event.currentTarget, controlledVal)
+        lastEmittedValue = controlledVal
+      } else {
+        lastEmittedValue = textareaValue
+        setInputSyncCount((c) => c + 1)
       }
-      lastEmittedValue = controlledVal
       return
     }
 

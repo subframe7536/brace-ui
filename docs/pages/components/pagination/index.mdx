@@ -61,6 +61,8 @@ Control the active page and items per page externally with `createSignal`, passi
 
 Provide `getHref` on `Pagination.Root` to render `Pagination.Item`, `Pagination.Previous`, and `Pagination.Next` as plain `<a>` elements, which `@solidjs/router` 2 intercepts automatically via click delegation. Sync the active `page` with `useSearchParams()` and add the `noscroll` attribute via `render={(props) => <a {...props} noscroll />}` to preserve scroll position across page changes.
 
+Calling `eventDetails.cancel()` inside `onPageChange` vetoes the component's page state update only—it does not prevent link navigation. To block navigation in link mode, call `event.preventDefault()` on the click event or handle it in a router guard.
+
 <Demo preview={<PaginationLinksDemo />} title="PaginationLinks.tsx" />
 
 ### Disabled

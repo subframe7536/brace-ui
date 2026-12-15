@@ -5,6 +5,7 @@ import { composeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { useTreeItemContext } from '../item/TreeItemContext'
+import { useTreeRootContext } from '../root/TreeRootContext'
 
 export interface TreeItemTriggerState extends Record<string, unknown> {
   /**
@@ -33,6 +34,7 @@ export interface TreeItemTriggerProps extends BaseUIComponentProps<'span', TreeI
  * Renders a `<span>` element.
  */
 export function TreeItemTrigger(props: TreeItemTriggerProps): JSX.Element {
+  const rootContext = useTreeRootContext()
   const itemContext = useTreeItemContext()
 
   const state: TreeItemTriggerState = {
@@ -52,7 +54,7 @@ export function TreeItemTrigger(props: TreeItemTriggerProps): JSX.Element {
 
   const onInternalClick = (event: MouseEvent) => {
     event.preventDefault()
-    itemContext.item.toggle()
+    rootContext.state.toggle(itemContext.item.value, event)
   }
 
   const elementProps = omit(props, 'onClick', 'children')

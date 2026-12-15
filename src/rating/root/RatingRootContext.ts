@@ -40,6 +40,7 @@ export interface RatingRootContextValue {
   registerItem: (item: RatingItemRegistration) => () => void
   focusItemByIndex: (index: number) => void
   focusActiveItem: () => void
+  getEnabledIndices: () => Array<number>
   getItemAriaLabel: (index: number) => string
   field: FieldRootContextValue
 }

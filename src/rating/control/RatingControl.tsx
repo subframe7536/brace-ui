@@ -9,7 +9,6 @@ import { useLabelableContext } from '../../internals/labelable-provider'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
-import { clamp } from '../../internals/utils'
 import type { RatingRoot } from '../root/RatingRoot'
 import { useRatingRootContext } from '../root/RatingRootContext'
 
@@ -27,7 +26,6 @@ export function RatingControl(props: RatingControlProps): JSX.Element {
     state,
     labelId,
     value,
-    count,
     allowHalf,
     allowClear,
     orientation,
@@ -39,6 +37,7 @@ export function RatingControl(props: RatingControlProps): JSX.Element {
     selectValue,
     clearValue,
     focusItemByIndex,
+    getEnabledIndices,
     field,
   } = useRatingRootContext()
   const labelable = useLabelableContext()
@@ -87,50 +86,74 @@ export function RatingControl(props: RatingControlProps): JSX.Element {
       return
     }
 
+    const enabledIndices = untrack(getEnabledIndices)
+    if (enabledIndices.length === 0) {
+      return
+    }
+
     const current = untrack(value)
-    const maxCount = untrack(count)
     const half = untrack(allowHalf)
     const clearable = untrack(allowClear)
-    const step = half ? 0.5 : 1
-    const minSelectable = clearable ? 0 : step
     const isRtl = untrack(direction) === 'rtl'
+
+    const selectableValues: Array<number> = []
+    if (clearable) {
+      selectableValues.push(0)
+    }
+    for (const idx of enabledIndices) {
+      if (half) {
+        selectableValues.push(idx - 0.5)
+      }
+      selectableValues.push(idx)
+    }
+
+    const findNextHigher = (val: number): number => {
+      for (const candidate of selectableValues) {
+        if (candidate > val) {
+          return candidate
+        }
+      }
+      return selectableValues.at(-1)!
+    }
+
+    const findNextLower = (val: number): number => {
+      for (let i = selectableValues.length - 1; i >= 0; i -= 1) {
+        const candidate = selectableValues[i]!
+        if (candidate < val) {
+          return candidate
+        }
+      }
+      return selectableValues[0]!
+    }
 
     let nextValue: number
 
     switch (event.key) {
-      case 'ArrowRight': {
-        const delta = isRtl ? -step : step
-        nextValue = clamp(current + delta, minSelectable, maxCount)
+      case 'ArrowRight':
+        nextValue = isRtl ? findNextLower(current) : findNextHigher(current)
         break
-      }
-      case 'ArrowLeft': {
-        const delta = isRtl ? step : -step
-        nextValue = clamp(current + delta, minSelectable, maxCount)
+      case 'ArrowLeft':
+        nextValue = isRtl ? findNextHigher(current) : findNextLower(current)
         break
-      }
       case 'ArrowUp':
-        nextValue = clamp(current + step, minSelectable, maxCount)
+        nextValue = findNextHigher(current)
         break
-
       case 'ArrowDown':
-        nextValue = clamp(current - step, minSelectable, maxCount)
+        nextValue = findNextLower(current)
         break
-
       case 'Home':
-        nextValue = step
+        nextValue = half ? enabledIndices[0]! - 0.5 : enabledIndices[0]!
         break
-
       case 'End':
-        nextValue = maxCount
+        nextValue = enabledIndices.at(-1)!
         break
-
       case 'Backspace':
       case 'Delete':
       case '0':
         if (clearable) {
           event.preventDefault()
           clearValue(event, event.target)
-          focusItemByIndex(1)
+          focusItemByIndex(enabledIndices[0]!)
         }
         return
 
@@ -142,7 +165,7 @@ export function RatingControl(props: RatingControlProps): JSX.Element {
     if (nextValue !== current) {
       selectValue(nextValue, REASONS.keyboard, event, event.target)
     }
-    focusItemByIndex(nextValue > 0 ? Math.ceil(nextValue) : 1)
+    focusItemByIndex(nextValue > 0 ? Math.ceil(nextValue) : enabledIndices[0]!)
   }
 
   const onPointerLeave = (

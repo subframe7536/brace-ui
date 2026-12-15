@@ -244,11 +244,30 @@ export interface TreeState<T> {
   getItem: (key: string) => TreeItemInstance<T> | undefined
 }
 
+function isKeyboardClickEvent(event: Event): boolean {
+  if (event.type !== 'click') {
+    return false
+  }
+  if (typeof PointerEvent !== 'undefined' && event instanceof PointerEvent) {
+    return event.pointerType === '' && event.detail === 0
+  }
+  if (typeof MouseEvent !== 'undefined' && event instanceof MouseEvent) {
+    if ('pointerType' in event && typeof event.pointerType === 'string') {
+      return event.pointerType === '' && event.detail === 0
+    }
+    return event.isTrusted && event.detail === 0
+  }
+  return false
+}
+
 function reasonFromEvent(event?: Event): TreeRootChangeEventReason {
   if (!event) {
     return REASONS.imperativeAction
   }
-  if (typeof KeyboardEvent !== 'undefined' && event instanceof KeyboardEvent) {
+  if (
+    (typeof KeyboardEvent !== 'undefined' && event instanceof KeyboardEvent) ||
+    isKeyboardClickEvent(event)
+  ) {
     return REASONS.keyboard
   }
   return REASONS.pointer
@@ -313,35 +332,11 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
   }, {})
 
   let disposed = false
+  const pendingExpandKeys = new Set<string>()
   onSettled(() => () => {
     disposed = true
+    pendingExpandKeys.clear()
   })
-
-  async function runLoad(
-    key: string,
-    item: T,
-    loadChildren: (item: T) => Promise<ReadonlyArray<T>>,
-  ): Promise<boolean> {
-    let children: ReadonlyArray<T>
-    try {
-      children = await loadChildren(item)
-    } catch (error) {
-      if (!disposed) {
-        setLoadingKeys((keys) => keys.filter((loadingKey) => loadingKey !== key))
-        options.onLoadChildrenError?.({ item, error })
-      }
-      return false
-    } finally {
-      inFlight.delete(key)
-    }
-    if (disposed) {
-      return false
-    }
-    setLoaded((previous) => ({ ...previous, [key]: { raw: item, children } }))
-    setLoadingKeys((keys) => keys.filter((loadingKey) => loadingKey !== key))
-    options.onLoadChildrenSuccess?.({ item, children })
-    return true
-  }
 
   function load(node: TreeNode<T> | undefined): Promise<boolean> {
     const loadChildren = options.loadChildren
@@ -355,9 +350,35 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
     if (existing) {
       return existing
     }
-    setLoadingKeys((keys) => [...keys, node.key])
-    const promise = runLoad(node.key, node.raw, loadChildren)
-    inFlight.set(node.key, promise)
+    const key = node.key
+    const item = node.raw
+    setLoadingKeys((keys) => [...keys, key])
+    let settled = false
+    const promise = (async (): Promise<boolean> => {
+      let children: ReadonlyArray<T>
+      try {
+        children = await loadChildren(item)
+      } catch (error) {
+        if (!disposed) {
+          setLoadingKeys((keys) => keys.filter((loadingKey) => loadingKey !== key))
+          options.onLoadChildrenError?.({ item, error })
+        }
+        return false
+      } finally {
+        settled = true
+        inFlight.delete(key)
+      }
+      if (disposed) {
+        return false
+      }
+      setLoaded((previous) => ({ ...previous, [key]: { raw: item, children } }))
+      setLoadingKeys((keys) => keys.filter((loadingKey) => loadingKey !== key))
+      options.onLoadChildrenSuccess?.({ item, children })
+      return true
+    })()
+    if (!settled) {
+      inFlight.set(key, promise)
+    }
     return promise
   }
 
@@ -416,9 +437,14 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
       return
     }
     if (node.needsLoad) {
+      pendingExpandKeys.add(key)
       void load(node).then((ok) => {
-        if (ok && state.registry().nodes.get(key)?.hasChildren) {
-          addExpanded([key], event)
+        const shouldExpand = pendingExpandKeys.delete(key)
+        if (!disposed && ok && shouldExpand) {
+          const current = state.registry().nodes.get(key)
+          if (current?.hasChildren && !current.disabled) {
+            addExpanded([key], event)
+          }
         }
       })
       return
@@ -435,9 +461,14 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
         continue
       }
       if (node.needsLoad) {
+        pendingExpandKeys.add(key)
         void load(node).then((ok) => {
-          if (ok && state.registry().nodes.get(key)?.hasChildren) {
-            addExpanded([key], event)
+          const shouldExpand = pendingExpandKeys.delete(key)
+          if (!disposed && ok && shouldExpand) {
+            const current = state.registry().nodes.get(key)
+            if (current?.hasChildren && !current.disabled) {
+              addExpanded([key], event)
+            }
           }
         })
       } else {
@@ -450,7 +481,11 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
   }
 
   function collapse(key: string, event?: Event): void {
-    if (!isExpanded(key) || isDisabled(key)) {
+    if (isDisabled(key)) {
+      return
+    }
+    pendingExpandKeys.delete(key)
+    if (!isExpanded(key)) {
       return
     }
     updateExpandedKeys((previous) => previous.filter((expandedKey) => expandedKey !== key), event)
@@ -475,6 +510,11 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
   }
 
   function collapseAll(): void {
+    for (const key of pendingExpandKeys) {
+      if (!isDisabled(key)) {
+        pendingExpandKeys.delete(key)
+      }
+    }
     if (expandedKeys().some((key) => !isDisabled(key))) {
       updateExpandedKeys((previous) => previous.filter((key) => isDisabled(key)))
     }
@@ -512,9 +552,10 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
   function updateSelectedKeys(
     updater: (previous: ReadonlyArray<string>) => ReadonlyArray<string>,
     event?: Event,
-  ): void {
+  ): boolean {
     const details = createChangeEventDetails(reasonFromEvent(event), event)
     setSelectedKeysRaw(updater, details)
+    return !details.isCanceled
   }
 
   const selectedSet = createMemo(() => new Set(selectedKeys()))
@@ -546,15 +587,17 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
     if (!canSelect(key)) {
       return
     }
-    anchorKey = key
-    rangeSnapshot = new Set([...selectedKeys(), key])
-    if (selectionMode() === 'multiple') {
-      updateSelectedKeys(
-        (previous) => (previous.includes(key) ? previous : [...previous, key]),
-        event,
-      )
-    } else {
-      updateSelectedKeys(() => [key], event)
+    const nextSnapshot = new Set([...selectedKeys(), key])
+    const accepted =
+      selectionMode() === 'multiple'
+        ? updateSelectedKeys(
+            (previous) => (previous.includes(key) ? previous : [...previous, key]),
+            event,
+          )
+        : updateSelectedKeys(() => [key], event)
+    if (accepted) {
+      anchorKey = key
+      rangeSnapshot = nextSnapshot
     }
   }
 
@@ -562,22 +605,26 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
     if (!canSelect(key)) {
       return
     }
-    anchorKey = key
-    rangeSnapshot = new Set()
-    updateSelectedKeys(() => [key], event)
+    if (updateSelectedKeys(() => [key], event)) {
+      anchorKey = key
+      rangeSnapshot = new Set()
+    }
   }
 
   function deselect(key: string, event?: Event): void {
     if (isDisabled(key)) {
       return
     }
-    anchorKey = key
-    rangeSnapshot.delete(key)
-    updateSelectedKeys(
-      (previous) =>
-        previous.includes(key) ? previous.filter((selectedKey) => selectedKey !== key) : previous,
-      event,
-    )
+    if (
+      updateSelectedKeys(
+        (previous) =>
+          previous.includes(key) ? previous.filter((selectedKey) => selectedKey !== key) : previous,
+        event,
+      )
+    ) {
+      anchorKey = key
+      rangeSnapshot.delete(key)
+    }
   }
 
   function toggleSelect(key: string, event?: Event): void {
@@ -598,14 +645,16 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
         keys.push(node.key)
       }
     }
-    updateSelectedKeys(() => keys, event)
-    rangeSnapshot = new Set(keys)
+    if (updateSelectedKeys(() => keys, event)) {
+      rangeSnapshot = new Set(keys)
+    }
   }
 
   function clearSelection(): void {
-    anchorKey = undefined
-    rangeSnapshot = new Set()
-    updateSelectedKeys(() => [])
+    if (updateSelectedKeys(() => [])) {
+      anchorKey = undefined
+      rangeSnapshot = new Set()
+    }
   }
 
   function selectRange(key: string, fallbackAnchor?: string, event?: Event): void {
@@ -614,16 +663,18 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
     }
     const visible = flattenedKeys()
     let anchor = anchorKey ?? fallbackAnchor
+    let nextAnchor = anchorKey
+    let nextSnapshot = rangeSnapshot
     if (anchor === undefined || !visible.includes(anchor) || isDisabled(anchor)) {
       anchor = visible.includes(key) && !isDisabled(key) ? key : undefined
       if (anchor === undefined) {
         return
       }
-      anchorKey = anchor
-      rangeSnapshot = new Set(selectedKeys())
+      nextAnchor = anchor
+      nextSnapshot = new Set(selectedKeys())
     } else if (anchorKey === undefined) {
-      anchorKey = anchor
-      rangeSnapshot = new Set(selectedKeys())
+      nextAnchor = anchor
+      nextSnapshot = new Set(selectedKeys())
     }
     const from = visible.indexOf(anchor)
     const to = visible.indexOf(key)
@@ -632,14 +683,17 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
     }
     const min = Math.min(from, to)
     const max = Math.max(from, to)
-    const next = new Set(rangeSnapshot)
+    const next = new Set(nextSnapshot)
     for (let i = min; i <= max; i += 1) {
       const candidate = visible[i]
       if (candidate !== undefined && !isDisabled(candidate)) {
         next.add(candidate)
       }
     }
-    updateSelectedKeys(() => [...next], event)
+    if (updateSelectedKeys(() => [...next], event)) {
+      anchorKey = nextAnchor
+      rangeSnapshot = nextSnapshot
+    }
   }
 
   // Checked
@@ -696,25 +750,29 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
       )
       return
     }
-    const unknownKeys = unknownCheckedKeys()
-    const working = new Set(collectCheckedKeys(checkedStates()))
     const subtree = [
       key,
       ...getDescendantKeys(current, key).filter(
         (childKey) => !current.nodes.get(childKey)?.disabled,
       ),
     ]
-    if (checked) {
-      for (const subtreeKey of subtree) {
-        working.add(subtreeKey)
+    const toRemove = checked ? [] : [...subtree, ...getAncestorKeys(current, key)]
+    updateCheckedKeys((previous) => {
+      const unknownKeys = previous.filter((storedKey) => !current.nodes.has(storedKey))
+      const prevStates = resolveCheckedStates(current, new Set(previous), true)
+      const working = new Set(collectCheckedKeys(prevStates))
+      if (checked) {
+        for (const subtreeKey of subtree) {
+          working.add(subtreeKey)
+        }
+      } else {
+        for (const subtreeKey of toRemove) {
+          working.delete(subtreeKey)
+        }
       }
-    } else {
-      for (const subtreeKey of [...subtree, ...getAncestorKeys(current, key)]) {
-        working.delete(subtreeKey)
-      }
-    }
-    const next = resolveCheckedStates(current, working, true)
-    updateCheckedKeys(() => [...collectCheckedKeys(next), ...unknownKeys], event)
+      const next = resolveCheckedStates(current, working, true)
+      return [...collectCheckedKeys(next), ...unknownKeys]
+    }, event)
   }
 
   const getState = (): TreeState<T> => state

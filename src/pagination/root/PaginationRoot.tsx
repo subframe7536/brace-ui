@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, omit } from 'solid-js'
+import { untrack, createEffect, createMemo, omit } from 'solid-js'
 
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails } from '../../internals/event-details'
@@ -84,6 +84,10 @@ export interface PaginationRootProps extends BaseUIComponentProps<'nav', Paginat
   defaultPage?: number | undefined
   /**
    * Event handler called when the page number changes.
+   * Calling `eventDetails.cancel()` prevents the page state update only; when rendering
+   * pagination items as links via `getHref`, it does not block browser navigation. To
+   * cancel navigation in link mode, call `event.preventDefault()` on the click event or
+   * use a router guard.
    */
   onPageChange?:
     | ((page: number, eventDetails: PaginationRootChangeEventDetails) => void)
@@ -233,15 +237,29 @@ export function PaginationRoot(props: PaginationRootProps): JSX.Element {
     setRawPageSize(next, details)
   }
 
+  const stepPage = (delta: number): void => {
+    const details = createChangeEventDetails(
+      REASONS.imperativeAction,
+      undefined as never,
+      undefined,
+    ) as PaginationRootChangeEventDetails
+    const maxPages = untrack(totalPages)
+    setRawPage((prev) => {
+      const current = clampPage(normalizeInteger(prev, 1, 1, Number.MAX_SAFE_INTEGER), maxPages)
+      const next = clampPage(current + delta, maxPages)
+      return next === current ? prev : next
+    }, details)
+  }
+
   const actions: PaginationRootActions = {
     goToPage(nextPage) {
       selectPage(nextPage, REASONS.imperativeAction)
     },
     previous() {
-      selectPage(page() - 1, REASONS.imperativeAction)
+      stepPage(-1)
     },
     next() {
-      selectPage(page() + 1, REASONS.imperativeAction)
+      stepPage(1)
     },
     setPageSize(nextPageSize) {
       selectPageSize(nextPageSize, REASONS.imperativeAction)

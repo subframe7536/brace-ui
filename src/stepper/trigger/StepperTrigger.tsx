@@ -90,7 +90,6 @@ export function StepperTrigger(props: StepperTriggerProps): JSX.Element {
   )
 
   let isPressing = false
-  let isMainButton = false
   let cleanupPointerListeners: (() => void) | undefined
 
   onCleanup(() => {
@@ -133,7 +132,7 @@ export function StepperTrigger(props: StepperTriggerProps): JSX.Element {
       return
     }
 
-    if (untrack(root.activateOnFocus) && (!isPressing || isMainButton)) {
+    if (untrack(root.activateOnFocus) && !isPressing) {
       const trigger = event.currentTarget instanceof Element ? event.currentTarget : undefined
       root.requestValueChange(
         untrack(item.value),
@@ -148,7 +147,6 @@ export function StepperTrigger(props: StepperTriggerProps): JSX.Element {
     }
 
     isPressing = true
-    isMainButton = event.button === 0
 
     const doc =
       event.currentTarget instanceof Node
@@ -159,7 +157,6 @@ export function StepperTrigger(props: StepperTriggerProps): JSX.Element {
 
     const handlePointerEnd = (): void => {
       isPressing = false
-      isMainButton = false
       doc.removeEventListener('pointerup', handlePointerEnd)
       doc.removeEventListener('pointercancel', handlePointerEnd)
       cleanupPointerListeners = undefined

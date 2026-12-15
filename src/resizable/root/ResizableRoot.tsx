@@ -60,6 +60,7 @@ interface DragState {
   panelSpacePx: number
   initialSizes: Array<number>
   lastSizes: Array<number>
+  lastAcceptedSizes: Array<number>
   specs: Array<ResizableResolvedPanel>
   floorSpecs: Array<ResizableResolvedPanel>
   hasCollapsible: boolean
@@ -145,8 +146,7 @@ function resolveLayoutFractions(
   }
 
   const remainder = 1 - knownSum
-  const missingShare =
-    missingCount === 0 ? 0 : remainder > EPSILON ? remainder / missingCount : 1 / panelCount
+  const missingShare = missingCount === 0 ? 0 : Math.max(0, remainder) / missingCount
 
   return normalizePanelSizes({
     panelCount,
@@ -290,7 +290,8 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
 
   const [settled, setSettled] = createSignal(false)
   const [resizing, setResizing] = createSignal(false)
-  const [transitioningIds, setTransitioningIds] = createSignal<Array<string>>([])
+  const [transitionTokens, setTransitionTokens] = createSignal<Record<string, number>>({})
+  let nextTransitionToken = 0
   const [clientItems, setClientItems] = createSignal<Array<ResizableItem>>([])
   const serverItems: Array<ResizableItem> = []
   const items = isServer ? () => serverItems : clientItems
@@ -300,8 +301,6 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
 
   let seq = 0
   let drag: DragState | null = null
-  let cachedUncontrolledRecord: ResizableLayout | undefined
-  let cachedUncontrolledFractions: Array<number> | undefined
   const lastExpandedSizes = new Map<string, number>()
   const previousCollapsed = new Map<string, boolean>()
 
@@ -336,17 +335,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
   const sourceLayout = (): ResizableLayout | undefined => props.value ?? uncontrolledLayout()
 
   const rawResolved = (): Array<number> => {
-    const panels = orderedPanels()
-    const layout = sourceLayout()
-    if (
-      layout !== undefined &&
-      layout === cachedUncontrolledRecord &&
-      cachedUncontrolledFractions &&
-      cachedUncontrolledFractions.length === panels.length
-    ) {
-      return cachedUncontrolledFractions
-    }
-    return resolveLayoutFractions(panels, layout)
+    return resolveLayoutFractions(orderedPanels(), sourceLayout())
   }
   const resolved = createResizableMemo(rawResolved)
 
@@ -390,8 +379,6 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     }
 
     if (props.value === undefined) {
-      cachedUncontrolledRecord = record
-      cachedUncontrolledFractions = next
       setUncontrolledLayout(record)
     }
     return true
@@ -407,7 +394,24 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
   }
 
   function markTransitioning(id: string): void {
-    setTransitioningIds((previous) => (previous.includes(id) ? previous : [...previous, id]))
+    nextTransitionToken += 1
+    const token = nextTransitionToken
+    setTransitionTokens((previous) => ({ ...previous, [id]: token }))
+  }
+
+  function clearPanelTransition(id: string, expectedToken?: number): void {
+    setTransitionTokens((previous) => {
+      const current = previous[id]
+      if (current === undefined) {
+        return previous
+      }
+      if (expectedToken !== undefined && current !== expectedToken) {
+        return previous
+      }
+      const next = { ...previous }
+      delete next[id]
+      return next
+    })
   }
 
   function panelIndexOf(panel: ResizablePanelRegistration): number {
@@ -455,6 +459,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
         panelSpacePx: Math.max(measurePanelSpacePx(), 1),
         initialSizes: sizes,
         lastSizes: sizes,
+        lastAcceptedSizes: drag?.started === true ? drag.lastAcceptedSizes : sizes,
         specs,
         floorSpecs,
         hasCollapsible: specs.some((spec) => spec.collapsible),
@@ -478,6 +483,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     drag.lastSizes = next
 
     if (applyLayout(next, REASONS.pointer, event)) {
+      drag.lastAcceptedSizes = next
       if (!drag.started) {
         drag.started = true
         setResizing(true)
@@ -490,8 +496,8 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     drag = null
     setResizing(false)
 
-    if (session?.started && hasSizeChange(session.commitBaseline, session.lastSizes)) {
-      commitLayout(session.lastSizes, REASONS.pointer, event)
+    if (session?.started && hasSizeChange(session.commitBaseline, session.lastAcceptedSizes)) {
+      commitLayout(session.lastAcceptedSizes, REASONS.pointer, event)
     }
   }
 
@@ -720,8 +726,10 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
         registered = false
         setClientItems((previous) => previous.filter((entry) => entry !== stored))
         if (stored.kind === 'panel') {
-          previousCollapsed.delete(stored.panel.id())
-          lastExpandedSizes.delete(stored.panel.id())
+          const panelId = stored.panel.id()
+          previousCollapsed.delete(panelId)
+          lastExpandedSizes.delete(panelId)
+          clearPanelTransition(panelId)
         }
       }
     })
@@ -740,8 +748,10 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
         registered = false
         setClientItems((previous) => previous.filter((entry) => entry !== stored))
         if (stored.kind === 'panel') {
-          previousCollapsed.delete(stored.panel.id())
-          lastExpandedSizes.delete(stored.panel.id())
+          const panelId = stored.panel.id()
+          previousCollapsed.delete(panelId)
+          lastExpandedSizes.delete(panelId)
+          clearPanelTransition(panelId)
         }
       }
     }
@@ -802,9 +812,9 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     panelSize,
     panelPreSettleBasis,
     panelCollapsed,
-    panelTransitioning: (panel) => transitioningIds().includes(panel.id()),
-    clearPanelTransition: (id) =>
-      setTransitioningIds((previous) => previous.filter((entry) => entry !== id)),
+    panelTransitioning: (panel) => (transitionTokens()[panel.id()] ?? 0) > 0,
+    panelTransitionToken: (panel) => transitionTokens()[panel.id()] ?? 0,
+    clearPanelTransition,
     dragHandle,
     endHandleDrag,
     handleKeyDown,

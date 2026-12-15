@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createProjection, createSignal, latest, omit, untrack } from 'solid-js'
+import { createEffect, createProjection, createSignal, latest, omit, untrack, Show } from 'solid-js'
 
 import { isEligibleInput } from '../../field/root/useFieldValidation'
 import { useFieldsetRootContext } from '../../fieldset/root/FieldsetRootContext'
@@ -17,7 +17,12 @@ import {
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
 import { useFormContext } from '../../internals/form-context'
-import { createFormResetListener } from '../../internals/form-reset'
+import {
+  createFormResetListener,
+  getResetFormFromEvent,
+  preserveNativeControlOnReset,
+} from '../../internals/form-reset'
+import { HiddenInput } from '../../internals/hidden-input'
 import { useLabelableContext, useLabelableId } from '../../internals/labelable-provider'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
@@ -331,15 +336,44 @@ export function SegmentedControlRoot<T extends string = string>(
     return el
   }
 
+  const [validationInputElement, setValidationInputElement] = createSignal<HTMLInputElement | null>(
+    null,
+  )
+
+  const preserveOwnedRadiosOnReset = (
+    targetValue: string | null,
+    resetForm: HTMLFormElement | null,
+  ): void => {
+    const validationInput = untrack(validationInputElement)
+    if (validationInput && validationInput.isConnected) {
+      preserveNativeControlOnReset(validationInput, targetValue === null ? '' : '1', resetForm)
+    }
+    const root = untrack(rootElement)
+    const groupInputName = untrack(name)
+    if (!root || !groupInputName) {
+      return
+    }
+    const radios = root.querySelectorAll<HTMLInputElement>('input[type="radio"]')
+    for (const radio of radios) {
+      if (radio.name !== groupInputName) {
+        continue
+      }
+      preserveNativeControlOnReset(radio, radio.value === targetValue, resetForm)
+    }
+  }
+
   createFormResetListener(
     formResetAnchor,
     (event) => {
+      const resetForm = getResetFormFromEvent(event)
+      const current = untrack(checkedValue)
       if (untrack(() => props.value !== undefined)) {
+        preserveOwnedRadiosOnReset(current, resetForm)
         return
       }
       const resetValue = untrack(() => props.defaultValue ?? null)
-      const current = untrack(checkedValue)
       if (Object.is(current, resetValue)) {
+        preserveOwnedRadiosOnReset(current, resetForm)
         return
       }
       const details = createChangeEventDetails<SegmentedControlRootChangeEventReason>(
@@ -347,6 +381,11 @@ export function SegmentedControlRoot<T extends string = string>(
         event,
       )
       setRawValue(resetValue, details)
+      if (details.isCanceled) {
+        preserveOwnedRadiosOnReset(current, resetForm)
+        return
+      }
+      preserveOwnedRadiosOnReset(resetValue, resetForm)
     },
     formAttr,
   )
@@ -457,8 +496,8 @@ export function SegmentedControlRoot<T extends string = string>(
     invokeHandlers(event, props.onKeyDown as any, handleKeyDown)
   }
 
-  const onRootBlur: ElementPropsOf<'div'>['onBlur'] = (event) => {
-    invokeHandlers(event, props.onBlur as any, handleBlur)
+  const onRootFocusOut: ElementPropsOf<'div'>['onFocusOut'] = (event) => {
+    invokeHandlers(event, props.onFocusOut as any, handleBlur)
   }
 
   const rest = omit(
@@ -480,7 +519,7 @@ export function SegmentedControlRoot<T extends string = string>(
     'aria-describedby',
     'aria-invalid',
     'onKeyDown',
-    'onBlur',
+    'onFocusOut',
   )
 
   return (
@@ -510,8 +549,29 @@ export function SegmentedControlRoot<T extends string = string>(
         {...rest}
         ref={[props.ref, (el) => setRootElement(el as HTMLDivElement)]}
         onKeyDown={onRootKeyDown}
-        onBlur={onRootBlur}
+        onFocusOut={onRootFocusOut}
       />
+      <Show when={name() === undefined && required() && !toolbarDisabled()}>
+        <HiddenInput
+          ref={setValidationInputElement}
+          type="text"
+          form={formAttr()}
+          value={checkedValue() === null ? '' : '1'}
+          disabled={disabled()}
+          required
+          tabindex={-1}
+          aria-hidden="true"
+          onFocus={() => {
+            const current = untrack(checkedValue)
+            const el =
+              (current !== null ? getItemElement(current) : undefined) ??
+              untrack(composite.items)
+                .find((item) => !(item.disabled ? untrack(item.disabled) : false))
+                ?.element()
+            el?.focus()
+          }}
+        />
+      </Show>
     </SegmentedControlRootContextProvider>
   )
 }

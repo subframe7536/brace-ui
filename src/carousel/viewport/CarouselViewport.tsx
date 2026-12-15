@@ -214,7 +214,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     const scrollSize = isHorizontal ? viewport.scrollWidth : viewport.scrollHeight
     const maxScroll = Math.max(0, scrollSize - viewportSize)
 
-    if (maxScroll > 0) {
+    if (maxScroll > SCROLL_TOLERANCE_PX) {
       const rawOffset = isHorizontal
         ? isRtl
           ? Math.abs(viewport.scrollLeft)
@@ -225,6 +225,12 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
         progress: clamp(scrollFromStart / maxScroll, 0, 1),
         canScrollPrev: scrollFromStart > SCROLL_TOLERANCE_PX,
         canScrollNext: scrollFromStart < maxScroll - SCROLL_TOLERANCE_PX,
+      })
+    } else if (viewportSize > 0) {
+      root.setScrollMetrics({
+        progress: 0,
+        canScrollPrev: false,
+        canScrollNext: false,
       })
     }
 
@@ -302,9 +308,15 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       if (fromNativeScrollEnd && programmaticTargetOffset !== null) {
         const isHorizontal = untrack(root.orientation) === 'horizontal'
         const currentOffset = isHorizontal ? viewport.scrollLeft : viewport.scrollTop
-        // Ignore stale scrollend emitted when an earlier smooth scroll is interrupted
-        // by a newer programmatic navigation.
+        // If an earlier smooth scroll was interrupted before reaching its target, keep a
+        // short fallback timer so we still exit programmatic mode and sync to the real
+        // resting slide if no further scroll occurs.
         if (Math.abs(currentOffset - programmaticTargetOffset) > SCROLL_TOLERANCE_PX * 2) {
+          scrollEndTimeout.start(SCROLL_END_FALLBACK_MS, () => {
+            isProgrammaticScroll = false
+            programmaticTargetOffset = null
+            handleScrollSettled(event, false)
+          })
           return
         }
       }
@@ -619,23 +631,54 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     },
   )
 
-  // Re-measure when slides, orientation, or direction change
+  let hasAlignedInitialIndex = false
+
+  // Re-measure and perform initial alignment when viewport, slides, orientation, or direction change
   createEffect(
     () => ({
       el: viewportEl(),
+      slides: root.slides(),
       slidesCount: root.count(),
       orientation: root.orientation(),
       dir: direction(),
     }),
-    ({ el }) => {
+    ({ el, slides }) => {
+      let observer: ResizeObserver | undefined
+      if (el && typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(() => {
+          updateMetrics(el)
+        })
+        for (const slide of slides) {
+          const slideEl = untrack(slide.element)
+          if (slideEl) {
+            observer.observe(slideEl)
+          }
+        }
+      }
+
       let canceled = false
       queueMicrotask(() => {
-        if (!canceled) {
-          updateMetrics(el)
+        if (canceled || !el) {
+          return
         }
+        if (!hasAlignedInitialIndex && slides.length > 0) {
+          const initialIdx = untrack(root.index)
+          const targetSlideEl = slides[initialIdx]
+            ? untrack(slides[initialIdx]!.element)
+            : undefined
+          if (targetSlideEl && (el.clientWidth > 0 || el.clientHeight > 0)) {
+            hasAlignedInitialIndex = true
+            if (initialIdx > 0) {
+              scrollToSlide(initialIdx, { instant: true })
+              return
+            }
+          }
+        }
+        updateMetrics(el)
       })
       return () => {
         canceled = true
+        observer?.disconnect()
       }
     },
   )

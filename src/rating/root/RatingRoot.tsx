@@ -12,7 +12,11 @@ import {
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
 import { useFormContext } from '../../internals/form-context'
-import { createFormResetListener } from '../../internals/form-reset'
+import {
+  createFormResetListener,
+  getResetFormFromEvent,
+  preserveNativeControlOnReset,
+} from '../../internals/form-reset'
 import { HiddenInput } from '../../internals/hidden-input'
 import {
   LabelableProvider,
@@ -243,12 +247,46 @@ function RatingRootInner(props: RatingRootProps): JSX.Element {
   })
 
   const items = new Set<RatingItemRegistration>()
+  const [itemsVersion, setItemsVersion] = createSignal(0)
 
   const registerItem = (item: RatingItemRegistration): (() => void) => {
     items.add(item)
+    setItemsVersion((v) => v + 1)
     return () => {
       items.delete(item)
+      setItemsVersion((v) => v + 1)
     }
+  }
+
+  const getEnabledIndices = (): Array<number> => {
+    itemsVersion()
+    const total = count()
+    if (disabled()) {
+      return []
+    }
+    if (items.size === 0) {
+      const all: Array<number> = []
+      for (let i = 1; i <= total; i += 1) {
+        all.push(i)
+      }
+      return all
+    }
+    const disabledByIndex = new Map<number, boolean>()
+    for (const item of items) {
+      const idx = item.index()
+      if (idx >= 1 && idx <= total) {
+        const isItemDisabled = item.disabled()
+        disabledByIndex.set(idx, (disabledByIndex.get(idx) ?? true) && isItemDisabled)
+      }
+    }
+    const enabled: Array<number> = []
+    for (let i = 1; i <= total; i += 1) {
+      const stateDisabled = disabledByIndex.get(i)
+      if (stateDisabled !== true) {
+        enabled.push(i)
+      }
+    }
+    return enabled
   }
 
   const focusItemByIndex = (targetIndex: number): void => {
@@ -264,12 +302,22 @@ function RatingRootInner(props: RatingRootProps): JSX.Element {
   }
 
   const activeTabIndex = createMemo(() => {
+    const enabled = getEnabledIndices()
+    if (enabled.length === 0) {
+      return -1
+    }
     const focused = focusedIndex()
-    if (focused !== null && focused >= 1 && focused <= count()) {
+    if (focused !== null && enabled.includes(focused)) {
       return focused
     }
     const current = value()
-    return current > 0 ? clamp(Math.ceil(current), 1, count()) : 1
+    if (current > 0) {
+      const currentIdx = clamp(Math.ceil(current), 1, count())
+      if (enabled.includes(currentIdx)) {
+        return currentIdx
+      }
+    }
+    return enabled[0]!
   })
 
   const focusActiveItem = (): void => {
@@ -352,7 +400,11 @@ function RatingRootInner(props: RatingRootProps): JSX.Element {
   createFormResetListener(
     () => hiddenInputElement() ?? rootElement(),
     (event) => {
+      const resetForm = getResetFormFromEvent(event)
+      const currentVal = untrack(value)
+      const currentSerialized = currentVal > 0 ? String(currentVal) : ''
       if (untrack(() => props.value !== undefined)) {
+        preserveNativeControlOnReset(untrack(hiddenInputElement), currentSerialized, resetForm)
         return
       }
       const resetVal = normalizeRatingValue(
@@ -361,13 +413,20 @@ function RatingRootInner(props: RatingRootProps): JSX.Element {
         untrack(allowHalf),
       )
       if (Object.is(untrack(rawValue), resetVal)) {
+        preserveNativeControlOnReset(untrack(hiddenInputElement), currentSerialized, resetForm)
         return
       }
       const details = createChangeEventDetails(REASONS.none, event)
       setRawValue(resetVal, details)
       if (details.isCanceled) {
+        preserveNativeControlOnReset(untrack(hiddenInputElement), currentSerialized, resetForm)
         return
       }
+      preserveNativeControlOnReset(
+        untrack(hiddenInputElement),
+        resetVal > 0 ? String(resetVal) : '',
+        resetForm,
+      )
       setHoverValue(null)
       formContext.clearErrors(untrack(name))
     },
@@ -430,6 +489,7 @@ function RatingRootInner(props: RatingRootProps): JSX.Element {
     registerItem,
     focusItemByIndex,
     focusActiveItem,
+    getEnabledIndices,
     getItemAriaLabel: (index) =>
       (props.getItemAriaLabel ?? defaultGetItemAriaLabel)(index, count()),
     field,

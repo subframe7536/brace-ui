@@ -78,6 +78,7 @@ export function createTreeNavigation<T, ItemHandle>(
 ): TreeNavigation {
   const direction = useDirection()
   const elements = new Map<string, HTMLElement>()
+  const [mountedVersion, setMountedVersion] = createSignal(0)
   let root: HTMLElement | undefined
   let removeRootListeners: (() => void) | undefined
   let pendingFocus: { key: string; expires: number } | undefined
@@ -86,7 +87,7 @@ export function createTreeNavigation<T, ItemHandle>(
   const visibleKeys = createMemo(() => new Set(deps.flattenedKeys()))
   const navigableKeys = createMemo(() => deps.flattenedKeys().filter((key) => !isDisabled(key)))
 
-  const tabStopKey = createMemo<string | undefined>(() => {
+  const logicalTabStopKey = createMemo<string | undefined>(() => {
     let candidate = deps.getFocusedKey()
     while (candidate !== undefined && (!visibleKeys().has(candidate) || isDisabled(candidate))) {
       candidate = deps.registry().nodes.get(candidate)?.parentKey
@@ -99,13 +100,22 @@ export function createTreeNavigation<T, ItemHandle>(
     return keys.find((key) => selected.has(key)) ?? keys[0]
   })
 
+  const tabStopKey = createMemo<string | undefined>(() => {
+    mountedVersion()
+    const candidate = logicalTabStopKey()
+    if (candidate === undefined || elements.size === 0 || elements.has(candidate)) {
+      return candidate
+    }
+    return navigableKeys().find((key) => elements.has(key)) ?? candidate
+  })
+
   const [hasFocusWithin, setHasFocusWithin] = createSignal(false)
   const focusedKey = createMemo<string | undefined>(() => {
     const key = deps.getFocusedKey()
     if (key === undefined) {
       return undefined
     }
-    const tabStop = tabStopKey()
+    const tabStop = logicalTabStopKey()
     if (tabStop === undefined) {
       return undefined
     }
@@ -174,19 +184,29 @@ export function createTreeNavigation<T, ItemHandle>(
 
   function registerElement(key: string, element: HTMLElement): () => void {
     elements.set(key, element)
+    setMountedVersion((version) => version + 1)
     if (
       pendingFocus?.key === key &&
       pendingFocus.expires > Date.now() &&
       elements.get(key) === element &&
       element.isConnected
     ) {
+      const active = element.ownerDocument.activeElement
+      const canFocus =
+        !active ||
+        active === element.ownerDocument.body ||
+        active === element.ownerDocument.documentElement ||
+        !!root?.contains(active)
       pendingFocus = undefined
-      element.focus()
-      setHasFocusWithin(isFocusWithinDom())
+      if (canFocus) {
+        element.focus()
+        setHasFocusWithin(isFocusWithinDom())
+      }
     }
     return () => {
       if (elements.get(key) === element) {
         elements.delete(key)
+        setMountedVersion((version) => version + 1)
       }
     }
   }
@@ -426,8 +446,12 @@ export function createTreeNavigation<T, ItemHandle>(
       })
       const offIn = attachEventListener(element, 'focusin', () => setHasFocusWithin(true))
       const offOut = attachEventListener(element, 'focusout', (event) => {
-        if (!element.contains(event.relatedTarget as Node | null)) {
+        const relatedTarget = event.relatedTarget as Node | null
+        if (!element.contains(relatedTarget)) {
           setHasFocusWithin(false)
+          if (relatedTarget !== null) {
+            pendingFocus = undefined
+          }
         }
       })
       const removeListeners = () => {

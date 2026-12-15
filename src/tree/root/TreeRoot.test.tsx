@@ -1292,5 +1292,70 @@ describe('<Tree.Root />', () => {
       expect(indexRow.hasAttribute('data-selected')).toBe(false)
       expect(indexRow.hasAttribute('data-focused')).toBe(false)
     })
+
+    it('preserves original click events from ItemTrigger and classifies pointer, keyboard, and imperative toggles', () => {
+      const calls: Array<{ reason: string; event: Event }> = []
+      let srcItem: TreeItemInstance<FileNode> | undefined
+
+      const { container } = render(() => (
+        <Tree.Root
+          aria-label="Files"
+          items={SAMPLE_TREE}
+          onExpandedValueChange={(_keys, details) => {
+            calls.push({ reason: details.reason, event: details.event })
+          }}
+        >
+          {function renderItem(item) {
+            if (item.value === 'src') {
+              srcItem = item
+            }
+            return (
+              <Tree.Item item={item}>
+                <Tree.ItemRow>
+                  <Tree.ItemTrigger render={(props) => <button type="button" {...props} />} />
+                  <Tree.ItemLabel />
+                </Tree.ItemRow>
+                <Tree.Group>{renderItem}</Tree.Group>
+              </Tree.Item>
+            )
+          }}
+        </Tree.Root>
+      ))
+
+      const src = getTreeItem(container, 'src')
+      const trigger = src.querySelector<HTMLButtonElement>('[data-tree-trigger]')!
+
+      // 1. Mouse click on ItemTrigger -> pointer + original MouseEvent
+      const mouseClick = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })
+      trigger.dispatchEvent(mouseClick)
+      flush()
+      expect(calls[0]?.reason).toBe('pointer')
+      expect(calls[0]?.event).toBe(mouseClick)
+
+      // 2. Keyboard-triggered click on button ItemTrigger (detail === 0, pointerType === '') -> keyboard + original click event
+      const keyboardClick = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 })
+      Object.defineProperty(keyboardClick, 'pointerType', { value: '' })
+      trigger.dispatchEvent(keyboardClick)
+      flush()
+      expect(calls[1]?.reason).toBe('keyboard')
+      expect(calls[1]?.event).toBe(keyboardClick)
+
+      // 3. ArrowRight expansion on treeitem -> keyboard + KeyboardEvent
+      const arrowKey = new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true,
+      })
+      src.dispatchEvent(arrowKey)
+      flush()
+      expect(calls[2]?.reason).toBe('keyboard')
+      expect(calls[2]?.event).toBe(arrowKey)
+
+      // 4. Direct item.toggle() API call -> imperative-action + synthetic event
+      srcItem!.toggle()
+      flush()
+      expect(calls[3]?.reason).toBe('imperative-action')
+      expect(calls[3]?.event.type).toBe('base-ui')
+    })
   })
 })

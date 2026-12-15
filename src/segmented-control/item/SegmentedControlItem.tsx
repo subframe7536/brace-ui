@@ -147,9 +147,6 @@ export function SegmentedControlItem(props: SegmentedControlItemProps): JSX.Elem
     if (toolbar) {
       return toolbar.getItemTabIndex(toolbarCompositeItem)
     }
-    if (checked()) {
-      return 0
-    }
     return root.getItemTabIndex(compositeItem)
   })
 
@@ -288,8 +285,7 @@ export function SegmentedControlItem(props: SegmentedControlItemProps): JSX.Elem
     invokeHandlers(event, props.onKeyUp as any, handleKeyUp)
   }
 
-  const hiddenInputName = (): string | undefined =>
-    root.name() ?? (root.required() ? root.groupName() : undefined)
+  const hiddenInputName = (): string | undefined => root.name()
 
   const rest = omit(
     props,
@@ -339,7 +335,7 @@ export function SegmentedControlItem(props: SegmentedControlItemProps): JSX.Elem
         value={props.value}
         checked={checked()}
         disabled={disabled()}
-        required={required() && !root.toolbarDisabled()}
+        required={required() && !root.toolbarDisabled() && hiddenInputName() !== undefined}
         tabindex={-1}
         aria-hidden="true"
         onInvalid={onHiddenInvalid}
