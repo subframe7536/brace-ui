@@ -336,10 +336,18 @@ export function SegmentedControlRoot<T extends string = string>(
     return el
   }
 
+  const [validationInputElement, setValidationInputElement] = createSignal<HTMLInputElement | null>(
+    null,
+  )
+
   const preserveOwnedRadiosOnReset = (
     targetValue: string | null,
     resetForm: HTMLFormElement | null,
   ): void => {
+    const validationInput = untrack(validationInputElement)
+    if (validationInput && validationInput.isConnected) {
+      preserveNativeControlOnReset(validationInput, targetValue ?? '', resetForm)
+    }
     const root = untrack(rootElement)
     const groupInputName = untrack(name)
     if (!root || !groupInputName) {
@@ -545,6 +553,7 @@ export function SegmentedControlRoot<T extends string = string>(
       />
       <Show when={name() === undefined && required() && !toolbarDisabled()}>
         <HiddenInput
+          ref={setValidationInputElement}
           type="text"
           form={formAttr()}
           value={checkedValue() ?? ''}

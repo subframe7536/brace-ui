@@ -246,7 +246,8 @@ export function PaginationRoot(props: PaginationRootProps): JSX.Element {
     const maxPages = untrack(totalPages)
     setRawPage((prev) => {
       const current = clampPage(normalizeInteger(prev, 1, 1, Number.MAX_SAFE_INTEGER), maxPages)
-      return clampPage(current + delta, maxPages)
+      const next = clampPage(current + delta, maxPages)
+      return next === current ? prev : next
     }, details)
   }
 

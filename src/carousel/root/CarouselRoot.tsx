@@ -369,7 +369,8 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     }
 
     const canLoop = loop()
-    const normalizeIndex = (raw: number): number => {
+    const clampIndex = (raw: number): number => Math.min(Math.max(0, Math.trunc(raw)), total - 1)
+    const normalizeTarget = (raw: number): number => {
       const truncated = Math.trunc(raw)
       if (canLoop) {
         return ((truncated % total) + total) % total
@@ -386,10 +387,13 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     let resolvedNext: number | null = null
 
     const accepted = setRawIndex((prev) => {
-      const current = normalizeIndex(prev)
+      const current = clampIndex(prev)
       const rawTarget =
         typeof targetOrUpdater === 'function' ? targetOrUpdater(current) : targetOrUpdater
-      const next = normalizeIndex(rawTarget)
+      const next = normalizeTarget(rawTarget)
+      if (next === current) {
+        return prev
+      }
       resolvedNext = next
       return next
     }, details)

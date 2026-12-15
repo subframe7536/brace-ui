@@ -1156,5 +1156,81 @@ describe('extension components audit regressions (R01–R25)', () => {
       expect(janBtn2.getAttribute('tabindex')).toBe('0')
       expect(acceptedView.container.querySelectorAll('[role="grid"] [tabindex="0"]').length).toBe(1)
     })
+
+    it('clamps out-of-range Carousel defaultIndex before wrapping on loop scrollNext()', () => {
+      let actions: Carousel.Root.Actions | undefined
+      const onIndexChange = vi.fn<(index: number, details: unknown) => void>()
+      render(() => (
+        <Carousel.Root
+          loop
+          defaultIndex={4}
+          onIndexChange={onIndexChange}
+          actionsRef={(a) => {
+            actions = a
+          }}
+        >
+          <Carousel.Viewport>
+            <Carousel.Track>
+              <Carousel.Item>Slide 0</Carousel.Item>
+              <Carousel.Item>Slide 1</Carousel.Item>
+              <Carousel.Item>Slide 2</Carousel.Item>
+            </Carousel.Track>
+          </Carousel.Viewport>
+        </Carousel.Root>
+      ))
+      flush()
+
+      actions!.scrollNext()
+      flush()
+      expect(onIndexChange).toHaveBeenCalledTimes(1)
+      expect(onIndexChange).toHaveBeenCalledWith(0, expect.anything())
+    })
+
+    it('does not fire Pagination onPageChange when calling next() on an out-of-range clamped last page', () => {
+      let actions: Pagination.Root.Actions | undefined
+      const onPageChange = vi.fn<(page: number, details: unknown) => void>()
+      render(() => (
+        <Pagination.Root
+          total={50}
+          pageSize={10}
+          defaultPage={8}
+          onPageChange={onPageChange}
+          actionsRef={(a) => {
+            actions = a
+          }}
+        >
+          <Pagination.List />
+        </Pagination.Root>
+      ))
+      flush()
+
+      actions!.next()
+      flush()
+      expect(onPageChange).not.toHaveBeenCalled()
+    })
+
+    it('preserves nameless required SegmentedControl validity after form.reset() when controlled value changes from null', () => {
+      const [val, setVal] = createSignal<string | null>(null)
+      const { container } = render(() => (
+        <form>
+          <SegmentedControl.Root required value={val()} onValueChange={setVal}>
+            <SegmentedControl.Item value="A">A</SegmentedControl.Item>
+            <SegmentedControl.Item value="B">B</SegmentedControl.Item>
+          </SegmentedControl.Root>
+        </form>
+      ))
+      flush()
+
+      const form = container.querySelector('form')!
+      expect(form.checkValidity()).toBe(false)
+
+      setVal('A')
+      flush()
+      expect(form.checkValidity()).toBe(true)
+
+      form.reset()
+      flush()
+      expect(form.checkValidity()).toBe(true)
+    })
   })
 })
