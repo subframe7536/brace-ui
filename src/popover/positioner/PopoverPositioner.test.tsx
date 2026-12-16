@@ -740,4 +740,119 @@ describe('popover internal backdrop', () => {
     renderPopover('trap-focus')
     expect(screen.getByTestId('positioner').previousElementSibling).toBeNull()
   })
+
+  describe('prop: collisionAvoidance.fallbackPlacements', () => {
+    const boundary = { x: 0, y: 0, width: 300, height: 300 }
+
+    function setupOverflowingPopover(
+      collisionAvoidance: Popover.Positioner.Props['collisionAvoidance'],
+    ) {
+      vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024)
+      vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768)
+      const [open, setOpen] = createSignal(false)
+
+      render(() => (
+        <Popover.Root open={open()} onOpenChange={setOpen}>
+          <Popover.Trigger
+            data-testid="trigger"
+            ref={(el) => {
+              el.getBoundingClientRect = () =>
+                DOMRect.fromRect({ x: 20, y: 240, width: 40, height: 20 })
+            }}
+          >
+            Open
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner
+              data-testid="pos"
+              side="bottom"
+              align="center"
+              collisionBoundary={boundary}
+              collisionPadding={0}
+              collisionAvoidance={collisionAvoidance}
+              ref={(el) => {
+                Object.defineProperty(el, 'offsetWidth', { value: 100, configurable: true })
+                Object.defineProperty(el, 'offsetHeight', { value: 80, configurable: true })
+                el.getBoundingClientRect = () =>
+                  DOMRect.fromRect({ x: 0, y: 0, width: 100, height: 80 })
+              }}
+            >
+              <Popover.Popup>Body</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ))
+
+      setOpen(true)
+      flush()
+      return screen.getByTestId('pos')
+    }
+
+    it('flips to the opposite side by default when fallbackPlacements is omitted', async () => {
+      const pos = setupOverflowingPopover({ side: 'flip', align: 'shift' })
+      await vi.waitFor(() => {
+        expect(pos.getAttribute('data-side')).toBe('top')
+        expect(pos.getAttribute('data-align')).toBe('center')
+      })
+    })
+
+    it('tries explicit fallbackPlacements in candidate order', async () => {
+      const pos = setupOverflowingPopover({
+        side: 'flip',
+        align: 'shift',
+        fallbackPlacements: ['left-end', 'right-end', 'top-start'],
+      })
+      await vi.waitFor(() => {
+        expect(pos.getAttribute('data-side')).toBe('right')
+        expect(pos.getAttribute('data-align')).toBe('end')
+      })
+    })
+
+    it('keeps the preferred placement when fallbackPlacements is an empty array', async () => {
+      const pos = setupOverflowingPopover({
+        side: 'flip',
+        align: 'shift',
+        fallbackPlacements: [],
+      })
+      await vi.waitFor(() => {
+        expect(pos.getAttribute('data-side')).toBe('bottom')
+        expect(pos.getAttribute('data-align')).toBe('center')
+      })
+    })
+
+    it('does not flip when side is shift even if fallbackPlacements is provided', async () => {
+      const pos = setupOverflowingPopover({
+        side: 'shift',
+        align: 'shift',
+        fallbackPlacements: ['top-start'],
+      })
+      await vi.waitFor(() => {
+        expect(pos.getAttribute('data-side')).toBe('bottom')
+      })
+    })
+
+    it('does not flip when side is none even if fallbackPlacements is provided', async () => {
+      const pos = setupOverflowingPopover({
+        side: 'none',
+        align: 'none',
+        fallbackPlacements: ['top-start'],
+      })
+      await vi.waitFor(() => {
+        expect(pos.getAttribute('data-side')).toBe('bottom')
+        expect(pos.getAttribute('data-align')).toBe('center')
+      })
+    })
+
+    it('supports fallbackPlacements with side flip and align none', async () => {
+      const pos = setupOverflowingPopover({
+        side: 'flip',
+        align: 'none',
+        fallbackPlacements: ['right-end'],
+      })
+      await vi.waitFor(() => {
+        expect(pos.getAttribute('data-side')).toBe('right')
+        expect(pos.getAttribute('data-align')).toBe('end')
+      })
+    })
+  })
 })

@@ -53,4 +53,44 @@ describe('createPressAndHold', () => {
     controller.start({ button: 0 } as MouseEvent)
     expect(onStep).not.toHaveBeenCalled()
   })
+
+  it('throttles repeated steps when throttleMs is configured and resets on stop', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(0)
+    const onStep = vi.fn<(...args: Array<any>) => any>()
+
+    const controller = createPressAndHold({
+      onStep,
+      initialDelayMs: 100,
+      repeatIntervalMs: 50,
+      throttleMs: 120,
+    })
+
+    controller.start()
+    expect(onStep).toHaveBeenCalledTimes(1)
+
+    // t = 100ms (< 120ms since t = 0): skipped
+    vi.advanceTimersByTime(100)
+    expect(onStep).toHaveBeenCalledTimes(1)
+
+    // t = 150ms (>= 120ms since t = 0): fires
+    vi.advanceTimersByTime(50)
+    expect(onStep).toHaveBeenCalledTimes(2)
+
+    // t = 200ms (50ms since t = 150ms < 120ms): skipped
+    vi.advanceTimersByTime(50)
+    expect(onStep).toHaveBeenCalledTimes(2)
+
+    // t = 250ms (100ms since t = 150ms < 120ms): skipped
+    vi.advanceTimersByTime(50)
+    expect(onStep).toHaveBeenCalledTimes(2)
+
+    // t = 300ms (150ms since t = 150ms >= 120ms): fires
+    vi.advanceTimersByTime(50)
+    expect(onStep).toHaveBeenCalledTimes(3)
+
+    controller.stop()
+    controller.start()
+    expect(onStep).toHaveBeenCalledTimes(4)
+  })
 })

@@ -690,6 +690,256 @@ describe('useNumberFieldStepperButton', () => {
           expect(classSpy.mock.lastCall?.[0]).toHaveProperty('disabled', true)
         })
       })
+
+      describe('repeat throttle and pointerTypes', () => {
+        it('throttles repeated steps according to repeat.throttle', () => {
+          vi.useFakeTimers()
+          vi.setSystemTime(0)
+          render(() => <TestNumberField repeat={{ delay: 100, interval: 40, throttle: 90 }} />)
+
+          const button = screen.getByRole('button')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          fireEvent.pointerDown(button, { button: 0, pointerType: 'mouse' })
+          expect(input.value).toBe(steps[1])
+
+          // t = 100ms (>= 90ms): fires step 2
+          vi.advanceTimersByTime(100)
+          flush()
+          expect(input.value).toBe(steps[2])
+
+          // t = 140ms (40ms since t = 100ms < 90ms): skipped
+          vi.advanceTimersByTime(40)
+          flush()
+          expect(input.value).toBe(steps[2])
+
+          // t = 180ms (80ms since t = 100ms < 90ms): skipped
+          vi.advanceTimersByTime(40)
+          flush()
+          expect(input.value).toBe(steps[2])
+
+          // t = 220ms (120ms since t = 100ms >= 90ms): fires step 3 -> wait steps has 1,2,4,5; check numeric delta
+          vi.advanceTimersByTime(40)
+          flush()
+          expect(Number(input.value)).toBe(Number(steps[1]) * 3)
+
+          fireEvent.pointerUp(window, { button: 0, pointerType: 'mouse' })
+        })
+
+        it('does not auto-repeat mouse when repeat.pointerTypes is "touch", while keeping normal click and keyboard', () => {
+          vi.useFakeTimers()
+          render(() => <TestNumberField repeat={{ pointerTypes: 'touch' }} />)
+
+          const button = screen.getByRole('button')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          fireEvent.pointerDown(button, { button: 0, pointerType: 'mouse' })
+          expect(input.value).toBe(steps[1])
+
+          vi.advanceTimersByTime(START_AUTO_CHANGE_DELAY + CHANGE_VALUE_TICK_DELAY * 3)
+          flush()
+          expect(input.value).toBe(steps[1])
+
+          fireEvent.pointerUp(window, { button: 0, pointerType: 'mouse' })
+          fireEvent.click(button, { detail: 1 })
+          expect(input.value).toBe(steps[1])
+
+          // Normal click without pointerdown still steps once
+          fireEvent.click(button)
+          expect(input.value).toBe(steps[2])
+
+          // Keyboard stepping on input is unaffected
+          fireEvent.focus(input)
+          fireEvent.keyDown(input, { key: isIncrement ? 'ArrowUp' : 'ArrowDown' })
+          expect(Number(input.value)).toBe(Number(steps[1]) * 3)
+        })
+
+        it.each(['touch', 'pen'] as const)(
+          'supports opt-in %s repeat without blocking scroll or double-firing click',
+          (pointerType) => {
+            vi.useFakeTimers()
+            const onValueCommitted = vi.fn<(...args: Array<any>) => any>()
+            render(() => (
+              <TestNumberField
+                repeat={{ pointerTypes: pointerType }}
+                onValueCommitted={onValueCommitted}
+              />
+            ))
+
+            const button = screen.getByRole('button')
+            const input = screen.getByRole('textbox') as HTMLInputElement
+
+            const downEvent = new PointerEvent('pointerdown', {
+              bubbles: true,
+              cancelable: true,
+              button: 0,
+              pointerId: 7,
+              pointerType,
+              clientX: 10,
+              clientY: 10,
+            })
+            button.dispatchEvent(downEvent)
+            expect(downEvent.defaultPrevented).toBe(false)
+            expect(document.activeElement).toBe(document.body)
+            expect(input.value).toBe('0')
+
+            // After 50ms touch settle, intentional hold begins and steps once immediately
+            vi.advanceTimersByTime(50)
+            flush()
+            expect(input.value).toBe(steps[1])
+            expect(button.getAttribute('data-active')).toBe('')
+
+            // Repeat delay + 1 interval
+            vi.advanceTimersByTime(START_AUTO_CHANGE_DELAY + CHANGE_VALUE_TICK_DELAY)
+            flush()
+            expect(Number(input.value)).toBe(Number(steps[1]) * 3)
+
+            fireEvent.pointerUp(window, { button: 0, pointerId: 7, pointerType })
+            // Synthesized click after touch/pen hold must be ignored
+            fireEvent.click(button, { detail: 1 })
+            expect(Number(input.value)).toBe(Number(steps[1]) * 3)
+            expect(onValueCommitted).toHaveBeenCalledTimes(1)
+          },
+        )
+
+        it('steps once on quick touch tap before settle when repeat.pointerTypes is "all"', () => {
+          vi.useFakeTimers()
+          const onValueCommitted = vi.fn<(...args: Array<any>) => any>()
+          render(() => (
+            <TestNumberField repeat={{ pointerTypes: 'all' }} onValueCommitted={onValueCommitted} />
+          ))
+
+          const button = screen.getByRole('button')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          fireEvent.pointerDown(button, { button: 0, pointerId: 3, pointerType: 'touch' })
+          vi.advanceTimersByTime(20)
+          fireEvent.pointerUp(window, { button: 0, pointerId: 3, pointerType: 'touch' })
+          expect(onValueCommitted).not.toHaveBeenCalled()
+
+          fireEvent.click(button, { detail: 1 })
+          expect(input.value).toBe(steps[1])
+          expect(onValueCommitted).toHaveBeenCalledTimes(1)
+
+          vi.advanceTimersByTime(START_AUTO_CHANGE_DELAY + CHANGE_VALUE_TICK_DELAY * 2)
+          flush()
+          expect(input.value).toBe(steps[1])
+        })
+
+        it('cancels touch hold when pointer moves past scroll distance or pointercancel fires', () => {
+          vi.useFakeTimers()
+          const onValueCommitted = vi.fn<(...args: Array<any>) => any>()
+          render(() => (
+            <TestNumberField
+              repeat={{ pointerTypes: 'touch' }}
+              onValueCommitted={onValueCommitted}
+            />
+          ))
+
+          const button = screen.getByRole('button')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          // Scroll gesture (> 8px) during settle cancels repeat
+          fireEvent.pointerDown(button, {
+            button: 0,
+            pointerId: 5,
+            pointerType: 'touch',
+            clientX: 10,
+            clientY: 10,
+          })
+          fireEvent.pointerMove(button, {
+            pointerId: 5,
+            pointerType: 'touch',
+            clientX: 10,
+            clientY: 25,
+          })
+          vi.advanceTimersByTime(50 + START_AUTO_CHANGE_DELAY + CHANGE_VALUE_TICK_DELAY)
+          flush()
+          expect(input.value).toBe('0')
+          expect(onValueCommitted).not.toHaveBeenCalled()
+
+          // pointercancel during active hold stops repeat and clears data-active
+          fireEvent.pointerDown(button, {
+            button: 0,
+            pointerId: 6,
+            pointerType: 'touch',
+            clientX: 10,
+            clientY: 10,
+          })
+          vi.advanceTimersByTime(50)
+          flush()
+          expect(input.value).toBe(steps[1])
+          expect(button.getAttribute('data-active')).toBe('')
+
+          fireEvent.pointerCancel(button, { pointerId: 6, pointerType: 'touch' })
+          expect(button.hasAttribute('data-active')).toBe(false)
+
+          vi.advanceTimersByTime(START_AUTO_CHANGE_DELAY + CHANGE_VALUE_TICK_DELAY * 3)
+          flush()
+          expect(input.value).toBe(steps[1])
+        })
+
+        it('handles re-entrant pointerdown without stacking timers or listeners', () => {
+          vi.useFakeTimers()
+          const onValueCommitted = vi.fn<(...args: Array<any>) => any>()
+          render(() => <TestNumberField onValueCommitted={onValueCommitted} />)
+
+          const button = screen.getByRole('button')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          fireEvent.pointerDown(button, { button: 0, pointerId: 1, pointerType: 'mouse' })
+          vi.advanceTimersByTime(START_AUTO_CHANGE_DELAY)
+          flush()
+          expect(input.value).toBe(steps[2])
+
+          // Re-entrant pointerdown before pointerup should replace previous hold cleanly
+          fireEvent.pointerDown(button, { button: 0, pointerId: 2, pointerType: 'mouse' })
+          expect(Number(input.value)).toBe(Number(steps[1]) * 3)
+
+          vi.advanceTimersByTime(START_AUTO_CHANGE_DELAY)
+          flush()
+          expect(input.value).toBe(steps[4])
+
+          fireEvent.pointerUp(window, { button: 0, pointerId: 2, pointerType: 'mouse' })
+          expect(onValueCommitted).toHaveBeenCalledTimes(1)
+        })
+
+        it('cleans up touch settle timer on unmount and when disabled', () => {
+          vi.useFakeTimers()
+          const [disabled, setDisabled] = createSignal(false)
+          const [mounted, setMounted] = createSignal(true)
+          const onValueChange = vi.fn<(...args: Array<any>) => any>()
+
+          render(() => (
+            <Show when={mounted()}>
+              <TestNumberField
+                disabled={disabled()}
+                repeat={{ pointerTypes: 'touch' }}
+                onValueChange={onValueChange}
+              />
+            </Show>
+          ))
+
+          const button = screen.getByRole('button')
+          fireEvent.pointerDown(button, { button: 0, pointerId: 9, pointerType: 'touch' })
+          setDisabled(true)
+          flush()
+
+          vi.advanceTimersByTime(100)
+          flush()
+          expect(onValueChange).not.toHaveBeenCalled()
+
+          setDisabled(false)
+          flush()
+          fireEvent.pointerDown(button, { button: 0, pointerId: 10, pointerType: 'touch' })
+          setMounted(false)
+          flush()
+
+          vi.advanceTimersByTime(100)
+          flush()
+          expect(onValueChange).not.toHaveBeenCalled()
+        })
+      })
     },
   )
 })

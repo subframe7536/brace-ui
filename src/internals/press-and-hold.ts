@@ -16,6 +16,11 @@ export interface CreatePressAndHoldOptions {
    */
   repeatIntervalMs?: number | (() => number)
   /**
+   * Minimum time in milliseconds between consecutive step invocations; ticks sooner than this are skipped.
+   * @default 0
+   */
+  throttleMs?: number | (() => number)
+  /**
    * Optional predicate checked before starting and before every tick.
    */
   isDisabled?: () => boolean
@@ -23,6 +28,8 @@ export interface CreatePressAndHoldOptions {
 
 export interface PressAndHoldController {
   start: (event?: PointerEvent | MouseEvent) => void
+  pause: () => void
+  resume: (event?: PointerEvent | MouseEvent) => void
   stop: () => void
   isActive: () => boolean
 }
@@ -59,8 +66,11 @@ export function createPressAndHold(options: CreatePressAndHoldOptions): PressAnd
     typeof options.repeatIntervalMs === 'function'
       ? options.repeatIntervalMs()
       : (options.repeatIntervalMs ?? 60)
+  const getThrottleMs = (): number =>
+    typeof options.throttleMs === 'function' ? options.throttleMs() : (options.throttleMs ?? 0)
 
   let state: PressAndHoldState = IDLE_STATE
+  let lastTriggeredAt = Number.NEGATIVE_INFINITY
 
   const handleGlobalRelease = (): void => {
     stop()
@@ -85,6 +95,15 @@ export function createPressAndHold(options: CreatePressAndHoldOptions): PressAnd
   }
 
   function invokeStepSafely(): void {
+    const throttleMs = Math.max(0, getThrottleMs())
+    if (throttleMs > 0) {
+      const now = Date.now()
+      if (now - lastTriggeredAt < throttleMs) {
+        return
+      }
+      lastTriggeredAt = now
+    }
+
     try {
       options.onStep()
     } catch (error) {
@@ -93,7 +112,7 @@ export function createPressAndHold(options: CreatePressAndHoldOptions): PressAnd
     }
   }
 
-  function stop(): void {
+  function pause(): void {
     const prev = state
     state = IDLE_STATE
     switch (prev.status) {
@@ -111,6 +130,11 @@ export function createPressAndHold(options: CreatePressAndHoldOptions): PressAnd
         prev.releaseListeners()
         break
     }
+  }
+
+  function stop(): void {
+    lastTriggeredAt = Number.NEGATIVE_INFINITY
+    pause()
   }
 
   function start(event?: PointerEvent | MouseEvent): void {
@@ -163,12 +187,36 @@ export function createPressAndHold(options: CreatePressAndHoldOptions): PressAnd
     state = { status: 'delaying', delayTimer, releaseListeners }
   }
 
+  function resume(event?: PointerEvent | MouseEvent): void {
+    if (options.isDisabled?.()) {
+      return
+    }
+
+    pause()
+
+    const win =
+      (event?.view as Window | null | undefined) ??
+      (typeof window !== 'undefined' ? window : undefined)
+    const releaseListeners = attachGlobalListeners(win)
+    const repeatTimer = setInterval(() => {
+      if (state.status !== 'repeating' || options.isDisabled?.()) {
+        stop()
+        return
+      }
+      invokeStepSafely()
+    }, getRepeatIntervalMs())
+
+    state = { status: 'repeating', repeatTimer, releaseListeners }
+  }
+
   if (getOwner()) {
     onCleanup(stop)
   }
 
   return {
     start,
+    pause,
+    resume,
     stop,
     isActive: () => state.status !== 'idle',
   }

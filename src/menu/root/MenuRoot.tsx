@@ -256,6 +256,13 @@ export function MenuRootInternal<Payload = unknown>(
   const highlightItemOnHover = createMemo(() => props.highlightItemOnHover ?? true)
   const orientation = createMemo<MenuRootOrientation>(() => props.orientation ?? 'vertical')
   const closeParentOnEsc = createMemo(() => Boolean(props.closeParentOnEsc))
+  const shouldLockScroll = createMemo(() => {
+    const p = parent()
+    if (p.type === 'context-menu') {
+      return p.context.preventScroll()
+    }
+    return true
+  })
 
   const ownRootId = createId(undefined, 'menu-root')
   const rootId = createMemo(() => {
@@ -1040,6 +1047,7 @@ export function MenuRootInternal<Payload = unknown>(
       }
       return {
         isModal: modal(),
+        lockScroll: shouldLockScroll(),
         reason: openReason(),
         doc: resolvedOwnerDocument(),
       }
@@ -1049,12 +1057,13 @@ export function MenuRootInternal<Payload = unknown>(
         return
       }
 
-      const { isModal, reason, doc } = active
+      const { isModal, lockScroll, reason, doc } = active
       const popLayer = pushOverlayLayer(layerEntry)
       const shouldApplyModal = isModal && !untrack(nested) && reason !== REASONS.triggerHover
-      const releaseScrollLock = shouldApplyModal
-        ? acquireBodyScrollLock(untrack(popupElement) ?? untrack(triggerElement) ?? doc.body)
-        : undefined
+      const releaseScrollLock =
+        shouldApplyModal && lockScroll
+          ? acquireBodyScrollLock(untrack(popupElement) ?? untrack(triggerElement) ?? doc.body)
+          : undefined
 
       const releaseOutsidePointer = attachEventListener(
         doc,

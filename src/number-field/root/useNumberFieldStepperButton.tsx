@@ -12,8 +12,16 @@ import { NUMBER_FIELD_REASONS } from '../utils/constants'
 import { parseNumber } from '../utils/parse'
 import type { EventWithOptionalKeyState } from '../utils/types'
 
-import type { NumberFieldRoot, NumberFieldRootState } from './NumberFieldRoot'
+import type {
+  NumberFieldRepeatOptions,
+  NumberFieldRoot,
+  NumberFieldRootState,
+} from './NumberFieldRoot'
 import { useNumberFieldRootContext } from './NumberFieldRootContext'
+
+const DEFAULT_SCROLL_DISTANCE = 8
+const TOUCH_TIMEOUT = 50
+const MAX_POINTER_MOVES_AFTER_TOUCH = 3
 
 const SELECT_NONE_STYLE: JSX.CSSProperties = {
   '-webkit-user-select': 'none',
@@ -22,6 +30,22 @@ const SELECT_NONE_STYLE: JSX.CSSProperties = {
 
 function isTouchLikePointerType(pointerType: string | undefined): boolean {
   return pointerType === 'touch' || pointerType === 'pen'
+}
+
+function isPointerTypeAllowedForRepeat(
+  pointerType: string | undefined,
+  allowed: NumberFieldRepeatOptions['pointerTypes'],
+): boolean {
+  if (allowed === undefined) {
+    return !isTouchLikePointerType(pointerType)
+  }
+  if (allowed === 'all') {
+    return true
+  }
+  if (Array.isArray(allowed)) {
+    return allowed.some((type) => type === pointerType)
+  }
+  return allowed === pointerType
 }
 
 export interface StepperButtonState extends NumberFieldRootState {
@@ -75,12 +99,17 @@ export function useNumberFieldStepperButton(
   const [active, setActive] = createSignal(false)
   let isHolding = false
   let isPaused = false
-  let resumeTimer: ReturnType<typeof setInterval> | undefined
+  let isTouchingButton = false
+  let activePointerId: number | null = null
+  let activePointerType: string | undefined
+  let downCoords = { x: 0, y: 0 }
+  let movesAfterTouch = 0
+  let touchSettleTimer: ReturnType<typeof setTimeout> | undefined
 
-  const clearResumeTimer = (): void => {
-    if (resumeTimer !== undefined) {
-      clearInterval(resumeTimer)
-      resumeTimer = undefined
+  const clearTouchSettleTimer = (): void => {
+    if (touchSettleTimer !== undefined) {
+      clearTimeout(touchSettleTimer)
+      touchSettleTimer = undefined
     }
   }
 
@@ -125,6 +154,7 @@ export function useNumberFieldStepperButton(
   const pressAndHold = createPressAndHold({
     initialDelayMs: () => untrack(root.repeatDelay),
     repeatIntervalMs: () => untrack(root.repeatInterval),
+    throttleMs: () => untrack(root.repeatThrottle),
     isDisabled: () => untrack(disabled) || untrack(readOnly),
     onStep: performStep,
   })
@@ -139,10 +169,22 @@ export function useNumberFieldStepperButton(
     attachedReleaseWindow = undefined
   }
 
+  const attachReleaseListeners = (win: Window): void => {
+    detachReleaseListeners()
+    attachedReleaseWindow = win
+    win.addEventListener('pointerup', handlePointerRelease, true)
+    win.addEventListener('pointercancel', handlePointerRelease, true)
+    win.addEventListener('blur', cancelHold)
+  }
+
   const stopHold = (): void => {
     isHolding = false
     isPaused = false
-    clearResumeTimer()
+    isTouchingButton = false
+    activePointerId = null
+    activePointerType = undefined
+    movesAfterTouch = 0
+    clearTouchSettleTimer()
     detachReleaseListeners()
     pressAndHold.stop()
   }
@@ -153,15 +195,47 @@ export function useNumberFieldStepperButton(
   }
 
   const handlePointerRelease = (nativeEvent: PointerEvent): void => {
+    if (
+      activePointerId !== null &&
+      nativeEvent.pointerId !== undefined &&
+      nativeEvent.pointerId !== activePointerId
+    ) {
+      return
+    }
+    const wasHolding = isHolding
     cancelHold()
+    if (!wasHolding) {
+      return
+    }
     const committed = root.getLastChangedValue() ?? untrack(() => root.state.value)
     root.onValueCommitted(committed, createGenericEventDetails(pressReason, nativeEvent as never))
+  }
+
+  const startHold = (event: PointerEvent, win: Window, useRepeat: boolean): void => {
+    pendingRawValue = commitValue(event)
+    root.setLastChangedValue(null)
+    if (!isTouchLikePointerType(event.pointerType)) {
+      root.focusInput()
+    }
+
+    lastTriggerEvent = event
+    skipNextClick = true
+    isHolding = true
+    isPaused = false
+    setActive(true)
+    attachReleaseListeners(win)
+
+    if (useRepeat) {
+      pressAndHold.start(event)
+    } else {
+      performStep()
+    }
   }
 
   createEffect(
     () => Boolean(props.disabled || root.state.disabled || readOnly()),
     (isInactive) => {
-      if (isInactive && isHolding) {
+      if (isInactive && (isHolding || touchSettleTimer !== undefined || activePointerId !== null)) {
         cancelHold()
       }
     },
@@ -170,8 +244,8 @@ export function useNumberFieldStepperButton(
   createEffect(
     () => root.repeatEnabled(),
     (enabled) => {
-      if (!enabled && isHolding) {
-        clearResumeTimer()
+      if (!enabled && (isHolding || touchSettleTimer !== undefined)) {
+        clearTouchSettleTimer()
         pressAndHold.stop()
       }
     },
@@ -186,78 +260,113 @@ export function useNumberFieldStepperButton(
       return
     }
 
-    // Touch clicks arrive via `onClick` so scrolling isn't hijacked by pointerdown.
-    if (isTouchLikePointerType(event.pointerType)) {
+    const isTouchLike = isTouchLikePointerType(event.pointerType)
+    const repeatAllowed =
+      untrack(root.repeatEnabled) &&
+      isPointerTypeAllowedForRepeat(event.pointerType, untrack(root.repeatPointerTypes))
+
+    // Touch/pen clicks arrive via `onClick` by default so scrolling isn't hijacked by pointerdown.
+    if (isTouchLike && !repeatAllowed) {
       skipNextClick = false
       return
     }
 
     // Keep focus on the input (preventing duplicate `input-blur` commits) and prevent
     // mouse-focusing disabled stepper buttons.
-    event.preventDefault()
+    if (!isTouchLike) {
+      event.preventDefault()
+    }
 
     if (untrack(readOnly) || untrack(disabled)) {
       return
     }
 
-    pendingRawValue = commitValue(event)
-    root.setLastChangedValue(null)
-    root.focusInput()
-
-    lastTriggerEvent = event
-    skipNextClick = true
-    isHolding = true
-    isPaused = false
-    setActive(true)
-    clearResumeTimer()
+    if (isHolding || touchSettleTimer !== undefined || activePointerId !== null) {
+      cancelHold()
+    }
 
     const win = event.currentTarget.ownerDocument?.defaultView ?? window
-    detachReleaseListeners()
-    attachedReleaseWindow = win
-    win.addEventListener('pointerup', handlePointerRelease, true)
-    win.addEventListener('pointercancel', handlePointerRelease, true)
-    win.addEventListener('blur', cancelHold)
+    activePointerId = event.pointerId ?? null
+    activePointerType = event.pointerType
 
-    if (untrack(root.repeatEnabled)) {
-      pressAndHold.start(event)
-    } else {
-      performStep()
+    if (isTouchLike) {
+      // Wait briefly before starting auto-repeat so quick taps and scroll gestures are not hijacked.
+      skipNextClick = false
+      downCoords = { x: event.clientX, y: event.clientY }
+      movesAfterTouch = 0
+      attachReleaseListeners(win)
+      touchSettleTimer = setTimeout(() => {
+        touchSettleTimer = undefined
+        if (
+          activePointerId === null ||
+          movesAfterTouch >= MAX_POINTER_MOVES_AFTER_TOUCH ||
+          untrack(disabled) ||
+          untrack(readOnly) ||
+          !untrack(root.repeatEnabled) ||
+          !isPointerTypeAllowedForRepeat(event.pointerType, untrack(root.repeatPointerTypes))
+        ) {
+          cancelHold()
+          return
+        }
+        startHold(event, win, true)
+      }, TOUCH_TIMEOUT)
+      return
+    }
+
+    startHold(event, win, repeatAllowed)
+  }
+
+  const handlePointerMove = (event: PointerEvent): void => {
+    if (
+      untrack(disabled) ||
+      untrack(readOnly) ||
+      !isTouchLikePointerType(event.pointerType) ||
+      activePointerId === null
+    ) {
+      return
+    }
+    if (event.pointerId !== undefined && event.pointerId !== activePointerId) {
+      return
+    }
+
+    movesAfterTouch += 1
+
+    const dx = downCoords.x - event.clientX
+    const dy = downCoords.y - event.clientY
+    if (dx * dx + dy * dy > DEFAULT_SCROLL_DISTANCE * DEFAULT_SCROLL_DISTANCE) {
+      cancelHold()
     }
   }
 
   const handleMouseLeave = (): void => {
-    if (!isHolding) {
+    if (!isHolding || isTouchingButton || isTouchLikePointerType(activePointerType)) {
       return
     }
     isPaused = true
     setActive(false)
-    clearResumeTimer()
-    pressAndHold.stop()
+    pressAndHold.pause()
   }
 
   const handleMouseEnter = (): void => {
-    if (!isHolding || !isPaused || untrack(disabled) || untrack(readOnly)) {
+    if (
+      !isHolding ||
+      !isPaused ||
+      isTouchingButton ||
+      isTouchLikePointerType(activePointerType) ||
+      untrack(disabled) ||
+      untrack(readOnly)
+    ) {
       return
     }
     isPaused = false
     setActive(true)
-    clearResumeTimer()
-    if (!untrack(root.repeatEnabled)) {
+    if (
+      !untrack(root.repeatEnabled) ||
+      !isPointerTypeAllowedForRepeat(activePointerType, untrack(root.repeatPointerTypes))
+    ) {
       return
     }
-    resumeTimer = setInterval(() => {
-      if (
-        !isHolding ||
-        isPaused ||
-        !untrack(root.repeatEnabled) ||
-        untrack(disabled) ||
-        untrack(readOnly)
-      ) {
-        clearResumeTimer()
-        return
-      }
-      performStep()
-    }, untrack(root.repeatInterval))
+    pressAndHold.resume(lastTriggerEvent)
   }
 
   const handleClick = (
@@ -307,6 +416,10 @@ export function useNumberFieldStepperButton(
     'onClick',
     'onMouseDown',
     'onPointerDown',
+    'onPointerMove',
+    'onPointerCancel',
+    'onTouchStart',
+    'onTouchEnd',
     'onMouseLeave',
     'onMouseEnter',
     'onKeyDown',
@@ -342,7 +455,15 @@ export function useNumberFieldStepperButton(
           event.preventDefault()
         }
       })}
+      onTouchStart={composeHandlers(props.onTouchStart, () => {
+        isTouchingButton = true
+      })}
+      onTouchEnd={composeHandlers(props.onTouchEnd, () => {
+        isTouchingButton = false
+      })}
       onPointerDown={composeHandlers(props.onPointerDown, handlePointerDown)}
+      onPointerMove={composeHandlers(props.onPointerMove, handlePointerMove)}
+      onPointerCancel={composeHandlers(props.onPointerCancel, handlePointerRelease)}
       onMouseLeave={composeHandlers(props.onMouseLeave, handleMouseLeave)}
       onMouseEnter={composeHandlers(props.onMouseEnter, handleMouseEnter)}
       onClick={composeHandlers(props.onClick, handleClick)}

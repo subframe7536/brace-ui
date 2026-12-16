@@ -1,3 +1,4 @@
+import type { Placement } from '@floating-ui/dom'
 import type { JSX } from '@solidjs/web'
 
 export type Orientation = 'horizontal' | 'vertical'
@@ -18,11 +19,21 @@ export type CollisionAvoidance =
       side?: 'flip' | 'shift' | 'none' | undefined
       align?: 'flip' | 'shift' | 'none' | undefined
       fallbackAxisSide?: 'start' | 'end' | 'none' | undefined
+      /**
+       * Ordered list of placements (`side` or `side-align`) to try sequentially when the preferred placement overflows.
+       * Pass `[]` to keep the preferred placement without flipping to opposite sides.
+       */
+      fallbackPlacements?: ReadonlyArray<Placement> | undefined
     }
   | {
       side?: 'none' | undefined
       align?: 'shift' | 'none' | undefined
       fallbackAxisSide?: 'start' | 'end' | 'none' | undefined
+      /**
+       * Ordered list of placements (`side` or `side-align`) to try sequentially when the preferred placement overflows.
+       * Pass `[]` to keep the preferred placement without flipping to opposite sides.
+       */
+      fallbackPlacements?: ReadonlyArray<Placement> | undefined
     }
 
 export type MaybeAccessor<T> = T | (() => T)

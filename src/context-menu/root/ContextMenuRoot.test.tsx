@@ -431,4 +431,106 @@ describe('<ContextMenu.Root />', () => {
       expect(screen.getByTestId('positioner').getAttribute('data-side')).toBe('right')
     })
   })
+
+  describe('prop: preventScroll', () => {
+    it('locks body scroll by default when open and releases it on close', () => {
+      render(() => (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger>Area</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Item</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+
+      expect(document.body.style.overflow).toBe('')
+
+      fireEvent.contextMenu(screen.getByText('Area'))
+      expect(screen.getByRole('menu')).toBeTruthy()
+      expect(document.body.style.overflow).toBe('hidden')
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(screen.queryByRole('menu')).toBeNull()
+      expect(document.body.style.overflow).toBe('')
+    })
+
+    it('releases body scroll lock when unmounted while open', () => {
+      const { unmount } = render(() => (
+        <ContextMenu.Root defaultOpen>
+          <ContextMenu.Trigger>Area</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Item</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+
+      expect(document.body.style.overflow).toBe('hidden')
+      unmount()
+      expect(document.body.style.overflow).toBe('')
+    })
+
+    it('skips body scroll lock when preventScroll is false while preserving backdrop, ARIA, focus, and outside dismissal', () => {
+      render(() => (
+        <div>
+          <button type="button">Outside</button>
+          <ContextMenu.Root preventScroll={false}>
+            <ContextMenu.Trigger>Area</ContextMenu.Trigger>
+            <ContextMenu.Portal>
+              <ContextMenu.Positioner>
+                <ContextMenu.Popup>
+                  <ContextMenu.Item>Item</ContextMenu.Item>
+                </ContextMenu.Popup>
+              </ContextMenu.Positioner>
+            </ContextMenu.Portal>
+          </ContextMenu.Root>
+        </div>
+      ))
+
+      const trigger = screen.getByText('Area')
+      fireEvent.contextMenu(trigger)
+
+      const menu = screen.getByRole('menu')
+      expect(menu).toBeTruthy()
+      expect(trigger.getAttribute('data-popup-open')).toBe('')
+      expect(document.body.style.overflow).toBe('')
+      expect(document.querySelector('[role="presentation"]')).toBeTruthy()
+
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside' }))
+      expect(screen.queryByRole('menu')).toBeNull()
+    })
+
+    it('releases and reacquires body scroll lock when preventScroll changes reactively', () => {
+      const [preventScroll, setPreventScroll] = createSignal(true)
+      render(() => (
+        <ContextMenu.Root defaultOpen preventScroll={preventScroll()}>
+          <ContextMenu.Trigger>Area</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Item</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+
+      expect(document.body.style.overflow).toBe('hidden')
+
+      setPreventScroll(false)
+      flush()
+      expect(document.body.style.overflow).toBe('')
+
+      setPreventScroll(true)
+      flush()
+      expect(document.body.style.overflow).toBe('hidden')
+    })
+  })
 })
