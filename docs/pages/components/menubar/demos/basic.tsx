@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Menu } from '@subf/ui/menu'
-import { Menubar } from '@subf/ui/menubar'
+import { Menu } from 'brace-ui/menu'
+import { Menubar } from 'brace-ui/menubar'
 
 export function BasicMenubarDemo(): JSX.Element {
   return (

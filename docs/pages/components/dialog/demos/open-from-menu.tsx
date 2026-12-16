@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Dialog } from '@subf/ui/dialog'
-import { Menu } from '@subf/ui/menu'
+import { Dialog } from 'brace-ui/dialog'
+import { Menu } from 'brace-ui/menu'
 import { createSignal } from 'solid-js'
 
 export function DialogOpenFromMenuDemo() {

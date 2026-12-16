@@ -1,8 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { Button } from '@subf/ui/button'
-import { Field } from '@subf/ui/field'
-import { Form } from '@subf/ui/form'
-import type { FormErrors } from '@subf/ui/form'
+import { Button } from 'brace-ui/button'
+import { Field } from 'brace-ui/field'
+import { Form } from 'brace-ui/form'
+import type { FormErrors } from 'brace-ui/form'
 import { createSignal } from 'solid-js'
 
 interface ValidationResult<T> {

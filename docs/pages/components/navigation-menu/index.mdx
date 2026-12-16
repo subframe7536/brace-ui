@@ -2,7 +2,7 @@
 title: Navigation Menu
 description: A collection of links and menus for website navigation with hover intent, composite keyboard navigation, animated viewport transitions, and nested submenus.
 section: Components
-package: '@subf/ui/navigation-menu'
+package: 'brace-ui/navigation-menu'
 baseUi: https://base-ui.com/react/components/navigation-menu
 ---
 
@@ -17,7 +17,7 @@ import { NavigationMenuNestedInlineDemo } from './demos/nested-inline'
 Import the component namespace and assemble the parts you need:
 
 ```tsx title="Anatomy"
-import { NavigationMenu } from '@subf/ui/navigation-menu'
+import { NavigationMenu } from 'brace-ui/navigation-menu'
 
 export default () => (
   <NavigationMenu.Root>
@@ -65,7 +65,7 @@ The `<NavigationMenu.Link>` part renders an `<a>` element by default, which `@so
 
 ```tsx title="Solid Router example"
 import { usePreloadRoute } from '@solidjs/router'
-import { NavigationMenu } from '@subf/ui/navigation-menu'
+import { NavigationMenu } from 'brace-ui/navigation-menu'
 
 function Link(props: NavigationMenu.Link.Props) {
   const preload = usePreloadRoute()

@@ -1,4 +1,4 @@
-import { Dialog } from '@subf/ui/dialog'
+import { Dialog } from 'brace-ui/dialog'
 
 const demoDialog = Dialog.createHandle()
 

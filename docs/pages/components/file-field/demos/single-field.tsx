@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Field } from '@subf/ui/field'
-import { FileField } from '@subf/ui/file-field'
+import { Field } from 'brace-ui/field'
+import { FileField } from 'brace-ui/file-field'
 import { Show, createSignal } from 'solid-js'
 
 const MAX_BYTES = 2 * 1024 * 1024

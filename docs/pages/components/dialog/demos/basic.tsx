@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Dialog } from '@subf/ui/dialog'
+import { Dialog } from 'brace-ui/dialog'
 
 export function BasicDialogDemo(): JSX.Element {
   return (

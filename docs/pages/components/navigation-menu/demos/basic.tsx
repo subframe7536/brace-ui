@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { NavigationMenu } from '@subf/ui/navigation-menu'
+import { NavigationMenu } from 'brace-ui/navigation-menu'
 import { For } from 'solid-js'
 
 export function BasicNavigationMenuDemo(): JSX.Element {

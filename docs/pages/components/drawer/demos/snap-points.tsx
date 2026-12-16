@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Drawer } from '@subf/ui/drawer'
+import { Drawer } from 'brace-ui/drawer'
 import { For } from 'solid-js'
 
 const TOP_MARGIN_REM = 1
