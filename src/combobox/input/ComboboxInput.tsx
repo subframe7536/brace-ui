@@ -381,7 +381,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
               createChangeEventDetails('list-navigation', event, event.currentTarget),
             )
           } else {
-            ctx.navigateList('next', event)
+            ctx.navigateList(untrack(ctx.grid) ? 'down' : 'next', event)
           }
           return
         }
@@ -394,8 +394,52 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
               createChangeEventDetails('list-navigation', event, event.currentTarget),
             )
           } else {
-            ctx.navigateList('prev', event)
+            ctx.navigateList(untrack(ctx.grid) ? 'up' : 'prev', event)
           }
+          return
+        }
+
+        if (
+          untrack(ctx.grid) &&
+          isOpen &&
+          (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+        ) {
+          const inputEl = event.currentTarget
+          const isRtl = direction() === 'rtl'
+          const selStart = inputEl.selectionStart ?? 0
+          const selEnd = inputEl.selectionEnd ?? 0
+          const valLen = inputEl.value.length
+
+          // Keep chip navigation ahead of grid cell navigation at the start of the input.
+          if (chipsCtx && untrack(ctx.multiple) && !untrack(readOnly)) {
+            const [previousChipKey] = getChipNavigationKeys(direction())
+            const atStart = selStart === 0 && selEnd === 0
+            const chips = chipsCtx.getChips()
+            if (event.key === previousChipKey && atStart && chips.length > 0) {
+              event.preventDefault()
+              chips.at(-1)?.focus()
+              return
+            }
+          }
+
+          // Keep text caret movement ahead of grid cell navigation while the caret can move.
+          if (selStart !== selEnd) {
+            return
+          }
+          const isForwardKey = isRtl ? event.key === 'ArrowLeft' : event.key === 'ArrowRight'
+          if (isForwardKey) {
+            if (selEnd < valLen) {
+              return
+            }
+            event.preventDefault()
+            ctx.navigateList('next', event)
+            return
+          }
+          if (selStart > 0) {
+            return
+          }
+          event.preventDefault()
+          ctx.navigateList('prev', event)
           return
         }
 

@@ -643,3 +643,160 @@ describe('<Combobox.Trigger />', () => {
     })
   })
 })
+
+describe('audit regressions D8 & D11', () => {
+  it('d8: infers popup-input trigger ARIA before first open and restores plain button for external input', () => {
+    render(() => (
+      <>
+        <Combobox.Root items={['Apple', 'Banana']} required>
+          <Combobox.Trigger data-testid="nested-trigger">
+            <Combobox.Value placeholder="Pick" />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input />
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+
+        <Combobox.Root items={['Apple', 'Banana']} required>
+          <Combobox.Input data-testid="ext-input" />
+          <Combobox.Trigger data-testid="ext-trigger">Toggle</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </>
+    ))
+    flush()
+
+    const nestedTrigger = screen.getByTestId('nested-trigger')
+    expect(nestedTrigger.getAttribute('role')).toBe('combobox')
+    expect(nestedTrigger.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(nestedTrigger.getAttribute('aria-required')).toBe('true')
+
+    // Negative control: external-input trigger is a plain button
+    const extTrigger = screen.getByTestId('ext-trigger')
+    expect(extTrigger.getAttribute('role')).toBeNull()
+    expect(extTrigger.getAttribute('aria-haspopup')).toBe('listbox')
+    expect(extTrigger.getAttribute('aria-required')).toBeNull()
+  })
+
+  it('d8: supports closed trigger typeahead on unmounted items, skips disabled, respects readOnly, and highlights selection on reopen', () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    const items = Combobox.createItems(
+      [
+        { id: 'a', label: 'Apple' },
+        { id: 'b1', label: 'Blueberry', disabled: true },
+        { id: 'b2', label: 'Banana' },
+      ],
+      { getValue: (x) => x.id, getLabel: (x) => x.label },
+    )
+    render(() => (
+      <Combobox.Root items={items} onValueChange={onValueChange}>
+        <Combobox.Trigger data-testid="ta-trigger">
+          <Combobox.Value placeholder="Choose" />
+        </Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.Input data-testid="ta-input" />
+              <Combobox.List>
+                {(item: { id: string; label: string; disabled?: boolean }) => (
+                  <Combobox.Item value={item.id} disabled={item.disabled}>
+                    {item.label}
+                  </Combobox.Item>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('ta-trigger')
+    // Type 'b' while closed -> skips disabled Blueberry, selects Banana
+    fireEvent.keyDown(trigger, { key: 'b' })
+    flush()
+    expect(onValueChange).toHaveBeenCalledWith('b2', expect.objectContaining({ reason: 'none' }))
+    expect(trigger.textContent).toBe('Banana')
+
+    // Open popup -> input stays blank and Banana is highlighted
+    fireEvent.click(trigger)
+    flush()
+    expect((screen.getByTestId('ta-input') as HTMLInputElement).value).toBe('')
+    expect(screen.getByRole('option', { name: 'Banana' }).hasAttribute('data-highlighted')).toBe(
+      true,
+    )
+  })
+
+  it('d11: opens on primary mousedown, clears data-pressed & cancels on outside release, and commits once on drag-release over item', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Combobox.Root
+        items={['Apple', 'Banana']}
+        onOpenChange={onOpenChange}
+        onValueChange={onValueChange}
+      >
+        <Combobox.Trigger data-testid="drag-trigger">
+          <Combobox.Value placeholder="Pick" />
+        </Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.Input />
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('drag-trigger')
+    // Press on trigger -> opens immediately on primary mousedown
+    fireEvent.mouseDown(trigger, { button: 0 })
+    flush()
+    expect(trigger.hasAttribute('data-pressed')).toBe(true)
+    expect(screen.getByRole('listbox')).toBeTruthy()
+
+    // Release outside -> clears data-pressed and closes with cancel-open
+    fireEvent.mouseUp(document.body)
+    flush()
+    expect(trigger.hasAttribute('data-pressed')).toBe(false)
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'cancel-open' }),
+    )
+    expect(screen.queryByRole('listbox')).toBeNull()
+
+    // Press trigger -> hover Banana -> release on Banana -> commits exactly once
+    fireEvent.mouseDown(trigger, { button: 0 })
+    flush()
+    const banana = screen.getByRole('option', { name: 'Banana' })
+    fireEvent.mouseMove(banana)
+    flush()
+    fireEvent.mouseUp(banana, { button: 0 })
+    flush()
+    expect(onValueChange).toHaveBeenCalledTimes(1)
+    expect(onValueChange).toHaveBeenCalledWith(
+      'Banana',
+      expect.objectContaining({ reason: 'item-press' }),
+    )
+  })
+})

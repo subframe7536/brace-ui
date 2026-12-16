@@ -1704,7 +1704,16 @@ describe('combobox.createItems', () => {
       })
 
       render(() => (
-        <Combobox.Root multiple items={col} defaultOpen>
+        <Combobox.Root
+          multiple
+          items={col}
+          defaultOpen
+          onOpenChange={(_open, details) => {
+            if (details.reason === 'item-press') {
+              details.cancel()
+            }
+          }}
+        >
           <Combobox.Input />
           <Combobox.Portal>
             <Combobox.Positioner>
@@ -2179,5 +2188,50 @@ describe('combobox.createItems', () => {
       expect(screen.getAllByRole('option')).toHaveLength(1)
       expect(screen.getByRole('option', { name: 'Quince' })).toBeTruthy()
     })
+  })
+})
+
+describe('audit regression D9: refreshed selected label without overwriting typed/controlled text', () => {
+  it('updates Input when late-loaded createItems or replaced filteredItems resolves selected id, without overwriting typed text', () => {
+    const [source, setSource] = createSignal<Array<{ id: number; name: string }>>([])
+    const [filtered, setFiltered] = createSignal<Array<{ id: number; name: string }> | undefined>(
+      undefined,
+    )
+
+    render(() => (
+      <Combobox.Root
+        items={Combobox.createItems(source(), {
+          getValue: (x) => x.id,
+          getLabel: (x) => x.name,
+        })}
+        filteredItems={filtered()}
+        defaultValue={1}
+      >
+        <Combobox.Input data-testid="refresh-input" />
+        <Combobox.Value>{(val) => <span data-testid="refresh-value">{val}</span>}</Combobox.Value>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('refresh-input') as HTMLInputElement
+    expect(input.value).toBe('1')
+
+    // Late data arrives -> input refreshes to 'Alice'
+    setSource([{ id: 1, name: 'Alice' }])
+    flush()
+    expect(input.value).toBe('Alice')
+
+    // Replaced filteredItems with empty base source -> input refreshes to 'Alicia'
+    setSource([])
+    setFiltered([{ id: 1, name: 'Alicia' }])
+    flush()
+    expect(input.value).toBe('Alicia')
+
+    // Negative control: once user types, late source updates must not overwrite typed text
+    fireEvent.input(input, { target: { value: 'custom' } })
+    flush()
+    setSource([{ id: 1, name: 'Alison' }])
+    flush()
+    expect(input.value).toBe('custom')
   })
 })

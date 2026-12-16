@@ -8,8 +8,8 @@ import {
 import type { ItemEqualityComparer } from '../../../internals/item-equality'
 
 export interface Group<Item = any> {
-  value: unknown
-  items: Array<Item>
+  value?: unknown
+  items: ReadonlyArray<Item>
 }
 
 /**

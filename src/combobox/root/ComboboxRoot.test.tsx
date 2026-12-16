@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { createSignal, flush, omit, Show, For } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
+import { DirectionProvider } from '../../direction-provider'
 import { Field } from '../../field'
 import { Form } from '../../form'
 import { Combobox } from '../index'
@@ -1069,7 +1070,7 @@ describe('<Combobox.Root />', () => {
       expect(onOpenChange).not.toHaveBeenCalled()
     })
 
-    it('fires with reason "none" when actionsRef close() is invoked', () => {
+    it('fires with reason "imperative-action" when actionsRef close() is invoked', () => {
       const onOpenChange = vi.fn<(...args: Array<any>) => any>()
       let actions: Combobox.Root.Actions | undefined
       render(() => (
@@ -1085,7 +1086,10 @@ describe('<Combobox.Root />', () => {
 
       actions?.close()
       flush()
-      expect(onOpenChange).toHaveBeenCalledWith(false, expect.objectContaining({ reason: 'none' }))
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: 'imperative-action' }),
+      )
     })
   })
 
@@ -2013,6 +2017,11 @@ describe('<Combobox.Root />', () => {
           multiple
           defaultOpen
           onValueChange={onValueChange}
+          onOpenChange={(_open, details) => {
+            if (details.reason === 'item-press') {
+              details.cancel()
+            }
+          }}
           filter={(item: string, query: string) =>
             item.toLowerCase().startsWith(query.toLowerCase())
           }
@@ -3016,10 +3025,10 @@ describe('<Combobox.Root />', () => {
 
       const input = screen.getByRole('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' }) // A1
-      fireEvent.keyDown(input, { key: 'ArrowDown' }) // A2
+      fireEvent.keyDown(input, { key: 'ArrowDown' }) // B1
       fireEvent.keyDown(input, { key: 'Enter' })
       flush()
-      expect(onValueChange).toHaveBeenCalledWith('A2', expect.any(Object))
+      expect(onValueChange).toHaveBeenCalledWith('B1', expect.any(Object))
     })
 
     it('supports multiple selection in grid mode with aria-multiselectable="true"', () => {
@@ -3076,7 +3085,7 @@ describe('<Combobox.Root />', () => {
 
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
-      expect(screen.getByRole('gridcell', { name: 'A1' }).hasAttribute('data-highlighted')).toBe(
+      expect(screen.getByRole('gridcell', { name: 'A2' }).hasAttribute('data-highlighted')).toBe(
         true,
       )
     })
@@ -3400,11 +3409,12 @@ describe('<Combobox.Root />', () => {
     })
 
     it('does not overwrite input with selected labels on blur in multiple mode', () => {
-      render(() => <TestCombobox multiple defaultValue={['Apple']} defaultOpen />)
+      render(() => (
+        <TestCombobox multiple defaultValue={['Apple']} defaultInputValue="Ban" defaultOpen />
+      ))
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
-      fireEvent.input(input, { target: { value: 'Ban' } })
       fireEvent.blur(input, { relatedTarget: document.body })
       flush()
 
@@ -4718,7 +4728,7 @@ describe('<Combobox.Root />', () => {
 
       expect(onInputValueChange).toHaveBeenLastCalledWith(
         '',
-        expect.objectContaining({ reason: 'item-press' }),
+        expect.objectContaining({ reason: 'input-clear', isItemPress: true }),
       )
     })
 
@@ -5971,7 +5981,7 @@ describe('<Combobox.Root />', () => {
   describe('query-clear highlight restoration and value replacement reconciliation', () => {
     it('restores the just-toggled non-first item after selection-driven query clearing in multiple mode', () => {
       const items = ['Apple', 'Banana', 'Cherry', 'Date']
-      render(() => <TestCombobox items={items} multiple defaultOpen />)
+      render(() => <TestCombobox items={items} multiple inline defaultOpen />)
       flush()
 
       const input = screen.getByRole('combobox')
@@ -5997,7 +6007,13 @@ describe('<Combobox.Root />', () => {
     it('restores remaining selection anchor or clears highlight when deselecting in filtered multiple mode', () => {
       const items = ['Apple', 'Banana', 'Cherry', 'Date']
       render(() => (
-        <TestCombobox items={items} multiple defaultValue={['Banana', 'Cherry']} defaultOpen />
+        <TestCombobox
+          items={items}
+          multiple
+          inline
+          defaultValue={['Banana', 'Cherry']}
+          defaultOpen
+        />
       ))
       flush()
 
@@ -6537,5 +6553,161 @@ describe('audit D3: virtualized disabled remote rows', () => {
     fireEvent.click(enabledAlice)
     flush()
     expect(onValueChange).toHaveBeenCalledWith(1)
+  })
+})
+
+describe('audit regressions D6, D7, D9', () => {
+  it('d6: navigates 2D grid rows/columns, skips disabled cells, mirrors RTL, and uses role="rowgroup"', () => {
+    const onItemHighlighted = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <DirectionProvider direction="rtl">
+        <Combobox.Root grid defaultOpen onItemHighlighted={onItemHighlighted}>
+          <Combobox.Input data-testid="grid-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Group>
+                    <Combobox.Row>
+                      <Combobox.Item value="A1">A1</Combobox.Item>
+                      <Combobox.Item value="A2" disabled>
+                        A2
+                      </Combobox.Item>
+                      <Combobox.Item value="A3">A3</Combobox.Item>
+                    </Combobox.Row>
+                    <Combobox.Row>
+                      <Combobox.Item value="B1">B1</Combobox.Item>
+                      <Combobox.Item value="B2">B2</Combobox.Item>
+                    </Combobox.Row>
+                  </Combobox.Group>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </DirectionProvider>
+    ))
+    flush()
+
+    expect(screen.getByRole('rowgroup')).toBeTruthy()
+    const input = screen.getByTestId('grid-input') as HTMLInputElement
+
+    // Down -> A1, RTL ArrowLeft -> skips disabled A2 -> A3
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'A1' }).hasAttribute('data-highlighted')).toBe(true)
+
+    fireEvent.keyDown(input, { key: 'ArrowLeft' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'A3' }).hasAttribute('data-highlighted')).toBe(true)
+
+    // Down from A3 (col 2) into shorter row [B1, B2] clamps to B2
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(true)
+
+    // Negative control: ArrowLeft moves caret in non-empty input before grid horizontal nav
+    fireEvent.input(input, { target: { value: 'hi' } })
+    flush()
+    fireEvent.mouseMove(screen.getByRole('gridcell', { name: 'B2' }))
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(true)
+    input.setSelectionRange(1, 1)
+    fireEvent.keyDown(input, { key: 'ArrowLeft' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(true)
+  })
+
+  it('d7: external multiple filtering requests cancellable item-press close, clears on accepted close/Escape, and keeps unfiltered toggles open', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    const onInputValueChange = vi.fn<(...args: Array<any>) => any>()
+    let cancelItemPress = true
+    render(() => (
+      <TestCombobox
+        multiple
+        defaultOpen
+        onOpenChange={(nextOpen, details) => {
+          onOpenChange(nextOpen, details)
+          if (!nextOpen && details.reason === 'item-press' && cancelItemPress) {
+            details.cancel()
+          }
+        }}
+        onInputValueChange={onInputValueChange}
+      />
+    ))
+    flush()
+
+    const input = screen.getByRole('combobox') as HTMLInputElement
+
+    // Negative control: unfiltered toggle does NOT request close
+    fireEvent.click(screen.getByRole('option', { name: 'Banana' }))
+    flush()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+
+    // Filter with 'ap' and click Apple while canceling item-press close: query stays 'ap' and popup stays open
+    fireEvent.input(input, { target: { value: 'ap' } })
+    flush()
+    fireEvent.click(screen.getByRole('option', { name: 'Apple' }))
+    flush()
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'item-press' }),
+    )
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    expect(input.value).toBe('ap')
+
+    // Escape closes and clears query with input-clear & isItemPress: false
+    fireEvent.keyDown(input, { key: 'Escape' })
+    flush()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(input.value).toBe('')
+    expect(onInputValueChange).toHaveBeenLastCalledWith(
+      '',
+      expect.objectContaining({ reason: 'input-clear', isItemPress: false }),
+    )
+
+    // Reopen, filter again, accept item-press close -> clears with isItemPress: true
+    cancelItemPress = false
+    fireEvent.input(input, { target: { value: 'ch' } })
+    flush()
+    fireEvent.click(screen.getByRole('option', { name: 'Cherry' }))
+    flush()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(input.value).toBe('')
+    expect(onInputValueChange).toHaveBeenLastCalledWith(
+      '',
+      expect.objectContaining({ reason: 'input-clear', isItemPress: true }),
+    )
+  })
+
+  it('d9: accepts readonly grouped items without required group value', () => {
+    const groups = [
+      { label: 'West', items: ['CA', 'OR'] },
+      { label: 'East', items: ['NY'] },
+    ] as const
+    render(() => (
+      <Combobox.Root items={groups} defaultOpen>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(group: (typeof groups)[number]) => (
+                  <Combobox.Group items={group.items}>
+                    <Combobox.GroupLabel>{group.label}</Combobox.GroupLabel>
+                    <Combobox.Collection>
+                      {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                    </Combobox.Collection>
+                  </Combobox.Group>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['CA', 'OR', 'NY'])
   })
 })

@@ -64,7 +64,7 @@ import type {
 } from './ComboboxRootContext'
 import { createCollatorItemFilter, getComboboxPopupId } from './utils'
 import type { FilterItemToString } from './utils'
-import { flattenLeafItems, isGroupedItems } from './utils/resolveValueLabel'
+import { flattenLeafItems, isGroupedItems, resolveSelectedLabel } from './utils/resolveValueLabel'
 import type { Group } from './utils/resolveValueLabel'
 
 const EMPTY_ARRAY: ReadonlyArray<any> = Object.freeze([])
@@ -512,6 +512,7 @@ export function AriaCombobox<
   const [closeQuery, setCloseQuery] = createSignal<string | null>(null)
   const [activeIndex, setActiveIndexSignal] = createSignal<number | null>(null)
   let pendingOpenHighlight: { direction: 'next' | 'prev'; event: KeyboardEvent } | null = null
+  let pendingInitialSelectionHighlight = false
   const registeredItemsMap = new Map<string, ComboboxRegisteredItem>()
   const [registeredItemsVersion, setRegisteredItemsVersion] = createSignal(0)
   const registeredItems = createMemo<Array<ComboboxRegisteredItem>>(() => {
@@ -546,8 +547,25 @@ export function AriaCombobox<
   const [hiddenInputElement, setHiddenInputElement] = createSignal<HTMLInputElement | undefined>(
     undefined,
   )
-  const [inputInsidePopup, setInputInsidePopup] = createSignal(false)
+  const [inputInsidePopupSignal, setInputInsidePopupSignal] = createSignal(false)
+  const inputInsidePopup = createMemo(
+    () => inputInsidePopupSignal() || (Boolean(triggerElement()) && !inputElement()),
+  )
+  const setInputInsidePopup = (inside: boolean) => {
+    setInputInsidePopupSignal(inside)
+    if (
+      inside &&
+      !hasExplicitInputValue &&
+      props.inputValue === undefined &&
+      untrack(single) &&
+      untrack(inputValue) === initialInputValue &&
+      initialInputValue !== ''
+    ) {
+      setInputValueInternal('')
+    }
+  }
   const [inputFocused, setInputFocused] = createSignal(false)
+  let pointerDownItem: HTMLElement | null = null
 
   // Positioning state
   const [side, setSide] = createSignal<Side>('bottom')
@@ -564,6 +582,17 @@ export function AriaCombobox<
     onOpenChangeComplete: (isOpen) => {
       if (!isOpen) {
         setCloseQuery(null)
+        if (
+          untrack(inputInsidePopup) &&
+          !untrack(inline) &&
+          props.inputValue === undefined &&
+          untrack(inputValue) !== ''
+        ) {
+          setInputValue(
+            '',
+            createChangeEventDetails('input-clear', undefined, undefined, { isItemPress: false }),
+          )
+        }
       }
       props.onOpenChangeComplete?.(isOpen)
     },
@@ -657,7 +686,7 @@ export function AriaCombobox<
       setOpenInternal(false)
     },
     close() {
-      setOpen(false, createChangeEventDetails('none'))
+      setOpen(false, createChangeEventDetails('imperative-action'))
     },
   }
 
@@ -705,8 +734,25 @@ export function AriaCombobox<
     }
     if (!nextOpen) {
       pendingOpenHighlight = null
-      setCloseQuery(String(untrack(inputValue)).trim())
+      pendingInitialSelectionHighlight = false
+      const currentQuery = String(untrack(inputValue)).trim()
+      const hadQueryChange = untrack(queryChangedAfterOpen)
+      if (!untrack(inline)) {
+        setCloseQuery(currentQuery)
+      }
       setQueryChangedAfterOpen(false)
+      if (
+        untrack(multiple) &&
+        (hadQueryChange || (eventDetails.reason === 'item-press' && currentQuery !== '')) &&
+        (!untrack(inputInsidePopup) || untrack(inline))
+      ) {
+        setInputValue(
+          '',
+          createChangeEventDetails('input-clear', eventDetails.event, undefined, {
+            isItemPress: eventDetails.reason === 'item-press',
+          }),
+        )
+      }
       if (preventUnmount) {
         // Keep mounted until actions.unmount() is called
         setOpenInternal(false)
@@ -724,8 +770,14 @@ export function AriaCombobox<
           direction: eventDetails.event.key === 'ArrowUp' ? 'prev' : 'next',
           event: eventDetails.event as KeyboardEvent,
         }
+        pendingInitialSelectionHighlight = false
       } else {
         pendingOpenHighlight = null
+        pendingInitialSelectionHighlight =
+          untrack(inputInsidePopup) &&
+          untrack(selectionMode) !== 'none' &&
+          untrack(hasSelectedValue) &&
+          eventDetails.reason !== 'input-change'
       }
       setCloseQuery(null)
       setQueryChangedAfterOpen(
@@ -763,7 +815,8 @@ export function AriaCombobox<
       setQueryTransitionTick((t) => t + 1)
     }
     if (untrack(open)) {
-      const actualHasQuery = untrack(inputValue).trim() !== ''
+      const actualHasQuery =
+        props.inputValue !== undefined ? untrack(inputValue).trim() !== '' : hasQuery
       setQueryChangedAfterOpen(
         isTyped ? actualHasQuery : actualHasQuery || untrack(queryChangedAfterOpen),
       )
@@ -785,11 +838,25 @@ export function AriaCombobox<
     }
   }
 
-  // Sync single-mode input value when controlled selectedValue changes externally
+  const selectedLabelString = createMemo(() => {
+    if (!single()) {
+      return ''
+    }
+    const val = selectedValue()
+    const customLabel = itemToStringLabel()
+    if (customLabel) {
+      return stringifyAsLabel(val, customLabel)
+    }
+    const resolved = resolveSelectedLabel(val, items(), undefined, isItemEqualToValue())
+    return typeof resolved === 'string' ? resolved : stringifyAsLabel(val, undefined)
+  })
+
+  // Sync single-mode input value when selectedValue changes externally or item labels refresh
   let prevSingleSelected: any = untrack(selectedValue)
+  let prevResolvedLabel: string = untrack(selectedLabelString)
   createEffect(
-    () => ({ isSingle: single(), val: selectedValue() }),
-    ({ isSingle, val }) => {
+    () => ({ isSingle: single(), val: selectedValue(), label: selectedLabelString() }),
+    ({ isSingle, val, label }) => {
       if (
         !isSingle ||
         !untrack(fillInputOnItemPress) ||
@@ -798,11 +865,20 @@ export function AriaCombobox<
         untrack(inputInsidePopup)
       ) {
         prevSingleSelected = val
+        prevResolvedLabel = label
         return
       }
-      if (!compareItemEquality(val, prevSingleSelected, untrack(isItemEqualToValue))) {
-        prevSingleSelected = val
-        setInputValueInternal(stringifyAsLabel(val, untrack(itemToStringLabel)))
+      const selectionChanged = !compareItemEquality(
+        val,
+        prevSingleSelected,
+        untrack(isItemEqualToValue),
+      )
+      const labelRefreshed =
+        label !== prevResolvedLabel && untrack(inputValue) === prevResolvedLabel
+      prevSingleSelected = val
+      prevResolvedLabel = label
+      if (selectionChanged || labelRefreshed) {
+        setInputValueInternal(label)
       }
     },
     { defer: true },
@@ -965,10 +1041,6 @@ export function AriaCombobox<
     }
     return String(inputValue()).trim()
   })
-
-  const selectedLabelString = createMemo(() =>
-    single() ? stringifyValueLabel(selectedValue()) : '',
-  )
 
   const shouldBypassFiltering = createMemo(() => {
     if (!single() || queryChangedAfterOpen()) {
@@ -1426,11 +1498,25 @@ export function AriaCombobox<
     ({ isOpen, mode, logical, flat, expectedFlat, list, q }) => {
       if (!isOpen) {
         pendingOpenHighlight = null
+        pendingInitialSelectionHighlight = false
         pendingQueryHighlight = undefined
         if (untrack(activeIndex) !== null) {
           setActiveIndex(null, 'none')
         }
         return
+      }
+      if (pendingInitialSelectionHighlight) {
+        const hasItemsReady = logical
+          ? Boolean(flat && flat.length > 0)
+          : Boolean(list && list.length > 0)
+        if (hasItemsReady) {
+          const anchor = findSelectionAnchorIndex(flat, list)
+          pendingInitialSelectionHighlight = false
+          if (anchor >= 0) {
+            setActiveIndex(anchor, 'none')
+            return
+          }
+        }
       }
       if (pendingOpenHighlight !== null) {
         const hasItems = logical
@@ -1599,12 +1685,16 @@ export function AriaCombobox<
     },
   )
 
-  const navigateList = (direction: 'next' | 'prev' | 'first' | 'last', event: KeyboardEvent) => {
+  const navigateList = (
+    direction: 'next' | 'prev' | 'first' | 'last' | 'up' | 'down',
+    event: KeyboardEvent,
+  ) => {
     if (untrack(isLogicalVirtualized)) {
       if (logicalCollection.count() === 0) {
         return
       }
-      const nextIndex = logicalCollection.getNextEnabledIndex(untrack(activeIndex), direction, {
+      const linearDir = direction === 'down' ? 'next' : direction === 'up' ? 'prev' : direction
+      const nextIndex = logicalCollection.getNextEnabledIndex(untrack(activeIndex), linearDir, {
         loop: untrack(loopFocus),
       })
 
@@ -1625,10 +1715,70 @@ export function AriaCombobox<
     }
     const current = untrack(activeIndex)
     const shouldLoop = untrack(loopFocus)
-    const nextIndex =
-      direction === 'first' || direction === 'last'
-        ? findBoundaryEnabledIndex(list, direction === 'last')
-        : findNextEnabledIndex(list, current ?? -1, direction === 'next' ? 1 : -1, shouldLoop)
+    let nextIndex = -1
+
+    if (untrack(grid) && (direction === 'up' || direction === 'down')) {
+      const rowMap = new Map<Element | number, Array<{ listIndex: number; disabled: boolean }>>()
+      let syntheticRowKey = 0
+      for (let i = 0; i < list.length; i += 1) {
+        const entry = list[i]!
+        const el = untrack(entry.element)
+        const rowEl = el?.closest('[role="row"]')
+        const key: Element | number = rowEl ?? syntheticRowKey++
+        let row = rowMap.get(key)
+        if (!row) {
+          row = []
+          rowMap.set(key, row)
+        }
+        row.push({ listIndex: i, disabled: untrack(entry.disabled) })
+      }
+      const rows = Array.from(rowMap.values())
+      if (current === null || current < 0 || current >= list.length) {
+        nextIndex = findBoundaryEnabledIndex(list, direction === 'up')
+      } else {
+        let curRow = -1
+        let curCol = -1
+        for (let r = 0; r < rows.length; r += 1) {
+          const c = rows[r]!.findIndex((cell) => cell.listIndex === current)
+          if (c >= 0) {
+            curRow = r
+            curCol = c
+            break
+          }
+        }
+        if (curRow >= 0 && rows.length > 0) {
+          const delta = direction === 'down' ? 1 : -1
+          for (let step = 1; step <= rows.length; step += 1) {
+            let targetRowIdx = curRow + delta * step
+            if (targetRowIdx < 0 || targetRowIdx >= rows.length) {
+              if (!shouldLoop) {
+                break
+              }
+              targetRowIdx = ((targetRowIdx % rows.length) + rows.length) % rows.length
+            }
+            if (targetRowIdx === curRow) {
+              break
+            }
+            const targetRow = rows[targetRowIdx]!
+            if (targetRow.length === 0) {
+              continue
+            }
+            const clampedCol = Math.min(curCol, targetRow.length - 1)
+            const candidate = targetRow[clampedCol]
+            if (candidate && !candidate.disabled) {
+              nextIndex = candidate.listIndex
+              break
+            }
+          }
+        }
+      }
+    } else {
+      const linearDir = direction === 'down' ? 'next' : direction === 'up' ? 'prev' : direction
+      nextIndex =
+        linearDir === 'first' || linearDir === 'last'
+          ? findBoundaryEnabledIndex(list, linearDir === 'last')
+          : findNextEnabledIndex(list, current ?? -1, linearDir === 'next' ? 1 : -1, shouldLoop)
+    }
 
     if (nextIndex >= 0) {
       highlightListItemByIndex(list, nextIndex, {
@@ -1694,21 +1844,34 @@ export function AriaCombobox<
         : [...current, resolvedItemValue]
 
       setSelectedValue(nextValues, details)
-      if (!details.isCanceled && untrack(fillInputOnItemPress) && untrack(inputValue) !== '') {
-        const clearDetails = createChangeEventDetails('item-press', event)
-        setInputValue('', clearDetails)
-        if (!clearDetails.isCanceled) {
-          manualHighlight = undefined
-          if (untrack(inputValue).trim() === '') {
-            setQueryChangedAfterOpen(false)
+      if (details.isCanceled) {
+        return
+      }
+      const wasFiltering = untrack(inputValue).trim() !== ''
+      if (!wasFiltering) {
+        return
+      }
+      if (untrack(inputInsidePopup) || untrack(inline)) {
+        if (untrack(fillInputOnItemPress)) {
+          const clearDetails = createChangeEventDetails('input-clear', event, undefined, {
+            isItemPress: true,
+          })
+          setInputValue('', clearDetails)
+          if (!clearDetails.isCanceled) {
+            manualHighlight = undefined
+            if (untrack(inputValue).trim() === '') {
+              setQueryChangedAfterOpen(false)
+            }
+            pendingQueryHighlight = {
+              hasQuery: false,
+              selection: true,
+              toggledValue: alreadySelected ? undefined : resolvedItemValue,
+            }
+            setQueryTransitionTick((t) => t + 1)
           }
-          pendingQueryHighlight = {
-            hasQuery: false,
-            selection: true,
-            toggledValue: alreadySelected ? undefined : resolvedItemValue,
-          }
-          setQueryTransitionTick((t) => t + 1)
         }
+      } else {
+        setOpen(false, createChangeEventDetails('item-press', event))
       }
       return
     }
@@ -1716,7 +1879,11 @@ export function AriaCombobox<
     // Single selection mode
     setSelectedValue(resolvedItemValue, details)
     if (!details.isCanceled) {
-      if (untrack(fillInputOnItemPress) && props.selectedValue === undefined) {
+      if (
+        untrack(fillInputOnItemPress) &&
+        props.selectedValue === undefined &&
+        !untrack(inputInsidePopup)
+      ) {
         const label = stringifyValueLabel(resolvedItemValue)
         setInputValue(label, createChangeEventDetails('item-press', event))
       }
@@ -1863,11 +2030,22 @@ export function AriaCombobox<
     inputFocused,
     setInputFocused,
     storeItems,
+    flatItems,
     filteredItems,
     flatFilteredItems,
+    stringifyValueLabel,
+    isSourceItemDisabled,
     getSelectionEvent: () => selectionEvent,
     setSelectionEvent: (event) => {
       selectionEvent = event
+    },
+    setPointerDownItem: (el) => {
+      pointerDownItem = el
+    },
+    consumePointerDownItem: (el) => {
+      const startedHere = pointerDownItem === el
+      pointerDownItem = null
+      return startedHere
     },
     handleClear,
     navigateList,

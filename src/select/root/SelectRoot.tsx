@@ -11,6 +11,8 @@ import {
 } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
+import { flattenLeafItems } from '../../combobox/root/utils/resolveValueLabel'
+import type { Group } from '../../combobox/root/utils/resolveValueLabel'
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
 import {
@@ -87,6 +89,7 @@ export interface SelectRootActions {
 export type SelectItemsInput<Value> =
   | Record<string, JSX.Element>
   | ReadonlyArray<{ label: JSX.Element; value: Value }>
+  | ReadonlyArray<Group<{ label: JSX.Element; value: Value }>>
 
 export type SelectRootValue<Value, Multiple extends boolean | undefined> = Multiple extends true
   ? Array<Value>
@@ -597,7 +600,8 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
       return undefined
     }
     if (Array.isArray(input)) {
-      const match = input.find((entry) => itemEquals(entry.value, itemValue))
+      const flat = flattenLeafItems(input)
+      const match = flat.find((entry) => itemEquals(entry.value, itemValue))
       if (match && match.label !== undefined && match.label !== null) {
         return match.label
       }
@@ -801,7 +805,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     if (matched === undefined && props.items) {
       const propItems = props.items
       if (Array.isArray(propItems)) {
-        for (const entry of propItems) {
+        for (const entry of flattenLeafItems(propItems)) {
           const candidate =
             entry && typeof entry === 'object' && 'value' in entry && 'label' in entry
               ? (entry as { value: Value; label: unknown }).value

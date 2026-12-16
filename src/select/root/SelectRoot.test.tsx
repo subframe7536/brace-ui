@@ -3521,3 +3521,31 @@ describe('audit D2: isItemEqualToValue nullish safety', () => {
     expect(getByRole('combobox', { hidden: true }).textContent).toContain('None')
   })
 })
+
+describe('audit regression D9: readonly grouped items in Select', () => {
+  it('resolves defaultValue label from readonly grouped items before popup mounts', () => {
+    const groups = [
+      {
+        label: 'North America',
+        items: [
+          { value: 'ca', label: 'Canada' },
+          { value: 'us', label: 'United States' },
+        ],
+      },
+      {
+        label: 'Europe',
+        items: [{ value: 'de', label: 'Germany' }],
+      },
+    ] as const
+
+    const { getByRole } = render(() => (
+      <Select.Root items={groups} defaultValue="ca">
+        <Select.Trigger>
+          <Select.Value placeholder="Country" />
+        </Select.Trigger>
+      </Select.Root>
+    ))
+    flush()
+    expect(getByRole('combobox', { hidden: true }).textContent).toContain('Canada')
+  })
+})

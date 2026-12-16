@@ -1274,7 +1274,10 @@ describe('<Autocomplete.Root />', () => {
       actions?.close()
       flush()
       expect(screen.queryByRole('listbox')).toBeNull()
-      expect(onOpenChange).toHaveBeenCalledWith(false, expect.objectContaining({ reason: 'none' }))
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: 'imperative-action' }),
+      )
     })
 
     it('does not call onOpenChange when actionsRef close() is called while closed', () => {

@@ -126,12 +126,20 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
           if (target instanceof HTMLElement) {
             target.focus({ preventScroll: true })
           } else if (target === true && inside) {
-            untrack(ctx.inputElement)?.focus({ preventScroll: true })
+            ;(
+              untrack(ctx.inputElement) ?? node.querySelector<HTMLElement>('[role="combobox"]')
+            )?.focus({
+              preventScroll: true,
+            })
           }
         } else if (initialFocus instanceof HTMLElement) {
           initialFocus.focus({ preventScroll: true })
         } else if (inside) {
-          untrack(ctx.inputElement)?.focus({ preventScroll: true })
+          ;(
+            untrack(ctx.inputElement) ?? node.querySelector<HTMLElement>('[role="combobox"]')
+          )?.focus({
+            preventScroll: true,
+          })
         }
       }
       return () => {

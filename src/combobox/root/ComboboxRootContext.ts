@@ -23,6 +23,9 @@ export type ComboboxChangeEventReason =
   | 'trigger-press'
   | 'outside-press'
   | 'item-press'
+  | 'close-press'
+  | 'cancel-open'
+  | 'imperative-action'
   | 'escape-key'
   | 'list-navigation'
   | 'focus-out'
@@ -34,7 +37,10 @@ export type ComboboxChangeEventReason =
   | 'focus'
   | 'none'
 
-export type ComboboxChangeEventDetails = BaseUIChangeEventDetails<ComboboxChangeEventReason>
+export type ComboboxChangeEventDetails = BaseUIChangeEventDetails<
+  ComboboxChangeEventReason,
+  { isItemPress?: boolean }
+>
 
 export type ComboboxOpenChangeEventDetails = ComboboxChangeEventDetails & {
   /** Prevents the popup from unmounting until the `unmount` action is called. */
@@ -169,15 +175,24 @@ export interface ComboboxRootContextValue {
   setInputFocused: (focused: boolean) => void
   // Store items (for ComboboxValue label resolution when items are not projected)
   storeItems: Accessor<ReadonlyArray<any> | ReadonlyArray<Group<any>> | undefined>
+  flatItems: Accessor<ReadonlyArray<any>>
   filteredItems: Accessor<ReadonlyArray<any> | ReadonlyArray<Group<any>>>
   flatFilteredItems: Accessor<ReadonlyArray<any>>
+  stringifyValueLabel: (item: any) => string
+  isSourceItemDisabled: (item: any) => boolean
   // Selection event ref for keyboard Enter -> item.click() attribution
   getSelectionEvent: () => MouseEvent | PointerEvent | KeyboardEvent | null
   setSelectionEvent: (event: MouseEvent | PointerEvent | KeyboardEvent | null) => void
+  // Pointer-down item tracking for drag-release selection (D11)
+  setPointerDownItem: (el: HTMLElement | null) => void
+  consumePointerDownItem: (el: HTMLElement) => boolean
   // Clear selection / input helper
   handleClear: (event: MouseEvent | KeyboardEvent) => void
   // Navigation helpers
-  navigateList: (direction: 'next' | 'prev' | 'first' | 'last', event: KeyboardEvent) => void
+  navigateList: (
+    direction: 'next' | 'prev' | 'first' | 'last' | 'up' | 'down',
+    event: KeyboardEvent,
+  ) => void
 }
 
 export const [ComboboxRootContextProvider, useComboboxRootContext] =

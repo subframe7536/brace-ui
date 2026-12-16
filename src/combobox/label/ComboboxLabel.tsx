@@ -52,7 +52,7 @@ export function ComboboxLabel(props: ComboboxLabelProps): JSX.Element {
       defaultTag="label"
       state={state}
       id={id()}
-      for={ctx.id()}
+      for={ctx.inputInsidePopup() ? undefined : ctx.id()}
       data-disabled={state.disabled}
       data-valid={state.valid === true}
       data-invalid={state.valid === false}

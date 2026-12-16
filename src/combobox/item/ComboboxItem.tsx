@@ -136,7 +136,9 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
     'disabled',
     'ref',
     'onClick',
+    'onPointerDown',
     'onMouseDown',
+    'onMouseUp',
     'onMouseMove',
   )
 
@@ -158,9 +160,32 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
         data-disabled={disabled()}
         {...rest}
         ref={[props.ref, (node) => setEl(node)]}
+        onPointerDown={composeHandlers(props.onPointerDown, (event) => {
+          if (event.isPrimary) {
+            ctx.setPointerDownItem(event.currentTarget)
+          }
+          event.preventDefault()
+        })}
         onMouseDown={composeHandlers(props.onMouseDown, (event) => {
           // Keep focus on the input when clicking items
           event.preventDefault()
+        })}
+        onMouseUp={composeHandlers(props.onMouseUp, (event) => {
+          const startedOnItem = ctx.consumePointerDownItem(event.currentTarget)
+          if (
+            untrack(disabled) ||
+            untrack(ctx.readOnly) ||
+            event.button !== 0 ||
+            startedOnItem ||
+            !untrack(highlighted)
+          ) {
+            return
+          }
+          ctx.handleSelection(
+            untrack(() => ctx.resolveItemValue(itemValue())),
+            event,
+            'item-press',
+          )
         })}
         onMouseMove={composeHandlers(props.onMouseMove, (event) => {
           if (untrack(disabled) || !untrack(ctx.highlightItemOnHover) || untrack(highlighted)) {
