@@ -2756,5 +2756,53 @@ describe('grouped clipboard amounts', () => {
       expect(clampedHidden!.value).toBe('100')
       expect(new FormData(form).get('clamped')).toBe('100')
     })
+
+    it('preserves same-task accepted FormData on 12 -> 19 native edit while retaining clamping and callback counts (E6)', () => {
+      const onChange = vi.fn<(val: number | null) => void>()
+      const onReadOnlyChange = vi.fn<(val: number | null) => void>()
+
+      render(() => (
+        <form data-testid="same-task-form">
+          <NumberField.Root name="qty" defaultValue={12} max={50} onValueChange={onChange}>
+            <NumberField.Input data-testid="qty-visible" />
+          </NumberField.Root>
+          <NumberField.Root name="ro" defaultValue={12} readOnly onValueChange={onReadOnlyChange}>
+            <NumberField.Input />
+          </NumberField.Root>
+        </form>
+      ))
+
+      const form = screen.getByTestId('same-task-form') as HTMLFormElement
+      const visible = screen.getByTestId('qty-visible') as HTMLInputElement
+      const [qtyHidden, roHidden] = Array.from(
+        form.querySelectorAll('input[type="number"]'),
+      ) as Array<HTMLInputElement>
+
+      // Visible input edit 12 -> 19 updates FormData in the SAME task (before flush)
+      fireEvent.input(visible, { target: { value: '19' } })
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange).toHaveBeenLastCalledWith(19, expect.anything())
+      expect(new FormData(form).get('qty')).toBe('19')
+
+      // Native hidden input change 19 -> 25 preserves '25' in the SAME task
+      qtyHidden!.value = '25'
+      fireEvent.change(qtyHidden!)
+      expect(onChange).toHaveBeenCalledTimes(2)
+      expect(onChange).toHaveBeenLastCalledWith(25, expect.anything())
+      expect(qtyHidden!.value).toBe('25')
+      expect(new FormData(form).get('qty')).toBe('25')
+
+      // Unchanged native change does not fire extra callbacks
+      qtyHidden!.value = '25'
+      fireEvent.change(qtyHidden!)
+      expect(onChange).toHaveBeenCalledTimes(2)
+
+      // ReadOnly restores immediately and fires 0 callbacks
+      roHidden!.value = '19'
+      fireEvent.change(roHidden!)
+      expect(roHidden!.value).toBe('12')
+      expect(new FormData(form).get('ro')).toBe('12')
+      expect(onReadOnlyChange).not.toHaveBeenCalled()
+    })
   })
 })

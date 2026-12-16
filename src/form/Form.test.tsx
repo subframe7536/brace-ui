@@ -1300,5 +1300,134 @@ describe('<Form />', () => {
       expect(submitA).toHaveBeenCalledTimes(1)
       expect(submitA).toHaveBeenCalledWith({ email: 'fixed@example.com' }, expect.anything())
     })
+
+    it('ignores B-owned NumberField and bare Switch clearErrors while preserving portals and B-owned local pattern validity (E1/E2)', () => {
+      const [errorsA, setErrorsA] = createSignal<FormErrors>({
+        qty: 'A qty error',
+        agree: 'A switch error',
+        portalNote: 'A portal error',
+      })
+      const clearErrorsA = vi.fn<(next: FormErrors) => void>((next) => setErrorsA(next))
+      const submitA = vi.fn<(values: Record<string, unknown>) => void>()
+      const actions: { fieldB: { validate: () => void } | null; formA: FormActions | null } = {
+        fieldB: null,
+        formA: null,
+      }
+
+      render(() => (
+        <>
+          <Form
+            id="form-a"
+            data-testid="form-a"
+            errors={errorsA()}
+            onClearErrors={clearErrorsA}
+            onFormSubmit={submitA}
+            actionsRef={(a) => {
+              actions.formA = a
+            }}
+          >
+            <Field.Root name="qty">
+              <NumberField.Root defaultValue={10}>
+                <NumberField.Input data-testid="qty-a" />
+                <NumberField.Increment data-testid="qty-a-inc">+</NumberField.Increment>
+              </NumberField.Root>
+              <Field.Error data-testid="qty-a-err" />
+            </Field.Root>
+
+            {/* B-owned NumberField nested under Form A */}
+            <Field.Root name="qty">
+              <NumberField.Root form="form-b" defaultValue={12}>
+                <NumberField.Input data-testid="qty-b" />
+                <NumberField.Increment data-testid="qty-b-inc">+</NumberField.Increment>
+              </NumberField.Root>
+            </Field.Root>
+
+            {/* A-owned bare Switch (no Field.Root) and B-owned bare Switch (no Field.Root) */}
+            <Switch.Root name="agree" data-testid="switch-a" />
+            <Switch.Root name="agree" form="form-b" data-testid="switch-b" />
+
+            {/* Portaled control inside Form A context (no explicit form attr) */}
+            <Portal>
+              <Field.Root name="portalNote">
+                <Input data-testid="portal-input" defaultValue="hello" />
+                <Field.Error data-testid="portal-err" />
+              </Field.Root>
+            </Portal>
+
+            {/* B-owned Input with native pattern nested under Form A */}
+            <Field.Root
+              name="codeB"
+              validationMode="onBlur"
+              actionsRef={(a) => {
+                actions.fieldB = a
+              }}
+            >
+              <Input
+                form="form-b"
+                data-testid="input-b-pattern"
+                defaultValue="abc"
+                pattern="\d{3}"
+              />
+              <Field.Error data-testid="error-b-pattern" />
+            </Field.Root>
+
+            <button type="submit">Submit A</button>
+          </Form>
+          <Form id="form-b" data-testid="form-b" />
+        </>
+      ))
+      flush()
+
+      // B-owned NumberField 12 -> 13 and bare Switch toggle must NOT clear Form A errors or allow A submit
+      fireEvent.click(screen.getByTestId('qty-b-inc'))
+      fireEvent.click(screen.getByTestId('switch-b'))
+      flush()
+      expect(clearErrorsA).not.toHaveBeenCalled()
+      expect(screen.getByTestId('qty-a-err').textContent).toBe('A qty error')
+
+      fireEvent.submit(screen.getByTestId('form-a'))
+      flush()
+      expect(submitA).not.toHaveBeenCalled()
+
+      // B-owned Input nested under A keeps its own native pattern validity on blur and Field.actions.validate
+      const inputB = screen.getByTestId('input-b-pattern') as HTMLInputElement
+      fireEvent.focus(inputB)
+      fireEvent.blur(inputB)
+      flush()
+      expect(inputB.getAttribute('aria-invalid')).toBe('true')
+      expect(screen.getByTestId('error-b-pattern')).toBeTruthy()
+
+      fireEvent.input(inputB, { target: { value: '123' } })
+      fireEvent.blur(inputB)
+      flush()
+      expect(inputB.getAttribute('aria-invalid')).toBeNull()
+      expect(screen.queryByTestId('error-b-pattern')).toBeNull()
+
+      fireEvent.input(inputB, { target: { value: 'xyz' } })
+      actions.fieldB?.validate()
+      flush()
+      expect(inputB.getAttribute('aria-invalid')).toBe('true')
+      expect(screen.getByTestId('error-b-pattern')).toBeTruthy()
+
+      // Portaled control still clears Form A error when edited
+      fireEvent.input(screen.getByTestId('portal-input'), { target: { value: 'updated' } })
+      flush()
+      expect(screen.queryByTestId('portal-err')).toBeNull()
+
+      // Negative control: editing A's own NumberField and bare Switch clears A's errors and submits A (ignoring invalid B-owned Input)
+      fireEvent.click(screen.getByTestId('qty-a-inc'))
+      fireEvent.click(screen.getByTestId('switch-a'))
+      flush()
+      expect(screen.queryByTestId('qty-a-err')).toBeNull()
+
+      actions.formA?.validate()
+      fireEvent.submit(screen.getByTestId('form-a'))
+      flush()
+      expect(submitA).toHaveBeenCalledTimes(1)
+      expect(submitA).toHaveBeenCalledWith(
+        expect.objectContaining({ qty: 11, portalNote: 'updated' }),
+        expect.anything(),
+      )
+    })
   })
 })

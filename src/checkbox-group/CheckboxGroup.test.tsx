@@ -1743,5 +1743,46 @@ describe('<CheckboxGroup />', () => {
         expect.anything(),
       )
     })
+
+    it('clears dirty on return to raw defaults [blocked, ok] after enabling group while keeping eligible projection for submit/validation (E8)', () => {
+      const [groupDisabled, setGroupDisabled] = createSignal(true)
+      const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
+      const validate = vi.fn<(val: unknown) => string | null>(() => null)
+
+      const { container } = render(() => (
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="items" data-testid="items-field" validate={validate}>
+            <CheckboxGroup defaultValue={['blocked', 'ok']} disabled={groupDisabled()}>
+              <Checkbox.Root value="blocked" disabled aria-label="Blocked" />
+              <Checkbox.Root value="ok" aria-label="Ok" />
+            </CheckboxGroup>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+      flush()
+
+      const fieldRoot = screen.getByTestId('items-field')
+      expect(fieldRoot.hasAttribute('data-dirty')).toBe(false)
+
+      // Enable group, toggle 'ok' off -> dirty becomes true
+      setGroupDisabled(false)
+      flush()
+      const okBox = screen.getByRole('checkbox', { name: 'Ok' })
+      fireEvent.click(okBox)
+      flush()
+      expect(fieldRoot.hasAttribute('data-dirty')).toBe(true)
+
+      // Toggle 'ok' back on (returning to raw defaults ['blocked', 'ok']) -> dirty MUST clear
+      fireEvent.click(okBox)
+      flush()
+      expect(fieldRoot.hasAttribute('data-dirty')).toBe(false)
+
+      // Submit & validation still use eligible projection ['ok'] (excluding disabled 'blocked')
+      fireEvent.submit(container.querySelector('form') as HTMLFormElement)
+      flush()
+      expect(validate).toHaveBeenLastCalledWith(['ok'], expect.anything())
+      expect(onFormSubmit).toHaveBeenCalledWith({ items: ['ok'] }, expect.anything())
+    })
   })
 })

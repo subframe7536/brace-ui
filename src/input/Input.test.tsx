@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { Show, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Field } from '../field'
@@ -283,5 +283,110 @@ describe('<Input />', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true')
     expect(screen.getByTestId('error')).toBeTruthy()
     expect(clearErrors).toHaveBeenCalledTimes(clearsBefore)
+  })
+
+  it('resyncs after delayed trusted reset default action and preserves pending validation on late preventDefault (E5)', async () => {
+    let resolvePending!: (msg: string | null) => void
+    const asyncValidate = vi.fn<() => Promise<string | null>>(
+      () =>
+        new Promise<string | null>((resolve) => {
+          resolvePending = resolve
+        }),
+    )
+
+    render(() => (
+      <>
+        <Form data-testid="delayed-form">
+          <Field.Root name="code" validationMode="onChange">
+            <Input data-testid="delayed-input" defaultValue="123" pattern="\d{3}" />
+            <Field.Error data-testid="delayed-error" />
+          </Field.Root>
+        </Form>
+        <Form data-testid="late-cancel-form">
+          <Field.Root name="asyncCode" validationMode="onChange" validate={asyncValidate}>
+            <Input data-testid="late-input" defaultValue="123" />
+            <Field.Error data-testid="late-error" />
+          </Field.Root>
+        </Form>
+      </>
+    ))
+
+    // 1) Simulate trusted reset where native default resets DOM value AFTER microtask checkpoint
+    const delayedForm = screen.getByTestId('delayed-form') as HTMLFormElement
+    const delayedInput = screen.getByTestId('delayed-input') as HTMLInputElement
+    fireEvent.input(delayedInput, { target: { value: 'abc' } })
+    flush()
+    expect(delayedInput.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByTestId('delayed-error')).toBeTruthy()
+
+    const resetEvent = new Event('reset', { bubbles: true, cancelable: true })
+    delayedForm.dispatchEvent(resetEvent)
+    // Microtask runs while DOM value is still 'abc'; native default applies before macrotask
+    await Promise.resolve()
+    delayedInput.value = delayedInput.defaultValue
+    await new Promise<void>((r) => {
+      setTimeout(r, 10)
+    })
+    flush()
+
+    expect(delayedInput.value).toBe('123')
+    expect(delayedInput.validity.valid).toBe(true)
+    expect(delayedInput.getAttribute('aria-invalid')).toBeNull()
+    expect(screen.queryByTestId('delayed-error')).toBeNull()
+
+    // 2) Late preventDefault on window must NOT cancel pending async validation on retained bad input
+    const lateForm = screen.getByTestId('late-cancel-form') as HTMLFormElement
+    const lateInput = screen.getByTestId('late-input') as HTMLInputElement
+    const lateCanceler = (ev: Event) => {
+      if (ev.target === lateForm) {
+        ev.preventDefault()
+      }
+    }
+    window.addEventListener('reset', lateCanceler)
+    try {
+      fireEvent.input(lateInput, { target: { value: 'bad-async' } })
+      flush()
+      lateForm.reset()
+      await Promise.resolve()
+      await new Promise<void>((r) => {
+        setTimeout(r, 10)
+      })
+      resolvePending('Still invalid after canceled reset')
+      await Promise.resolve()
+      await Promise.resolve()
+      flush()
+
+      expect(lateInput.value).toBe('bad-async')
+      expect(lateInput.getAttribute('aria-invalid')).toBe('true')
+      expect(screen.getByTestId('late-error').textContent).toBe(
+        'Still invalid after canceled reset',
+      )
+    } finally {
+      window.removeEventListener('reset', lateCanceler)
+    }
+  })
+
+  it('does not emit phantom Field.Error when an untouched invalid Input unmounts while Field.Root remains (E5 teardown)', () => {
+    const [showInput, setShowInput] = createSignal(true)
+
+    render(() => (
+      <Form>
+        <Field.Root name="code" data-testid="field-root">
+          <Show when={showInput()}>
+            <Input data-testid="teardown-input" defaultValue="abc" pattern="\d{3}" />
+          </Show>
+          <Field.Error data-testid="teardown-error" />
+        </Field.Root>
+      </Form>
+    ))
+    flush()
+
+    expect(screen.queryByTestId('teardown-error')).toBeNull()
+    setShowInput(false)
+    flush()
+
+    expect(screen.queryByTestId('teardown-input')).toBeNull()
+    expect(screen.queryByTestId('teardown-error')).toBeNull()
+    expect(screen.getByTestId('field-root').hasAttribute('data-invalid')).toBe(false)
   })
 })

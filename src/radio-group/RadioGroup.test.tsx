@@ -1837,6 +1837,29 @@ describe('<RadioGroup />', () => {
       expect(onFormSubmit).toHaveBeenCalledTimes(1)
     })
 
+    it('e8: blocks standalone native form validity when required RadioGroup only has a disabled radio selected', () => {
+      const { container } = render(() => (
+        <form data-testid="native-form">
+          <RadioGroup name="plan" defaultValue="locked" required>
+            <Radio.Root value="locked" disabled aria-label="Locked" />
+            <Radio.Root value="pro" aria-label="Pro" />
+          </RadioGroup>
+          <button type="submit">Submit</button>
+        </form>
+      ))
+      flush()
+
+      const form = container.querySelector('form') as HTMLFormElement
+      expect(new FormData(form).get('plan')).toBeNull()
+      expect(form.checkValidity()).toBe(false)
+
+      // Selecting enabled radio clears custom validity and submits valid FormData
+      fireEvent.click(screen.getByRole('radio', { name: 'Pro' }))
+      flush()
+      expect(form.checkValidity()).toBe(true)
+      expect(new FormData(form).get('plan')).toBe('pro')
+    })
+
     it('e9: onBlur preventBaseUIHandler prevents validation, and onFocusOut preventBaseUIHandler still delivers onBlur once', () => {
       const validateBlur = vi.fn<() => string>(() => 'Blur error')
       const onBlurPrevent = vi.fn<(e: FocusEvent & { preventBaseUIHandler?: () => void }) => void>(

@@ -2034,6 +2034,56 @@ describe('<Slider.Root />', () => {
       expect(formData.get('controlled')).toBe('30')
       expect(formData.getAll('ranged')).toEqual(['20', '30'])
     })
+
+    it('preserves same-task accepted FormData on 60 -> 82 native change for uncontrolled and controlled sliders (E6)', () => {
+      const onUncontrolledChange = vi.fn<(val: number) => void>()
+      const onUncontrolledCommit = vi.fn<(val: number) => void>()
+      const [controlledVal, setControlledVal] = createSignal(60)
+      const onControlledChange = vi.fn<(val: number) => void>((next) => setControlledVal(next))
+
+      render(() => (
+        <form data-testid="slider-same-task-form">
+          <Slider.Root
+            name="vol"
+            defaultValue={60}
+            onValueChange={onUncontrolledChange}
+            onValueCommitted={onUncontrolledCommit}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root name="ctrlVol" value={controlledVal()} onValueChange={onControlledChange}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </form>
+      ))
+
+      const form = screen.getByTestId('slider-same-task-form') as HTMLFormElement
+      const [uncontrolledInput, controlledInput] = screen.getAllByRole(
+        'slider',
+      ) as Array<HTMLInputElement>
+
+      // Same task (before flush!): FormData must reflect accepted 82, not stale 60
+      uncontrolledInput!.value = '82'
+      fireEvent.change(uncontrolledInput!)
+      expect(uncontrolledInput!.value).toBe('82')
+      expect(new FormData(form).get('vol')).toBe('82')
+      expect(onUncontrolledChange).toHaveBeenCalledTimes(1)
+      expect(onUncontrolledCommit).toHaveBeenCalledTimes(1)
+
+      controlledInput!.value = '82'
+      fireEvent.change(controlledInput!)
+      expect(controlledInput!.value).toBe('82')
+      expect(new FormData(form).get('ctrlVol')).toBe('82')
+      expect(onControlledChange).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('audit regressions (E10)', () => {
@@ -2070,6 +2120,94 @@ describe('<Slider.Root />', () => {
 
         rafCb!(16)
         expect(document.activeElement).toBe(input)
+        // Arrow key right after focus advances slider
+        fireEvent.keyDown(input, { key: 'ArrowRight' })
+        flush()
+        expect(Number(input.value)).toBeGreaterThan(50)
+      } finally {
+        rafSpy.mockRestore()
+        cancelSpy.mockRestore()
+      }
+    })
+
+    it('cancels queued rAF thumb focus on pointercancel and touchcancel before rAF fires (E10)', () => {
+      let rafCb: FrameRequestCallback | undefined
+      let canceledId: number | undefined
+      const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        rafCb = cb
+        return 77
+      })
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+        canceledId = id
+        rafCb = undefined
+      })
+
+      try {
+        const { container } = render(() => (
+          <div>
+            <button type="button" data-testid="other">
+              Other
+            </button>
+            <Slider.Root defaultValue={30}>
+              <Slider.Control data-testid="control">
+                <Slider.Track>
+                  <Slider.Thumb />
+                </Slider.Track>
+              </Slider.Control>
+            </Slider.Root>
+          </div>
+        ))
+
+        const other = screen.getByTestId('other') as HTMLButtonElement
+        const control = screen.getByTestId('control')
+        mockRect(control, { left: 0, right: 100, width: 100 })
+        const input = container.querySelector('input[type="range"]') as HTMLInputElement
+
+        // 1) pointercancel before rAF cancels queued focus
+        other.focus()
+        fireEvent.pointerDown(control, { clientX: 50, clientY: 10, button: 0, pointerId: 2 })
+        expect(rafCb).toBeDefined()
+        document.dispatchEvent(
+          new PointerEvent('pointercancel', { clientX: 50, clientY: 10, pointerId: 2 }),
+        )
+        expect(cancelSpy).toHaveBeenCalledWith(77)
+        expect(canceledId).toBe(77)
+        expect(document.activeElement).toBe(other)
+        expect(document.activeElement).not.toBe(input)
+
+        // 2) touchcancel before rAF cancels queued focus
+        cancelSpy.mockClear()
+        other.focus()
+        fireEvent.pointerDown(control, {
+          clientX: 40,
+          clientY: 10,
+          button: 0,
+          pointerId: 3,
+          pointerType: 'touch',
+        })
+        const touchStart = new Event('touchstart', { bubbles: true })
+        Object.defineProperty(touchStart, 'changedTouches', {
+          value: [{ identifier: 1, clientX: 40, clientY: 10 }],
+        })
+        control.dispatchEvent(touchStart)
+        const touchCancel = new Event('touchcancel', { bubbles: true })
+        Object.defineProperty(touchCancel, 'changedTouches', {
+          value: [{ identifier: 1, clientX: 40, clientY: 10 }],
+        })
+        document.dispatchEvent(touchCancel)
+        // Also test pointercancel while touchId is active
+        fireEvent.pointerDown(control, {
+          clientX: 40,
+          clientY: 10,
+          button: 0,
+          pointerId: 4,
+          pointerType: 'touch',
+        })
+        document.dispatchEvent(
+          new PointerEvent('pointercancel', { clientX: 40, clientY: 10, pointerId: 4 }),
+        )
+        expect(cancelSpy).toHaveBeenCalled()
+        expect(document.activeElement).toBe(other)
       } finally {
         rafSpy.mockRestore()
         cancelSpy.mockRestore()
