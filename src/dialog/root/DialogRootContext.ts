@@ -2,6 +2,7 @@ import type { Accessor } from 'solid-js'
 
 import { createContextProvider } from '../../internals/create-context-provider'
 import type { OverlayChangeEventDetails } from '../../internals/overlay/dismissal'
+import type { InteractionType } from '../../internals/overlay/focus'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import type { REASONS } from '../../internals/reasons'
 import type {
@@ -35,6 +36,9 @@ export interface DialogContextValue<Payload = unknown> {
   open: Accessor<boolean>
   openReason?: Accessor<string | undefined>
   openEvent?: Accessor<Event | undefined>
+  resolveInteractionType?: (targetOpen: boolean) => InteractionType
+  portalDocument?: Accessor<Document | undefined>
+  setPortalDocument?: (doc: Document | undefined) => void
   mounted: Accessor<boolean>
   transitionStatus: Accessor<TransitionStatus>
   transition: TransitionStatusController

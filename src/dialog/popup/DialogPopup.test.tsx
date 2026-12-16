@@ -530,4 +530,148 @@ describe('dialog.Popup', () => {
       expect(childPopup.classList.contains('is-nested')).toBe(true)
     })
   })
+
+  describe('non-modal external gesture veto, mouse focus, and accepted modality', () => {
+    it('does not bypass vetoed outside-press on modal=false Dialog via delayed compat focusin, while Tab focus-out still dismisses', () => {
+      vi.useFakeTimers()
+      try {
+        const reasons: Array<string> = []
+        render(() => (
+          <div>
+            <button type="button" data-testid="outside-btn">
+              Outside
+            </button>
+            <Dialog.Root
+              defaultOpen
+              modal={false}
+              onOpenChange={(nextOpen, details) => {
+                if (!nextOpen) {
+                  reasons.push(details.reason)
+                  if (details.reason === 'outside-press') {
+                    details.cancel()
+                  }
+                }
+              }}
+            >
+              <Dialog.Trigger>Open</Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Popup data-testid="nonmodal-popup">
+                  <button type="button">Inside</button>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </div>
+        ))
+
+        const outside = screen.getByTestId('outside-btn')
+        // Simulated real touch tap outside: pointerdown -> pointerup -> delayed compat focusin (50ms)
+        fireEvent.pointerDown(outside, { button: 0, pointerType: 'touch' })
+        fireEvent.pointerUp(outside, { button: 0, pointerType: 'touch' })
+        expect(reasons).toEqual(['outside-press'])
+        expect(screen.queryByTestId('nonmodal-popup')).not.toBeNull()
+
+        vi.advanceTimersByTime(50)
+        fireEvent.focusIn(outside)
+        expect(reasons).toEqual(['outside-press'])
+        expect(screen.queryByTestId('nonmodal-popup')).not.toBeNull()
+
+        // Independent Tab keydown clears gesture suppression and allows focus-out dismissal
+        fireEvent.keyDown(document, { key: 'Tab' })
+        fireEvent.focusIn(outside)
+        expect(reasons).toEqual(['outside-press', 'focus-out'])
+        expect(screen.queryByTestId('nonmodal-popup')).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('keeps focus on external clicked button on modal=false Dialog mouse close instead of restoring trigger', () => {
+      render(() => (
+        <div>
+          <button type="button" data-testid="ext-focusable">
+            External Action
+          </button>
+          <div data-testid="ext-nonfocusable">Plain area</div>
+          <Dialog.Root modal={false}>
+            <Dialog.Trigger>Open Nonmodal</Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Popup data-testid="nonmodal-mouse-popup">
+                <button type="button">Inside</button>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </div>
+      ))
+
+      const trigger = screen.getByRole('button', { name: 'Open Nonmodal' })
+      const extBtn = screen.getByTestId('ext-focusable')
+      const extPlain = screen.getByTestId('ext-nonfocusable')
+
+      fireEvent.click(trigger)
+      expect(screen.queryByTestId('nonmodal-mouse-popup')).not.toBeNull()
+
+      // Clicking external focusable button dismisses without stealing focus back to trigger
+      fireEvent.pointerDown(extBtn, { button: 0, pointerType: 'mouse' })
+      extBtn.focus()
+      fireEvent.pointerUp(extBtn, { button: 0, pointerType: 'mouse' })
+      fireEvent.click(extBtn, { detail: 1 })
+      expect(screen.queryByTestId('nonmodal-mouse-popup')).toBeNull()
+      expect(document.activeElement).toBe(extBtn)
+
+      // Clicking non-focusable external element still restores focus to trigger
+      fireEvent.click(trigger)
+      fireEvent.pointerDown(extPlain, { button: 0, pointerType: 'mouse' })
+      fireEvent.pointerUp(extPlain, { button: 0, pointerType: 'mouse' })
+      fireEvent.click(extPlain, { detail: 1 })
+      expect(screen.queryByTestId('nonmodal-mouse-popup')).toBeNull()
+      expect(document.activeElement).toBe(trigger)
+    })
+
+    it('preserves accepted touch modality across delayed controlled open + intervening Shift and clears modality on programmatic close', () => {
+      const [open, setOpen] = createSignal(false)
+      const initialTypes: Array<string> = []
+      const finalTypes: Array<string> = []
+
+      render(() => (
+        <Dialog.Root
+          open={open()}
+          onOpenChange={() => {
+            // Delayed controlled open handled externally
+          }}
+        >
+          <Dialog.Trigger>Touch Open</Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Popup
+              data-testid="delayed-touch-dialog"
+              initialFocus={(interactionType) => {
+                initialTypes.push(interactionType)
+                return true
+              }}
+              finalFocus={(interactionType) => {
+                finalTypes.push(interactionType)
+                return true
+              }}
+            >
+              <button type="button">Inside</button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ))
+
+      const trigger = screen.getByRole('button', { name: 'Touch Open' })
+      fireEvent.pointerDown(trigger, { pointerType: 'touch' })
+      fireEvent.click(trigger, { detail: 1 })
+
+      // Intervening unrelated Shift keydown before controlled open commits
+      fireEvent.keyDown(document, { key: 'Shift' })
+      setOpen(true)
+      flush()
+      expect(initialTypes).toEqual(['touch'])
+
+      // Programmatic close must report '' and NOT reuse 'touch'
+      setOpen(false)
+      flush()
+      expect(finalTypes).toEqual([''])
+    })
+  })
 })

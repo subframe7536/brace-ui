@@ -4,9 +4,12 @@ import { createEffect, createMemo, createSignal, flush, untrack } from 'solid-js
 import { createControllableValue } from '../../internals/controllable-value'
 import { createOverlayChangeEventDetails } from '../../internals/overlay/dismissal'
 import { containsComposed } from '../../internals/overlay/dom'
-import { acquireInteractionTypeTracker } from '../../internals/overlay/focus'
+import {
+  acquireInteractionTypeTracker,
+  getLastInteractionType,
+} from '../../internals/overlay/focus'
+import type { InteractionType } from '../../internals/overlay/focus'
 import { useOverlayHandle } from '../../internals/overlay/handle'
-import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
 import {
@@ -121,11 +124,15 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
 
   const [openReason, setOpenReason] = createSignal<string | undefined>(undefined)
   const [openEvent, setOpenEvent] = createSignal<Event | undefined>(undefined)
+  const [portalDocument, setPortalDocument] = createSignal<Document | undefined>(undefined)
   let pendingTransitionReason: {
     target: boolean
     reason: string
     event: Event | undefined
+    interactionType: InteractionType
   } | null = null
+  let committedOpenTarget = untrack(() => props.open ?? props.defaultOpen ?? false)
+  let committedInteractionType: InteractionType = ''
 
   const [open, setOpenState] = createControllableValue<boolean, DialogRootChangeEventDetails>({
     value: () => props.open,
@@ -140,10 +147,17 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
       }
       props.onOpenChange?.(nextOpen, eventDetails)
       if (!eventDetails.isCanceled) {
+        const doc =
+          (untrack(popupElement) ?? untrack(viewportElement) ?? untrack(triggerElement))
+            ?.ownerDocument ??
+          untrack(portalDocument) ??
+          (typeof document !== 'undefined' ? document : undefined)
+        const interactionType = getLastInteractionType(doc, eventDetails.reason, eventDetails.event)
         pendingTransitionReason = {
           target: nextOpen,
           reason: eventDetails.reason,
           event: eventDetails.event,
+          interactionType,
         }
         setOpenReason(eventDetails.reason)
         setOpenEvent(eventDetails.event)
@@ -154,10 +168,26 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     },
   })
 
+  function resolveInteractionType(targetOpen: boolean): InteractionType {
+    if (pendingTransitionReason && pendingTransitionReason.target === targetOpen) {
+      return pendingTransitionReason.interactionType
+    }
+    if (committedOpenTarget === targetOpen) {
+      return committedInteractionType
+    }
+    return ''
+  }
+
   createEffect(open, (isOpen) => {
     const pending = pendingTransitionReason
     pendingTransitionReason = null
-    if (!pending || pending.target !== isOpen) {
+    committedOpenTarget = isOpen
+    if (pending && pending.target === isOpen) {
+      committedInteractionType = pending.interactionType
+      setOpenReason(pending.reason)
+      setOpenEvent(pending.event)
+    } else {
+      committedInteractionType = ''
       setOpenReason(REASONS.none)
       setOpenEvent(undefined)
     }
@@ -267,9 +297,18 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
 
   const nested = createMemo(() => parentDialog !== undefined)
 
+  const resolvedOwnerDocument = createMemo(() => {
+    const popup = popupElement()
+    if (popup && popup.isConnected) {
+      return popup.ownerDocument
+    }
+    return portalDocument() ?? popup?.ownerDocument
+  })
+
   const layerEntry: OverlayStackEntry = {
     contentElement: popupElement,
     triggerElement,
+    ownerDocument: resolvedOwnerDocument,
   }
 
   function registerNestedOpen(): () => void {
@@ -290,22 +329,10 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
 
   createEffect(
     () =>
-      (popupElement() ?? viewportElement() ?? triggerElement())?.ownerDocument ??
+      resolvedOwnerDocument() ??
+      triggerElement()?.ownerDocument ??
       (typeof document !== 'undefined' ? document : undefined),
     (doc) => acquireInteractionTypeTracker(doc),
-  )
-
-  createEffect(
-    () => ({
-      isOpen: open(),
-      ownerDoc: (popupElement() ?? viewportElement() ?? triggerElement())?.ownerDocument,
-    }),
-    ({ isOpen, ownerDoc }) => {
-      if (!isOpen || !ownerDoc) {
-        return
-      }
-      return untrack(() => pushOverlayLayer(layerEntry))
-    },
   )
 
   const overlayPolicy = resolveOverlayPolicy({
@@ -395,6 +422,9 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     open,
     openReason,
     openEvent,
+    resolveInteractionType,
+    portalDocument,
+    setPortalDocument,
     mounted,
     transitionStatus: transition.transitionStatus,
     transition,
