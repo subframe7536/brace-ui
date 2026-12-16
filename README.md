@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ui.subf.dev">
+  <a href="https://brace-ui.subf.dev">
     <img src="./docs/public/og-image.png" alt="brace-ui — Unstyled UI components for SolidJS 2.0" width="800" />
   </a>
 </p>
@@ -57,7 +57,7 @@ export function App() {
 
 ## Documentation
 
-Full component references, interactive demos, and guides are available at [ui.subf.dev](https://ui.subf.dev/).
+Full component references, interactive demos, and guides are available at [brace-ui.subf.dev](https://brace-ui.subf.dev/).
 
 ## License
 

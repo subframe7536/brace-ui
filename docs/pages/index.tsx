@@ -18,12 +18,12 @@ export const route = defineRoute({
     meta: [
       { property: 'og:title', content: LANDING_TITLE },
       { property: 'og:description', content: LANDING_DESCRIPTION },
-      { property: 'og:url', content: 'https://ui.subf.dev/' },
+      { property: 'og:url', content: 'https://brace-ui.subf.dev/' },
       { name: 'twitter:title', content: LANDING_TITLE },
       { name: 'twitter:description', content: LANDING_DESCRIPTION },
-      { name: 'twitter:url', content: 'https://ui.subf.dev/' },
+      { name: 'twitter:url', content: 'https://brace-ui.subf.dev/' },
     ],
-    links: [{ rel: 'canonical', href: 'https://ui.subf.dev/' }],
+    links: [{ rel: 'canonical', href: 'https://brace-ui.subf.dev/' }],
   },
 })
 
@@ -202,7 +202,7 @@ export default function LandingPage(): JSX.Element {
             Components
           </a>
           <a
-            href="https://github.com/subframe7536/ui/releases"
+            href="https://github.com/subframe7536/brace-ui/releases"
             target="_blank"
             rel="noopener noreferrer"
             class="transition-colors hover:(underline underline-offset-4 decoration-1) hover:text-(--color-foreground)"
@@ -210,7 +210,7 @@ export default function LandingPage(): JSX.Element {
             Releases
           </a>
           <a
-            href="https://github.com/subframe7536/ui"
+            href="https://github.com/subframe7536/brace-ui"
             target="_blank"
             rel="noopener noreferrer"
             class="transition-colors hover:(underline underline-offset-4 decoration-1) hover:text-(--color-foreground)"

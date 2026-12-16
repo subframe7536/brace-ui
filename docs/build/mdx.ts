@@ -258,8 +258,8 @@ export function createDocsMdxOptions(base = '/'): MdxOptions {
       const fullTitle = `${title} — ${SITE_NAME}`
       const pageUrl =
         cleanRoute && cleanRoute !== '/'
-          ? `https://ui.subf.dev${cleanRoute}`
-          : 'https://ui.subf.dev/'
+          ? `https://brace-ui.subf.dev${cleanRoute}`
+          : 'https://brace-ui.subf.dev/'
       const links = [
         { rel: 'canonical', href: pageUrl },
         ...(cleanRoute && cleanRoute !== '/'

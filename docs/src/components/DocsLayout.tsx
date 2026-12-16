@@ -153,7 +153,7 @@ export function DocsLayout(props: { children?: JSX.Element }): JSX.Element {
 
               <div class="flex items-center gap-1.5 sm:gap-1">
                 <a
-                  href="https://github.com/subframe7536/ui"
+                  href="https://github.com/subframe7536/brace-ui"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="GitHub repository"

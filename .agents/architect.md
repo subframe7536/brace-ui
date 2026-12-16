@@ -1,6 +1,6 @@
 # brace-ui Architecture & Base UI Dependency Graph
 
-Architecture and component dependency reference for **brace-ui** (`subframe7536/ui`), which mirrors the full [`mui/base-ui`](https://github.com/mui/base-ui) (`@base-ui/react`) component surface on native **SolidJS 2.0 JSX and fine-grained reactivity**.
+Architecture and component dependency reference for **brace-ui** (`subframe7536/brace-ui`), which mirrors the full [`mui/base-ui`](https://github.com/mui/base-ui) (`@base-ui/react`) component surface on native **SolidJS 2.0 JSX and fine-grained reactivity**.
 
 **Project phase: parity maintenance and foundation hardening.** `brace-ui` ships 52 public modules: 39 Base UI components, 2 providers, and 11 `brace-ui` extensions. The architecture and dependency graph below describe the Solid implementation in `src/`; [§2.1](#21-local-reference-submodules-ref) records the upstream changes for the next sync. Use [`skills/base-ui-parity/SKILL.md`](./skills/base-ui-parity/SKILL.md) for the audit/sync workflow and `pnpm run check:parity` for live gaps.
 

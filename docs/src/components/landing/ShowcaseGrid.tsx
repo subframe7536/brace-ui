@@ -279,7 +279,7 @@ export function ShowcaseGrid(): JSX.Element {
             </div>
 
             <div class="mt-5 flex items-center justify-between">
-              <span class="font-mono text-xs text-(--gray-t1)">ui.subf.dev/doc</span>
+              <span class="font-mono text-xs text-(--gray-t1)">brace-ui.subf.dev/doc</span>
               <Popover.Root>
                 <Popover.Trigger class={hairlineButton}>
                   <span class="i-lucide:link size-3.5 text-(--gray-t1)" />

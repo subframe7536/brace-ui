@@ -5,7 +5,7 @@ import { withBase } from './src/base'
 
 const THEME_INIT = `(function(){try{var s=localStorage.getItem('brace-ui-theme');var t=s==='dark'||s==='light'?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.style.colorScheme=t;if(/mac|iphone|ipad|ipod/i.test(navigator.platform||navigator.userAgent||'')){document.documentElement.dataset.platform='mac'}}catch(e){}})()`
 
-const OG_IMAGE_URL = 'https://ui.subf.dev/og-image.png'
+const OG_IMAGE_URL = 'https://brace-ui.subf.dev/og-image.png'
 const OG_IMAGE_ALT = 'brace-ui — Unstyled UI components for SolidJS 2.0'
 
 export default function Document(props: { children?: JSX.Element }): JSX.Element {
@@ -24,7 +24,7 @@ export default function Document(props: { children?: JSX.Element }): JSX.Element
         <meta property="og:image:height" content="630" />
         <meta property="og:image:alt" content={OG_IMAGE_ALT} />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:domain" content="ui.subf.dev" />
+        <meta name="twitter:domain" content="brace-ui.subf.dev" />
         <meta name="twitter:image" content={OG_IMAGE_URL} />
         <meta name="twitter:image:alt" content={OG_IMAGE_ALT} />
         <script>{THEME_INIT}</script>

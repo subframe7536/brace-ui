@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Definitive engineering guidelines for coding agents working on **brace-ui** (`subframe7536/ui`) — a SolidJS 2.0 native headless primitive library and the foundation of [Moraine](https://github.com/subframe7536/moraine).
+Definitive engineering guidelines for coding agents working on **brace-ui** (`subframe7536/brace-ui`) — a SolidJS 2.0 native headless primitive library and the foundation of [Moraine](https://github.com/subframe7536/moraine).
 
 **Project scope:** [Base UI](https://base-ui.com) is the compatibility baseline for component APIs, accessibility, keyboard interactions, DOM contracts, `data-*` attributes, file structure, and default behavior—not the upper bound of functionality. Extend the public API only for reusable primitive-level behavior that cannot reasonably be composed using existing public APIs. Downstream convenience alone does not justify additional props. Preserve Base UI defaults where practical, document intentional deviations, and avoid Moraine-specific abstractions.
 
