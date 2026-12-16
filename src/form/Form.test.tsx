@@ -1502,5 +1502,94 @@ describe('<Form />', () => {
       expect(document.activeElement).toBe(cbA)
       expect(document.activeElement).not.toBe(cbB)
     })
+
+    it('focuses visible NumberField.Input portaled into Form B when A-owned hidden required NumberField blocks Form A (E1)', () => {
+      const submitA = vi.fn<() => void>()
+      const [formBEl, setFormBEl] = createSignal<HTMLFormElement | null>(null)
+
+      render(() => (
+        <>
+          <Form id="portal-nf-a" data-testid="portal-nf-a" onFormSubmit={submitA}>
+            <Field.Root name="qtyA">
+              <NumberField.Root required>
+                <Show when={formBEl()}>
+                  {(mount) => (
+                    <Portal mount={mount()}>
+                      <NumberField.Input data-testid="portaled-nf-input" />
+                    </Portal>
+                  )}
+                </Show>
+              </NumberField.Root>
+            </Field.Root>
+            <Field.Root name="qtyB">
+              <NumberField.Root form="portal-nf-b" required>
+                <NumberField.Input data-testid="foreign-nf-input" />
+              </NumberField.Root>
+            </Field.Root>
+          </Form>
+          <Form id="portal-nf-b" data-testid="portal-nf-b" ref={(el) => setFormBEl(el)} />
+        </>
+      ))
+      flush()
+
+      const portaledInput = screen.getByTestId('portaled-nf-input')
+      const foreignInput = screen.getByTestId('foreign-nf-input')
+      expect(screen.getByTestId('portal-nf-b').contains(portaledInput)).toBe(true)
+
+      fireEvent.submit(screen.getByTestId('portal-nf-a'))
+      flush()
+      expect(submitA).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(portaledInput)
+      expect(document.activeElement).not.toBe(foreignInput)
+    })
+
+    it('does not clear Form A server error when clicking B-owned checkbox in mixed-owner CheckboxGroup leaves A projection unchanged (E1)', () => {
+      const [errorsA, setErrorsA] = createSignal<FormErrors>({ choices: 'Server error A' })
+      const onClearA = vi.fn<() => void>()
+      const submitA = vi.fn<() => void>()
+
+      render(() => (
+        <>
+          <Form
+            id="cg-err-a"
+            data-testid="cg-err-a"
+            errors={errorsA()}
+            onClearErrors={(next) => {
+              onClearA()
+              setErrorsA(next)
+            }}
+            onFormSubmit={submitA}
+          >
+            <Field.Root name="choices">
+              <CheckboxGroup defaultValue={['a']}>
+                <Checkbox.Root value="a" data-testid="cg-a" aria-label="Choice A" />
+                <Checkbox.Root value="b" form="cg-err-b" data-testid="cg-b" aria-label="Choice B" />
+              </CheckboxGroup>
+              <Field.Error data-testid="cg-err-msg" />
+            </Field.Root>
+          </Form>
+          <Form id="cg-err-b" data-testid="cg-err-b" />
+        </>
+      ))
+      flush()
+
+      expect(screen.getByTestId('cg-err-msg').textContent).toBe('Server error A')
+
+      // Clicking B (owned by Form B) leaves A's eligible projection ['a'] unchanged -> must NOT clear A's server error
+      fireEvent.click(screen.getByTestId('cg-b'))
+      flush()
+      expect(onClearA).not.toHaveBeenCalled()
+      expect(screen.getByTestId('cg-err-msg').textContent).toBe('Server error A')
+
+      fireEvent.submit(screen.getByTestId('cg-err-a'))
+      flush()
+      expect(submitA).not.toHaveBeenCalled()
+
+      // Negative control: clicking A (owned by Form A) changes A's eligible projection -> clears A's server error
+      fireEvent.click(screen.getByTestId('cg-a'))
+      flush()
+      expect(onClearA).toHaveBeenCalledTimes(1)
+      expect(screen.queryByTestId('cg-err-msg')).toBeNull()
+    })
   })
 })

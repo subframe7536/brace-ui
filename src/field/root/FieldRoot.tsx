@@ -232,6 +232,13 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     if (validation.registeredInputs.size > 0) {
       return validation.getInputControl(formEl)
     }
+    const inputEl = validation.getInputElement()
+    if (inputEl) {
+      if (!isElementOwnedByForm(inputEl, formEl)) {
+        return null
+      }
+      return reg?.getControlElement() ?? inputEl
+    }
     const control = reg?.getControlElement() ?? null
     if (control && !isElementOwnedByForm(control, formEl)) {
       return null

@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, flush, omit, untrack } from 'solid-js'
 
 import { useFieldsetRootContext } from '../../fieldset/root/FieldsetRootContext'
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
@@ -291,7 +291,6 @@ export function SliderRoot<
     initialUncontrolledValue,
   )
   let latestUncontrolledValue: number | ReadonlyArray<number> = initialUncontrolledValue
-  const [domSyncTick, setDomSyncTick] = createSignal(0)
   const isControlled = (): boolean => props.value !== undefined
   const valueUnwrapped = createMemo<number | ReadonlyArray<number>>(() =>
     isControlled() ? (props.value as number | ReadonlyArray<number>) : uncontrolledValue(),
@@ -505,12 +504,8 @@ export function SliderRoot<
 
       if (applied) {
         onValueCommitted(newValue, createGenericEventDetails(reason, event as never))
-        if (untrack(isControlled)) {
-          if (props.onValueChange) {
-            setDomSyncTick((t) => t + 1)
-            return normalizeValues(newValue)[index] ?? untrack(min)
-          }
-          return getImmediateThumbValue(index)
+        if (untrack(isControlled) && props.onValueChange) {
+          flush()
         }
       }
     }
@@ -576,7 +571,6 @@ export function SliderRoot<
     setControlElement: (el) => {
       controlEl = el
     },
-    domSyncTick,
     format,
     handleInputChange,
     indicatorPosition,

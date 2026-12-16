@@ -256,8 +256,8 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
       registeredGroupInputs.delete(input)
       if (
         nativeInvalidInputs.delete(input) &&
-        input.validity.customError &&
-        (!input.willValidate || input.validationMessage === NATIVE_RADIO_MISSING_MSG)
+        input.willValidate &&
+        input.validationMessage === NATIVE_RADIO_MISSING_MSG
       ) {
         input.setCustomValidity('')
       }
@@ -281,16 +281,85 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
   }
 
   if (!form.hasProvider) {
-    const clearNativeInvalid = () => {
+    let eligibilityObserver: MutationObserver | null = null
+    let observedNodes = new Set<Element>()
+
+    const disconnectEligibilityObserver = () => {
+      eligibilityObserver?.disconnect()
+      observedNodes.clear()
+    }
+
+    const clearNativeInvalid = (forceClearSet = false) => {
       for (const el of nativeInvalidInputs) {
-        if (
-          el.validity.customError &&
-          (!el.willValidate || el.validationMessage === NATIVE_RADIO_MISSING_MSG)
-        ) {
+        if (!el.willValidate) {
+          // Barred controls hide validationMessage even if a consumer replaced setCustomValidity;
+          // retain tracking so we inspect & clear only if our message remains once unbarred.
+          if (forceClearSet) {
+            nativeInvalidInputs.delete(el)
+          }
+          continue
+        }
+        if (el.validationMessage === NATIVE_RADIO_MISSING_MSG) {
           el.setCustomValidity('')
         }
+        nativeInvalidInputs.delete(el)
       }
-      nativeInvalidInputs.clear()
+    }
+
+    const collectObservedNodes = (): Set<Element> => {
+      const nextObserved = new Set<Element>()
+      const activeGuard = untrack(required) && !untrack(disabled)
+      const targets = activeGuard ? registeredGroupInputs.keys() : nativeInvalidInputs.keys()
+      for (const el of targets) {
+        nextObserved.add(el)
+        let parent: Element | null = el.parentElement
+        while (parent) {
+          if (parent.tagName === 'FIELDSET') {
+            nextObserved.add(parent)
+          }
+          parent = parent.parentElement
+        }
+      }
+      return nextObserved
+    }
+
+    const syncEligibilityObserver = () => {
+      if (typeof MutationObserver === 'undefined') {
+        return
+      }
+      const needObserver =
+        nativeInvalidInputs.size > 0 ||
+        (untrack(required) && !untrack(disabled) && registeredGroupInputs.size > 0)
+      if (!needObserver) {
+        disconnectEligibilityObserver()
+        return
+      }
+      const nextObserved = collectObservedNodes()
+      if (nextObserved.size === 0) {
+        disconnectEligibilityObserver()
+        return
+      }
+      if (
+        nextObserved.size === observedNodes.size &&
+        [...nextObserved].every((node) => observedNodes.has(node))
+      ) {
+        return
+      }
+      if (!eligibilityObserver) {
+        eligibilityObserver = new MutationObserver(() => {
+          syncNativeInvalid()
+          syncEligibilityObserver()
+        })
+      } else {
+        eligibilityObserver.disconnect()
+      }
+      observedNodes = nextObserved
+      for (const node of nextObserved) {
+        eligibilityObserver.observe(node, {
+          attributes: true,
+          attributeFilter: node.tagName === 'FIELDSET' ? ['disabled'] : ['disabled', 'form'],
+        })
+      }
     }
 
     const syncNativeInvalid = () => {
@@ -337,37 +406,15 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
 
     createEffect(
       () => [checkedValue(), required(), disabled(), groupInputsVersion()] as const,
-      ([, isRequired, isDisabled]) => {
+      () => {
         syncNativeInvalid()
-        if (!isRequired || isDisabled || typeof MutationObserver === 'undefined') {
-          return
-        }
-        const observed = new Set<Element>()
-        for (const el of registeredGroupInputs.keys()) {
-          observed.add(el)
-          let parent: Element | null = el.parentElement
-          while (parent) {
-            if (parent.tagName === 'FIELDSET') {
-              observed.add(parent)
-            }
-            parent = parent.parentElement
-          }
-        }
-        if (observed.size === 0) {
-          return
-        }
-        const observer = new MutationObserver(() => {
-          syncNativeInvalid()
-        })
-        for (const node of observed) {
-          observer.observe(node, { attributes: true, attributeFilter: ['disabled', 'form'] })
-        }
-        return () => {
-          observer.disconnect()
-        }
+        syncEligibilityObserver()
       },
     )
-    onCleanup(clearNativeInvalid)
+    onCleanup(() => {
+      disconnectEligibilityObserver()
+      clearNativeInvalid(true)
+    })
   }
 
   const getFormValue = (): Value | null => {

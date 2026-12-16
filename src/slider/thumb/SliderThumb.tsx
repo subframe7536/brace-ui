@@ -179,7 +179,7 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   // Keep the native <input type="range"> HTML value attribute (defaultValue) synced with the
   // current thumb value so native form.reset() preserves managed slider state (matching Base UI).
   createEffect(
-    () => ({ el: inputElement(), def: String(thumbValue()), tick: root.domSyncTick() }),
+    () => ({ el: inputElement(), def: String(thumbValue()) }),
     ({ el, def }) => {
       if (el) {
         if (el.defaultValue !== def) {

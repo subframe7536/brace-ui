@@ -1980,5 +1980,48 @@ describe('<RadioGroup />', () => {
       expect(inputB.validationMessage).toBe('Consumer error')
       expect(form.checkValidity()).toBe(false)
     })
+
+    it('e8: preserves consumer custom error set on B while B fieldset is barred, after selecting C and re-enabling B', async () => {
+      const { container } = render(() => (
+        <form data-testid="barred-consumer-form">
+          <RadioGroup name="r" defaultValue="a" required>
+            <Radio.Root value="a" disabled aria-label="Option A" />
+            <fieldset data-testid="barred-fs-b">
+              <Radio.Root value="b" aria-label="Option B" />
+            </fieldset>
+            <fieldset data-testid="barred-fs-c">
+              <Radio.Root value="c" aria-label="Option C" />
+            </fieldset>
+          </RadioGroup>
+        </form>
+      ))
+      flush()
+
+      const form = container.querySelector('form') as HTMLFormElement
+      const fsB = screen.getByTestId('barred-fs-b') as HTMLFieldSetElement
+      const inputB = fsB.querySelector('input[type="radio"]') as HTMLInputElement
+      const radioC = screen.getByRole('radio', { name: 'Option C' })
+
+      // Initially A (disabled) is checked -> B and C are marked invalid by RadioGroup
+      expect(form.checkValidity()).toBe(false)
+
+      // Disable B's fieldset (bars B and hides validationMessage), consumer replaces B's custom error while barred
+      fsB.disabled = true
+      await Promise.resolve()
+      inputB.setCustomValidity('Consumer barred error')
+      expect(inputB.willValidate).toBe(false)
+      expect(inputB.validationMessage).toBe('')
+
+      // Select C -> RadioGroup clears C, must NOT erase B's consumer custom error while B is barred
+      fireEvent.click(radioC)
+      flush()
+
+      // Re-enable B's fieldset -> B's consumer custom error must still be preserved
+      fsB.disabled = false
+      await Promise.resolve()
+      expect(new FormData(form).get('r')).toBe('c')
+      expect(inputB.validationMessage).toBe('Consumer barred error')
+      expect(form.checkValidity()).toBe(false)
+    })
   })
 })

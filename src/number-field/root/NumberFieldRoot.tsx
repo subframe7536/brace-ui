@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit, onCleanup, onSettled, untrack } from 'solid-js'
+import { createEffect, createSignal, flush, omit, onCleanup, onSettled, untrack } from 'solid-js'
 
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
 import type {
@@ -307,7 +307,6 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
 
   // Synchronous mirror of the latest uncontrolled value across press-and-hold ticks before Solid 2 flushes signals.
   let latestUncontrolledValue: number | null = untrack(() => props.defaultValue ?? null)
-  const [hiddenSyncTick, setHiddenSyncTick] = createSignal(0)
   let hasPendingCommit = false
   let allowInputSync = true
   let lastChangedValue: number | null = null
@@ -316,8 +315,8 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     untrack(isControlled) ? untrack(value) : latestUncontrolledValue
 
   createEffect(
-    () => [value(), hiddenSyncTick()] as const,
-    ([currentValue]) => {
+    () => value(),
+    (currentValue) => {
       if (hiddenInputEl) {
         const expected = currentValue === null ? '' : String(currentValue)
         if (hiddenInputEl.value !== expected) {
@@ -416,6 +415,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
       validatedValue !== currentValue ||
       (isInputReason && (unvalidatedValue !== currentValue || allowInputSync === false))
 
+    const controlled = untrack(isControlled)
     if (shouldFireChange) {
       props.onValueChange?.(validatedValue, details)
 
@@ -423,28 +423,31 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
         return false
       }
 
-      if (!untrack(isControlled)) {
+      if (controlled) {
+        if (props.onValueChange) {
+          flush()
+        }
+      } else {
         setUncontrolledValue(validatedValue)
         latestUncontrolledValue = validatedValue
       }
-      field.setDirty(validatedValue !== untrack(field.validityData).initialValue)
+    }
+
+    const nextValue = controlled ? untrack(value) : validatedValue
+    if (shouldFireChange) {
+      if (!controlled || nextValue !== currentValue) {
+        field.setDirty(nextValue !== untrack(field.validityData).initialValue)
+      }
       hasPendingCommit = true
     }
 
     lastChangedValue = validatedValue
 
-    const controlled = untrack(isControlled)
-    const optimisticControlled = controlled && shouldFireChange && Boolean(props.onValueChange)
-    const nextValue = controlled ? untrack(value) : validatedValue
-    const immediateHiddenValue = optimisticControlled ? validatedValue : nextValue
     if (hiddenInputEl) {
-      const expectedHidden = immediateHiddenValue === null ? '' : String(immediateHiddenValue)
+      const expectedHidden = nextValue === null ? '' : String(nextValue)
       if (hiddenInputEl.value !== expectedHidden) {
         hiddenInputEl.value = expectedHidden
       }
-    }
-    if (optimisticControlled) {
-      setHiddenSyncTick((t) => t + 1)
     }
 
     if (allowInputSync) {
@@ -709,24 +712,18 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     allowInputSync = true
     const applied = setValue(parsedValue, details)
     const controlled = untrack(isControlled)
-    if (!applied || details.isCanceled || (controlled && !props.onValueChange)) {
-      const restoredValue = controlled ? untrack(value) : latestUncontrolledValue
-      const expected = restoredValue === null ? '' : String(restoredValue)
-      if (event.currentTarget.value !== expected) {
-        event.currentTarget.value = expected
-      }
-      return
-    }
-    const acceptedValue = controlled ? lastChangedValue : latestUncontrolledValue
-    const expected = acceptedValue === null ? '' : String(acceptedValue)
+    const confirmedValue = controlled ? untrack(value) : latestUncontrolledValue
+    const expected = confirmedValue === null ? '' : String(confirmedValue)
     if (event.currentTarget.value !== expected) {
       event.currentTarget.value = expected
     }
-    if (acceptedValue === previousValue) {
+    if (!applied || details.isCanceled || confirmedValue === previousValue) {
       return
     }
-    formContext.clearErrors(untrack(name), event.currentTarget)
-    field.validation.change(acceptedValue)
+    if (!controlled || !props.onValueChange || !untrack(inputElement)) {
+      formContext.clearErrors(untrack(name), event.currentTarget)
+      field.validation.change(confirmedValue)
+    }
   }
 
   const rest = omit(

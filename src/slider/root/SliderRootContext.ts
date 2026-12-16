@@ -22,7 +22,6 @@ export interface SliderRootContextValue {
    * Options to format the value.
    */
   format: Accessor<Intl.NumberFormatOptions | undefined>
-  domSyncTick: Accessor<number>
   handleInputChange: (valueInput: number, index: number, event: KeyboardEvent | Event) => number
   indicatorPosition: Accessor<Array<number | undefined>>
   inset: Accessor<boolean>

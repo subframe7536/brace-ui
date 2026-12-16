@@ -2805,34 +2805,88 @@ describe('grouped clipboard amounts', () => {
       expect(onReadOnlyChange).not.toHaveBeenCalled()
     })
 
-    it('preserves immediate FormData on raw dispatchEvent before flush for controlled accepted NumberField and restores on cancel/ignore (E6)', () => {
+    it('preserves immediate FormData before flush for accepted/normalized controlled NumberField, never submits optimistic ignored proposals, and preserves server errors/validation (E6)', () => {
       const [acceptedVal, setAcceptedVal] = createSignal<number | null>(12)
+      const [normalizedVal, setNormalizedVal] = createSignal<number | null>(12)
+      const [ignoredErrors, setIgnoredErrors] = createSignal<Record<string, string>>({
+        qty: 'Server error',
+      })
+      const [acceptedErrors, setAcceptedErrors] = createSignal<Record<string, string>>({
+        qty: 'Server error',
+      })
+      const [acceptedFormVal, setAcceptedFormVal] = createSignal<number | null>(12)
+      const onIgnoredClear = vi.fn<() => void>()
+      const onIgnoredValidate = vi.fn<(val: unknown) => string | null>(() => null)
+      const onIgnoredSubmit = vi.fn<() => void>()
+      const onAcceptedValidate = vi.fn<(val: unknown) => string | null>(() => null)
+      const onAcceptedSubmit = vi.fn<(vals: Record<string, unknown>) => void>()
 
       render(() => (
-        <form data-testid="raw-nf-form">
-          <NumberField.Root
-            name="accepted"
-            value={acceptedVal()}
-            onValueChange={(next) => setAcceptedVal(next)}
+        <>
+          <form data-testid="raw-nf-form">
+            <NumberField.Root
+              name="accepted"
+              value={acceptedVal()}
+              onValueChange={(next) => setAcceptedVal(next)}
+            >
+              <NumberField.Input />
+            </NumberField.Root>
+            <NumberField.Root
+              name="normalized"
+              value={normalizedVal()}
+              onValueChange={(next) => setNormalizedVal(next === 19 ? 18 : next)}
+            >
+              <NumberField.Input />
+            </NumberField.Root>
+            <NumberField.Root
+              name="canceled"
+              value={12}
+              onValueChange={(_, details) => details.cancel()}
+            >
+              <NumberField.Input />
+            </NumberField.Root>
+            <NumberField.Root name="ignored" value={12} onValueChange={() => {}}>
+              <NumberField.Input />
+            </NumberField.Root>
+          </form>
+          <Form
+            data-testid="ignored-err-form"
+            errors={ignoredErrors()}
+            onClearErrors={(next) => {
+              onIgnoredClear()
+              setIgnoredErrors(next as Record<string, string>)
+            }}
+            onFormSubmit={onIgnoredSubmit}
           >
-            <NumberField.Input />
-          </NumberField.Root>
-          <NumberField.Root
-            name="canceled"
-            value={12}
-            onValueChange={(_, details) => details.cancel()}
+            <Field.Root name="qty" validationMode="onChange" validate={onIgnoredValidate}>
+              <NumberField.Root value={12} onValueChange={() => {}}>
+                <NumberField.Input />
+              </NumberField.Root>
+              <Field.Error data-testid="ignored-nf-err" />
+            </Field.Root>
+          </Form>
+          <Form
+            data-testid="accepted-err-form"
+            errors={acceptedErrors()}
+            onClearErrors={(next) => setAcceptedErrors(next as Record<string, string>)}
+            onFormSubmit={onAcceptedSubmit}
           >
-            <NumberField.Input />
-          </NumberField.Root>
-          <NumberField.Root name="ignored" value={12} onValueChange={() => {}}>
-            <NumberField.Input />
-          </NumberField.Root>
-        </form>
+            <Field.Root name="qty" validationMode="onChange" validate={onAcceptedValidate}>
+              <NumberField.Root
+                value={acceptedFormVal()}
+                onValueChange={(next) => setAcceptedFormVal(next)}
+              >
+                <NumberField.Input />
+              </NumberField.Root>
+              <Field.Error data-testid="accepted-nf-err" />
+            </Field.Root>
+          </Form>
+        </>
       ))
       flush()
 
       const form = screen.getByTestId('raw-nf-form') as HTMLFormElement
-      const [acceptedInput, canceledInput, ignoredInput] = Array.from(
+      const [acceptedInput, normalizedInput, canceledInput, ignoredInput] = Array.from(
         form.querySelectorAll('input[type="number"]'),
       ) as Array<HTMLInputElement>
 
@@ -2842,19 +2896,53 @@ describe('grouped clipboard amounts', () => {
       expect(acceptedInput!.value).toBe('19')
       expect(new FormData(form).get('accepted')).toBe('19')
 
-      // Canceled restores immediately even before flush
+      // Sync normalized parent (19 -> 18) submits 18 immediately before flush, not 19
+      normalizedInput!.value = '19'
+      normalizedInput!.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(normalizedInput!.value).toBe('18')
+      expect(new FormData(form).get('normalized')).toBe('18')
+
+      // Canceled restores immediately before flush
       canceledInput!.value = '19'
       canceledInput!.dispatchEvent(new Event('change', { bubbles: true }))
       expect(canceledInput!.value).toBe('12')
       expect(new FormData(form).get('canceled')).toBe('12')
 
-      // Ignored controlled restores on flush
+      // Ignored controlled restores immediately BEFORE any flush (no optimistic proposal)
       ignoredInput!.value = '19'
       ignoredInput!.dispatchEvent(new Event('change', { bubbles: true }))
-      flush()
       expect(ignoredInput!.value).toBe('12')
       expect(new FormData(form).get('ignored')).toBe('12')
-      expect(new FormData(form).get('accepted')).toBe('19')
+
+      // Ignored proposal inside Form must NOT clear server error, validate 19, or allow submit
+      const ignoredErrForm = screen.getByTestId('ignored-err-form') as HTMLFormElement
+      const ignoredHidden = ignoredErrForm.querySelector('input[type="number"]') as HTMLInputElement
+      ignoredHidden.value = '19'
+      ignoredHidden.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(ignoredHidden.value).toBe('12')
+      expect(new FormData(ignoredErrForm).get('qty')).toBe('12')
+      expect(onIgnoredClear).not.toHaveBeenCalled()
+      expect(onIgnoredValidate).not.toHaveBeenCalled()
+      expect(screen.getByTestId('ignored-nf-err').textContent).toBe('Server error')
+      fireEvent.submit(ignoredErrForm)
+      flush()
+      expect(onIgnoredSubmit).not.toHaveBeenCalled()
+
+      // Negative control: truly accepted controlled change clears server error, validates once with 19, and submits
+      const acceptedErrForm = screen.getByTestId('accepted-err-form') as HTMLFormElement
+      const acceptedHidden = acceptedErrForm.querySelector(
+        'input[type="number"]',
+      ) as HTMLInputElement
+      acceptedHidden.value = '19'
+      acceptedHidden.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(acceptedHidden.value).toBe('19')
+      expect(new FormData(acceptedErrForm).get('qty')).toBe('19')
+      expect(onAcceptedValidate).toHaveBeenCalledTimes(1)
+      expect(onAcceptedValidate).toHaveBeenCalledWith(19, expect.anything())
+      expect(screen.queryByTestId('accepted-nf-err')).toBeNull()
+      fireEvent.submit(acceptedErrForm)
+      flush()
+      expect(onAcceptedSubmit).toHaveBeenCalledWith({ qty: 19 }, expect.anything())
     })
   })
 })

@@ -2244,6 +2244,7 @@ describe('<Slider.Root />', () => {
   describe('raw dispatchEvent immediate FormData and pointerId gating (E6/E10)', () => {
     it('preserves immediate FormData before flush on raw dispatchEvent for single/range uncontrolled and controlled sliders while restoring on cancel/ignore/minDistance/readOnly (E6)', () => {
       const [ctrlSingle, setCtrlSingle] = createSignal(60)
+      const [normSingle, setNormSingle] = createSignal(60)
       const [ctrlRange, setCtrlRange] = createSignal<Array<number>>([20, 60])
 
       render(() => (
@@ -2311,6 +2312,17 @@ describe('<Slider.Root />', () => {
               </Slider.Track>
             </Slider.Control>
           </Slider.Root>
+          <Slider.Root
+            name="normSingle"
+            value={normSingle()}
+            onValueChange={(next) => setNormSingle(next === 82 ? 80 : next)}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
         </form>
       ))
       flush()
@@ -2356,12 +2368,23 @@ describe('<Slider.Root />', () => {
       cancelSingle.dispatchEvent(new Event('change', { bubbles: true }))
       expect(new FormData(form).get('cancelSingle')).toBe('60')
 
-      // Ignored controlled restores on flush while accepted values persist
+      // Ignored controlled restores immediately BEFORE any flush (no optimistic proposal)
       const ignoreSingle = byName('ignoreSingle')[0]!
       ignoreSingle.value = '82'
       ignoreSingle.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(ignoreSingle.value).toBe('60')
+      expect(new FormData(form).get('ignoreSingle')).toBe('60')
+
+      // Sync normalized controlled (82 -> 80) reflects 80 immediately BEFORE any flush
+      const normSlider = byName('normSingle')[0]!
+      normSlider.value = '82'
+      normSlider.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(normSlider.value).toBe('80')
+      expect(new FormData(form).get('normSingle')).toBe('80')
+
       flush()
       expect(new FormData(form).get('ignoreSingle')).toBe('60')
+      expect(new FormData(form).get('normSingle')).toBe('80')
       expect(new FormData(form).get('uSingle')).toBe('82')
       expect(new FormData(form).get('cSingle')).toBe('82')
       expect(new FormData(form).getAll('uRange')).toEqual(['20', '82'])

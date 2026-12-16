@@ -641,6 +641,7 @@ export interface CreateFieldValueSyncOptions<T> {
   validation?: FieldValidation | undefined
   field?: FieldRootContextValue | undefined
   getControlElement?: (() => Element | null | undefined) | undefined
+  shouldClearErrors?: ((nextValue: T, prevValue: T) => boolean) | undefined
   getValidationValue?: (() => unknown) | undefined
   onValueUpdated?: ((nextValue: T) => void) | undefined
 }
@@ -727,16 +728,19 @@ export function createFieldValueSync<T>(options: CreateFieldValueSyncOptions<T>)
     if (equals(previousValue, nextValue)) {
       return
     }
+    const prevValue = previousValue
     previousValue = nextValue
     options.onValueUpdated?.(nextValue)
     if (options.enabled && !untrack(options.enabled)) {
       return
     }
-    const controlEl = options.getControlElement?.() ?? field.validation.getInputElement()
-    if (controlEl) {
-      form.clearErrors(untrack(options.name), controlEl)
-    } else if (!field.isOwnedByForm || untrack(field.isOwnedByForm)) {
-      form.clearErrors(untrack(options.name))
+    if (!options.shouldClearErrors || options.shouldClearErrors(nextValue, prevValue)) {
+      const controlEl = options.getControlElement?.() ?? field.validation.getInputElement()
+      if (controlEl) {
+        form.clearErrors(untrack(options.name), controlEl)
+      } else if (!field.isOwnedByForm || untrack(field.isOwnedByForm)) {
+        form.clearErrors(untrack(options.name))
+      }
     }
     if (field.registerValueSync) {
       if (untrack(derivedDirty)) {
