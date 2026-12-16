@@ -613,7 +613,7 @@ describe('extension components audit regressions (R01–R25)', () => {
       const onPageChange = vi.fn<(...args: Array<any>) => void>()
       render(() => (
         <Pagination.Root
-          total={50}
+          pageCount={5}
           onPageChange={onPageChange}
           actionsRef={(a) => {
             actions = a
@@ -635,7 +635,7 @@ describe('extension components audit regressions (R01–R25)', () => {
 
     it('renders Pagination.Item as button when getHref returns undefined for that page', () => {
       render(() => (
-        <Pagination.Root total={50} getHref={(p) => (p === 4 ? undefined : `#p${p}`)}>
+        <Pagination.Root pageCount={5} getHref={(p) => (p === 4 ? undefined : `#p${p}`)}>
           <Pagination.Item page={2}>2</Pagination.Item>
           <Pagination.Item page={4}>4</Pagination.Item>
         </Pagination.Root>
@@ -1182,8 +1182,7 @@ describe('extension components audit regressions (R01–R25)', () => {
       const onPageChange = vi.fn<(page: number, details: unknown) => void>()
       render(() => (
         <Pagination.Root
-          total={50}
-          pageSize={10}
+          pageCount={5}
           defaultPage={8}
           onPageChange={onPageChange}
           actionsRef={(a) => {

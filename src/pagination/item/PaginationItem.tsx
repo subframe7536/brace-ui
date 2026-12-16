@@ -1,12 +1,10 @@
 import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
-import { createButtonBehavior } from '../../internals/button-behavior'
-import { invokeHandlers } from '../../internals/events'
-import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types'
 import { usePaginationRootContext } from '../root/PaginationRootContext'
+import { createPaginationTrigger } from '../utils/create-pagination-trigger'
 
 export interface PaginationItemState extends Record<string, unknown> {
   /**
@@ -18,7 +16,7 @@ export interface PaginationItemState extends Record<string, unknown> {
    */
   current: boolean
   /**
-   * Whether this item is disabled.
+   * Whether this item is disabled (including when `page` is non-integral or out of range).
    */
   disabled: boolean
 }
@@ -27,6 +25,7 @@ export interface PaginationItemProps
   extends NativeButtonProps, BaseUIComponentProps<'button', PaginationItemState> {
   /**
    * The 1-indexed page number represented by this item.
+   * Non-integral or out-of-range values are treated as disabled and non-interactive.
    */
   page: number
   /**
@@ -41,10 +40,6 @@ export interface PaginationItemProps
   focusableWhenDisabled?: boolean | undefined
 }
 
-function isModifiedClick(event: MouseEvent): boolean {
-  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0
-}
-
 /**
  * A button or link that navigates to a specific page number.
  * Renders a `<button>` element, or an `<a>` element when `getHref` is provided on `Pagination.Root`.
@@ -52,36 +47,20 @@ function isModifiedClick(event: MouseEvent): boolean {
 export function PaginationItem(props: PaginationItemProps): JSX.Element {
   const root = usePaginationRootContext()
 
-  const isCurrent = () => root.page() === props.page
-  const isDisabled = () => Boolean(props.disabled) || root.disabled()
-  const rawHref = () => root.getHref()?.(props.page)
-  const isLink = () => rawHref() !== undefined
-  const href = () => (isDisabled() ? undefined : rawHref())
-  const focusableWhenDisabled = () => Boolean(props.focusableWhenDisabled)
-  const isNativeButton = () => props.nativeButton ?? true
-
-  const behavior = createButtonBehavior({
-    disabled: isDisabled,
-    focusableWhenDisabled,
-    nativeButton: () => isLink() || isNativeButton(),
+  const trigger = createPaginationTrigger({
+    root,
+    targetPage: () => props.page,
+    disabled: () => Boolean(props.disabled),
+    focusableWhenDisabled: () => Boolean(props.focusableWhenDisabled),
+    nativeButton: () => props.nativeButton ?? true,
     tabIndex: () => props.tabindex,
     type: () => props.type,
+    onClick: () => props.onClick,
+    onKeyDown: () => props.onKeyDown,
+    onKeyUp: () => props.onKeyUp,
   })
 
-  const handleClick = (event: MouseEvent): void => {
-    // oxlint-disable-next-line subf/solid-reactivity -- callback runs inside an event handler, not during render
-    behavior.handleClick(event, (ev) => {
-      if (isLink() && isModifiedClick(ev)) {
-        return
-      }
-      root.selectPage(
-        props.page,
-        REASONS.itemPress,
-        ev,
-        ev.currentTarget instanceof Element ? ev.currentTarget : undefined,
-      )
-    })
-  }
+  const isCurrent = () => trigger.isTargetValid() && root.page() === props.page
 
   const state: PaginationItemState = {
     get page() {
@@ -91,7 +70,7 @@ export function PaginationItem(props: PaginationItemProps): JSX.Element {
       return isCurrent()
     },
     get disabled() {
-      return isDisabled()
+      return trigger.isDisabled()
     },
   }
 
@@ -103,52 +82,30 @@ export function PaginationItem(props: PaginationItemProps): JSX.Element {
     'focusableWhenDisabled',
     'type',
     'tabindex',
+    'ref',
     'onClick',
     'onKeyDown',
     'onKeyUp',
   )
 
-  const linkTabIndex = () => {
-    if (!isDisabled()) {
-      return props.tabindex
-    }
-    return focusableWhenDisabled() ? (props.tabindex ?? 0) : undefined
-  }
-
   return (
     <Render
-      defaultTag={(isLink() ? 'a' : 'button') as 'button'}
+      defaultTag={trigger.defaultTag()}
       state={state}
-      type={isLink() ? undefined : behavior.type()}
-      role={isLink() ? (isDisabled() ? 'link' : undefined) : behavior.role()}
-      disabled={isLink() ? undefined : behavior.disabled()}
-      aria-disabled={isLink() ? (isDisabled() ? 'true' : undefined) : behavior.ariaDisabled()}
+      type={trigger.type()}
+      role={trigger.role()}
+      disabled={trigger.disabledAttr()}
+      aria-disabled={trigger.ariaDisabled()}
       aria-current={isCurrent() ? 'page' : undefined}
       data-current={isCurrent() ? '' : undefined}
-      data-disabled={behavior.dataDisabled()}
-      tabindex={isLink() ? linkTabIndex() : behavior.tabIndex()}
-      {...(href() !== undefined ? { href: href() } : {})}
+      data-disabled={trigger.dataDisabled()}
+      tabindex={trigger.tabIndex()}
+      {...(trigger.href() !== undefined ? { href: trigger.href() } : {})}
       {...rest}
-      onClick={(event) => {
-        if (isDisabled()) {
-          event.preventDefault()
-          return
-        }
-        invokeHandlers(event, props.onClick, handleClick)
-      }}
-      onKeyDown={(event) => {
-        if (isDisabled()) {
-          behavior.handleKeyDown(event)
-          return
-        }
-        invokeHandlers(event, props.onKeyDown, behavior.handleKeyDown)
-      }}
-      onKeyUp={(event) => {
-        if (isDisabled()) {
-          return
-        }
-        invokeHandlers(event, props.onKeyUp, behavior.handleKeyUp)
-      }}
+      ref={[props.ref, trigger.ref]}
+      onClick={trigger.handleClick}
+      onKeyDown={trigger.handleKeyDown}
+      onKeyUp={trigger.handleKeyUp}
     />
   )
 }
