@@ -1,9 +1,9 @@
-import { Button } from '@subf/ui/button'
-import { Field } from '@subf/ui/field'
-import { Form } from '@subf/ui/form'
-import type { FormActions, FormValues } from '@subf/ui/form'
-import { Stepper } from '@subf/ui/stepper'
-import type { StepperValue } from '@subf/ui/stepper'
+import { Button } from 'brace-ui/button'
+import { Field } from 'brace-ui/field'
+import { Form } from 'brace-ui/form'
+import type { FormActions, FormValues } from 'brace-ui/form'
+import { Stepper } from 'brace-ui/stepper'
+import type { StepperValue } from 'brace-ui/stepper'
 import { Show, createSignal } from 'solid-js'
 
 const INPUT_CLASS =

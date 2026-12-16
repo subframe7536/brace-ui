@@ -1,5 +1,5 @@
-import { Stepper } from '@subf/ui/stepper'
-import type { StepperValue } from '@subf/ui/stepper'
+import { Stepper } from 'brace-ui/stepper'
+import type { StepperValue } from 'brace-ui/stepper'
 import { Show, createSignal } from 'solid-js'
 
 export function StepperVerticalValidationDemo() {

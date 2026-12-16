@@ -1,4 +1,4 @@
-import { Textarea } from '@subf/ui/textarea'
+import { Textarea } from 'brace-ui/textarea'
 
 export function TextareaBasicDemo() {
   return (

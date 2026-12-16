@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Tooltip } from '@subf/ui/tooltip'
+import { Tooltip } from 'brace-ui/tooltip'
 import { For } from 'solid-js'
 
 const ACTIONS = [

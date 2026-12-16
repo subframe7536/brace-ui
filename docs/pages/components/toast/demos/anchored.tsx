@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Button } from '@subf/ui/button'
-import { Toast } from '@subf/ui/toast'
+import { Button } from 'brace-ui/button'
+import { Toast } from 'brace-ui/toast'
 import { createSignal, For, Show } from 'solid-js'
 
 const anchoredToastManager = Toast.createToastManager()

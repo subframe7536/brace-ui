@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Toggle } from '@subf/ui/toggle'
+import { Toggle } from 'brace-ui/toggle'
 import { Show } from 'solid-js'
 
 export function ToggleBasicDemo() {

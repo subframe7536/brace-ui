@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Tree } from '@subf/ui/tree'
-import type { TreeRootActions } from '@subf/ui/tree'
+import { Tree } from 'brace-ui/tree'
+import type { TreeRootActions } from 'brace-ui/tree'
 import { createSignal } from 'solid-js'
 
 interface DocNode {

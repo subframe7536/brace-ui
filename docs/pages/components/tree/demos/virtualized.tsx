@@ -1,5 +1,4 @@
 import type { JSX } from '@solidjs/web'
-import { Tree } from '@subf/ui/tree'
 import {
   Virtualizer,
   elementScroll,
@@ -7,6 +6,7 @@ import {
   observeElementRect,
 } from '@tanstack/virtual-core'
 import type { VirtualItem } from '@tanstack/virtual-core'
+import { Tree } from 'brace-ui/tree'
 import {
   For,
   Match,

@@ -2,7 +2,7 @@
 title: Tree
 description: An accessible hierarchical tree view with keyboard navigation, selection, cascading checkboxes, and lazy loading.
 section: Components
-package: '@subf/ui/tree'
+package: 'brace-ui/tree'
 ---
 
 import { TreeBasicDemo } from './demos/basic'
@@ -32,7 +32,7 @@ import { TreeVirtualizedDemo } from './demos/virtualized'
 Import the component parts and compose custom full-width item rows inside `Tree.Root`'s `children` render function, passing explicit children to `Tree.Group`:
 
 ```tsx title="Anatomy"
-import { Tree } from '@subf/ui/tree'
+import { Tree } from 'brace-ui/tree'
 
 export default () => {
   const renderItem = (item: Tree.Root.ItemInstance<Node>) => (

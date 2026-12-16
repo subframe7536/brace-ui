@@ -2,7 +2,7 @@
 title: Select
 description: A form control for choosing one or more predefined values from a popup list that lines up with the trigger, with typeahead, drag-to-select, optional filtering, and native form submission.
 section: Components
-package: '@subf/ui/select'
+package: 'brace-ui/select'
 baseUi: https://base-ui.com/react/components/select
 ---
 
@@ -20,7 +20,7 @@ import { ScrollableSelectDemo } from './demos/scrollable'
 Import the `Select` namespace and compose the parts:
 
 ```tsx title="Anatomy"
-import { Select } from '@subf/ui/select'
+import { Select } from 'brace-ui/select'
 
 export default () => (
   <Select.FilterProvider>
@@ -85,7 +85,7 @@ The following example shows a typed wrapper around the Select component with cor
 
 ```tsx title="Specifying generic type parameters"
 import type { JSX } from 'solid-js'
-import { Select } from '@subf/ui/select'
+import { Select } from 'brace-ui/select'
 
 export function MySelect<Value, Multiple extends boolean | undefined = false>(
   props: Select.Root.Props<Value, Multiple>,

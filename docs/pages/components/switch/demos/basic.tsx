@@ -1,4 +1,4 @@
-import { Switch } from '@subf/ui/switch'
+import { Switch } from 'brace-ui/switch'
 
 export function SwitchBasicDemo() {
   return (

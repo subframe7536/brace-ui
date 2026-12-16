@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Slider } from '@subf/ui/slider'
+import { Slider } from 'brace-ui/slider'
 
 export function SliderStepsDemo(): JSX.Element {
   return (

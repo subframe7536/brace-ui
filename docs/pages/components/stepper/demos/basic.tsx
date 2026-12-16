@@ -1,4 +1,4 @@
-import { Stepper } from '@subf/ui/stepper'
+import { Stepper } from 'brace-ui/stepper'
 import { For, Show } from 'solid-js'
 
 const STEPS = [
