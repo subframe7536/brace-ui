@@ -16,7 +16,7 @@ export const TypesCalendar = createMultipleTypes(typesMd, [
   'GridBody',
   'GridRow',
   'WeekNumber',
-  'Cell',
-  'CellTrigger',
+  'BodyCell',
+  'BodyCellTrigger',
   'useCalendar',
 ] as const)

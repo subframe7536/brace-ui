@@ -30,53 +30,42 @@ import { CalendarWeekNumbersDemo } from './demos/week-numbers'
 
 ## Anatomy
 
-Import the component parts and compose `Calendar.Header`, `Calendar.Grid`, `Calendar.Cell`, and `Calendar.CellTrigger` inside `Calendar.Root`:
+Import the component parts and compose `Calendar.Header`, `Calendar.Grid`, `Calendar.BodyCell`, and `Calendar.BodyCellTrigger` inside `Calendar.Root`:
 
 ```tsx title="Anatomy"
 import { Calendar } from '@subf/ui/calendar'
-import { For } from 'solid-js'
 
 export default () => (
   <Calendar.Root>
-    {(calendar) => (
-      <>
-        <Calendar.Header>
-          <Calendar.PrevTrigger>
-            <ChevronLeftIcon />
-          </Calendar.PrevTrigger>
-          <Calendar.ViewTrigger>
-            <Calendar.Heading />
-          </Calendar.ViewTrigger>
-          <Calendar.NextTrigger>
-            <ChevronRightIcon />
-          </Calendar.NextTrigger>
-        </Calendar.Header>
+    <Calendar.Header>
+      <Calendar.PrevTrigger>
+        <ChevronLeftIcon />
+      </Calendar.PrevTrigger>
+      <Calendar.ViewTrigger>
+        <Calendar.Heading />
+      </Calendar.ViewTrigger>
+      <Calendar.NextTrigger>
+        <ChevronRightIcon />
+      </Calendar.NextTrigger>
+    </Calendar.Header>
 
-        <Calendar.Grid>
-          <Calendar.GridHead>
-            <Calendar.GridHeadRow>
-              <For each={calendar.weekdays()}>{(day) => <Calendar.HeadCell weekday={day} />}</For>
-            </Calendar.GridHeadRow>
-          </Calendar.GridHead>
+    <Calendar.Grid>
+      <Calendar.GridHead>
+        <Calendar.GridHeadRow>{(day) => <Calendar.HeadCell weekday={day} />}</Calendar.GridHeadRow>
+      </Calendar.GridHead>
 
-          <Calendar.GridBody>
-            <For each={calendar.months()[0]!.weeks}>
-              {(week) => (
-                <Calendar.GridRow>
-                  <For each={week.days}>
-                    {(date) => (
-                      <Calendar.Cell date={date}>
-                        <Calendar.CellTrigger />
-                      </Calendar.Cell>
-                    )}
-                  </For>
-                </Calendar.GridRow>
-              )}
-            </For>
-          </Calendar.GridBody>
-        </Calendar.Grid>
-      </>
-    )}
+      <Calendar.GridBody>
+        {() => (
+          <Calendar.GridRow>
+            {(date) => (
+              <Calendar.BodyCell date={date}>
+                <Calendar.BodyCellTrigger />
+              </Calendar.BodyCell>
+            )}
+          </Calendar.GridRow>
+        )}
+      </Calendar.GridBody>
+    </Calendar.Grid>
   </Calendar.Root>
 )
 ```
@@ -193,13 +182,13 @@ import { TypesCalendar } from './types'
 
 <TypesCalendar.WeekNumber />
 
-### Cell
+### BodyCell
 
-<TypesCalendar.Cell />
+<TypesCalendar.BodyCell />
 
-### CellTrigger
+### BodyCellTrigger
 
-<TypesCalendar.CellTrigger />
+<TypesCalendar.BodyCellTrigger />
 
 ### useCalendar
 

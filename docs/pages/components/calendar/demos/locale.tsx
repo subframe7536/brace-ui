@@ -50,49 +50,39 @@ export function CalendarLocaleDemo() {
         locale={locale()}
         class="inline-block border border-neutral-950 bg-white p-4 text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white"
       >
-        {(calendar) => (
-          <>
-            <Calendar.Header class="mb-3 flex items-center justify-between gap-2">
-              <Calendar.PrevTrigger class={NAV_BTN}>
-                <ChevronLeftIcon />
-              </Calendar.PrevTrigger>
-              <Calendar.Heading class="text-sm font-bold text-neutral-950 dark:text-white" />
-              <Calendar.NextTrigger class={NAV_BTN}>
-                <ChevronRightIcon />
-              </Calendar.NextTrigger>
-            </Calendar.Header>
+        <Calendar.Header class="mb-3 flex items-center justify-between gap-2">
+          <Calendar.PrevTrigger class={NAV_BTN}>
+            <ChevronLeftIcon />
+          </Calendar.PrevTrigger>
+          <Calendar.Heading class="text-sm font-bold text-neutral-950 dark:text-white" />
+          <Calendar.NextTrigger class={NAV_BTN}>
+            <ChevronRightIcon />
+          </Calendar.NextTrigger>
+        </Calendar.Header>
 
-            <Calendar.Grid class="border-collapse">
-              <Calendar.GridHead>
-                <Calendar.GridHeadRow>
-                  <For each={calendar.weekdays()}>
-                    {(day) => (
-                      <Calendar.HeadCell
-                        weekday={day}
-                        class="h-8 w-9 text-center text-xs font-medium text-neutral-500 dark:text-neutral-400"
-                      />
-                    )}
-                  </For>
-                </Calendar.GridHeadRow>
-              </Calendar.GridHead>
-              <Calendar.GridBody>
-                <For each={calendar.months()[0]!.weeks}>
-                  {(week) => (
-                    <Calendar.GridRow>
-                      <For each={week.days}>
-                        {(date) => (
-                          <Calendar.Cell date={date} class="p-0.5 text-center">
-                            <Calendar.CellTrigger class={CELL_BTN} />
-                          </Calendar.Cell>
-                        )}
-                      </For>
-                    </Calendar.GridRow>
-                  )}
-                </For>
-              </Calendar.GridBody>
-            </Calendar.Grid>
-          </>
-        )}
+        <Calendar.Grid class="border-collapse">
+          <Calendar.GridHead>
+            <Calendar.GridHeadRow>
+              {(day) => (
+                <Calendar.HeadCell
+                  weekday={day}
+                  class="h-8 w-9 text-center text-xs font-medium text-neutral-500 dark:text-neutral-400"
+                />
+              )}
+            </Calendar.GridHeadRow>
+          </Calendar.GridHead>
+          <Calendar.GridBody>
+            {() => (
+              <Calendar.GridRow>
+                {(date) => (
+                  <Calendar.BodyCell date={date} class="p-0.5 text-center">
+                    <Calendar.BodyCellTrigger class={CELL_BTN} />
+                  </Calendar.BodyCell>
+                )}
+              </Calendar.GridRow>
+            )}
+          </Calendar.GridBody>
+        </Calendar.Grid>
       </Calendar.Root>
     </div>
   )
