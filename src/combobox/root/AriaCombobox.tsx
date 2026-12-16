@@ -654,11 +654,10 @@ export function AriaCombobox<
   const transition = createTransitionStatus({
     open: () => open() || inline(),
     onOpenChangeComplete: (isOpen) => {
-      if (!isOpen) {
+      if (!isOpen && !untrack(open) && !untrack(inline)) {
         setCloseQuery(null)
         if (
           untrack(inputInsidePopup) &&
-          !untrack(inline) &&
           props.inputValue === undefined &&
           untrack(inputValue) !== '' &&
           (!hasExplicitInputValue ||
@@ -875,7 +874,8 @@ export function AriaCombobox<
       }
     | undefined
   const [queryTransitionTick, setQueryTransitionTick] = createSignal(0)
-  let pendingControlledTypedQuery: { prevValue: string } | undefined
+  let pendingControlledTypedQuery: { prevValue: string; token: number } | undefined
+  let controlledTypedQueryToken = 0
 
   createEffect(
     () => ({ isOpen: open(), val: inputValue() }),
@@ -886,6 +886,8 @@ export function AriaCombobox<
       }
       if (pendingControlledTypedQuery && val !== pendingControlledTypedQuery.prevValue) {
         pendingControlledTypedQuery = undefined
+        hasUserEditedInput = true
+        inputValueIsUserTyped = true
         setQueryChangedAfterOpen(val.trim() !== '')
       }
     },
@@ -894,22 +896,29 @@ export function AriaCombobox<
 
   const setInputValue = (nextValue: string, eventDetails: ComboboxChangeEventDetails) => {
     const prevValue = untrack(inputValue)
-    if (eventDetails.reason === 'input-change') {
-      hasUserEditedInput = true
-      inputValueIsUserTyped = true
-      if (nextValue === prevValue) {
-        return
-      }
+    if (eventDetails.reason === 'input-change' && nextValue === prevValue) {
+      return
     }
     props.onInputValueChange?.(nextValue, eventDetails)
     if (eventDetails.isCanceled) {
       return
     }
     setInputValueInternal(nextValue)
-    if (eventDetails.reason === 'input-clear' && eventDetails.isItemPress === undefined) {
-      hasUserEditedInput = true
-      inputValueIsUserTyped = true
-    } else if (eventDetails.reason !== 'input-change') {
+    const isControlled = props.inputValue !== undefined
+    if (!isControlled) {
+      if (eventDetails.reason === 'input-change') {
+        hasUserEditedInput = true
+        inputValueIsUserTyped = true
+      } else if (eventDetails.reason === 'input-clear' && eventDetails.isItemPress === undefined) {
+        hasUserEditedInput = true
+        inputValueIsUserTyped = true
+      } else {
+        inputValueIsUserTyped = false
+      }
+    } else if (
+      eventDetails.reason !== 'input-change' &&
+      (eventDetails.reason !== 'input-clear' || eventDetails.isItemPress !== undefined)
+    ) {
       inputValueIsUserTyped = false
     }
     const isTyped = eventDetails.reason === 'input-change' || eventDetails.reason === 'input-clear'
@@ -921,14 +930,22 @@ export function AriaCombobox<
       setQueryTransitionTick((t) => t + 1)
     }
     if (untrack(open)) {
-      if (props.inputValue !== undefined) {
+      if (isControlled) {
         const currentControlled = untrack(inputValue)
         if (isTyped) {
           if (currentControlled !== prevValue) {
             pendingControlledTypedQuery = undefined
+            hasUserEditedInput = true
+            inputValueIsUserTyped = true
             setQueryChangedAfterOpen(currentControlled.trim() !== '')
           } else {
-            pendingControlledTypedQuery = { prevValue }
+            const token = ++controlledTypedQueryToken
+            pendingControlledTypedQuery = { prevValue, token }
+            queueMicrotask(() => {
+              if (pendingControlledTypedQuery?.token === token) {
+                pendingControlledTypedQuery = undefined
+              }
+            })
           }
         } else if (currentControlled.trim() !== '') {
           setQueryChangedAfterOpen(true)
@@ -1821,22 +1838,26 @@ export function AriaCombobox<
 
       if (untrack(grid) && (direction === 'up' || direction === 'down')) {
         const mounted = untrack(registeredItems)
-        if (mounted.length >= totalCount) {
-          if (current === null || current < 0 || current >= totalCount) {
-            nextIndex = logicalCollection.getNextEnabledIndex(
-              null,
-              direction === 'up' ? 'prev' : 'next',
-              { loop: shouldLoop },
-            )
-          } else {
-            const rows = buildGridRows(mounted, true)
-            nextIndex = findGridVerticalTarget(rows, current, direction, shouldLoop)
-          }
+        if (current === null || current < 0 || current >= totalCount) {
+          nextIndex = logicalCollection.getNextEnabledIndex(
+            null,
+            direction === 'up' ? 'prev' : 'next',
+            { loop: shouldLoop },
+          )
         } else {
-          const linearDir = direction === 'down' ? 'next' : 'prev'
-          nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, {
-            loop: shouldLoop,
-          })
+          const rows = buildGridRows(mounted, true)
+          nextIndex = findGridVerticalTarget(
+            rows,
+            current,
+            direction,
+            mounted.length >= totalCount ? shouldLoop : false,
+          )
+          if (nextIndex < 0 && mounted.length < totalCount) {
+            const linearDir = direction === 'down' ? 'next' : 'prev'
+            nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, {
+              loop: shouldLoop,
+            })
+          }
         }
       } else {
         const linearDir = direction === 'down' ? 'next' : direction === 'up' ? 'prev' : direction

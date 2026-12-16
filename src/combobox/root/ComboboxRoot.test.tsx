@@ -6897,4 +6897,346 @@ describe('audit regressions D6, D7, D9', () => {
     expect(untouchedInput.value).toBe('Green Apple')
     expect(typedInput.value).toBe('Apple')
   })
+
+  it('d8: ignores departing nested input native change/blur after ArrowDown+Enter close while preserving real reopen edits', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    const onInputValueChange = vi.fn<(...args: Array<any>) => any>()
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Combobox.Root
+        items={['Apple', 'Banana', 'Cherry']}
+        onOpenChange={onOpenChange}
+        onInputValueChange={onInputValueChange}
+        onValueChange={onValueChange}
+      >
+        <Combobox.Trigger data-testid="nested-single-trigger">
+          <Combobox.Value placeholder="Pick" />
+        </Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.Input data-testid="nested-single-input" />
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('nested-single-trigger')
+    fireEvent.click(trigger)
+    flush()
+
+    const departingInput = screen.getByTestId('nested-single-input') as HTMLInputElement
+    fireEvent.input(departingInput, { target: { value: 'ban' } })
+    flush()
+    fireEvent.keyDown(departingInput, { key: 'ArrowDown' })
+    fireEvent.keyDown(departingInput, { key: 'Enter' })
+    flush()
+
+    expect(onValueChange).toHaveBeenCalledWith(
+      'Banana',
+      expect.objectContaining({ reason: 'item-press' }),
+    )
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(trigger.textContent).toBe('Banana')
+
+    onOpenChange.mockClear()
+    onInputValueChange.mockClear()
+
+    // Simulate Chromium firing native change & blur on the departing input with stale value 'ban'
+    departingInput.value = 'ban'
+    departingInput.dispatchEvent(new Event('change', { bubbles: true }))
+    departingInput.dispatchEvent(new FocusEvent('blur', { bubbles: false }))
+    flush()
+
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(onInputValueChange).not.toHaveBeenCalled()
+
+    // Intentional reopen + real edit still works
+    fireEvent.click(trigger)
+    flush()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    const freshInput = screen.getByTestId('nested-single-input') as HTMLInputElement
+    fireEvent.input(freshInput, { target: { value: 'ap' } })
+    flush()
+    expect(onInputValueChange).toHaveBeenLastCalledWith(
+      'ap',
+      expect.objectContaining({ reason: 'input-change' }),
+    )
+  })
+
+  it('d8: delayed nested input mount does not steal focus when parent moved focus outside while open', () => {
+    const [showInput, setShowInput] = createSignal(false)
+    render(() => (
+      <>
+        <button data-testid="outside-btn">Outside</button>
+        <Combobox.Root items={['Apple', 'Banana']}>
+          <Combobox.Trigger data-testid="delayed-trigger">Pick</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="delayed-popup">
+                <Show when={showInput()}>
+                  <Combobox.Input data-testid="delayed-input" />
+                </Show>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('delayed-trigger')
+    const outsideBtn = screen.getByTestId('outside-btn')
+    fireEvent.click(trigger)
+    flush()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+
+    // Parent moves focus to an external element while popup is open
+    outsideBtn.focus()
+    expect(document.activeElement).toBe(outsideBtn)
+
+    // Delayed nested input mounts later while open -> must NOT steal focus from outsideBtn
+    setShowInput(true)
+    flush()
+    expect(screen.getByTestId('delayed-input')).toBeTruthy()
+    expect(document.activeElement).toBe(outsideBtn)
+  })
+
+  it('d6: partial virtual grid with rows A/B mounted and C unmounted navigates 2D from A2 to B2', () => {
+    const items = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']
+    render(() => (
+      <Combobox.Root items={items} grid virtualized defaultOpen>
+        <Combobox.Input data-testid="partial-virt-input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Row>
+                  <Combobox.Item value="A1" index={0}>
+                    A1
+                  </Combobox.Item>
+                  <Combobox.Item value="A2" index={1}>
+                    A2
+                  </Combobox.Item>
+                  <Combobox.Item value="A3" index={2}>
+                    A3
+                  </Combobox.Item>
+                </Combobox.Row>
+                <Combobox.Row>
+                  <Combobox.Item value="B1" index={3}>
+                    B1
+                  </Combobox.Item>
+                  <Combobox.Item value="B2" index={4}>
+                    B2
+                  </Combobox.Item>
+                  <Combobox.Item value="B3" index={5}>
+                    B3
+                  </Combobox.Item>
+                </Combobox.Row>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('partial-virt-input') as HTMLInputElement
+    fireEvent.keyDown(input, { key: 'ArrowDown' }) // A1
+    fireEvent.keyDown(input, { key: 'ArrowRight' }) // A2
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'A2' }).hasAttribute('data-highlighted')).toBe(true)
+
+    // ArrowDown from A2 must land on mounted B2 (col 1), NOT linear A3
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(true)
+    expect(screen.getByRole('gridcell', { name: 'A3' }).hasAttribute('data-highlighted')).toBe(
+      false,
+    )
+  })
+
+  it('d7/d9: canceled input edit does not take query ownership for label refresh or untouched defaultInputValue', () => {
+    interface OptionItem {
+      id: string
+      label: string
+    }
+    const makeItems = (aliceLabel: string) =>
+      Combobox.createItems<OptionItem, string>(
+        [
+          { id: '1', label: aliceLabel },
+          { id: '2', label: 'Bob' },
+        ],
+        { getValue: (x) => x.id, getLabel: (x) => x.label },
+      )
+    const [items, setItems] = createSignal(makeItems('Alice'))
+    render(() => (
+      <>
+        <Combobox.Root
+          items={items()}
+          defaultValue="1"
+          onInputValueChange={(_, details) => {
+            if (details.reason === 'input-change') {
+              details.cancel()
+            }
+          }}
+        >
+          <Combobox.Input data-testid="canceled-label-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: OptionItem) => (
+                    <Combobox.Item value={item.id}>{item.label}</Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+
+        <Combobox.Root
+          items={['Apple', 'Banana']}
+          defaultInputValue="ap"
+          onInputValueChange={(_, details) => {
+            if (details.reason === 'input-change') {
+              details.cancel()
+            }
+          }}
+        >
+          <Combobox.Trigger data-testid="canceled-default-trigger">Pick</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input data-testid="canceled-default-input" />
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </>
+    ))
+    flush()
+
+    const labelInput = screen.getByTestId('canceled-label-input') as HTMLInputElement
+    expect(labelInput.value).toBe('Alice')
+    // Canceled edit must not claim query ownership
+    fireEvent.input(labelInput, { target: { value: 'Al' } })
+    flush()
+    expect(labelInput.value).toBe('Alice')
+
+    // Late label refresh Alice -> Alicia still updates input
+    setItems(makeItems('Alicia'))
+    flush()
+    expect(labelInput.value).toBe('Alicia')
+
+    // Canceled edit on defaultInputValue="ap" must not clear on close/reopen
+    const trigger = screen.getByTestId('canceled-default-trigger')
+    fireEvent.click(trigger)
+    flush()
+    let defaultInput = screen.getByTestId('canceled-default-input') as HTMLInputElement
+    expect(defaultInput.value).toBe('ap')
+    fireEvent.input(defaultInput, { target: { value: 'ban' } })
+    flush()
+    expect(defaultInput.value).toBe('ap')
+
+    fireEvent.keyDown(defaultInput, { key: 'Escape' })
+    flush()
+    fireEvent.click(trigger)
+    flush()
+    defaultInput = screen.getByTestId('canceled-default-input') as HTMLInputElement
+    expect(defaultInput.value).toBe('ap')
+  })
+
+  it('d7/d9: ignored controlled proposal does not arm Escape clear for later programmatic value, while synchronous transform does', async () => {
+    const [ignoredQuery, setIgnoredQuery] = createSignal('')
+    const [transformedQuery, setTransformedQuery] = createSignal('')
+    const onIgnoredChange = vi.fn<(val: string, details: unknown) => void>()
+    render(() => (
+      <>
+        <Combobox.Root
+          multiple
+          defaultOpen
+          items={FRUITS}
+          inputValue={ignoredQuery()}
+          onInputValueChange={(val, details) => {
+            onIgnoredChange(val, details)
+            // Parent intentionally ignores 'ap'
+          }}
+        >
+          <Combobox.Input data-testid="ignored-ctrl-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+
+        <Combobox.Root
+          multiple
+          defaultOpen
+          items={FRUITS}
+          inputValue={transformedQuery()}
+          onInputValueChange={(val) => {
+            setTransformedQuery(val.toUpperCase())
+          }}
+        >
+          <Combobox.Input data-testid="transform-ctrl-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </>
+    ))
+    flush()
+
+    const ignoredInput = screen.getByTestId('ignored-ctrl-input') as HTMLInputElement
+    // User types 'ap', parent ignores it
+    fireEvent.input(ignoredInput, { target: { value: 'ap' } })
+    flush()
+    expect(ignoredInput.value).toBe('')
+
+    // Microtask expires pending proposal; later parent sets 'banana' programmatically
+    await Promise.resolve()
+    setIgnoredQuery('banana')
+    flush()
+    expect(ignoredInput.value).toBe('banana')
+
+    onIgnoredChange.mockClear()
+    fireEvent.keyDown(ignoredInput, { key: 'Escape' })
+    flush()
+    // Programmatic 'banana' must NOT be cleared on Escape
+    expect(ignoredQuery()).toBe('banana')
+    expect(onIgnoredChange).not.toHaveBeenCalled()
+
+    // Synchronous transform 'ap' -> 'AP' IS an accepted user proposal and clears on Escape
+    const transformInput = screen.getByTestId('transform-ctrl-input') as HTMLInputElement
+    fireEvent.input(transformInput, { target: { value: 'ap' } })
+    flush()
+    expect(transformInput.value).toBe('AP')
+    fireEvent.keyDown(transformInput, { key: 'Escape' })
+    flush()
+    expect(transformedQuery()).toBe('')
+  })
 })

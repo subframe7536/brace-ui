@@ -279,11 +279,11 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
         if (event.button !== 0) {
           return
         }
+        const owningPointerId = activePointerId
         endPointerGesture(true)
         setPressed(true)
         const doc = event.currentTarget.ownerDocument
         const token = ++gestureToken
-        const owningPointerId = activePointerId
 
         if (currentPointerType !== 'touch') {
           const externalInput = !untrack(ctx.inputInsidePopup)
@@ -372,18 +372,28 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
           endPointerGesture(true)
         }
 
+        const handleWindowBlur = () => {
+          if (gestureToken !== token) {
+            return
+          }
+          endPointerGesture(true)
+        }
+
+        const win = doc.defaultView
         doc.addEventListener('mouseup', handleMouseUp)
         doc.addEventListener('pointercancel', handlePointerCancel)
+        win?.addEventListener('blur', handleWindowBlur)
         cleanupGestureListeners = () => {
           doc.removeEventListener('mouseup', handleMouseUp)
           doc.removeEventListener('pointercancel', handlePointerCancel)
+          win?.removeEventListener('blur', handleWindowBlur)
         }
       })}
       onMouseUp={composeHandlers(props.onMouseUp, () => {
         setPressed(false)
       })}
       onClick={composeHandlers(props.onClick, (event) => {
-        if (dedupeClickForGesture) {
+        if (dedupeClickForGesture && event.detail > 0) {
           dedupeClickForGesture = false
           return
         }

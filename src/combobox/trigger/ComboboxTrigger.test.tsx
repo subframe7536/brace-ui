@@ -1073,4 +1073,118 @@ describe('audit regressions D8 & D11', () => {
       expect.objectContaining({ reason: 'trigger-press' }),
     )
   })
+
+  it('d11: ignores unrelated touch pointercancel (pointerId 7) during mouse drag (pointerId 1) and clears gesture on window blur', () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Combobox.Root items={['Apple', 'Banana']} onValueChange={onValueChange}>
+        <Combobox.Trigger data-testid="ptr-trigger">
+          <Combobox.Value placeholder="Pick" />
+        </Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('ptr-trigger')
+    // Start mouse gesture with pointerId 1
+    const pd1 = new Event('pointerdown', { bubbles: true })
+    Object.defineProperty(pd1, 'isPrimary', { value: true })
+    Object.defineProperty(pd1, 'pointerId', { value: 1 })
+    Object.defineProperty(pd1, 'button', { value: 0 })
+    trigger.dispatchEvent(pd1)
+    fireEvent.mouseDown(trigger, { button: 0 })
+    flush()
+    expect(trigger.hasAttribute('data-pressed')).toBe(true)
+    expect(screen.getByRole('listbox')).toBeTruthy()
+
+    // Unrelated touch pointercancel with pointerId 7 must NOT abort mouse gesture 1
+    const pc7 = new Event('pointercancel', { bubbles: true })
+    Object.defineProperty(pc7, 'pointerId', { value: 7 })
+    document.dispatchEvent(pc7)
+    flush()
+    expect(trigger.hasAttribute('data-pressed')).toBe(true)
+
+    const banana = screen.getByRole('option', { name: 'Banana' })
+    fireEvent.mouseMove(banana)
+    flush()
+    fireEvent.mouseUp(banana, { button: 0 })
+    flush()
+    expect(onValueChange).toHaveBeenCalledTimes(1)
+    expect(onValueChange).toHaveBeenCalledWith(
+      'Banana',
+      expect.objectContaining({ reason: 'item-press' }),
+    )
+
+    // Window blur clears active gesture so later mouseup over item does NOT commit
+    onValueChange.mockClear()
+    const pd2 = new Event('pointerdown', { bubbles: true })
+    Object.defineProperty(pd2, 'isPrimary', { value: true })
+    Object.defineProperty(pd2, 'pointerId', { value: 1 })
+    Object.defineProperty(pd2, 'button', { value: 0 })
+    trigger.dispatchEvent(pd2)
+    fireEvent.mouseDown(trigger, { button: 0 })
+    flush()
+    expect(trigger.hasAttribute('data-pressed')).toBe(true)
+
+    window.dispatchEvent(new Event('blur'))
+    flush()
+    expect(trigger.hasAttribute('data-pressed')).toBe(false)
+
+    const apple = screen.getByRole('option', { name: 'Apple' })
+    fireEvent.mouseMove(apple)
+    flush()
+    fireEvent.mouseUp(apple, { button: 0 })
+    flush()
+    expect(onValueChange).not.toHaveBeenCalled()
+  })
+
+  it('d11: programmatic detail=0 click does not consume mouse dedupe and trailing physical click is deduped', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Combobox.Root items={['Apple', 'Banana']} onOpenChange={onOpenChange}>
+        <Combobox.Trigger data-testid="dedupe-trigger">Pick</Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('dedupe-trigger')
+    // Mousedown opens popup and arms dedupeClickForGesture
+    fireEvent.mouseDown(trigger, { button: 0 })
+    flush()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+
+    fireEvent.mouseUp(trigger, { button: 0 })
+    flush()
+
+    // Programmatic click (detail: 0) executes normally (closes) without consuming physical click dedupe
+    trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }))
+    flush()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(onOpenChange).toHaveBeenCalledTimes(2)
+
+    // Trailing physical click (detail: 1) from the same mousedown/mouseup is deduped (does not toggle back open)
+    trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+    flush()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(onOpenChange).toHaveBeenCalledTimes(2)
+  })
 })

@@ -320,12 +320,20 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
       onChange={composeHandlers(
         props.onChange as JSX.EventHandlerUnion<HTMLInputElement, Event> | undefined,
         (event) => {
-          if (isComposing) {
-            setComposingValue(event.currentTarget.value)
+          const input = event.currentTarget
+          if (
+            !input.isConnected ||
+            untrack(ctx.inputElement) !== input ||
+            (untrack(ctx.inputInsidePopup) && !untrack(ctx.open) && !untrack(ctx.inline))
+          ) {
             return
           }
-          if (event.currentTarget.value !== untrack(ctx.inputValue)) {
-            commitInput(event.currentTarget.value, event)
+          if (isComposing) {
+            setComposingValue(input.value)
+            return
+          }
+          if (input.value !== untrack(ctx.inputValue)) {
+            commitInput(input.value, event)
           }
         },
       )}
@@ -600,18 +608,29 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
               triggerEl?.contains(relatedTarget)),
           )
 
+          if (!input.isConnected || untrack(ctx.inputElement) !== input) {
+            return
+          }
+
           if (!insidePopup) {
-            if (untrack(ctx.open) && !untrack(ctx.inline)) {
-              ctx.setOpen(false, createChangeEventDetails('focus-out', event, event.currentTarget))
-            }
-            if (untrack(ctx.selectionMode) === 'single' && untrack(ctx.resetInputOnBlur)) {
-              const sel = untrack(ctx.selectedValue)
-              const expectedLabel =
-                sel !== undefined && sel !== null
-                  ? stringifyAsLabel(sel, untrack(ctx.itemToStringLabel))
-                  : ''
-              if (untrack(ctx.inputValue) !== expectedLabel) {
-                ctx.setInputValue(expectedLabel, createChangeEventDetails('none', event))
+            const closedNested =
+              untrack(ctx.inputInsidePopup) && !untrack(ctx.open) && !untrack(ctx.inline)
+            if (!closedNested) {
+              if (untrack(ctx.open) && !untrack(ctx.inline)) {
+                ctx.setOpen(
+                  false,
+                  createChangeEventDetails('focus-out', event, event.currentTarget),
+                )
+              }
+              if (untrack(ctx.selectionMode) === 'single' && untrack(ctx.resetInputOnBlur)) {
+                const sel = untrack(ctx.selectedValue)
+                const expectedLabel =
+                  sel !== undefined && sel !== null
+                    ? stringifyAsLabel(sel, untrack(ctx.itemToStringLabel))
+                    : ''
+                if (untrack(ctx.inputValue) !== expectedLabel) {
+                  ctx.setInputValue(expectedLabel, createChangeEventDetails('none', event))
+                }
               }
             }
             commitBlurValidation()

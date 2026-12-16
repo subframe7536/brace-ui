@@ -198,22 +198,25 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
       if (!isOpen || !node || !inputEl || !node.contains(inputEl)) {
         return
       }
+      const doc = node.ownerDocument
+      const active = doc?.activeElement
+      const canStealFocus =
+        !active ||
+        active === doc.body ||
+        active === doc.documentElement ||
+        active === node ||
+        active === untrack(ctx.triggerElement)
+
       if (pendingNestedInputFocus) {
         pendingNestedInputFocus = false
         lastNestedInput = inputEl
-        inputEl.focus({ preventScroll: true })
+        if (canStealFocus) {
+          inputEl.focus({ preventScroll: true })
+        }
         return
       }
       if (canAutoFocusNestedInput && lastNestedInput && lastNestedInput !== inputEl) {
-        const doc = node.ownerDocument
-        const active = doc?.activeElement
-        if (
-          !active ||
-          active === doc.body ||
-          active === node ||
-          active === untrack(ctx.triggerElement) ||
-          !node.contains(active)
-        ) {
+        if (canStealFocus) {
           inputEl.focus({ preventScroll: true })
         }
       }
