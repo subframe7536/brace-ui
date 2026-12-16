@@ -7578,4 +7578,166 @@ describe('audit regressions D6, D7, D9', () => {
     nestedInput = screen.getByTestId('reset-nested-input') as HTMLInputElement
     expect(nestedInput.value).toBe('ap')
   })
+
+  it('d6: noncontiguous virtual window (pinned A + mounted C, B unmounted) requests B2 before C2 without premature wrap', () => {
+    const highlighted: Array<{ value: unknown; index: number }> = []
+    const items = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']
+    render(() => (
+      <Combobox.Root
+        items={items}
+        grid
+        virtualized
+        loopFocus={false}
+        defaultOpen
+        onItemHighlighted={(value, details) => {
+          highlighted.push({ value, index: details.index })
+        }}
+      >
+        <Combobox.Input data-testid="noncontig-virt-input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Row>
+                  <Combobox.Item value="A1" index={0}>
+                    A1
+                  </Combobox.Item>
+                  <Combobox.Item value="A2" index={1}>
+                    A2
+                  </Combobox.Item>
+                  <Combobox.Item value="A3" index={2}>
+                    A3
+                  </Combobox.Item>
+                </Combobox.Row>
+                <Combobox.Row>
+                  <Combobox.Item value="C1" index={6}>
+                    C1
+                  </Combobox.Item>
+                  <Combobox.Item value="C2" index={7}>
+                    C2
+                  </Combobox.Item>
+                  <Combobox.Item value="C3" index={8}>
+                    C3
+                  </Combobox.Item>
+                </Combobox.Row>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('noncontig-virt-input') as HTMLInputElement
+    fireEvent.keyDown(input, { key: 'ArrowDown' }) // A1 (0)
+    fireEvent.keyDown(input, { key: 'ArrowRight' }) // A2 (1)
+    flush()
+
+    highlighted.length = 0
+    // Down from A2 (1) must request logical unmounted B2 (4), NOT distant mounted C2 (7)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(highlighted.at(-1)).toEqual({ value: 'B2', index: 4 })
+
+    // Next Down moves from B2 (4) to mounted C2 (7)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'C2' }).hasAttribute('data-highlighted')).toBe(true)
+    expect(highlighted.at(-1)).toEqual({ value: 'C2', index: 7 })
+
+    // Down at bottom row C2 (7) with loopFocus={false} must not prematurely wrap
+    const countAtBottom = highlighted.length
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(highlighted.length).toBe(countAtBottom)
+    expect(screen.getByRole('gridcell', { name: 'C2' }).hasAttribute('data-highlighted')).toBe(true)
+
+    // Up from C2 (7) returns to logical unmounted B2 (4)
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    flush()
+    expect(highlighted.at(-1)).toEqual({ value: 'B2', index: 4 })
+  })
+
+  it('d7/d9: late window reset listener registered after mount cancels reset and preserves typed ownership without discarding newer edits', async () => {
+    interface OptionItem {
+      id: string
+      label: string
+    }
+    const makeItems = (aliceLabel: string) =>
+      Combobox.createItems<OptionItem, string>(
+        [
+          { id: '1', label: aliceLabel },
+          { id: '2', label: 'Bob' },
+        ],
+        { getValue: (x) => x.id, getLabel: (x) => x.label },
+      )
+    const [items, setItems] = createSignal(makeItems('Alice'))
+    render(() => (
+      <form data-testid="late-reset-form">
+        <Combobox.Root items={items()} defaultValue="1" name="person">
+          <Combobox.Input data-testid="late-reset-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: OptionItem) => (
+                    <Combobox.Item value={item.id}>{item.label}</Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </form>
+    ))
+    flush()
+
+    const form = screen.getByTestId('late-reset-form') as HTMLFormElement
+    const input = screen.getByTestId('late-reset-input') as HTMLInputElement
+    expect(input.value).toBe('Alice')
+
+    // User types 'Al' then 'Alice' -> takes typed ownership
+    fireEvent.input(input, { target: { value: 'Al' } })
+    fireEvent.input(input, { target: { value: 'Alice' } })
+    flush()
+
+    // Register a LATE window reset listener AFTER mount
+    const cancelOnWindow = (event: Event) => {
+      event.preventDefault()
+    }
+    window.addEventListener('reset', cancelOnWindow)
+    try {
+      form.reset()
+      await Promise.resolve()
+      flush()
+
+      // Typed ownership MUST survive late cancellation, so Alice -> Alicia does NOT overwrite
+      setItems(makeItems('Alicia'))
+      flush()
+      expect(input.value).toBe('Alice')
+
+      // Newer edit immediately after a late-canceled reset must NOT be discarded by rollback
+      setItems(makeItems('Alice'))
+      flush()
+      fireEvent.input(input, { target: { value: 'Al' } })
+      flush()
+      form.reset()
+      fireEvent.input(input, { target: { value: 'NewQuery' } })
+      await Promise.resolve()
+      flush()
+      expect(input.value).toBe('NewQuery')
+    } finally {
+      window.removeEventListener('reset', cancelOnWindow)
+    }
+
+    // Genuine accepted reset clears ownership so Alice -> Alicia refreshes
+    fireEvent.input(input, { target: { value: 'Alice' } })
+    flush()
+    form.reset()
+    await Promise.resolve()
+    flush()
+    setItems(makeItems('Alicia'))
+    flush()
+    expect(input.value).toBe('Alicia')
+  })
 })

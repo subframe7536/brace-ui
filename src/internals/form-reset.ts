@@ -135,11 +135,7 @@ function restorePendingControl(
   }
 }
 
-function flushPendingPreservationsForForm(form: HTMLFormElement, event: Event): void {
-  if (flushedResetEvents.has(event)) {
-    return
-  }
-  flushedResetEvents.add(event)
+function restorePendingPreservationsForForm(form: HTMLFormElement): void {
   const entry = pendingControlsByForm.get(form)
   if (!entry) {
     return
@@ -148,6 +144,14 @@ function flushPendingPreservationsForForm(form: HTMLFormElement, event: Event): 
   for (let i = 0; i < controls.length; i += 1) {
     restorePendingControl(controls[i]!)
   }
+}
+
+function flushPendingPreservationsForForm(form: HTMLFormElement, event: Event): void {
+  if (flushedResetEvents.has(event)) {
+    return
+  }
+  flushedResetEvents.add(event)
+  restorePendingPreservationsForForm(form)
 }
 
 function trackPendingControlForForm(
@@ -304,10 +308,33 @@ export function preserveNativeControlsInContainerOnReset(
  * this hook on the same dispatch root (`window` / `ShadowRoot`) can also still cancel after
  * the root listener runs, as DOM events do not expose a synchronous post-dispatch hook.
  */
+function scheduleAfterResetDispatch(event: Event, callback: () => void): void {
+  queueMicrotask(() => {
+    // During trusted browser event dispatch, microtasks flush between listeners
+    // while `event.eventPhase` is still active (!== 0). Defer to a macrotask
+    // so late bubble/root listeners finish before checking final dispatch state.
+    if (event.eventPhase !== 0) {
+      setTimeout(callback, 0)
+      return
+    }
+    callback()
+  })
+}
+
+export interface FormResetListenerOptions {
+  /**
+   * Optional callback invoked in a microtask after a synchronous `onReset` run
+   * if a listener registered later on the dispatch root subsequently called
+   * `event.preventDefault()`.
+   */
+  onLateCancel?: ((event: Event) => void) | undefined
+}
+
 export function createFormResetListener(
   getElement: Accessor<Element | null | undefined>,
   onReset: (event: Event) => void,
   formId?: Accessor<string | undefined>,
+  options?: FormResetListenerOptions,
 ): void {
   createEffect(
     () => [getElement(), formId?.()] as const,
@@ -327,6 +354,15 @@ export function createFormResetListener(
         handledEvents.add(event)
         flushPendingPreservationsForForm(form, event)
         untrack(() => onReset(event))
+        if (options?.onLateCancel) {
+          scheduleAfterResetDispatch(event, () => {
+            if (disposed || !event.defaultPrevented) {
+              return
+            }
+            restorePendingPreservationsForForm(form)
+            untrack(() => options.onLateCancel?.(event))
+          })
+        }
       }
 
       const dispatchRoot = getResetDispatchRoot(form)
@@ -347,7 +383,7 @@ export function createFormResetListener(
         if (event.defaultPrevented) {
           return
         }
-        queueMicrotask(() => {
+        scheduleAfterResetDispatch(event, () => {
           runReset(event)
         })
       })

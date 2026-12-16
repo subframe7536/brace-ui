@@ -713,8 +713,55 @@ export function AriaCombobox<
   const inputInsidePopup = inputInsidePopupSignal
   let hasUserEditedInput = false
   let inputValueIsUserTyped = false
+  let ownershipRevision = 0
+  let pendingResetRollback:
+    | {
+        event: Event
+        revision: number
+        prevHasUserEditedInput: boolean
+        prevInputValueIsUserTyped: boolean
+        prevQueryChangedAfterOpen: boolean
+        prevSelected: any
+        selectedChanged: boolean
+        prevInput: string
+        inputChanged: boolean
+        prevInputDomValue: string | undefined
+      }
+    | undefined
+
+  const reconcilePendingReset = (finalize = false) => {
+    const pending = pendingResetRollback
+    if (!pending) {
+      return
+    }
+    if (pending.event.defaultPrevented) {
+      pendingResetRollback = undefined
+      if (pending.revision !== ownershipRevision) {
+        return
+      }
+      hasUserEditedInput = pending.prevHasUserEditedInput
+      inputValueIsUserTyped = pending.prevInputValueIsUserTyped
+      setQueryChangedAfterOpen(pending.prevQueryChangedAfterOpen)
+      if (pending.selectedChanged) {
+        setSelectedValueInternal(pending.prevSelected)
+      }
+      if (pending.inputChanged) {
+        setInputValueInternal(pending.prevInput)
+      }
+      const inputEl = untrack(inputElement)
+      if (inputEl && pending.prevInputDomValue !== undefined) {
+        inputEl.value = pending.prevInputDomValue
+      }
+      return
+    }
+    if (finalize && pending.event.eventPhase === 0) {
+      pendingResetRollback = undefined
+    }
+  }
+
   const setInputInsidePopup = (inside: boolean) => {
     setInputInsidePopupSignal(inside)
+    reconcilePendingReset()
     if (
       inside &&
       !hasUserEditedInput &&
@@ -744,6 +791,7 @@ export function AriaCombobox<
     onOpenChangeComplete: (isOpen) => {
       if (!isOpen && !untrack(open) && !untrack(inline)) {
         setCloseQuery(null)
+        reconcilePendingReset()
         if (
           untrack(inputInsidePopup) &&
           props.inputValue === undefined &&
@@ -974,6 +1022,7 @@ export function AriaCombobox<
       }
       if (pendingControlledTypedQuery && val !== pendingControlledTypedQuery.prevValue) {
         pendingControlledTypedQuery = undefined
+        ownershipRevision += 1
         hasUserEditedInput = true
         inputValueIsUserTyped = true
         setQueryChangedAfterOpen(val.trim() !== '')
@@ -991,6 +1040,7 @@ export function AriaCombobox<
     if (eventDetails.isCanceled) {
       return
     }
+    ownershipRevision += 1
     setInputValueInternal(nextValue)
     const isControlled = props.inputValue !== undefined
     if (!isControlled) {
@@ -1049,6 +1099,7 @@ export function AriaCombobox<
     if (eventDetails.isCanceled) {
       return
     }
+    ownershipRevision += 1
     setSelectedValueInternal(nextValue)
     const fieldName = untrack(name)
     if (fieldName) {
@@ -1089,6 +1140,7 @@ export function AriaCombobox<
         prevResolvedLabel = label
         return
       }
+      reconcilePendingReset()
       const selectionChanged = !compareItemEquality(
         val,
         prevSingleSelected,
@@ -1102,6 +1154,7 @@ export function AriaCombobox<
       prevResolvedLabel = label
       if (selectionChanged || labelRefreshed) {
         if (selectionChanged) {
+          ownershipRevision += 1
           inputValueIsUserTyped = false
         }
         setInputValueInternal(label)
@@ -1185,10 +1238,19 @@ export function AriaCombobox<
   createFormResetListener(
     () => (inputOwnsFormValue() ? inputElement() : hiddenInputElement()) ?? inputElement(),
     (event) => {
+      reconcilePendingReset(true)
+      const prevSelected = untrack(selectedValue)
+      const prevInput = untrack(inputValue)
+      const prevHasUserEditedInput = hasUserEditedInput
+      const prevInputValueIsUserTyped = inputValueIsUserTyped
+      const prevQueryChangedAfterOpen = untrack(queryChangedAfterOpen)
+      const prevInputDomValue = untrack(inputElement)?.value
+
       const mode = untrack(selectionMode)
       const isMultiple = mode === 'multiple'
-      let nextSelectedAfterReset = untrack(selectedValue)
+      let nextSelectedAfterReset = prevSelected
       let selectionResetCanceled = false
+      let selectedChanged = false
       if (mode !== 'none' && untrack(() => props.selectedValue === undefined)) {
         const nextDefault =
           isMultiple && Array.isArray(defaultSelected) ? [...defaultSelected] : defaultSelected
@@ -1205,6 +1267,7 @@ export function AriaCombobox<
           setSelectedValue(nextDefault, details)
           if (!details.isCanceled) {
             nextSelectedAfterReset = nextDefault
+            selectedChanged = true
           } else {
             selectionResetCanceled = true
           }
@@ -1220,7 +1283,9 @@ export function AriaCombobox<
         !isInputControlled &&
         untrack(fillInputOnItemPress) &&
         !untrack(inputInsidePopup)
-      let nextInputAfterReset = untrack(inputValue)
+      let nextInputAfterReset = prevInput
+      let inputChanged = false
+      let clearedOwnership = false
       const targetInputAfterReset = isDerivedSingleText
         ? nextSelectedAfterReset !== undefined && nextSelectedAfterReset !== null
           ? (() => {
@@ -1247,10 +1312,12 @@ export function AriaCombobox<
         setInputValue(targetInputAfterReset, inputDetails)
         if (!inputDetails.isCanceled) {
           nextInputAfterReset = targetInputAfterReset
+          inputChanged = true
           if (!selectionResetCanceled) {
             hasUserEditedInput = false
             inputValueIsUserTyped = false
             setQueryChangedAfterOpen(false)
+            clearedOwnership = true
           }
         }
         preserveNativeControlOnReset(untrack(inputElement), nextInputAfterReset, resetForm)
@@ -1259,8 +1326,34 @@ export function AriaCombobox<
           hasUserEditedInput = false
           inputValueIsUserTyped = false
           setQueryChangedAfterOpen(false)
+          clearedOwnership = true
         }
         preserveNativeControlOnReset(untrack(inputElement), targetInputAfterReset, resetForm)
+      }
+      if (selectedChanged || inputChanged || clearedOwnership) {
+        pendingResetRollback = {
+          event,
+          revision: ownershipRevision,
+          prevHasUserEditedInput,
+          prevInputValueIsUserTyped,
+          prevQueryChangedAfterOpen,
+          prevSelected,
+          selectedChanged,
+          prevInput,
+          inputChanged,
+          prevInputDomValue,
+        }
+        const finalizePendingReset = () => {
+          if (pendingResetRollback?.event !== event) {
+            return
+          }
+          if (event.eventPhase !== 0) {
+            setTimeout(finalizePendingReset, 0)
+            return
+          }
+          reconcilePendingReset(true)
+        }
+        queueMicrotask(finalizePendingReset)
       }
       const expectedHiddenValue =
         mode === 'none'
@@ -1272,6 +1365,11 @@ export function AriaCombobox<
       }
     },
     form,
+    {
+      onLateCancel: () => {
+        reconcilePendingReset(true)
+      },
+    },
   )
 
   // Filtering logic
@@ -1961,32 +2059,33 @@ export function AriaCombobox<
           )
         } else {
           const rows = buildGridRows(mounted, true)
-          nextIndex = findGridVerticalTarget(
-            rows,
-            current,
-            direction,
-            mounted.length >= totalCount ? shouldLoop : false,
-          )
-          if (nextIndex < 0 && mounted.length < totalCount) {
-            const stride = inferVirtualGridStride(rows, totalCount)
-            if (stride !== null) {
-              const isVirtualIndexDisabled = (idx: number): boolean => {
-                const mountedItem = logicalCollection.getMountedAt(idx)
-                if (mountedItem && untrack(mountedItem.disabled)) {
-                  return true
-                }
-                const sourceItem = logicalCollection.getItemAt(idx)
-                return sourceItem !== undefined ? isSourceItemDisabled(sourceItem) : true
+          const stride =
+            mounted.length < totalCount ? inferVirtualGridStride(rows, totalCount) : null
+          if (stride !== null) {
+            const isVirtualIndexDisabled = (idx: number): boolean => {
+              const mountedItem = logicalCollection.getMountedAt(idx)
+              if (mountedItem && untrack(mountedItem.disabled)) {
+                return true
               }
-              nextIndex = findVirtualGridVerticalTarget(
-                stride,
-                totalCount,
-                current,
-                direction,
-                shouldLoop,
-                isVirtualIndexDisabled,
-              )
-            } else {
+              const sourceItem = logicalCollection.getItemAt(idx)
+              return sourceItem !== undefined ? isSourceItemDisabled(sourceItem) : true
+            }
+            nextIndex = findVirtualGridVerticalTarget(
+              stride,
+              totalCount,
+              current,
+              direction,
+              shouldLoop,
+              isVirtualIndexDisabled,
+            )
+          } else {
+            nextIndex = findGridVerticalTarget(
+              rows,
+              current,
+              direction,
+              mounted.length >= totalCount ? shouldLoop : false,
+            )
+            if (nextIndex < 0 && mounted.length < totalCount) {
               const linearDir = direction === 'down' ? 'next' : 'prev'
               nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, {
                 loop: shouldLoop,
