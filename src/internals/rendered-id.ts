@@ -1,4 +1,4 @@
-import { createEffect, createSignal, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
 /**
@@ -29,13 +29,13 @@ export function createRenderedId(options: {
     },
   )
 
-  return () => {
+  return createMemo(() => {
     if (hasMounted()) {
       return domId()
     }
     const fb = options.fallbackId()
     return typeof fb === 'string' ? fb : undefined
-  }
+  })
 }
 
 /**

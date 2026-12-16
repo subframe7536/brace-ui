@@ -5,7 +5,6 @@ import { composeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
 import { registerRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
-import { createId } from '../../internals/utils'
 import { ComboboxCollection } from '../collection/ComboboxCollection'
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext'
 import { useComboboxRootContext } from '../root/ComboboxRootContext'
@@ -38,9 +37,7 @@ export function ComboboxList(props: ComboboxListProps): JSX.Element {
   const [el, setEl] = createSignal<HTMLElement>()
   const empty = createMemo(() => ctx.filteredItems().length === 0)
 
-  const generatedId = createId(undefined, 'combobox-list')
-  const defaultListId = untrack(ctx.listId) ?? untrack(generatedId)
-  const fallbackId = () => props.id ?? defaultListId
+  const fallbackId = () => props.id ?? `${ctx.id()}-list`
 
   registerRenderedId({
     element: el,

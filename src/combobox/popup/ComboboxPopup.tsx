@@ -18,8 +18,8 @@ import { Render } from '../../internals/render'
 import { registerRenderedId } from '../../internals/rendered-id'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { Align, BaseUIComponentProps, Side } from '../../internals/types'
-import { createId } from '../../internals/utils'
 import { useComboboxRootContext } from '../root/ComboboxRootContext'
+import { getComboboxPopupId } from '../root/utils'
 import { ComboboxInternalDismissButton } from '../utils/ComboboxInternalDismissButton'
 import { useListEmpty } from '../utils/parts'
 
@@ -93,9 +93,13 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
   const [el, setEl] = createSignal<HTMLElement>()
   const empty = createMemo(() => useListEmpty())
 
-  const generatedId = createId(undefined, 'combobox-popup')
-  const defaultPopupId = untrack(ctx.popupId) ?? untrack(generatedId)
-  const fallbackId = () => props.id ?? defaultPopupId
+  const fallbackId = () => {
+    if (props.id !== undefined) {
+      return props.id
+    }
+    const rootId = ctx.id()
+    return getComboboxPopupId(rootId) ?? `${rootId}-popup`
+  }
 
   registerRenderedId({
     element: el,
