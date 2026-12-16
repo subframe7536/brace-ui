@@ -390,4 +390,27 @@ describe('<Button />', () => {
       expect(button.getAttribute('data-state-disabled')).toBe('true')
     })
   })
+
+  it('e11: sets tabindex=-1 on disabled non-native anchor with href while preserving div semantics', () => {
+    render(() => (
+      <div>
+        <Button
+          nativeButton={false}
+          disabled
+          render={(p) => (
+            <a {...p} href="#go">
+              Link
+            </a>
+          )}
+        />
+        <Button nativeButton={false} disabled render={(p) => <div {...p}>Div</div>} />
+      </div>
+    ))
+    flush()
+
+    const link = screen.getByRole('button', { name: 'Link' })
+    const div = screen.getByRole('button', { name: 'Div' })
+    expect(link.getAttribute('tabindex')).toBe('-1')
+    expect(div.hasAttribute('tabindex')).toBe(false)
+  })
 })

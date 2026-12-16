@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, omit, untrack, Show } from 'sol
 
 import { useCheckboxGroupContext } from '../../checkbox-group/CheckboxGroupContext'
 import { useFieldItemContext } from '../../field/item/FieldItemContext'
+import { useFieldsetRootContext } from '../../fieldset/root/FieldsetRootContext'
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails } from '../../internals/event-details'
@@ -25,7 +26,7 @@ import {
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, ElementPropsOf } from '../../internals/types'
-import { createId, mergeGetterState } from '../../internals/utils'
+import { createId, isExemptFromFieldsetDisabled, mergeGetterState } from '../../internals/utils'
 
 import { CheckboxRootContextProvider } from './CheckboxRootContext'
 
@@ -168,6 +169,7 @@ export interface CheckboxRootProps extends Omit<
 export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
   const field = useFieldRootContext(true)
   const fieldItem = useFieldItemContext()
+  const fieldset = useFieldsetRootContext(true)
   const labelable = useLabelableContext()
   const groupContext = useCheckboxGroupContext()
 
@@ -175,8 +177,17 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     groupContext?.allValues() === undefined ? undefined : groupContext.parent
   const isGroupedWithParent = () => parentContext() !== undefined
 
+  const [fieldsetLegendExempt, setFieldsetLegendExempt] = createSignal(false)
+  const fieldsetDisabled = (): boolean => Boolean(fieldset?.disabled()) && !fieldsetLegendExempt()
+
   const disabled = (): boolean =>
-    Boolean(field.disabled() || fieldItem.disabled() || groupContext?.disabled() || props.disabled)
+    Boolean(
+      fieldsetDisabled() ||
+      field.disabled() ||
+      fieldItem.disabled() ||
+      groupContext?.disabled() ||
+      props.disabled,
+    )
   const readOnly = (): boolean => Boolean(props.readOnly)
   const required = (): boolean => Boolean(props.required)
   const isParent = (): boolean => Boolean(props.parent)
@@ -196,7 +207,7 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     if (isNativeButton()) {
       return controlId()
     }
-    return props.id || id()
+    return id()
   }
 
   const groupProps = createMemo(() => {
@@ -244,6 +255,12 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
   const validation = groupContext?.validation ?? field.validation
 
   const [controlElement, setControlElement] = createSignal<HTMLElement | null>(null)
+  createEffect(
+    () => [fieldset?.disabled(), controlElement()] as const,
+    ([isFieldsetDisabled, el]) => {
+      setFieldsetLegendExempt(Boolean(isFieldsetDisabled) && isExemptFromFieldsetDisabled(el))
+    },
+  )
   const [inputElement, setInputElement] = createSignal<HTMLInputElement | null>(null)
   let controlEl: HTMLElement | null = null
   let inputEl: HTMLInputElement | null = null

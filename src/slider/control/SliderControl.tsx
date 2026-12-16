@@ -297,10 +297,7 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
       doc.removeEventListener('touchend', handleTouchEnd)
       doc.removeEventListener('touchcancel', handleTouchEnd)
     }
-    if (focusFrameId !== undefined && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(focusFrameId)
-      focusFrameId = undefined
-    }
+
     touchId = null
     pressedValues = null
     currentInteractionValue = null
@@ -454,7 +451,15 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
     },
   )
 
+  const cancelPendingFocus = (): void => {
+    if (focusFrameId !== undefined && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(focusFrameId)
+      focusFrameId = undefined
+    }
+  }
+
   const resetDragState = (): void => {
+    cancelPendingFocus()
     stopListening()
     root.setPressedThumbIndex(-1)
     root.setPressedThumbCenterOffset(null)
@@ -527,14 +532,13 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
     )
 
     if (pressedOnFocusedThumb) {
+      cancelPendingFocus()
       event.preventDefault()
     } else if (typeof requestAnimationFrame === 'function') {
-      if (focusFrameId !== undefined && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(focusFrameId)
-      }
+      cancelPendingFocus()
       focusFrameId = requestAnimationFrame(() => {
         focusFrameId = undefined
-        if (!untrack(() => root.state.disabled)) {
+        if (!untrack(() => root.state.disabled) && untrack(controlElement)?.isConnected) {
           focusThumb(finger.thumbIndex)
         }
       })

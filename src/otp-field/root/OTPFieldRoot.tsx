@@ -660,7 +660,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     handleInputFocus,
     inputMode,
     inputAriaLabelledBy,
-    invalid: field.invalid,
+    invalid: () => Boolean(field.invalid() || state.valid === false),
     length,
     mask,
     pattern,

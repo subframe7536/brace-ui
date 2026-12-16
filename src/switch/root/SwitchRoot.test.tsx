@@ -837,4 +837,33 @@ describe('<Switch.Root />', () => {
       expect(screen.getByTestId('error').textContent).toBe('Cannot be off')
     })
   })
+
+  describe('audit regressions (E11)', () => {
+    it('inherits Fieldset.Root disabled while respecting native <legend> exception', () => {
+      const { container } = render(() => (
+        <Fieldset.Root disabled>
+          <legend>
+            <Switch.Root aria-label="In legend" />
+          </legend>
+          <Switch.Root aria-label="In body" />
+        </Fieldset.Root>
+      ))
+      flush()
+
+      const inLegend = screen.getByRole('switch', { name: 'In legend' })
+      const inBody = screen.getByRole('switch', { name: 'In body' })
+      const inputs = container.querySelectorAll('input[type="checkbox"]')
+
+      expect(inLegend.hasAttribute('aria-disabled')).toBe(false)
+      expect(inLegend.getAttribute('tabindex')).toBe('0')
+      expect((inputs[0] as HTMLInputElement).hasAttribute('disabled')).toBe(false)
+      fireEvent.click(inLegend)
+      flush()
+      expect(inLegend.getAttribute('aria-checked')).toBe('true')
+
+      expect(inBody.getAttribute('aria-disabled')).toBe('true')
+      expect(inBody.getAttribute('tabindex')).toBe('-1')
+      expect((inputs[1] as HTMLInputElement).disabled).toBe(true)
+    })
+  })
 })

@@ -7,7 +7,7 @@ import { createCompositeNavigation } from '../internals/composite'
 import { createControllableValue } from '../internals/controllable-value'
 import { useDirection } from '../internals/direction-context'
 import type { BaseUIChangeEventDetails } from '../internals/event-details'
-import { invokeHandlers } from '../internals/events'
+import { ensureBaseUIEvent, invokeHandlers } from '../internals/events'
 import {
   createFieldValueSync,
   resolveFieldAriaProps,
@@ -20,7 +20,7 @@ import { useLabelableContext, useLabelableId } from '../internals/labelable-prov
 import type { REASONS } from '../internals/reasons'
 import { Render } from '../internals/render'
 import type { BaseUIComponentProps, ElementPropsOf } from '../internals/types'
-import { createId, mergeGetterState } from '../internals/utils'
+import { callHandler, createId, mergeGetterState } from '../internals/utils'
 
 import { RadioGroupContextProvider } from './RadioGroupContext'
 import type { RadioCompositeItem, RadioGroupContextValue } from './RadioGroupContext'
@@ -263,7 +263,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
   const getFormValue = (): Value | null => {
     const currentValue = untrack(checkedValue)
     const formElement = form.getElement()
-    if (!formElement) {
+    if (field.validation.registeredInputs.size === 0) {
       return currentValue ?? null
     }
 
@@ -338,7 +338,9 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     }
   }
 
-  const handleBlur = (
+  let handledFocusOut = false
+
+  const commitGroupBlur = (
     event: FocusEvent & { currentTarget: HTMLDivElement; target: Element },
   ): void => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
@@ -348,9 +350,33 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
       field.setFocused(false)
 
       if (untrack(field.validationMode) === 'onBlur') {
-        void field.validation.commit(untrack(checkedValue))
+        void field.validation.commit(getFormValue())
       }
     }
+  }
+
+  const handleFocusOut = (
+    event: FocusEvent & { currentTarget: HTMLDivElement; target: Element },
+  ): void => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      handledFocusOut = true
+      queueMicrotask(() => {
+        handledFocusOut = false
+      })
+      commitGroupBlur(event)
+      if (event.target !== event.currentTarget && props.onBlur) {
+        callHandler(ensureBaseUIEvent(event), props.onBlur as any)
+      }
+    }
+  }
+
+  const handleBlur = (
+    event: FocusEvent & { currentTarget: HTMLDivElement; target: Element },
+  ): void => {
+    if (handledFocusOut) {
+      return
+    }
+    commitGroupBlur(event)
   }
 
   const state: RadioGroupState = mergeGetterState(field.state, {
@@ -431,8 +457,12 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     invokeHandlers(event, props.onKeyDown as any, handleKeyDown)
   }
 
+  const onGroupFocusOut: ElementPropsOf<'div'>['onFocusOut'] = (event) => {
+    invokeHandlers(event, props.onFocusOut as any, handleFocusOut)
+  }
+
   const onGroupBlur: ElementPropsOf<'div'>['onBlur'] = (event) => {
-    invokeHandlers(event, props.onBlur as any, handleBlur)
+    invokeHandlers(event, handledFocusOut ? undefined : (props.onBlur as any), handleBlur)
   }
 
   const rest = omit(
@@ -454,6 +484,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     'aria-describedby',
     'aria-invalid',
     'onBlur',
+    'onFocusOut',
     'onKeyDown',
   )
 
@@ -491,6 +522,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
         {...rest}
         ref={assignGroupRef}
         onKeyDown={onGroupKeyDown}
+        onFocusOut={onGroupFocusOut}
         onBlur={onGroupBlur}
       />
     </RadioGroupContextProvider>

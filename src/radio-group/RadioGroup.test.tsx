@@ -1702,4 +1702,73 @@ describe('<RadioGroup />', () => {
       expect(b!.tabIndex).toBe(0)
     })
   })
+
+  describe('audit regressions (E8, E9)', () => {
+    it('e8: treats disabled selected radio as null for required validation and submit', () => {
+      const validate = vi.fn<(val: unknown) => string | null>((val: unknown) =>
+        val ? null : 'Required',
+      )
+      const onFormSubmit = vi.fn<() => void>()
+      const { container } = render(() => (
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="choice" validate={validate}>
+            <RadioGroup defaultValue="a" required>
+              <Radio.Root value="a" disabled aria-label="A" />
+              <Radio.Root value="b" aria-label="B" />
+            </RadioGroup>
+            <Field.Error data-testid="err" />
+          </Field.Root>
+        </Form>
+      ))
+
+      const form = container.querySelector('form') as HTMLFormElement
+      fireEvent.submit(form)
+      flush()
+
+      expect(validate).toHaveBeenCalledWith(null, expect.objectContaining({ choice: null }))
+      expect(screen.getByTestId('err').textContent).toBe('Required')
+      expect(onFormSubmit).not.toHaveBeenCalled()
+    })
+
+    it('e9: clears data-focused and fires onBlur + Field.validate(onBlur) when focusout leaves the group', () => {
+      const validate = vi.fn<() => string>(() => 'Group error')
+      const onBlur = vi.fn<() => void>()
+      render(() => (
+        <div>
+          <Field.Root validationMode="onBlur" validate={validate}>
+            <RadioGroup defaultValue="a" onBlur={onBlur}>
+              <Radio.Root value="a" aria-label="A" />
+              <Radio.Root value="b" aria-label="B" />
+            </RadioGroup>
+            <Field.Error data-testid="err" />
+          </Field.Root>
+          <button type="button">Outside</button>
+        </div>
+      ))
+
+      const group = screen.getByRole('radiogroup')
+      const radioA = screen.getByRole('radio', { name: 'A' })
+      const radioB = screen.getByRole('radio', { name: 'B' })
+      const outside = screen.getByRole('button', { name: 'Outside' })
+
+      fireEvent.focus(radioA)
+      flush()
+      expect(group.hasAttribute('data-focused')).toBe(true)
+
+      // Moving inside group must not trigger blur
+      radioA.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: radioB }))
+      flush()
+      expect(group.hasAttribute('data-focused')).toBe(true)
+      expect(onBlur).not.toHaveBeenCalled()
+      expect(validate).not.toHaveBeenCalled()
+
+      // Moving outside group via focusout must clear data-focused and fire onBlur + validate
+      radioB.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }))
+      flush()
+      expect(group.hasAttribute('data-focused')).toBe(false)
+      expect(onBlur).toHaveBeenCalledTimes(1)
+      expect(validate).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('err').textContent).toBe('Group error')
+    })
+  })
 })

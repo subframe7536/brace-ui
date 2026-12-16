@@ -1979,4 +1979,127 @@ describe('<Slider.Root />', () => {
       expect(input.value).toBe('60')
     })
   })
+  describe('native edit rejection (E6)', () => {
+    it('restores accepted native range value when change is canceled, controlled-ignored, or violates minStepsBetweenValues', () => {
+      render(() => (
+        <form data-testid="form">
+          <Slider.Root
+            name="canceled"
+            defaultValue={30}
+            onValueChange={(_val, details) => details.cancel()}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root name="controlled" value={30}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root name="ranged" defaultValue={[20, 30]} minStepsBetweenValues={10}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb index={0} />
+                <Slider.Thumb index={1} />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </form>
+      ))
+
+      const form = screen.getByTestId('form') as HTMLFormElement
+      const sliders = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [canceledInput, controlledInput, rangeLowInput] = sliders
+
+      canceledInput!.value = '75'
+      fireEvent.change(canceledInput!)
+      expect(canceledInput!.value).toBe('30')
+      expect(canceledInput!.getAttribute('aria-valuenow')).toBe('30')
+
+      controlledInput!.value = '75'
+      fireEvent.change(controlledInput!)
+      expect(controlledInput!.value).toBe('30')
+
+      rangeLowInput!.value = '25'
+      fireEvent.change(rangeLowInput!)
+      expect(rangeLowInput!.value).toBe('20')
+
+      const formData = new FormData(form)
+      expect(formData.get('canceled')).toBe('30')
+      expect(formData.get('controlled')).toBe('30')
+      expect(formData.getAll('ranged')).toEqual(['20', '30'])
+    })
+  })
+
+  describe('audit regressions (E10)', () => {
+    it('preserves scheduled rAF thumb focus on quick pointer release, and resets thumb input margin', () => {
+      let rafCb: FrameRequestCallback | undefined
+      const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        rafCb = cb
+        return 42
+      })
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+
+      try {
+        const { container } = render(() => (
+          <Slider.Root defaultValue={30}>
+            <Slider.Control data-testid="control">
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        ))
+
+        const control = screen.getByTestId('control')
+        mockRect(control, { left: 0, right: 100, width: 100 })
+        const input = container.querySelector('input[type="range"]') as HTMLInputElement
+        expect(input.style.margin).toBe('0px')
+
+        fireEvent.pointerDown(control, { clientX: 50, clientY: 10, button: 0, pointerId: 1 })
+        document.dispatchEvent(
+          new PointerEvent('pointerup', { clientX: 50, clientY: 10, pointerId: 1 }),
+        )
+        expect(cancelSpy).not.toHaveBeenCalled()
+        expect(rafCb).toBeDefined()
+
+        rafCb!(16)
+        expect(document.activeElement).toBe(input)
+      } finally {
+        rafSpy.mockRestore()
+        cancelSpy.mockRestore()
+      }
+    })
+
+    it('forwards Field aria-invalid and Field.Description/Error aria-describedby to range input', () => {
+      const { container } = render(() => (
+        <Field.Root invalid>
+          <Field.Description id="slider-desc">Pick volume</Field.Description>
+          <Slider.Root defaultValue={20}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb aria-describedby="custom-desc" />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Field.Error id="slider-err" match>
+            Invalid value
+          </Field.Error>
+        </Field.Root>
+      ))
+      flush()
+
+      const input = container.querySelector('input[type="range"]') as HTMLInputElement
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+      const describedBy = input.getAttribute('aria-describedby') ?? ''
+      expect(describedBy).toContain('custom-desc')
+      expect(describedBy).toContain('slider-desc')
+      expect(describedBy).toContain('slider-err')
+    })
+  })
 })

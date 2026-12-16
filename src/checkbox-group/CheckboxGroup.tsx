@@ -113,7 +113,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
   const getFormValue = (): Array<string> => {
     const currentValue = untrack(value)
     const formElement = form.getElement()
-    if (!formElement) {
+    if (field.validation.registeredInputs.size === 0) {
       return currentValue
     }
 
@@ -133,7 +133,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
 
   useRegisterFieldControl({
     field,
-    enabled: () => Boolean(field.name()) && !disabled(),
+    enabled: () => !disabled(),
     id,
     name: field.name,
     value,

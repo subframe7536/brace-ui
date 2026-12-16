@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { createSignal, omit } from 'solid-js'
 
 import { createButtonBehavior } from '../internals/button-behavior'
 import { ensureBaseUIEvent, invokeHandlers } from '../internals/events'
@@ -33,11 +33,13 @@ export function Button(props: ButtonProps): JSX.Element {
   const disabled = () => Boolean(props.disabled)
   const focusableWhenDisabled = () => Boolean(props.focusableWhenDisabled)
   const isNativeButton = () => props.nativeButton ?? true
+  const [buttonElement, setButtonElement] = createSignal<HTMLElement | null>(null)
 
   const behavior = createButtonBehavior({
     disabled,
     focusableWhenDisabled,
     nativeButton: isNativeButton,
+    element: buttonElement,
     tabIndex: () => props.tabindex,
     type: () => props.type,
   })
@@ -54,6 +56,7 @@ export function Button(props: ButtonProps): JSX.Element {
     'disabled',
     'focusableWhenDisabled',
     'type',
+    'ref',
     'tabindex',
     'onClick',
     'onMouseDown',
@@ -73,6 +76,7 @@ export function Button(props: ButtonProps): JSX.Element {
       data-disabled={behavior.dataDisabled()}
       tabindex={behavior.tabIndex()}
       {...rest}
+      ref={[props.ref, (el) => setButtonElement(el as HTMLElement)]}
       onClick={(event) => {
         // oxlint-disable-next-line subf/solid-reactivity -- callback runs inside an event handler, not during render
         behavior.handleClick(event, (ev) => {

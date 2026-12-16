@@ -786,9 +786,16 @@ describe('<CheckboxGroup />', () => {
         </CheckboxGroup>
       ))
 
-      expect(screen.getByTestId('group').id).toBe('my-group')
-      expect(screen.getByRole('checkbox', { name: 'A' }).id).toBe('child-a')
-      expect(screen.getByRole('checkbox', { name: 'B' }).id).toBe('child-b')
+      const { container } = { container: screen.getByTestId('group') }
+      const boxA = screen.getByRole('checkbox', { name: 'A' })
+      const boxB = screen.getByRole('checkbox', { name: 'B' })
+      expect(container.id).toBe('my-group')
+      expect(container.querySelector('#child-a')).toBeTruthy()
+      expect(container.querySelector('#child-b')).toBeTruthy()
+      expect(boxA.id).not.toBe('my-group')
+      expect(boxB.id).not.toBe('my-group')
+      expect(boxA.id).not.toBe('child-a')
+      expect(boxB.id).not.toBe('child-b')
     })
   })
 
@@ -807,7 +814,7 @@ describe('<CheckboxGroup />', () => {
       const boxB = screen.getByRole('checkbox', { name: 'B' })
 
       expect(parent.getAttribute('aria-checked')).toBe('mixed')
-      expect(parent.getAttribute('aria-controls')).toBe('opt-a opt-b')
+      expect(parent.getAttribute('aria-controls')).toBe(`${boxA.id} ${boxB.id}`)
 
       fireEvent.click(parent)
       expect(parent.getAttribute('aria-checked')).toBe('true')
@@ -1609,6 +1616,61 @@ describe('<CheckboxGroup />', () => {
 
       expect(screen.getByText('Select options')).toBeTruthy()
       expect(screen.getByTestId('group').getAttribute('role')).toBe('group')
+    })
+  })
+
+  describe('audit regressions (E8)', () => {
+    it('passes eligible selected values consistently to validate and formValues when selected item is disabled', () => {
+      const validate = vi.fn<(val: unknown) => string | null>((val: unknown) =>
+        Array.isArray(val) && val.length > 0 ? null : 'Pick at least one',
+      )
+      const onFormSubmit = vi.fn<() => void>()
+      const { container } = render(() => (
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="fruits" validate={validate}>
+            <CheckboxGroup defaultValue={['apple']}>
+              <Checkbox.Root value="apple" disabled aria-label="Apple" />
+              <Checkbox.Root value="pear" aria-label="Pear" />
+            </CheckboxGroup>
+            <Field.Error data-testid="err" />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+
+      const form = container.querySelector('form') as HTMLFormElement
+      fireEvent.submit(form)
+      flush()
+
+      expect(validate).toHaveBeenCalledWith([], expect.objectContaining({ fruits: [] }))
+      expect(screen.getByTestId('err').textContent).toBe('Pick at least one')
+      expect(onFormSubmit).not.toHaveBeenCalled()
+    })
+
+    it('blocks submit for unnamed Field + CheckboxGroup with unchecked required child without adding payload key', () => {
+      const onFormSubmit = vi.fn<() => void>()
+      const { container } = render(() => (
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root>
+            <CheckboxGroup>
+              <Checkbox.Root value="agree" required aria-label="Agree" />
+            </CheckboxGroup>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+
+      const form = container.querySelector('form') as HTMLFormElement
+      fireEvent.submit(form)
+      flush()
+      expect(onFormSubmit).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Agree' }))
+      flush()
+      fireEvent.submit(form)
+      flush()
+      expect(onFormSubmit).toHaveBeenCalledTimes(1)
+      expect(onFormSubmit).toHaveBeenCalledWith({}, expect.anything())
     })
   })
 })
