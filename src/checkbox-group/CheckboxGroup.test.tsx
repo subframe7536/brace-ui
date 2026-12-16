@@ -1672,5 +1672,76 @@ describe('<CheckboxGroup />', () => {
       expect(onFormSubmit).toHaveBeenCalledTimes(1)
       expect(onFormSubmit).toHaveBeenCalledWith({}, expect.anything())
     })
+
+    it('uses the same eligible-value contract on change, blur, and submit for disabled children and fieldsets (E8)', () => {
+      const validateBlur = vi.fn<(val: unknown) => string | null>((val) =>
+        Array.isArray(val) && val.length > 0 ? null : 'Pick at least one',
+      )
+      const validateChange = vi.fn<(val: unknown) => string | null>((val) =>
+        Array.isArray(val) && val.length > 0 ? null : 'Pick at least one',
+      )
+      const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
+
+      const { container } = render(() => (
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="blurGroup" validationMode="onBlur" validate={validateBlur}>
+            <CheckboxGroup defaultValue={['disabled-child', 'disabled-fs']}>
+              <Checkbox.Root value="disabled-child" disabled aria-label="Disabled Child" />
+              <fieldset disabled>
+                <Checkbox.Root value="disabled-fs" aria-label="Disabled Fieldset" />
+              </fieldset>
+              <Checkbox.Root value="enabled-blur" aria-label="Enabled Blur" />
+            </CheckboxGroup>
+            <Field.Error data-testid="blur-error" />
+          </Field.Root>
+          <Field.Root name="changeGroup" validationMode="onChange" validate={validateChange}>
+            <CheckboxGroup defaultValue={['disabled-change']}>
+              <Checkbox.Root value="disabled-change" disabled aria-label="Disabled Change" />
+              <Checkbox.Root value="enabled-change" aria-label="Enabled Change" />
+            </CheckboxGroup>
+            <Field.Error data-testid="change-error" />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+
+      // Blur on enabled child validates eligible value [] (excluding disabled child & disabled fieldset)
+      const enabledBlur = screen.getByRole('checkbox', { name: 'Enabled Blur' })
+      fireEvent.focus(enabledBlur)
+      fireEvent.blur(enabledBlur)
+      flush()
+      expect(validateBlur).toHaveBeenLastCalledWith([], expect.anything())
+      expect(screen.getByTestId('blur-error').textContent).toBe('Pick at least one')
+
+      // Change on enabled child validates eligible value ['enabled-change'], then [] when unchecked
+      const enabledChange = screen.getByRole('checkbox', { name: 'Enabled Change' })
+      fireEvent.click(enabledChange)
+      flush()
+      expect(validateChange).toHaveBeenLastCalledWith(['enabled-change'], expect.anything())
+      expect(screen.queryByTestId('change-error')).toBeNull()
+
+      fireEvent.click(enabledChange)
+      flush()
+      expect(validateChange).toHaveBeenLastCalledWith([], expect.anything())
+      expect(screen.getByTestId('change-error').textContent).toBe('Pick at least one')
+
+      // Submit blocked when only disabled choices are checked
+      const form = container.querySelector('form') as HTMLFormElement
+      fireEvent.submit(form)
+      flush()
+      expect(onFormSubmit).not.toHaveBeenCalled()
+
+      // Negative control: checking normal enabled choices passes validation and submits eligible values
+      fireEvent.click(enabledBlur)
+      fireEvent.click(enabledChange)
+      flush()
+      fireEvent.submit(form)
+      flush()
+      expect(onFormSubmit).toHaveBeenCalledTimes(1)
+      expect(onFormSubmit).toHaveBeenCalledWith(
+        { blurGroup: ['enabled-blur'], changeGroup: ['enabled-change'] },
+        expect.anything(),
+      )
+    })
   })
 })

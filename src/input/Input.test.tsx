@@ -190,4 +190,98 @@ describe('<Input />', () => {
     expect(input.getAttribute('aria-invalid')).toBeNull()
     expect(screen.queryByTestId('error')).toBeNull()
   })
+
+  it('resyncs post-reset native pattern validity from invalid to valid and inverse valid to invalid (E5)', async () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+
+    render(() => (
+      <Form data-testid="form">
+        <Field.Root name="validDefault" validationMode="onChange">
+          <Input
+            data-testid="valid-default"
+            defaultValue="123"
+            pattern="\d{3}"
+            onValueChange={onValueChange}
+          />
+          <Field.Error data-testid="valid-default-error" />
+        </Field.Root>
+        <Field.Root name="invalidDefault" validationMode="onChange">
+          <Input data-testid="invalid-default" defaultValue="abc" pattern="\d{3}" />
+          <Field.Error data-testid="invalid-default-error" />
+        </Field.Root>
+      </Form>
+    ))
+
+    const form = screen.getByTestId('form') as HTMLFormElement
+    const validDefault = screen.getByTestId('valid-default') as HTMLInputElement
+    const invalidDefault = screen.getByTestId('invalid-default') as HTMLInputElement
+
+    // Valid default '123' -> edit to invalid 'abc'
+    fireEvent.input(validDefault, { target: { value: 'abc' } })
+    flush()
+    expect(validDefault.validity.valid).toBe(false)
+    expect(validDefault.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByTestId('valid-default-error')).toBeTruthy()
+
+    // Invalid default 'abc' -> edit to valid '123'
+    fireEvent.input(invalidDefault, { target: { value: '123' } })
+    flush()
+    expect(invalidDefault.validity.valid).toBe(true)
+    expect(invalidDefault.getAttribute('aria-invalid')).toBeNull()
+    expect(screen.queryByTestId('invalid-default-error')).toBeNull()
+
+    const callsBeforeReset = onValueChange.mock.calls.length
+    form.reset()
+    await Promise.resolve()
+    flush()
+
+    // Post-reset: validDefault is back to '123' (valid), invalidDefault is back to 'abc' (invalid)
+    expect(validDefault.value).toBe('123')
+    expect(validDefault.validity.valid).toBe(true)
+    expect(validDefault.getAttribute('aria-invalid')).toBeNull()
+    expect(screen.queryByTestId('valid-default-error')).toBeNull()
+
+    expect(invalidDefault.value).toBe('abc')
+    expect(invalidDefault.validity.valid).toBe(false)
+    expect(invalidDefault.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByTestId('invalid-default-error')).toBeTruthy()
+    expect(onValueChange).toHaveBeenCalledTimes(callsBeforeReset)
+  })
+
+  it('does not invalidate or clear errors on a canceled form reset (E5 negative control)', async () => {
+    const clearErrors = vi.fn<(...args: Array<any>) => any>()
+
+    render(() => (
+      <Form
+        data-testid="canceled-form"
+        errors={{ code: 'Server error' }}
+        onClearErrors={clearErrors}
+        onReset={(event) => event.preventDefault()}
+      >
+        <Field.Root name="code" validationMode="onChange">
+          <Input data-testid="input" defaultValue="123" pattern="\d{3}" />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+      </Form>
+    ))
+
+    const form = screen.getByTestId('canceled-form') as HTMLFormElement
+    const input = screen.getByTestId('input') as HTMLInputElement
+
+    fireEvent.input(input, { target: { value: 'abc' } })
+    flush()
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByTestId('error')).toBeTruthy()
+
+    const clearsBefore = clearErrors.mock.calls.length
+    form.reset()
+    await Promise.resolve()
+    flush()
+
+    expect(input.value).toBe('abc')
+    expect(input.validity.valid).toBe(false)
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByTestId('error')).toBeTruthy()
+    expect(clearErrors).toHaveBeenCalledTimes(clearsBefore)
+  })
 })

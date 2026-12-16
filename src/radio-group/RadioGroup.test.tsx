@@ -1770,5 +1770,138 @@ describe('<RadioGroup />', () => {
       expect(validate).toHaveBeenCalledTimes(1)
       expect(screen.getByTestId('err').textContent).toBe('Group error')
     })
+
+    it('e8: blocks submit on required RadioGroup when only a disabled radio (or disabled fieldset radio) is checked', () => {
+      const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
+      const { container } = render(() => (
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="plan">
+            <RadioGroup defaultValue="locked" required>
+              <Radio.Root value="locked" disabled aria-label="Locked" />
+              <Radio.Root value="pro" aria-label="Pro" />
+            </RadioGroup>
+            <Field.Error data-testid="plan-err" />
+          </Field.Root>
+          <Field.Root name="tier">
+            <RadioGroup defaultValue="fs-locked" required>
+              <fieldset disabled>
+                <Radio.Root value="fs-locked" aria-label="FS Locked" />
+              </fieldset>
+              <Radio.Root value="team" aria-label="Team" />
+            </RadioGroup>
+            <Field.Error data-testid="tier-err" />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+
+      const form = container.querySelector('form') as HTMLFormElement
+      expect(new FormData(form).get('plan')).toBeNull()
+      expect(new FormData(form).get('tier')).toBeNull()
+
+      fireEvent.submit(form)
+      flush()
+      expect(onFormSubmit).not.toHaveBeenCalled()
+      expect(screen.getByTestId('plan-err')).toBeTruthy()
+      expect(screen.getByTestId('tier-err')).toBeTruthy()
+
+      // Negative control: selecting normal enabled choices submits valid values and FormData
+      fireEvent.click(screen.getByRole('radio', { name: 'Pro' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'Team' }))
+      flush()
+      fireEvent.submit(form)
+      flush()
+
+      expect(onFormSubmit).toHaveBeenCalledTimes(1)
+      expect(onFormSubmit).toHaveBeenCalledWith({ plan: 'pro', tier: 'team' }, expect.anything())
+      expect(new FormData(form).get('plan')).toBe('pro')
+      expect(new FormData(form).get('tier')).toBe('team')
+    })
+
+    it('e8 negative control: does not block submit when entire required RadioGroup is disabled', () => {
+      const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
+      const { container } = render(() => (
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="plan">
+            <RadioGroup defaultValue="a" required disabled>
+              <Radio.Root value="a" aria-label="A" />
+              <Radio.Root value="b" aria-label="B" />
+            </RadioGroup>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+
+      fireEvent.submit(container.querySelector('form') as HTMLFormElement)
+      flush()
+      expect(onFormSubmit).toHaveBeenCalledTimes(1)
+    })
+
+    it('e9: onBlur preventBaseUIHandler prevents validation, and onFocusOut preventBaseUIHandler still delivers onBlur once', () => {
+      const validateBlur = vi.fn<() => string>(() => 'Blur error')
+      const onBlurPrevent = vi.fn<(e: FocusEvent & { preventBaseUIHandler?: () => void }) => void>(
+        (e) => {
+          e.preventBaseUIHandler?.()
+        },
+      )
+
+      const validateFocusOut = vi.fn<() => string>(() => 'FocusOut error')
+      const onFocusOutPrevent = vi.fn<
+        (e: FocusEvent & { preventBaseUIHandler?: () => void }) => void
+      >((e) => {
+        e.preventBaseUIHandler?.()
+      })
+      const onBlurStillDelivered = vi.fn<() => void>()
+
+      render(() => (
+        <div>
+          <Field.Root validationMode="onBlur" validate={validateBlur}>
+            <RadioGroup defaultValue="a" onBlur={onBlurPrevent}>
+              <Radio.Root value="a" aria-label="G1-A" />
+              <Radio.Root value="b" aria-label="G1-B" />
+            </RadioGroup>
+          </Field.Root>
+          <Field.Root validationMode="onBlur" validate={validateFocusOut}>
+            <RadioGroup
+              defaultValue="x"
+              onFocusOut={onFocusOutPrevent}
+              onBlur={onBlurStillDelivered}
+            >
+              <Radio.Root value="x" aria-label="G2-X" />
+              <Radio.Root value="y" aria-label="G2-Y" />
+            </RadioGroup>
+          </Field.Root>
+          <button type="button">Outside</button>
+        </div>
+      ))
+
+      const outside = screen.getByRole('button', { name: 'Outside' })
+
+      // 1) onBlur calling preventBaseUIHandler prevents validation on child focusout leaving group
+      const g1A = screen.getByRole('radio', { name: 'G1-A' })
+      fireEvent.focus(g1A)
+      g1A.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }))
+      flush()
+      expect(onBlurPrevent).toHaveBeenCalledTimes(1)
+      expect(validateBlur).not.toHaveBeenCalled()
+
+      // 2) onFocusOut calling preventBaseUIHandler suppresses validation, NOT user onBlur delivery
+      const g2X = screen.getByRole('radio', { name: 'G2-X' })
+      const g2Y = screen.getByRole('radio', { name: 'G2-Y' })
+      fireEvent.focus(g2X)
+      // Moving inside group still respects boundary: onFocusOut fires, onBlur does NOT
+      g2X.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: g2Y }))
+      flush()
+      expect(onFocusOutPrevent).toHaveBeenCalledTimes(1)
+      expect(onBlurStillDelivered).not.toHaveBeenCalled()
+      expect(validateFocusOut).not.toHaveBeenCalled()
+
+      // Leaving group: onFocusOut prevents validation, yet onBlur is still delivered once
+      g2Y.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }))
+      flush()
+      expect(onFocusOutPrevent).toHaveBeenCalledTimes(2)
+      expect(onBlurStillDelivered).toHaveBeenCalledTimes(1)
+      expect(validateFocusOut).not.toHaveBeenCalled()
+    })
   })
 })

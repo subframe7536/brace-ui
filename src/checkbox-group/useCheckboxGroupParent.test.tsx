@@ -417,16 +417,29 @@ describe('useCheckboxGroupParent', () => {
   })
 
   it('applies space-separated aria-controls for all mounted children in allValues order', () => {
-    render(() => (
+    const { container } = render(() => (
       <CheckboxGroup allValues={['a', 'b', 'c']}>
         <Checkbox.Root parent data-testid="parent" />
-        <Checkbox.Root id="id-c" value="c" />
-        <Checkbox.Root id="id-a" value="a" />
-        <Checkbox.Root id="id-b" value="b" />
+        <Checkbox.Root id="id-c" value="c" data-testid="c" />
+        <Checkbox.Root id="id-a" value="a" data-testid="a" />
+        <Checkbox.Root id="id-b" value="b" data-testid="b" />
       </CheckboxGroup>
     ))
 
-    expect(screen.getByTestId('parent').getAttribute('aria-controls')).toBe('id-a id-b id-c')
+    const tokens = (screen.getByTestId('parent').getAttribute('aria-controls') ?? '')
+      .split(' ')
+      .filter(Boolean)
+    expect(tokens).toHaveLength(3)
+    expect(tokens.map((token) => document.getElementById(token))).toEqual([
+      screen.getByTestId('a'),
+      screen.getByTestId('b'),
+      screen.getByTestId('c'),
+    ])
+    for (const inputId of ['id-a', 'id-b', 'id-c']) {
+      const matches = container.querySelectorAll(`[id="${inputId}"]`)
+      expect(matches).toHaveLength(1)
+      expect(matches[0]?.tagName).toBe('INPUT')
+    }
   })
 
   it('drops unmounted child id from aria-controls and ignores Object.prototype keys', () => {

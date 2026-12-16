@@ -1212,5 +1212,93 @@ describe('<Form />', () => {
       expect(clearErrorsSpy).toHaveBeenCalledWith({})
       expect(screen.queryByTestId('email-error')).toBeNull()
     })
+
+    it('scopes external server error reads and clears to the owning form, including reactive ownership (E1/E2)', () => {
+      const [errorsA, setErrorsA] = createSignal<FormErrors>({ email: 'Form A server error' })
+      const clearErrorsA = vi.fn<(next: FormErrors) => void>((next) => setErrorsA(next))
+      const submitA = vi.fn<(values: Record<string, unknown>) => void>()
+      const [foreignOwner, setForeignOwner] = createSignal<string | undefined>('form-b')
+
+      render(() => (
+        <>
+          <Form
+            id="form-a"
+            data-testid="form-a"
+            errors={errorsA()}
+            onClearErrors={clearErrorsA}
+            onFormSubmit={submitA}
+          >
+            <Field.Root name="email">
+              <Input data-testid="input-a" defaultValue="a@example.com" />
+              <Field.Error data-testid="error-a" />
+            </Field.Root>
+            <Field.Root name="email">
+              <Input
+                form={foreignOwner()}
+                data-testid="input-foreign"
+                defaultValue="b@example.com"
+              />
+              <Field.Error data-testid="error-foreign" />
+            </Field.Root>
+            <button type="submit">Submit A</button>
+          </Form>
+          <Form id="form-b" data-testid="form-b" />
+          <form id="native-external" data-testid="native-external" />
+        </>
+      ))
+
+      flush()
+      const inputA = screen.getByTestId('input-a') as HTMLInputElement
+      const inputForeign = screen.getByTestId('input-foreign') as HTMLInputElement
+
+      // Form A's own input shows Form A's error; foreign input owned by form-b does not
+      expect(inputA.getAttribute('aria-invalid')).toBe('true')
+      expect(screen.getByTestId('error-a').textContent).toBe('Form A server error')
+      expect(inputForeign.getAttribute('aria-invalid')).toBeNull()
+      expect(screen.queryByTestId('error-foreign')).toBeNull()
+
+      // Editing foreign input must NOT clear Form A's error or allow Form A to submit
+      fireEvent.input(inputForeign, { target: { value: 'edited-foreign@example.com' } })
+      flush()
+      expect(clearErrorsA).not.toHaveBeenCalled()
+      expect(screen.getByTestId('error-a').textContent).toBe('Form A server error')
+
+      fireEvent.submit(screen.getByTestId('form-a'))
+      flush()
+      expect(submitA).not.toHaveBeenCalled()
+
+      // Switching foreign input to an external native <form> still does not read or clear Form A's error
+      setForeignOwner('native-external')
+      flush()
+      expect(inputForeign.getAttribute('aria-invalid')).toBeNull()
+      expect(screen.queryByTestId('error-foreign')).toBeNull()
+      fireEvent.input(inputForeign, { target: { value: 'native-ext@example.com' } })
+      flush()
+      expect(clearErrorsA).not.toHaveBeenCalled()
+
+      // Reactive ownership switch to form-a makes it read Form A's error and allows editing it to clear Form A's error
+      setForeignOwner('form-a')
+      flush()
+      expect(inputForeign.getAttribute('aria-invalid')).toBe('true')
+      expect(screen.getByTestId('error-foreign').textContent).toBe('Form A server error')
+
+      // Switching back to form-b hides Form A's error again
+      setForeignOwner('form-b')
+      flush()
+      expect(inputForeign.getAttribute('aria-invalid')).toBeNull()
+      expect(screen.queryByTestId('error-foreign')).toBeNull()
+
+      // Negative control: editing Form A's own input clears Form A's error and lets Form A submit
+      fireEvent.input(inputA, { target: { value: 'fixed@example.com' } })
+      flush()
+      expect(clearErrorsA).toHaveBeenCalledTimes(1)
+      expect(clearErrorsA).toHaveBeenCalledWith({})
+      expect(screen.queryByTestId('error-a')).toBeNull()
+
+      fireEvent.submit(screen.getByTestId('form-a'))
+      flush()
+      expect(submitA).toHaveBeenCalledTimes(1)
+      expect(submitA).toHaveBeenCalledWith({ email: 'fixed@example.com' }, expect.anything())
+    })
   })
 })
