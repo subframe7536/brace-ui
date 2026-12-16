@@ -30,7 +30,7 @@ import { CalendarWeekNumbersDemo } from './demos/week-numbers'
 
 ## Anatomy
 
-Import the component parts and compose `Calendar.Header`, `Calendar.Grid`, `Calendar.BodyCell`, and `Calendar.BodyCellTrigger` inside `Calendar.Root`:
+Import the component parts and compose `Calendar.Header`, `Calendar.Grid`, `Calendar.GridBodyCell`, and `Calendar.GridBodyCellTrigger` inside `Calendar.Root`:
 
 ```tsx title="Anatomy"
 import { Calendar } from '@subf/ui/calendar'
@@ -51,16 +51,18 @@ export default () => (
 
     <Calendar.Grid>
       <Calendar.GridHead>
-        <Calendar.GridHeadRow>{(day) => <Calendar.HeadCell weekday={day} />}</Calendar.GridHeadRow>
+        <Calendar.GridHeadRow>
+          {(day) => <Calendar.GridHeadCell weekday={day()} />}
+        </Calendar.GridHeadRow>
       </Calendar.GridHead>
 
       <Calendar.GridBody>
-        {() => (
-          <Calendar.GridRow>
+        {(rowIndex) => (
+          <Calendar.GridRow rowIndex={rowIndex()}>
             {(date) => (
-              <Calendar.BodyCell date={date}>
-                <Calendar.BodyCellTrigger />
-              </Calendar.BodyCell>
+              <Calendar.GridBodyCell date={date()}>
+                <Calendar.GridBodyCellTrigger />
+              </Calendar.GridBodyCell>
             )}
           </Calendar.GridRow>
         )}
@@ -166,9 +168,9 @@ import { TypesCalendar } from './types'
 
 <TypesCalendar.GridHeadRow />
 
-### HeadCell
+### GridHeadCell
 
-<TypesCalendar.HeadCell />
+<TypesCalendar.GridHeadCell />
 
 ### GridBody
 
@@ -182,13 +184,13 @@ import { TypesCalendar } from './types'
 
 <TypesCalendar.WeekNumber />
 
-### BodyCell
+### GridBodyCell
 
-<TypesCalendar.BodyCell />
+<TypesCalendar.GridBodyCell />
 
-### BodyCellTrigger
+### GridBodyCellTrigger
 
-<TypesCalendar.BodyCellTrigger />
+<TypesCalendar.GridBodyCellTrigger />
 
 ### useCalendar
 

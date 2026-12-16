@@ -32,25 +32,28 @@ export function CalendarWeekNumbersDemo() {
       <Calendar.Grid class="border-collapse">
         <Calendar.GridHead>
           <Calendar.GridHeadRow>
-            <Calendar.HeadCell class="h-8 w-8 border-r border-neutral-300 pr-1.5 text-center text-xs font-medium text-neutral-400 dark:border-neutral-700 dark:text-neutral-500">
+            <Calendar.GridHeadCell class="h-8 w-8 border-r border-neutral-300 pr-1.5 text-center text-xs font-medium text-neutral-400 dark:border-neutral-700 dark:text-neutral-500">
               Wk
-            </Calendar.HeadCell>
+            </Calendar.GridHeadCell>
             {(day) => (
-              <Calendar.HeadCell
-                weekday={day}
+              <Calendar.GridHeadCell
+                weekday={day()}
                 class="h-8 w-9 text-center text-xs font-medium text-neutral-500 dark:text-neutral-400"
               />
             )}
           </Calendar.GridHeadRow>
         </Calendar.GridHead>
         <Calendar.GridBody>
-          {() => (
-            <Calendar.GridRow>
-              <Calendar.WeekNumber class="w-8 border-r border-neutral-300 pr-1.5 text-center text-xs font-normal text-neutral-400 dark:border-neutral-700 dark:text-neutral-500" />
+          {(rowIndex) => (
+            <Calendar.GridRow rowIndex={rowIndex()}>
+              <Calendar.WeekNumber
+                rowIndex={rowIndex()}
+                class="w-8 border-r border-neutral-300 pr-1.5 text-center text-xs font-normal text-neutral-400 dark:border-neutral-700 dark:text-neutral-500"
+              />
               {(date) => (
-                <Calendar.BodyCell date={date} class="p-0.5 text-center">
-                  <Calendar.BodyCellTrigger class={CELL_BTN} />
-                </Calendar.BodyCell>
+                <Calendar.GridBodyCell date={date()} class="p-0.5 text-center">
+                  <Calendar.GridBodyCellTrigger class={CELL_BTN} />
+                </Calendar.GridBodyCell>
               )}
             </Calendar.GridRow>
           )}

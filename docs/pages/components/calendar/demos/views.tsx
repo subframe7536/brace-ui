@@ -35,20 +35,20 @@ export function CalendarViewsDemo() {
         <Calendar.GridHead>
           <Calendar.GridHeadRow>
             {(day) => (
-              <Calendar.HeadCell
-                weekday={day}
+              <Calendar.GridHeadCell
+                weekday={day()}
                 class="h-8 w-9 text-center text-xs font-medium text-neutral-500 dark:text-neutral-400"
               />
             )}
           </Calendar.GridHeadRow>
         </Calendar.GridHead>
         <Calendar.GridBody>
-          {() => (
-            <Calendar.GridRow>
+          {(rowIndex) => (
+            <Calendar.GridRow rowIndex={rowIndex()}>
               {(date) => (
-                <Calendar.BodyCell date={date} class="p-0.5 text-center">
-                  <Calendar.BodyCellTrigger class={DAY_BTN} />
-                </Calendar.BodyCell>
+                <Calendar.GridBodyCell date={date()} class="p-0.5 text-center">
+                  <Calendar.GridBodyCellTrigger class={DAY_BTN} />
+                </Calendar.GridBodyCell>
               )}
             </Calendar.GridRow>
           )}
@@ -57,12 +57,12 @@ export function CalendarViewsDemo() {
 
       <Calendar.Grid view="month" class="border-collapse">
         <Calendar.GridBody>
-          {() => (
-            <Calendar.GridRow>
+          {(rowIndex) => (
+            <Calendar.GridRow rowIndex={rowIndex()}>
               {(date) => (
-                <Calendar.BodyCell date={date} class="p-1 text-center">
-                  <Calendar.BodyCellTrigger class={PERIOD_BTN} />
-                </Calendar.BodyCell>
+                <Calendar.GridBodyCell date={date()} class="p-1 text-center">
+                  <Calendar.GridBodyCellTrigger class={PERIOD_BTN} />
+                </Calendar.GridBodyCell>
               )}
             </Calendar.GridRow>
           )}
@@ -71,12 +71,12 @@ export function CalendarViewsDemo() {
 
       <Calendar.Grid view="year" class="border-collapse">
         <Calendar.GridBody>
-          {() => (
-            <Calendar.GridRow>
+          {(rowIndex) => (
+            <Calendar.GridRow rowIndex={rowIndex()}>
               {(date) => (
-                <Calendar.BodyCell date={date} class="p-1 text-center">
-                  <Calendar.BodyCellTrigger class={PERIOD_BTN} />
-                </Calendar.BodyCell>
+                <Calendar.GridBodyCell date={date()} class="p-1 text-center">
+                  <Calendar.GridBodyCellTrigger class={PERIOD_BTN} />
+                </Calendar.GridBodyCell>
               )}
             </Calendar.GridRow>
           )}

@@ -43,20 +43,20 @@ export function CalendarMultipleDemo() {
           <Calendar.GridHead>
             <Calendar.GridHeadRow>
               {(day) => (
-                <Calendar.HeadCell
-                  weekday={day}
+                <Calendar.GridHeadCell
+                  weekday={day()}
                   class="h-8 w-9 text-center text-xs font-medium text-neutral-500 dark:text-neutral-400"
                 />
               )}
             </Calendar.GridHeadRow>
           </Calendar.GridHead>
           <Calendar.GridBody>
-            {() => (
-              <Calendar.GridRow>
+            {(rowIndex) => (
+              <Calendar.GridRow rowIndex={rowIndex()}>
                 {(date) => (
-                  <Calendar.BodyCell date={date} class="p-0.5 text-center">
-                    <Calendar.BodyCellTrigger class={CELL_BTN} />
-                  </Calendar.BodyCell>
+                  <Calendar.GridBodyCell date={date()} class="p-0.5 text-center">
+                    <Calendar.GridBodyCellTrigger class={CELL_BTN} />
+                  </Calendar.GridBodyCell>
                 )}
               </Calendar.GridRow>
             )}
