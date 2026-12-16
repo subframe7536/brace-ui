@@ -17,6 +17,14 @@ import { ResizableVerticalDemo } from './demos/vertical'
 
 <Demo preview={<ResizableBasicDemo />} title="Resizable.tsx" />
 
+## Usage guidelines
+
+- **Assign stable panel IDs**: Always pass a unique `id` to every `<Resizable.Panel>` so layout values (`defaultValue` / `value` / `onValueChange`) and `Resizable.usePanel()` map deterministically to each panel.
+- **Label resize handles**: Provide an `aria-label` on `<Resizable.Handle>` when multiple split panes exist on the same page so assistive technologies can distinguish each separator.
+- **Size the container explicitly**: Give `<Resizable.Root>` a constrained width (horizontal) or height (vertical) so percentage-based panel sizes and `min`/`max` bounds resolve predictably.
+- **Collapsible panels**: Combine `collapsible` with `min` and `collapsedSize` on `<Resizable.Panel>`. Users can collapse or restore the panel by dragging past the midpoint between `min` and `collapsedSize`, pressing `Enter` on an adjacent handle, or calling `Resizable.usePanel()`.
+- **Nested multi-axis layouts**: Pass `intersection` to `<Resizable.Handle>` when nesting a `<Resizable.Root>` inside a panel so users can drag the junction to resize both axes simultaneously. Style `[data-cross]` on crossing handles for hover feedback and `[data-resizable-start-target]` / `[data-resizable-end-target]` for junction hit targets.
+
 ## Anatomy
 
 Import the component parts and place `Resizable.Panel` and `Resizable.Handle` inside `Resizable.Root`:

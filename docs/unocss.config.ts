@@ -23,7 +23,7 @@ const shortcuts = {
   'docs-blockquote':
     'my-5 border border-[var(--color-border)] bg-[var(--gray-s2)] px-4 py-3 text-sm leading-5 text-[var(--gray-t1)] [&>p]:mb-0',
   'docs-inline-code':
-    'bg-sky-50 border-1 border-sky-200 px-1.5 py-0.5 font-mono text-sm leading-normal text-sky-800 dark:(bg-sky-900/50 border-sky-600/50 text-sky-100)',
+    'bg-sky-50 border-1 border-sky-200 px-1 font-mono text-sm leading-normal text-sky-800 dark:(bg-sky-900/50 border-sky-600/50 text-sky-100) [-webkit-box-decoration-break:clone]',
   'docs-strong': 'font-bold text-[var(--color-foreground)]',
   'docs-hr': 'my-8 border-0 border-t border-[var(--color-border)]',
   'docs-ghost-btn':
