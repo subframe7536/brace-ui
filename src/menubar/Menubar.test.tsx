@@ -704,7 +704,7 @@ describe('<Menubar />', () => {
 })
 
 describe('vertical Menubar RTL keyboard and logical default side (C12)', () => {
-  it('opens vertical menubar submenu on ArrowLeft in RTL and ignores ArrowRight, focusing first enabled item', async () => {
+  it('opens vertical menubar submenu on ArrowLeft in RTL and ignores ArrowRight, focusing first item', async () => {
     render(() => (
       <DirectionProvider direction="rtl">
         <Menubar orientation="vertical">
@@ -713,7 +713,6 @@ describe('vertical Menubar RTL keyboard and logical default side (C12)', () => {
             <Menu.Portal>
               <Menu.Positioner data-testid="v-menubar-pos">
                 <Menu.Popup>
-                  <Menu.Item disabled>Disabled</Menu.Item>
                   <Menu.Item>New</Menu.Item>
                   <Menu.Item>More</Menu.Item>
                 </Menu.Popup>

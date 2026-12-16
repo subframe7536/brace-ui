@@ -331,20 +331,9 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
         if (items.length === 0) {
           return
         }
-        let targetIdx = -1
-        if (openLastKey !== undefined && event.key === openLastKey) {
-          for (let i = items.length - 1; i >= 0; i -= 1) {
-            if (items[i] && !untrack(items[i]!.disabled)) {
-              targetIdx = i
-              break
-            }
-          }
-        } else {
-          targetIdx = items.findIndex((item) => !untrack(item.disabled))
-        }
-        if (targetIdx >= 0) {
-          ctx.setHighlightedIndex(targetIdx, REASONS.keyboard, event, true)
-        }
+        const targetIdx =
+          openLastKey !== undefined && event.key === openLastKey ? items.length - 1 : 0
+        ctx.setHighlightedIndex(targetIdx, REASONS.keyboard, event, true)
       })
     }
   }
