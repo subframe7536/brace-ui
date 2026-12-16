@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Combobox } from '@subf/ui/combobox'
+import { Combobox } from 'brace-ui/combobox'
 import { For } from 'solid-js'
 
 export function MultipleComboboxDemo(): JSX.Element {

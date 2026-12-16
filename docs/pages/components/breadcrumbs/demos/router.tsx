@@ -1,6 +1,6 @@
 import { useInRouter, useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
-import { Breadcrumbs } from '@subf/ui/breadcrumbs'
+import { Breadcrumbs } from 'brace-ui/breadcrumbs'
 
 const LINK_CLASS =
   'text-sm text-neutral-600 no-underline transition-colors hover:text-neutral-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950 data-[current]:font-medium data-[current]:text-neutral-950 dark:text-neutral-400 dark:hover:text-white dark:focus-visible:outline-white dark:data-[current]:text-white'

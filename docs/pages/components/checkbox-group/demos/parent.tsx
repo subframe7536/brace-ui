@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Checkbox } from '@subf/ui/checkbox'
-import { CheckboxGroup } from '@subf/ui/checkbox-group'
+import { Checkbox } from 'brace-ui/checkbox'
+import { CheckboxGroup } from 'brace-ui/checkbox-group'
 import { For, Show, createSignal, createUniqueId } from 'solid-js'
 
 const APPLES = [

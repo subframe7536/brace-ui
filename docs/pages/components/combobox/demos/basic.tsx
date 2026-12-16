@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Combobox } from '@subf/ui/combobox'
+import { Combobox } from 'brace-ui/combobox'
 
 export function BasicComboboxDemo(): JSX.Element {
   const id = 'combobox-basic-fruit'

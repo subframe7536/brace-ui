@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Calendar } from '@subf/ui/calendar'
-import type { CalendarDate } from '@subf/ui/calendar'
+import { Calendar } from 'brace-ui/calendar'
+import type { CalendarDate } from 'brace-ui/calendar'
 
 const TODAY: CalendarDate = { year: 2026, month: 12, day: 9 }
 const UNAVAILABLE_DAYS = new Set([12, 13, 24, 25])

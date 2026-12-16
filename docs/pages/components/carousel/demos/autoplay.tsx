@@ -1,4 +1,4 @@
-import { Carousel } from '@subf/ui/carousel'
+import { Carousel } from 'brace-ui/carousel'
 import { For } from 'solid-js'
 
 const SLIDES = ['Slide 1', 'Slide 2', 'Slide 3', 'Slide 4']

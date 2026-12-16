@@ -1,4 +1,4 @@
-import { AlertDialog } from '@subf/ui/alert-dialog'
+import { AlertDialog } from 'brace-ui/alert-dialog'
 
 const demoAlertDialog = AlertDialog.createHandle()
 

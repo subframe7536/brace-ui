@@ -1,4 +1,4 @@
-import { Avatar } from '@subf/ui/avatar'
+import { Avatar } from 'brace-ui/avatar'
 
 export function AvatarBasicDemo() {
   return (

@@ -2,7 +2,7 @@
 title: Avatar
 description: Displays a user's profile picture, initials, or fallback icon.
 section: Components
-package: '@subf/ui/avatar'
+package: 'brace-ui/avatar'
 baseUi: https://base-ui.com/react/components/avatar
 ---
 
@@ -15,7 +15,7 @@ import { AvatarBasicDemo } from './demos/basic'
 Import the component namespace and assemble the parts you need:
 
 ```tsx title="Anatomy"
-import { Avatar } from '@subf/ui/avatar'
+import { Avatar } from 'brace-ui/avatar'
 
 export default () => (
   <Avatar.Root>
@@ -32,7 +32,7 @@ By default, `<Avatar.Image>` preloads `src` and renders the image only once it h
 Add the `keepMounted` prop to render the image element right away and let it load in place. Only the image that is actually displayed is requested:
 
 ```tsx title="Using a custom or lazy-loaded image"
-import { Avatar } from '@subf/ui/avatar'
+import { Avatar } from 'brace-ui/avatar'
 
 export function LazyAvatar() {
   return (

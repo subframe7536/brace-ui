@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { Breadcrumbs } from '@subf/ui/breadcrumbs'
-import { Menu } from '@subf/ui/menu'
+import { Breadcrumbs } from 'brace-ui/breadcrumbs'
+import { Menu } from 'brace-ui/menu'
 import { createSignal, For } from 'solid-js'
 
 const LINK_CLASS =
