@@ -179,8 +179,15 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
             nextOpen,
             createChangeEventDetails('trigger-press', ev, ev.currentTarget as Element),
           )
-          if (nextOpen && !untrack(ctx.inputInsidePopup)) {
-            untrack(ctx.inputElement)?.focus()
+          const inputEl = untrack(ctx.inputElement)
+          const popupEl = untrack(ctx.popupElement)
+          if (
+            nextOpen &&
+            inputEl &&
+            !untrack(ctx.inputInsidePopup) &&
+            !popupEl?.contains(inputEl)
+          ) {
+            inputEl.focus()
           }
         })
       })}

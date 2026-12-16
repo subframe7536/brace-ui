@@ -40,8 +40,11 @@ import {
 } from '../../internals/item-equality'
 import type { ItemEqualityComparer } from '../../internals/item-equality'
 import { compareDomPosition } from '../../internals/overlay/dom'
-import { acquireInteractionTypeTracker } from '../../internals/overlay/focus'
-import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
+import {
+  acquireInteractionTypeTracker,
+  getLastInteractionType,
+} from '../../internals/overlay/focus'
+import type { InteractionType } from '../../internals/overlay/focus'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
 import { scrollIntoViewWithin } from '../../internals/overlay/scroll-into-view'
@@ -599,31 +602,6 @@ export function AriaCombobox<
     ownerDocument: resolvedOwnerDocument,
   }
 
-  createEffect(
-    () => {
-      if (!open() || inline()) {
-        return null
-      }
-      const hasAnchor = Boolean(
-        popupElement() ??
-        inputGroupElement() ??
-        chipsElement() ??
-        inputElement() ??
-        triggerElement(),
-      )
-      return hasAnchor ? (resolvedOwnerDocument() ?? null) : null
-    },
-    (ownerDoc) => {
-      if (!ownerDoc) {
-        return
-      }
-      const release = pushOverlayLayer(layerEntry)
-      return () => {
-        release()
-      }
-    },
-  )
-
   const overlayPolicy = resolveOverlayPolicy({
     modal,
     preventScroll: () => props.preventScroll,
@@ -677,6 +655,34 @@ export function AriaCombobox<
     },
   )
 
+  let pendingAcceptedInteraction: {
+    target: boolean
+    interactionType: InteractionType
+  } | null = null
+  let committedInteractionTarget = untrack(open)
+  let committedInteractionType: InteractionType = ''
+
+  const resolveInteractionType = (targetOpen: boolean): InteractionType => {
+    if (pendingAcceptedInteraction && pendingAcceptedInteraction.target === targetOpen) {
+      return pendingAcceptedInteraction.interactionType
+    }
+    if (committedInteractionTarget === targetOpen) {
+      return committedInteractionType
+    }
+    return ''
+  }
+
+  createEffect(open, (isOpen) => {
+    const pending = pendingAcceptedInteraction
+    pendingAcceptedInteraction = null
+    committedInteractionTarget = isOpen
+    if (pending && pending.target === isOpen) {
+      committedInteractionType = pending.interactionType
+    } else {
+      committedInteractionType = ''
+    }
+  })
+
   const setOpen = (nextOpen: boolean, eventDetails: ComboboxChangeEventDetails) => {
     if (untrack(disabled) && nextOpen) {
       return
@@ -704,6 +710,14 @@ export function AriaCombobox<
     props.onOpenChange?.(nextOpen, openDetails)
     if (openDetails.isCanceled) {
       return
+    }
+    pendingAcceptedInteraction = {
+      target: nextOpen,
+      interactionType: getLastInteractionType(
+        untrack(resolvedOwnerDocument) ?? (typeof document !== 'undefined' ? document : undefined),
+        openDetails.reason,
+        openDetails.event,
+      ),
     }
     if (!nextOpen && openDetails.reason === 'escape-key') {
       setInstantType('dismiss')
@@ -1765,6 +1779,7 @@ export function AriaCombobox<
     transitionStatus: transition.transitionStatus,
     transition,
     setOpen,
+    resolveInteractionType,
     selectedValue,
     setSelectedValue,
     hasSelectedValue,

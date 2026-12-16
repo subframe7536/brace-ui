@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { createSignal, flush, Show } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Combobox } from '../index'
@@ -559,5 +559,96 @@ describe('overlay review follow-up D5: canceled outside press then Escape restor
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByTestId('cb-popup-d5')).toBeNull()
     expect(document.activeElement).toBe(trigger)
+  })
+})
+
+describe('overlay review follow-up: nested Combobox focus ownership and remount stability', () => {
+  it('focuses nested Combobox Input only once on keyboard open', () => {
+    let focusCount = 0
+    render(() => (
+      <Combobox.Root items={['Alpha', 'Beta']}>
+        <Combobox.Trigger>Open Nested</Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="nested-cb-popup">
+              <Combobox.Input
+                aria-label="Nested KB Search"
+                onFocus={() => {
+                  focusCount += 1
+                }}
+              />
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Open Nested' })
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+    fireEvent.click(trigger, { detail: 0 })
+    flush()
+
+    expect(document.activeElement).toBe(screen.getByLabelText('Nested KB Search'))
+    expect(focusCount).toBe(1)
+  })
+
+  it('does not steal focus from Popup when nested Input remounts after touch open, and does not close on stale blur during keyboard/mouse replacement', async () => {
+    const [variant, setVariant] = createSignal<'a' | 'b'>('a')
+    render(() => (
+      <Combobox.Root items={['Alpha', 'Beta']}>
+        <Combobox.Trigger>Open Remount CB</Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="remount-cb-popup">
+              <Show
+                when={variant() === 'a'}
+                fallback={<Combobox.Input aria-label="Nested Input B" />}
+              >
+                <Combobox.Input aria-label="Nested Input A" />
+              </Show>
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Open Remount CB' })
+    // Touch open keeps focus on Popup
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' })
+    fireEvent.click(trigger, { detail: 1 })
+    flush()
+    const popup = screen.getByTestId('remount-cb-popup')
+    expect(document.activeElement).toBe(popup)
+
+    // Keyed remount of nested Input under touch must NOT steal focus from Popup
+    setVariant('b')
+    flush()
+    expect(document.activeElement).toBe(popup)
+
+    // Close and re-open with mouse so Input B receives focus
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+    fireEvent.click(trigger, { detail: 1 })
+    flush()
+    const inputB = screen.getByLabelText('Nested Input B')
+    expect(document.activeElement).toBe(inputB)
+
+    // Replace Input B -> Input A and dispatch a stale null-relatedTarget blur on retiring Input B
+    fireEvent.blur(inputB, { relatedTarget: null })
+    setVariant('a')
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(screen.queryByTestId('remount-cb-popup')).not.toBeNull()
+    expect(document.activeElement).toBe(screen.getByLabelText('Nested Input A'))
   })
 })
