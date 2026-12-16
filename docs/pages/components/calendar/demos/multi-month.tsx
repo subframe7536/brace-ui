@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Calendar } from '@subf/ui/calendar'
 import type { CalendarDate, CalendarDateRange } from '@subf/ui/calendar'
-import { For, createSignal } from 'solid-js'
+import { createSignal } from 'solid-js'
 
 const TODAY: CalendarDate = { year: 2026, month: 12, day: 9 }
 
@@ -10,6 +10,40 @@ const NAV_BTN =
 
 const CELL_BTN =
   'inline-flex size-9 items-center justify-center text-sm text-neutral-950 select-none transition-colors hover:not-data-[disabled]:not-data-[unavailable]:not-data-[range-start]:not-data-[range-end]:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 data-[outside-month]:invisible data-[in-range]:bg-neutral-200 data-[in-range]:text-neutral-950 data-[highlighted]:bg-neutral-100 data-[range-start]:bg-neutral-950 data-[range-start]:text-white data-[range-start]:hover:bg-neutral-800 data-[range-end]:bg-neutral-950 data-[range-end]:text-white data-[range-end]:hover:bg-neutral-800 dark:text-white dark:hover:not-data-[disabled]:not-data-[unavailable]:not-data-[range-start]:not-data-[range-end]:bg-neutral-800 dark:focus-visible:outline-white dark:data-[in-range]:bg-neutral-800 dark:data-[in-range]:text-white dark:data-[highlighted]:bg-neutral-800 dark:data-[range-start]:bg-white dark:data-[range-start]:text-neutral-950 dark:data-[range-start]:hover:bg-neutral-200 dark:data-[range-end]:bg-white dark:data-[range-end]:text-neutral-950 dark:data-[range-end]:hover:bg-neutral-200'
+
+function MonthGrid(props: { monthIndex: number }) {
+  return (
+    <div>
+      <Calendar.Heading
+        monthIndex={props.monthIndex}
+        class="mb-2 text-center text-xs font-medium text-neutral-600 dark:text-neutral-400"
+      />
+      <Calendar.Grid monthIndex={props.monthIndex} class="border-collapse">
+        <Calendar.GridHead>
+          <Calendar.GridHeadRow>
+            {(day) => (
+              <Calendar.GridHeadCell
+                weekday={day()}
+                class="h-8 w-9 text-center text-xs font-medium text-neutral-500 dark:text-neutral-400"
+              />
+            )}
+          </Calendar.GridHeadRow>
+        </Calendar.GridHead>
+        <Calendar.GridBody>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
+              {(date) => (
+                <Calendar.GridBodyCell date={date()} class="p-0 text-center">
+                  <Calendar.GridBodyCellTrigger class={CELL_BTN} />
+                </Calendar.GridBodyCell>
+              )}
+            </Calendar.GridRow>
+          )}
+        </Calendar.GridBody>
+      </Calendar.Grid>
+    </div>
+  )
+}
 
 export function CalendarMultiMonthDemo() {
   const [range, setRange] = createSignal<CalendarDateRange | null>({
@@ -29,61 +63,20 @@ export function CalendarMultiMonthDemo() {
       onValueChange={setRange}
       class="inline-block border border-neutral-950 bg-white p-4 text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white"
     >
-      {(calendar) => (
-        <>
-          <Calendar.Header class="mb-4 flex items-center justify-between gap-2">
-            <Calendar.PrevTrigger class={NAV_BTN}>
-              <ChevronLeftIcon />
-            </Calendar.PrevTrigger>
-            <Calendar.Heading class="text-sm font-bold text-neutral-950 dark:text-white" />
-            <Calendar.NextTrigger class={NAV_BTN}>
-              <ChevronRightIcon />
-            </Calendar.NextTrigger>
-          </Calendar.Header>
+      <Calendar.Header class="mb-4 flex items-center justify-between gap-2">
+        <Calendar.PrevTrigger class={NAV_BTN}>
+          <ChevronLeftIcon />
+        </Calendar.PrevTrigger>
+        <Calendar.Heading class="text-sm font-bold text-neutral-950 dark:text-white" />
+        <Calendar.NextTrigger class={NAV_BTN}>
+          <ChevronRightIcon />
+        </Calendar.NextTrigger>
+      </Calendar.Header>
 
-          <div class="flex flex-wrap gap-6">
-            <For each={calendar.months()}>
-              {(month, index) => (
-                <div>
-                  <Calendar.Heading
-                    monthIndex={index()}
-                    class="mb-2 text-center text-xs font-medium text-neutral-600 dark:text-neutral-400"
-                  />
-                  <Calendar.Grid monthIndex={index()} class="border-collapse">
-                    <Calendar.GridHead>
-                      <Calendar.GridHeadRow>
-                        <For each={calendar.weekdays()}>
-                          {(day) => (
-                            <Calendar.HeadCell
-                              weekday={day}
-                              class="h-8 w-9 text-center text-xs font-medium text-neutral-500 dark:text-neutral-400"
-                            />
-                          )}
-                        </For>
-                      </Calendar.GridHeadRow>
-                    </Calendar.GridHead>
-                    <Calendar.GridBody>
-                      <For each={month.weeks}>
-                        {(week) => (
-                          <Calendar.GridRow>
-                            <For each={week.days}>
-                              {(date) => (
-                                <Calendar.Cell date={date} class="p-0 text-center">
-                                  <Calendar.CellTrigger class={CELL_BTN} />
-                                </Calendar.Cell>
-                              )}
-                            </For>
-                          </Calendar.GridRow>
-                        )}
-                      </For>
-                    </Calendar.GridBody>
-                  </Calendar.Grid>
-                </div>
-              )}
-            </For>
-          </div>
-        </>
-      )}
+      <div class="flex flex-wrap gap-6">
+        <MonthGrid monthIndex={0} />
+        <MonthGrid monthIndex={1} />
+      </div>
     </Calendar.Root>
   )
 }

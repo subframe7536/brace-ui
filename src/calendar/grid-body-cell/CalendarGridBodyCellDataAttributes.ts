@@ -1,4 +1,4 @@
-export enum CalendarCellTriggerDataAttributes {
+export enum CalendarGridBodyCellDataAttributes {
   /**
    * Present when the cell is selected.
    */
@@ -19,10 +19,6 @@ export enum CalendarCellTriggerDataAttributes {
    * Present when the cell represents today (in day view) or the current month/year.
    */
   today = 'data-today',
-  /**
-   * Present when the cell is the active roving-focus target.
-   */
-  focused = 'data-focused',
   /**
    * Present when the cell falls within an active selected range.
    */

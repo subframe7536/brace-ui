@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Calendar, formatCalendarDate } from '@subf/ui/calendar'
 import type { CalendarDate, CalendarDateRange } from '@subf/ui/calendar'
-import { For, createSignal } from 'solid-js'
+import { createSignal } from 'solid-js'
 
 const TODAY: CalendarDate = { year: 2026, month: 12, day: 9 }
 
@@ -27,49 +27,39 @@ export function CalendarRangeDemo() {
         onValueChange={setRange}
         class="inline-block border border-neutral-950 bg-white p-4 text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white"
       >
-        {(calendar) => (
-          <>
-            <Calendar.Header class="mb-3 flex items-center justify-between gap-2">
-              <Calendar.PrevTrigger class={NAV_BTN}>
-                <ChevronLeftIcon />
-              </Calendar.PrevTrigger>
-              <Calendar.Heading class="text-sm font-bold text-neutral-950 dark:text-white" />
-              <Calendar.NextTrigger class={NAV_BTN}>
-                <ChevronRightIcon />
-              </Calendar.NextTrigger>
-            </Calendar.Header>
+        <Calendar.Header class="mb-3 flex items-center justify-between gap-2">
+          <Calendar.PrevTrigger class={NAV_BTN}>
+            <ChevronLeftIcon />
+          </Calendar.PrevTrigger>
+          <Calendar.Heading class="text-sm font-bold text-neutral-950 dark:text-white" />
+          <Calendar.NextTrigger class={NAV_BTN}>
+            <ChevronRightIcon />
+          </Calendar.NextTrigger>
+        </Calendar.Header>
 
-            <Calendar.Grid class="border-collapse">
-              <Calendar.GridHead>
-                <Calendar.GridHeadRow>
-                  <For each={calendar.weekdays()}>
-                    {(day) => (
-                      <Calendar.HeadCell
-                        weekday={day}
-                        class="h-8 w-9 text-center text-xs font-medium text-neutral-500 dark:text-neutral-400"
-                      />
-                    )}
-                  </For>
-                </Calendar.GridHeadRow>
-              </Calendar.GridHead>
-              <Calendar.GridBody>
-                <For each={calendar.months()[0]!.weeks}>
-                  {(week) => (
-                    <Calendar.GridRow>
-                      <For each={week.days}>
-                        {(date) => (
-                          <Calendar.Cell date={date} class="p-0 text-center">
-                            <Calendar.CellTrigger class={CELL_BTN} />
-                          </Calendar.Cell>
-                        )}
-                      </For>
-                    </Calendar.GridRow>
-                  )}
-                </For>
-              </Calendar.GridBody>
-            </Calendar.Grid>
-          </>
-        )}
+        <Calendar.Grid class="border-collapse">
+          <Calendar.GridHead>
+            <Calendar.GridHeadRow>
+              {(day) => (
+                <Calendar.GridHeadCell
+                  weekday={day()}
+                  class="h-8 w-9 text-center text-xs font-medium text-neutral-500 dark:text-neutral-400"
+                />
+              )}
+            </Calendar.GridHeadRow>
+          </Calendar.GridHead>
+          <Calendar.GridBody>
+            {(weekIndex) => (
+              <Calendar.GridRow weekIndex={weekIndex()}>
+                {(date) => (
+                  <Calendar.GridBodyCell date={date()} class="p-0 text-center">
+                    <Calendar.GridBodyCellTrigger class={CELL_BTN} />
+                  </Calendar.GridBodyCell>
+                )}
+              </Calendar.GridRow>
+            )}
+          </Calendar.GridBody>
+        </Calendar.Grid>
       </Calendar.Root>
 
       <div class="text-xs text-neutral-600 dark:text-neutral-400">

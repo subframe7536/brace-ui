@@ -7,6 +7,7 @@ import { createSignal, flush } from 'solid-js'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  CalendarCompositionFixture,
   InputTextareaFixture,
   MODULE_SSR_FIXTURES,
   OTPFieldFixture,
@@ -29,6 +30,7 @@ interface SSRRenderedSnapshots {
   scrollAreaDisabled: string
   portal: string
   selectionProjection: string
+  calendarComposition: Record<'manual' | 'generated', string>
   modules: Record<string, SSRModuleSnapshot>
 }
 
@@ -84,6 +86,10 @@ function renderFixturesInNodeSSR(): SSRRenderedSnapshots {
         scrollAreaDisabled: web.renderToString(() => fixtures.ScrollAreaFixture({ disableStyleElements: true })),
         portal: web.renderToString(() => fixtures.PortalFixture()),
         selectionProjection: web.renderToString(() => fixtures.SelectionProjectionFixture()),
+        calendarComposition: {
+          manual: web.renderToString(() => fixtures.CalendarCompositionFixture({ manual: true })),
+          generated: web.renderToString(() => fixtures.CalendarCompositionFixture({ manual: false })),
+        },
         modules,
       }
       process.stdout.write(JSON.stringify(out))
@@ -284,6 +290,67 @@ describe('real SSR and client hydration', () => {
     dispose()
     container.remove()
   })
+
+  it.each(['manual', 'generated'] as const)(
+    'keeps %s calendar children, grid topology, and focus through SSR and hydration',
+    (composition) => {
+      const container = document.createElement('div')
+      container.innerHTML = snapshots.calendarComposition[composition]
+      document.body.append(container)
+
+      const getDateButtons = () =>
+        Array.from(container.querySelectorAll<HTMLButtonElement>('tbody td button'))
+
+      const expectGrid = (showWeekNumbers: boolean) => {
+        const headers = Array.from(
+          container.querySelectorAll('thead th'),
+          (cell) => cell.textContent,
+        )
+        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        expect(headers).toEqual([
+          ...(showWeekNumbers ? ['Wk'] : []),
+          ...(composition === 'manual' ? days : days.map(() => '—')),
+        ])
+        const rows = Array.from(container.querySelectorAll('tbody > tr'))
+        expect(rows.map((row) => row.querySelectorAll('td').length)).toEqual([7, 7, 7, 7, 7])
+        expect(
+          Array.from(container.querySelectorAll('tbody th'), (cell) => cell.textContent),
+        ).toEqual(showWeekNumbers ? ['49', '50', '51', '52', '53'] : [])
+        expect(getDateButtons().filter((button) => button.tabIndex === 0)).toHaveLength(1)
+      }
+
+      const [showWeekNumbers, setShowWeekNumbers] = createSignal(true)
+      let dispose: (() => void) | undefined
+      try {
+        expectGrid(true)
+        const before = getDateButtons()
+        dispose = hydrate(
+          () =>
+            CalendarCompositionFixture({
+              manual: composition === 'manual',
+              get showWeekNumbers() {
+                return showWeekNumbers()
+              },
+            }),
+          container,
+        )
+        flush()
+        expectGrid(true)
+        getDateButtons().forEach((button, i) => expect(button).toBe(before[i]))
+
+        const active = getDateButtons().find((button) => button.tabIndex === 0)!
+        active.focus()
+        setShowWeekNumbers(false)
+        flush()
+        expectGrid(false)
+        expect(document.activeElement).toBe(active)
+        getDateButtons().forEach((button, i) => expect(button).toBe(before[i]))
+      } finally {
+        dispose?.()
+        container.remove()
+      }
+    },
+  )
 
   it.each(exportedModules)(
     'sSR renders and hydrates %s cleanly with zero warnings, preserved DOM nodes, and valid label IDs',

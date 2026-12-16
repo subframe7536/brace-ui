@@ -15,71 +15,62 @@ import { Stepper } from '../stepper'
 import { Textarea } from '../textarea'
 import { Tree } from '../tree'
 
+function MiniCalendarDayGrids() {
+  const calendar = Calendar.useCalendar()
+  return (
+    <For each={calendar.months()}>
+      {(_month, idx) => (
+        <Calendar.Grid view="day" monthIndex={idx()}>
+          <Calendar.GridBody>
+            {(weekIndex) => (
+              <Calendar.GridRow weekIndex={weekIndex()}>
+                {(day) => (
+                  <Calendar.GridBodyCell date={day()}>
+                    <Calendar.GridBodyCellTrigger />
+                  </Calendar.GridBodyCell>
+                )}
+              </Calendar.GridRow>
+            )}
+          </Calendar.GridBody>
+        </Calendar.Grid>
+      )}
+    </For>
+  )
+}
+
 function MiniCalendar(props: Calendar.Root.Props) {
   return (
     <Calendar.Root today={{ year: 2026, month: 12, day: 9 }} {...props}>
-      {(calendar) => (
-        <>
-          <Calendar.Header>
-            <Calendar.Heading data-testid="cal-heading" />
-          </Calendar.Header>
-          <For each={calendar.months()}>
-            {(month, idx) => (
-              <Calendar.Grid view="day" monthIndex={idx()}>
-                <Calendar.GridBody>
-                  <For each={month.weeks}>
-                    {(week) => (
-                      <Calendar.GridRow>
-                        <For each={week.days}>
-                          {(day) => (
-                            <Calendar.Cell date={day}>
-                              <Calendar.CellTrigger />
-                            </Calendar.Cell>
-                          )}
-                        </For>
-                      </Calendar.GridRow>
-                    )}
-                  </For>
-                </Calendar.GridBody>
-              </Calendar.Grid>
-            )}
-          </For>
-          <Calendar.Grid view="month">
-            <Calendar.GridBody>
-              <For each={calendar.monthRows()}>
-                {(row) => (
-                  <Calendar.GridRow>
-                    <For each={row}>
-                      {(item) => (
-                        <Calendar.Cell date={item.date}>
-                          <Calendar.CellTrigger>{item.shortLabel}</Calendar.CellTrigger>
-                        </Calendar.Cell>
-                      )}
-                    </For>
-                  </Calendar.GridRow>
-                )}
-              </For>
-            </Calendar.GridBody>
-          </Calendar.Grid>
-          <Calendar.Grid view="year">
-            <Calendar.GridBody>
-              <For each={calendar.yearRows()}>
-                {(row) => (
-                  <Calendar.GridRow>
-                    <For each={row}>
-                      {(item) => (
-                        <Calendar.Cell date={item.date}>
-                          <Calendar.CellTrigger>{item.label}</Calendar.CellTrigger>
-                        </Calendar.Cell>
-                      )}
-                    </For>
-                  </Calendar.GridRow>
-                )}
-              </For>
-            </Calendar.GridBody>
-          </Calendar.Grid>
-        </>
-      )}
+      <Calendar.Header>
+        <Calendar.Heading data-testid="cal-heading" />
+      </Calendar.Header>
+      <MiniCalendarDayGrids />
+      <Calendar.Grid view="month">
+        <Calendar.GridBody>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
+              {(date) => (
+                <Calendar.GridBodyCell date={date()}>
+                  <Calendar.GridBodyCellTrigger />
+                </Calendar.GridBodyCell>
+              )}
+            </Calendar.GridRow>
+          )}
+        </Calendar.GridBody>
+      </Calendar.Grid>
+      <Calendar.Grid view="year">
+        <Calendar.GridBody>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
+              {(date) => (
+                <Calendar.GridBodyCell date={date()}>
+                  <Calendar.GridBodyCellTrigger />
+                </Calendar.GridBodyCell>
+              )}
+            </Calendar.GridRow>
+          )}
+        </Calendar.GridBody>
+      </Calendar.Grid>
     </Calendar.Root>
   )
 }

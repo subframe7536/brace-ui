@@ -6,13 +6,13 @@ import { createElementSetterRef, invokeRef } from '../../internals/element-ref'
 import { invokeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types'
-import { useCalendarCellContext } from '../cell/CalendarCellContext'
+import { useCalendarGridBodyCellContext } from '../grid-body-cell/CalendarGridBodyCellContext'
 import { useCalendarRootContext } from '../root/CalendarRootContext'
 import { formatCalendarDate } from '../utils/date'
 import { formatDateLabel, formatMonthName, formatMonthYear, formatYearLabel } from '../utils/format'
 import type { CalendarDate, CalendarView } from '../utils/types'
 
-export interface CalendarCellTriggerState extends Record<string, unknown> {
+export interface CalendarGridBodyCellTriggerState extends Record<string, unknown> {
   /**
    * The calendar date represented by this trigger.
    */
@@ -75,8 +75,8 @@ export interface CalendarCellTriggerState extends Record<string, unknown> {
   weekend: boolean
 }
 
-export interface CalendarCellTriggerProps
-  extends BaseUIComponentProps<'button', CalendarCellTriggerState>, NativeButtonProps {}
+export interface CalendarGridBodyCellTriggerProps
+  extends BaseUIComponentProps<'button', CalendarGridBodyCellTriggerState>, NativeButtonProps {}
 
 function getRegistrationKey(view: CalendarView, date: CalendarDate): string {
   if (view === 'day') {
@@ -89,11 +89,11 @@ function getRegistrationKey(view: CalendarView, date: CalendarDate): string {
 }
 
 /**
- * Interactive button inside `<Calendar.Cell>` that carries roving `tabindex`,
+ * Interactive button inside `<Calendar.GridBodyCell>` that carries roving `tabindex`,
  * keyboard grid navigation, and date/month/year selection.
  * Renders a `<button>` element.
  */
-export function CalendarCellTrigger(props: CalendarCellTriggerProps): JSX.Element {
+export function CalendarGridBodyCellTrigger(props: CalendarGridBodyCellTriggerProps): JSX.Element {
   const rest = omit(
     props,
     'nativeButton',
@@ -113,7 +113,7 @@ export function CalendarCellTrigger(props: CalendarCellTriggerProps): JSX.Elemen
   )
 
   const root = useCalendarRootContext()
-  const cell = useCalendarCellContext()
+  const cell = useCalendarGridBodyCellContext()
   const [element, setElement] = createSignal<HTMLElement | null>(null)
 
   const isDisabled = (): boolean => Boolean(props.disabled || cell.disabled())
@@ -144,10 +144,7 @@ export function CalendarCellTrigger(props: CalendarCellTriggerProps): JSX.Elemen
         return
       }
       const [el, v, key] = entry
-      root.registerCellElement(v, key, el)
-      return () => {
-        root.registerCellElement(v, key, null)
-      }
+      return root.registerCellElement(v, key, el)
     },
   )
 
@@ -175,7 +172,7 @@ export function CalendarCellTrigger(props: CalendarCellTriggerProps): JSX.Elemen
     return formatYearLabel(d.year, root.locale())
   }
 
-  const state: CalendarCellTriggerState = {
+  const state: CalendarGridBodyCellTriggerState = {
     get date() {
       return cell.date()
     },
@@ -335,7 +332,7 @@ export function CalendarCellTrigger(props: CalendarCellTriggerProps): JSX.Elemen
   )
 }
 
-export namespace CalendarCellTrigger {
-  export type State = CalendarCellTriggerState
-  export type Props = CalendarCellTriggerProps
+export namespace CalendarGridBodyCellTrigger {
+  export type State = CalendarGridBodyCellTriggerState
+  export type Props = CalendarGridBodyCellTriggerProps
 }

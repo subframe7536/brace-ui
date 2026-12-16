@@ -131,7 +131,7 @@ export interface CalendarMonthCellData {
    */
   readonly month: number
   /**
-   * Normalized first-of-month `CalendarDate` passed to `<Calendar.Cell date={...}>`.
+   * Normalized first-of-month `CalendarDate` passed to `<Calendar.GridBodyCell date={...}>`.
    */
   readonly date: CalendarDate
   /**
@@ -153,7 +153,7 @@ export interface CalendarYearCellData {
    */
   readonly year: number
   /**
-   * Normalized January 1st `CalendarDate` passed to `<Calendar.Cell date={...}>`.
+   * Normalized January 1st `CalendarDate` passed to `<Calendar.GridBodyCell date={...}>`.
    */
   readonly date: CalendarDate
   /**
