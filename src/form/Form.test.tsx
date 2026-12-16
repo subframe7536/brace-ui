@@ -1,13 +1,17 @@
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
+import { Portal } from '@solidjs/web'
 import { For, Show, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Checkbox } from '../checkbox'
 import { Field } from '../field'
 import { Fieldset } from '../fieldset'
+import { Input } from '../input'
 import { useFormContext } from '../internals/form-context'
 import { REASONS } from '../internals/reasons'
 import { NumberField } from '../number-field'
+import { OTPField } from '../otp-field'
+import { Slider } from '../slider'
 import { Switch } from '../switch'
 
 import { Form } from './index'
@@ -1055,6 +1059,158 @@ describe('<Form />', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Replace' }))
       fireEvent.click(screen.getByRole('button', { name: 'Validate current' }))
       expect(replacementValidate).toHaveBeenCalledTimes(1)
+    })
+  })
+  describe('form ownership (E1)', () => {
+    it('excludes foreign-owned controls from Form A values, validation, and focus across controls', () => {
+      const submitSpy = vi.fn<(values: Record<string, unknown>) => void>()
+
+      render(() => (
+        <>
+          <Form id="form-a" onFormSubmit={submitSpy}>
+            <Field.Root name="owned">
+              <Input defaultValue="ok" />
+            </Field.Root>
+            <Field.Root name="foreignInput">
+              <Input form="form-b" defaultValue="x" required />
+            </Field.Root>
+            <Field.Root name="foreignCheckbox">
+              <Checkbox.Root form="form-b" defaultChecked required />
+            </Field.Root>
+            <Field.Root name="foreignSwitch">
+              <Switch.Root form="form-b" defaultChecked required />
+            </Field.Root>
+            <Field.Root name="foreignNumber">
+              <NumberField.Root form="form-b" defaultValue={12} required>
+                <NumberField.Input />
+              </NumberField.Root>
+            </Field.Root>
+            <Field.Root name="foreignOtp">
+              <OTPField.Root form="form-b" defaultValue="12" length={2} required>
+                <OTPField.Input />
+                <OTPField.Input />
+              </OTPField.Root>
+            </Field.Root>
+            <Field.Root name="foreignSlider">
+              <Slider.Root form="form-b" defaultValue={30}>
+                <Slider.Control>
+                  <Slider.Track>
+                    <Slider.Thumb />
+                  </Slider.Track>
+                </Slider.Control>
+              </Slider.Root>
+            </Field.Root>
+            <Field.Root name="missingOwner">
+              <Input form="does-not-exist" defaultValue="ghost" required />
+            </Field.Root>
+            <Field.Root name="disabledOwned">
+              <Input disabled defaultValue="off" />
+            </Field.Root>
+            <button type="submit">Submit A</button>
+          </Form>
+          <form id="form-b" />
+        </>
+      ))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit A' }))
+      expect(submitSpy).toHaveBeenCalledTimes(1)
+      expect(submitSpy).toHaveBeenCalledWith({ owned: 'ok' }, expect.anything())
+    })
+
+    it('updates ownership on form reassignment, unmount, and preserves portaled controls without explicit form', () => {
+      const submitSpy = vi.fn<(values: Record<string, unknown>) => void>()
+      const [owner, setOwner] = createSignal<string | undefined>('form-b')
+      const [mounted, setMounted] = createSignal(true)
+
+      render(() => (
+        <>
+          <Form id="form-a" onFormSubmit={submitSpy}>
+            <Field.Root name="reassigned">
+              <Input form={owner()} defaultValue="val" />
+            </Field.Root>
+            <Show when={mounted()}>
+              <Field.Root name="transient">
+                <Input defaultValue="temp" />
+              </Field.Root>
+            </Show>
+            <Field.Root name="portaled">
+              <Portal>
+                <Input defaultValue="portal-val" />
+              </Portal>
+            </Field.Root>
+            <button type="submit">Submit A</button>
+          </Form>
+          <form id="form-b" />
+        </>
+      ))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit A' }))
+      expect(submitSpy).toHaveBeenLastCalledWith(
+        { transient: 'temp', portaled: 'portal-val' },
+        expect.anything(),
+      )
+
+      setOwner('form-a')
+      setMounted(false)
+      flush()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit A' }))
+      expect(submitSpy).toHaveBeenLastCalledWith(
+        { reassigned: 'val', portaled: 'portal-val' },
+        expect.anything(),
+      )
+    })
+
+    it('does not focus or block on an empty required foreign-owned input', () => {
+      const submitSpy = vi.fn<(values: Record<string, unknown>) => void>()
+
+      render(() => (
+        <>
+          <Form id="form-a" onFormSubmit={submitSpy}>
+            <Field.Root name="foreignRequired">
+              <Input form="form-b" required data-testid="foreign-req" />
+            </Field.Root>
+            <button type="submit">Submit A</button>
+          </Form>
+          <form id="form-b" />
+        </>
+      ))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit A' }))
+      expect(submitSpy).toHaveBeenCalledTimes(1)
+      expect(document.activeElement).not.toBe(screen.getByTestId('foreign-req'))
+    })
+  })
+
+  describe('named server errors (E2)', () => {
+    it('does not clear named server errors when typing in an unnamed control', () => {
+      const [errors, setErrors] = createSignal<FormErrors>({ email: 'Server error' })
+      const clearErrorsSpy = vi.fn<(next: FormErrors) => void>((next) => setErrors(next))
+      const submitSpy = vi.fn<(values: Record<string, unknown>) => void>()
+
+      render(() => (
+        <Form errors={errors()} onClearErrors={clearErrorsSpy} onFormSubmit={submitSpy}>
+          <Field.Root name="email">
+            <Field.Control data-testid="email" defaultValue="a@b.com" />
+            <Field.Error data-testid="email-error" />
+          </Field.Root>
+          <Input data-testid="filter" />
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+
+      expect(screen.getByTestId('email-error').textContent).toBe('Server error')
+
+      fireEvent.input(screen.getByTestId('filter'), { target: { value: 'abc' } })
+      expect(clearErrorsSpy).not.toHaveBeenCalled()
+      expect(screen.getByTestId('email-error').textContent).toBe('Server error')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+      expect(submitSpy).not.toHaveBeenCalled()
+
+      fireEvent.input(screen.getByTestId('email'), { target: { value: 'new@b.com' } })
+      expect(clearErrorsSpy).toHaveBeenCalledWith({})
+      expect(screen.queryByTestId('email-error')).toBeNull()
     })
   })
 })

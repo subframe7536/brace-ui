@@ -23,7 +23,10 @@ const validityKeys = Object.keys(DEFAULT_VALIDITY_STATE) as Array<keyof Validity
 export type RegisteredInput = FieldRegisteredInput
 export type RegisteredInputs = FieldRegisteredInputs
 
-export function isEligibleInput(input: HTMLInputElement, form: HTMLFormElement | null): boolean {
+export function isEligibleInput(
+  input: FieldValidationElement,
+  form: HTMLFormElement | null,
+): boolean {
   if (input.matches(':disabled')) {
     return false
   }
@@ -109,10 +112,76 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     }
   }
 
-  const resolveEl = () =>
-    registeredInputs.size > 0
-      ? findRepresentativeInput(registeredInputs, getElement())
-      : inputElement
+  const isEligibleForForm = (form: HTMLFormElement | null): boolean => {
+    if (registeredInputs.size > 0) {
+      return findRepresentativeInput(registeredInputs, form) !== null
+    }
+    if (inputElement) {
+      return isEligibleInput(inputElement, form)
+    }
+    return true
+  }
+
+  const resolveEl = () => {
+    const form = getElement()
+    if (registeredInputs.size > 0) {
+      return findRepresentativeInput(registeredInputs, form)
+    }
+    if (inputElement && isEligibleInput(inputElement, form)) {
+      return inputElement
+    }
+    return null
+  }
+
+  const publishState = (
+    value: unknown,
+    vs: FieldValidityData['state'],
+    msgs: Array<string>,
+    extInv: boolean,
+  ) => {
+    const curVD = untrack(params.validityData)
+    const curId = untrack(controlId)
+    const errors = vs.valid === false ? msgs : []
+    const next: FieldValidityData = {
+      value,
+      state: vs,
+      error: errors[0] ?? '',
+      errors,
+      initialValue: curVD.initialValue,
+    }
+    const fid = params.getRegisteredFieldId() ?? curId
+    const existing = fid !== undefined && fid !== null ? fields.get(fid) : undefined
+    if (fid !== undefined && fid !== null && existing) {
+      fields.set(fid, {
+        ...existing,
+        validityData: getCombinedFieldValidityData(next, extInv),
+      })
+    }
+    params.setValidityData(next)
+  }
+
+  const getState = (el: FieldValidationElement) => {
+    const s = {} as Record<keyof ValidityState, boolean>
+    for (const k of validityKeys) {
+      s[k] = el.validity[k]
+    }
+    let onlyMissing = false
+    for (const k of validityKeys) {
+      if (k === 'valid') {
+        continue
+      }
+      if (k === 'valueMissing' && s[k]) {
+        onlyMissing = true
+      } else if (s[k]) {
+        return s
+      }
+    }
+    if (onlyMissing && !params.isMarkedDirty()) {
+      s.valid = true
+      s.valueMissing = false
+    }
+    return s
+  }
 
   const commit = async (value: unknown, revalidate = false): Promise<void> => {
     const seq = ++commitSeq
@@ -120,48 +189,9 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     const curInv = untrack(params.invalid)
     const curValid = untrack(() => params.state.valid)
     const curMode = untrack(params.validationMode)
-    const curId = untrack(controlId)
 
     const publish = (vs: FieldValidityData['state'], msgs: Array<string>, extInv = curInv) => {
-      const errors = vs.valid === false ? msgs : []
-      const next: FieldValidityData = {
-        value,
-        state: vs,
-        error: errors[0] ?? '',
-        errors,
-        initialValue: curVD.initialValue,
-      }
-      const fid = params.getRegisteredFieldId() ?? curId
-      const existing = fid !== undefined && fid !== null ? fields.get(fid) : undefined
-      if (fid !== undefined && fid !== null && existing) {
-        fields.set(fid, {
-          ...existing,
-          validityData: getCombinedFieldValidityData(next, extInv),
-        })
-      }
-      params.setValidityData(next)
-    }
-    const getState = (el: FieldValidationElement) => {
-      const s = {} as Record<keyof ValidityState, boolean>
-      for (const k of validityKeys) {
-        s[k] = el.validity[k]
-      }
-      let onlyMissing = false
-      for (const k of validityKeys) {
-        if (k === 'valid') {
-          continue
-        }
-        if (k === 'valueMissing' && s[k]) {
-          onlyMissing = true
-        } else if (s[k]) {
-          return s
-        }
-      }
-      if (onlyMissing && !params.isMarkedDirty()) {
-        s.valid = true
-        s.valueMissing = false
-      }
-      return s
+      publishState(value, vs, msgs, extInv)
     }
 
     let el = resolveEl()
@@ -194,9 +224,10 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     let errors = nativeErrors(el)
 
     if (errors.length === 0 || params.shouldValidateOnChange()) {
+      const formEl = getElement()
       const formValues: Record<string, unknown> = {}
       for (const f of fields.values()) {
-        if (f.name) {
+        if (f.name && (!f.isEligible || f.isEligible(formEl))) {
           formValues[f.name] = f.getValue()
         }
       }
@@ -235,6 +266,11 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     timeout.clear()
     commitSeq += 1
     if (cancelPending) {
+      clearCustom()
+      const el = resolveEl()
+      const nextState = el?.willValidate ? getState(el) : makeState(false)
+      const errors = nativeErrors(el)
+      publishState(value, nextState, errors, untrack(params.invalid))
       return
     }
     const onChange = params.shouldValidateOnChange()
@@ -273,5 +309,6 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     getInputControl,
     commit,
     change,
+    isEligibleForForm,
   }
 }

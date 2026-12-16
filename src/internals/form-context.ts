@@ -43,6 +43,10 @@ export interface FormFieldRegistration {
    * Returns the field's current value for `onFormSubmit` aggregation.
    */
   getValue: () => unknown
+  /**
+   * Returns whether this field is currently eligible for the given `<form>` element.
+   */
+  isEligible?: ((form: HTMLFormElement | null) => boolean) | undefined
 }
 
 /**

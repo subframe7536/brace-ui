@@ -10,6 +10,7 @@ import {
 } from '../../internals/field-root-context'
 import type {
   FieldControlRegistration,
+  FieldValidationElement,
   FieldRootContextValue,
   FieldRootState as BaseFieldRootState,
   FieldValidityData,
@@ -22,7 +23,7 @@ import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { getCombinedFieldValidityData } from '../utils/getCombinedFieldValidityData'
 
-import { useFieldValidation } from './useFieldValidation'
+import { isEligibleInput, useFieldValidation } from './useFieldValidation'
 
 export type { FieldValidityData }
 export interface FieldRootState extends BaseFieldRootState, Record<string, unknown> {}
@@ -77,6 +78,10 @@ export interface FieldRootProps extends BaseUIComponentProps<'div', FieldRootSta
    * A ref to imperative actions.
    */
   actionsRef?: ((actions: FieldRootActions) => void) | undefined
+}
+
+function getRegValue(r: FieldControlRegistration): unknown {
+  return r.getValue ? r.getValue() : r.value
 }
 
 function FieldRootInner(props: FieldRootProps): JSX.Element {
@@ -185,11 +190,19 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
   let reg: FieldControlRegistration | null = null
   let capturedInit = false
   const getValueForForm = () => (!reg ? undefined : reg.getValue ? reg.getValue() : reg.value)
-  const getRegValue = (r: FieldControlRegistration) =>
-    r.value === undefined ? getValueForForm() : r.value
   const validateFieldControl = () => {
     markedDirty = true
     void validation.commit(reg ? getRegValue(reg) : untrack(validityData).value)
+  }
+  const isEligibleForForm = (form: HTMLFormElement | null): boolean => {
+    if (validation.registeredInputs.size > 0 || validation.getInputElement()) {
+      return validation.isEligibleForForm ? validation.isEligibleForForm(form) : true
+    }
+    const control = reg?.getControlElement()
+    if (control && 'form' in control) {
+      return isEligibleInput(control as FieldValidationElement, form)
+    }
+    return true
   }
   const syncFormField = (nameOverride: string | undefined, vd: FieldValidityData, inv: boolean) => {
     if (!reg?.id) {
@@ -201,6 +214,7 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
       getControlElement: reg.getControlElement,
       validityData: getCombinedFieldValidityData(vd, inv),
       validate: validateFieldControl,
+      isEligible: isEligibleForForm,
     })
   }
   const deleteReg = (id = reg?.id) => {

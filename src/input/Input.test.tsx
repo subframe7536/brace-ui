@@ -147,4 +147,47 @@ describe('<Input />', () => {
     expect(preHydrated.defaultValue).toBe('server')
     expect(preHydrated.value).toBe('typed-before-hydration')
   })
+  it('cancels pending async validation and resyncs filled/validity on native form reset (E5)', async () => {
+    let resolveValidation!: (result: string | null) => void
+    const validate = vi.fn<() => Promise<string | null>>(
+      () =>
+        new Promise<string | null>((resolve) => {
+          resolveValidation = resolve
+        }),
+    )
+    const [formId, setFormId] = createSignal('form-1')
+
+    render(() => (
+      <>
+        <form id="form-1" data-testid="form-1" />
+        <form id="form-2" data-testid="form-2" />
+        <Field.Root name="code" validationMode="onChange" validate={validate}>
+          <Input form={formId()} data-testid="input" />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+      </>
+    ))
+
+    const input = screen.getByTestId('input') as HTMLInputElement
+    fireEvent.input(input, { target: { value: 'bad' } })
+    expect(input.hasAttribute(InputDataAttributes.filled)).toBe(true)
+
+    setFormId('form-2')
+    flush()
+
+    ;(screen.getByTestId('form-2') as HTMLFormElement).reset()
+    flush()
+
+    expect(input.value).toBe('')
+    expect(input.hasAttribute(InputDataAttributes.filled)).toBe(false)
+
+    resolveValidation('not accepted')
+    await Promise.resolve()
+    await Promise.resolve()
+    flush()
+
+    expect(input.validity.customError).toBe(false)
+    expect(input.getAttribute('aria-invalid')).toBeNull()
+    expect(screen.queryByTestId('error')).toBeNull()
+  })
 })

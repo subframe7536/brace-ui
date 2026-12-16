@@ -96,6 +96,9 @@ export function Form<FormValues extends Record<string, any> = Record<string, any
     let firstControl: HTMLElement | null = null
     const currentErrors = untrack(errors)
     for (const field of fields.values()) {
+      if (field.isEligible && !field.isEligible(element)) {
+        continue
+      }
       const externalError = getFormError(currentErrors, field.name)
       const hasExternalError = Boolean(
         Array.isArray(externalError) ? externalError.length : externalError,
@@ -134,14 +137,16 @@ export function Form<FormValues extends Record<string, any> = Record<string, any
     validate(fieldName?: string) {
       if (fieldName) {
         for (const field of fields.values()) {
-          if (field.name === fieldName) {
+          if (field.name === fieldName && (!field.isEligible || field.isEligible(element))) {
             field.validate()
             break
           }
         }
       } else {
         fields.forEach((field) => {
-          field.validate()
+          if (!field.isEligible || field.isEligible(element)) {
+            field.validate()
+          }
         })
       }
     },
@@ -150,15 +155,11 @@ export function Form<FormValues extends Record<string, any> = Record<string, any
   bindActionsRef(props, actions)
 
   const clearErrors = (name: string | undefined) => {
+    if (!name) {
+      return
+    }
     let updatedErrors: FormErrors | undefined
     setErrors((previousErrors) => {
-      if (!name) {
-        if (Object.keys(previousErrors).length === 0) {
-          return previousErrors
-        }
-        updatedErrors = {}
-        return EMPTY_ERRORS
-      }
       if (!Object.hasOwn(previousErrors, name)) {
         return previousErrors
       }
@@ -212,7 +213,9 @@ export function Form<FormValues extends Record<string, any> = Record<string, any
 
           // Async validation isn't supported to stop the submit event.
           fields.forEach((field) => {
-            field.validate()
+            if (!field.isEligible || field.isEligible(element)) {
+              field.validate()
+            }
           })
 
           if (focusFirstInvalid()) {
@@ -229,7 +232,7 @@ export function Form<FormValues extends Record<string, any> = Record<string, any
 
               const formValues = {} as FormValues
               fields.forEach((field) => {
-                if (field.name) {
+                if (field.name && (!field.isEligible || field.isEligible(element))) {
                   ;(formValues as Record<string, unknown>)[field.name] = field.getValue()
                 }
               })

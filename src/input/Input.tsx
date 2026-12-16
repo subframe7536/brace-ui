@@ -158,21 +158,32 @@ export function Input(props: InputProps): JSX.Element {
     { defer: true },
   )
 
-  createFormResetListener(inputElement, (event) => {
-    if (untrack(isControlled)) {
-      preserveNativeControlOnReset(
-        untrack(inputElement),
-        untrack(serializedValue) ?? '',
-        getResetFormFromEvent(event),
-      )
-      return
-    }
+  createFormResetListener(
+    inputElement,
+    (event) => {
+      if (untrack(isControlled)) {
+        const currentVal = untrack(serializedValue) ?? ''
+        preserveNativeControlOnReset(
+          untrack(inputElement),
+          currentVal,
+          getResetFormFromEvent(event),
+        )
+        field.validation.change(currentVal, true)
+        return
+      }
 
-    const el = untrack(inputElement)
-    const resetValue = el?.defaultValue ?? ''
-    uncontrolledValue = resetValue
-    lastEmittedValue = resetValue
-  })
+      const el = untrack(inputElement)
+      const resetValue = el?.defaultValue ?? ''
+      uncontrolledValue = resetValue
+      lastEmittedValue = resetValue
+      if (field.hasProvider) {
+        field.setFilled(resetValue !== '')
+      }
+      form.clearErrors(untrack(name))
+      field.validation.change(resetValue, true)
+    },
+    () => (typeof props.form === 'string' ? props.form : undefined),
+  )
 
   const assignRef = (el: HTMLInputElement): void => {
     inputEl = el

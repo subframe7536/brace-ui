@@ -468,67 +468,71 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
   )
 
   // Native <form> reset handling for uncontrolled number fields.
-  createFormResetListener(hiddenInputElement, (event) => {
-    if (untrack(isControlled)) {
-      const expectedText = untrack(inputValue)
-      const expectedHidden = untrack(value) === null ? '' : String(untrack(value))
-      const inputEl = untrack(inputElement)
-      if (inputEl) {
-        inputEl.defaultValue = expectedText
-        inputEl.value = expectedText
-      }
-      if (hiddenInputEl) {
-        hiddenInputEl.defaultValue = expectedHidden
-        hiddenInputEl.value = expectedHidden
-      }
-      queueMicrotask(() => {
-        const currentInputEl = untrack(inputElement)
-        if (currentInputEl) {
-          currentInputEl.value = untrack(inputValue)
+  createFormResetListener(
+    hiddenInputElement,
+    (event) => {
+      if (untrack(isControlled)) {
+        const expectedText = untrack(inputValue)
+        const expectedHidden = untrack(value) === null ? '' : String(untrack(value))
+        const inputEl = untrack(inputElement)
+        if (inputEl) {
+          inputEl.defaultValue = expectedText
+          inputEl.value = expectedText
         }
         if (hiddenInputEl) {
-          const v = untrack(value)
-          hiddenInputEl.value = v === null ? '' : String(v)
+          hiddenInputEl.defaultValue = expectedHidden
+          hiddenInputEl.value = expectedHidden
         }
-      })
-      return
-    }
-    const resetValue = untrack(() => props.defaultValue ?? null)
-    const details = createChangeEventDetails(NUMBER_FIELD_REASONS.none, event)
-    props.onValueChange?.(resetValue, details)
+        queueMicrotask(() => {
+          const currentInputEl = untrack(inputElement)
+          if (currentInputEl) {
+            currentInputEl.value = untrack(inputValue)
+          }
+          if (hiddenInputEl) {
+            const v = untrack(value)
+            hiddenInputEl.value = v === null ? '' : String(v)
+          }
+        })
+        return
+      }
+      const resetValue = untrack(() => props.defaultValue ?? null)
+      const details = createChangeEventDetails(NUMBER_FIELD_REASONS.none, event)
+      props.onValueChange?.(resetValue, details)
 
-    if (details.isCanceled) {
-      preserveNativeControlOnReset(
-        untrack(inputElement),
-        untrack(inputValue),
-        getResetFormFromEvent(event),
-      )
-      const currentVal = untrack(value)
+      if (details.isCanceled) {
+        preserveNativeControlOnReset(
+          untrack(inputElement),
+          untrack(inputValue),
+          getResetFormFromEvent(event),
+        )
+        const currentVal = untrack(value)
+        preserveNativeControlOnReset(
+          hiddenInputEl,
+          currentVal === null ? '' : String(currentVal),
+          getResetFormFromEvent(event),
+        )
+        return
+      }
+
+      const formattedReset = formatNumber(resetValue, untrack(locale), untrack(format))
+      const resetForm = getResetFormFromEvent(event)
+      allowInputSync = true
+      setUncontrolledValue(resetValue)
+      latestUncontrolledValue = resetValue
+      lastChangedValue = resetValue
+      setInputValue(formattedReset)
+      preserveNativeControlOnReset(untrack(inputElement), formattedReset, resetForm)
       preserveNativeControlOnReset(
         hiddenInputEl,
-        currentVal === null ? '' : String(currentVal),
-        getResetFormFromEvent(event),
+        resetValue === null ? '' : String(resetValue),
+        resetForm,
       )
-      return
-    }
-
-    const formattedReset = formatNumber(resetValue, untrack(locale), untrack(format))
-    const resetForm = getResetFormFromEvent(event)
-    allowInputSync = true
-    setUncontrolledValue(resetValue)
-    latestUncontrolledValue = resetValue
-    lastChangedValue = resetValue
-    setInputValue(formattedReset)
-    preserveNativeControlOnReset(untrack(inputElement), formattedReset, resetForm)
-    preserveNativeControlOnReset(
-      hiddenInputEl,
-      resetValue === null ? '' : String(resetValue),
-      resetForm,
-    )
-    field.setDirty(resetValue !== untrack(field.validityData).initialValue)
-    field.setFilled(resetValue !== null)
-    formContext.clearErrors(untrack(name))
-  })
+      field.setDirty(resetValue !== untrack(field.validityData).initialValue)
+      field.setFilled(resetValue !== null)
+      formContext.clearErrors(untrack(name))
+    },
+    form,
+  )
 
   const focusInput = (): void => {
     const input = untrack(inputElement)
@@ -661,6 +665,11 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     event: Event & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
     if (event.defaultPrevented || untrack(disabled) || untrack(readOnly)) {
+      const currentValue = untrack(value)
+      const expected = currentValue === null ? '' : String(currentValue)
+      if (event.currentTarget.value !== expected) {
+        event.currentTarget.value = expected
+      }
       return
     }
 
@@ -668,10 +677,19 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     const nextValue = event.currentTarget.valueAsNumber
     const parsedValue = Number.isNaN(nextValue) ? null : nextValue
     const details = createChangeEventDetails(NUMBER_FIELD_REASONS.none, event)
+    const previousValue = untrack(value)
 
-    setValue(parsedValue, details)
+    const applied = setValue(parsedValue, details)
+    const acceptedValue = untrack(value)
+    const expected = acceptedValue === null ? '' : String(acceptedValue)
+    if (event.currentTarget.value !== expected) {
+      event.currentTarget.value = expected
+    }
+    if (!applied || details.isCanceled || acceptedValue === previousValue) {
+      return
+    }
     formContext.clearErrors(untrack(name))
-    field.validation.change(lastChangedValue ?? parsedValue)
+    field.validation.change(acceptedValue)
   }
 
   const rest = omit(

@@ -191,6 +191,10 @@ export interface FieldValidation {
    * Schedules or cancels debounced on-change validation for the provided value.
    */
   change: (value: unknown, cancelPending?: boolean) => void
+  /**
+   * Returns whether this field's registered inputs are eligible for the given `<form>` element.
+   */
+  isEligibleForForm?: (form: HTMLFormElement | null) => boolean
 }
 
 /**

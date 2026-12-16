@@ -2639,4 +2639,122 @@ describe('grouped clipboard amounts', () => {
       )
     },
   )
+  describe('audit regressions (E3, E4, E6)', () => {
+    it('submits correct magnitude for 1,234.56 in de-DE with useGrouping: false (E3)', () => {
+      const committedSpy = vi.fn<(value: number | null) => void>()
+
+      render(() => (
+        <form data-testid="form">
+          <NumberField.Root
+            name="amount"
+            locale="de-DE"
+            format={{ useGrouping: false }}
+            onValueCommitted={(val) => committedSpy(val)}
+          >
+            <NumberField.Input />
+          </NumberField.Root>
+        </form>
+      ))
+
+      const input = screen.getByRole('textbox') as HTMLInputElement
+      fireEvent.input(input, { target: { value: '1,234.56' } })
+      fireEvent.blur(input)
+
+      expect(committedSpy).toHaveBeenCalledWith(1234.56)
+      const formData = new FormData(screen.getByTestId('form') as HTMLFormElement)
+      expect(formData.get('amount')).toBe('1234.56')
+    })
+
+    it('rebinds form reset listener when form prop changes (E4)', () => {
+      const [formId, setFormId] = createSignal('form-a')
+
+      render(() => (
+        <>
+          <form id="form-a" data-testid="form-a" />
+          <form id="form-b" data-testid="form-b" />
+          <NumberField.Root name="qty" defaultValue={5} form={formId()}>
+            <NumberField.Input />
+            <NumberField.Increment>+</NumberField.Increment>
+          </NumberField.Root>
+        </>
+      ))
+
+      const increment = screen.getByRole('button', { name: 'Increase' })
+      const input = screen.getByRole('textbox') as HTMLInputElement
+
+      fireEvent.click(increment)
+      expect(input.value).toBe('6')
+
+      setFormId('form-b')
+      flush()
+
+      ;(screen.getByTestId('form-a') as HTMLFormElement).reset()
+      flush()
+      expect(input.value).toBe('6')
+
+      ;(screen.getByTestId('form-b') as HTMLFormElement).reset()
+      flush()
+      expect(input.value).toBe('5')
+      expect(new FormData(screen.getByTestId('form-b') as HTMLFormElement).get('qty')).toBe('5')
+
+      fireEvent.click(increment)
+      expect(input.value).toBe('6')
+    })
+
+    it('restores accepted native value and skips error clearing when hidden input change is canceled or ignored (E6)', () => {
+      const clearErrorsSpy = vi.fn<() => void>()
+
+      render(() => (
+        <Form errors={{ qty: 'Server error' }} onClearErrors={clearErrorsSpy} data-testid="form">
+          <Field.Root name="qty">
+            <NumberField.Root
+              defaultValue={12}
+              onValueChange={(_val, details) => {
+                details.cancel()
+              }}
+            >
+              <NumberField.Input />
+            </NumberField.Root>
+          </Field.Root>
+        </Form>
+      ))
+
+      const form = screen.getByTestId('form') as HTMLFormElement
+      const hidden = form.querySelector('input[type="number"]') as HTMLInputElement
+      hidden.value = '45'
+      fireEvent.change(hidden)
+
+      expect(hidden.value).toBe('12')
+      expect(new FormData(form).get('qty')).toBe('12')
+      expect(clearErrorsSpy).not.toHaveBeenCalled()
+    })
+
+    it('restores controlled and clamped native hidden input values on autofill change (E6)', () => {
+      render(() => (
+        <form data-testid="form-controlled">
+          <NumberField.Root name="controlled" value={12}>
+            <NumberField.Input />
+          </NumberField.Root>
+          <NumberField.Root name="clamped" defaultValue={12} max={100}>
+            <NumberField.Input />
+          </NumberField.Root>
+        </form>
+      ))
+
+      const form = screen.getByTestId('form-controlled') as HTMLFormElement
+      const [controlledHidden, clampedHidden] = Array.from(
+        form.querySelectorAll('input[type="number"]'),
+      ) as Array<HTMLInputElement>
+
+      controlledHidden!.value = '45'
+      fireEvent.change(controlledHidden!)
+      expect(controlledHidden!.value).toBe('12')
+      expect(new FormData(form).get('controlled')).toBe('12')
+
+      clampedHidden!.value = '200'
+      fireEvent.change(clampedHidden!)
+      expect(clampedHidden!.value).toBe('100')
+      expect(new FormData(form).get('clamped')).toBe('100')
+    })
+  })
 })
