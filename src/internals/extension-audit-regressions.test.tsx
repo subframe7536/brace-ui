@@ -22,12 +22,12 @@ function MiniCalendarDayGrids() {
       {(_month, idx) => (
         <Calendar.Grid view="day" monthIndex={idx()}>
           <Calendar.GridBody>
-            {() => (
-              <Calendar.GridRow>
+            {(rowIndex) => (
+              <Calendar.GridRow rowIndex={rowIndex()}>
                 {(day) => (
-                  <Calendar.BodyCell date={day}>
-                    <Calendar.BodyCellTrigger />
-                  </Calendar.BodyCell>
+                  <Calendar.GridBodyCell date={day()}>
+                    <Calendar.GridBodyCellTrigger />
+                  </Calendar.GridBodyCell>
                 )}
               </Calendar.GridRow>
             )}
@@ -47,12 +47,12 @@ function MiniCalendar(props: Calendar.Root.Props) {
       <MiniCalendarDayGrids />
       <Calendar.Grid view="month">
         <Calendar.GridBody>
-          {() => (
-            <Calendar.GridRow>
+          {(rowIndex) => (
+            <Calendar.GridRow rowIndex={rowIndex()}>
               {(date) => (
-                <Calendar.BodyCell date={date}>
-                  <Calendar.BodyCellTrigger />
-                </Calendar.BodyCell>
+                <Calendar.GridBodyCell date={date()}>
+                  <Calendar.GridBodyCellTrigger />
+                </Calendar.GridBodyCell>
               )}
             </Calendar.GridRow>
           )}
@@ -60,12 +60,12 @@ function MiniCalendar(props: Calendar.Root.Props) {
       </Calendar.Grid>
       <Calendar.Grid view="year">
         <Calendar.GridBody>
-          {() => (
-            <Calendar.GridRow>
+          {(rowIndex) => (
+            <Calendar.GridRow rowIndex={rowIndex()}>
               {(date) => (
-                <Calendar.BodyCell date={date}>
-                  <Calendar.BodyCellTrigger />
-                </Calendar.BodyCell>
+                <Calendar.GridBodyCell date={date()}>
+                  <Calendar.GridBodyCellTrigger />
+                </Calendar.GridBodyCell>
               )}
             </Calendar.GridRow>
           )}

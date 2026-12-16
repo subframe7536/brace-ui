@@ -25,21 +25,21 @@ function DayGrids(props: { showWeekNumbers?: boolean }) {
           <Calendar.GridHead>
             <Calendar.GridHeadRow>
               <Show when={props.showWeekNumbers}>
-                <Calendar.HeadCell>Wk</Calendar.HeadCell>
+                <Calendar.GridHeadCell>Wk</Calendar.GridHeadCell>
               </Show>
-              {(day) => <Calendar.HeadCell weekday={day} />}
+              {(day) => <Calendar.GridHeadCell weekday={day()} />}
             </Calendar.GridHeadRow>
           </Calendar.GridHead>
           <Calendar.GridBody>
-            {() => (
-              <Calendar.GridRow>
+            {(rowIndex) => (
+              <Calendar.GridRow rowIndex={rowIndex()}>
                 <Show when={props.showWeekNumbers}>
-                  <Calendar.WeekNumber />
+                  <Calendar.WeekNumber rowIndex={rowIndex()} />
                 </Show>
                 {(date) => (
-                  <Calendar.BodyCell date={date}>
-                    <Calendar.BodyCellTrigger />
-                  </Calendar.BodyCell>
+                  <Calendar.GridBodyCell date={date()}>
+                    <Calendar.GridBodyCellTrigger />
+                  </Calendar.GridBodyCell>
                 )}
               </Calendar.GridRow>
             )}
@@ -77,12 +77,12 @@ function FullCalendar(
 
       <Calendar.Grid view="month">
         <Calendar.GridBody>
-          {() => (
-            <Calendar.GridRow>
+          {(rowIndex) => (
+            <Calendar.GridRow rowIndex={rowIndex()}>
               {(date) => (
-                <Calendar.BodyCell date={date}>
-                  <Calendar.BodyCellTrigger />
-                </Calendar.BodyCell>
+                <Calendar.GridBodyCell date={date()}>
+                  <Calendar.GridBodyCellTrigger />
+                </Calendar.GridBodyCell>
               )}
             </Calendar.GridRow>
           )}
@@ -91,12 +91,12 @@ function FullCalendar(
 
       <Calendar.Grid view="year">
         <Calendar.GridBody>
-          {() => (
-            <Calendar.GridRow>
+          {(rowIndex) => (
+            <Calendar.GridRow rowIndex={rowIndex()}>
               {(date) => (
-                <Calendar.BodyCell date={date}>
-                  <Calendar.BodyCellTrigger />
-                </Calendar.BodyCell>
+                <Calendar.GridBodyCell date={date()}>
+                  <Calendar.GridBodyCellTrigger />
+                </Calendar.GridBodyCell>
               )}
             </Calendar.GridRow>
           )}
@@ -876,16 +876,16 @@ describe('calendar', () => {
         <Calendar.Root today={TODAY} onValueChange={onValueChange}>
           <Calendar.Grid>
             <Calendar.GridBody>
-              {() => (
-                <Calendar.GridRow>
+              {(rowIndex) => (
+                <Calendar.GridRow rowIndex={rowIndex()}>
                   {(date) => (
-                    <Calendar.BodyCell date={date}>
-                      <Calendar.BodyCellTrigger
+                    <Calendar.GridBodyCell date={date()}>
+                      <Calendar.GridBodyCellTrigger
                         onClick={(e) => {
                           e.preventBaseUIHandler()
                         }}
                       />
-                    </Calendar.BodyCell>
+                    </Calendar.GridBodyCell>
                   )}
                 </Calendar.GridRow>
               )}
@@ -973,18 +973,18 @@ describe('calendar', () => {
           <Calendar.Grid>
             <Calendar.GridHead>
               <Calendar.GridHeadRow>
-                <Calendar.HeadCell>Wk</Calendar.HeadCell>
-                {(day) => <Calendar.HeadCell weekday={day} />}
+                <Calendar.GridHeadCell>Wk</Calendar.GridHeadCell>
+                {(day) => <Calendar.GridHeadCell weekday={day()} />}
               </Calendar.GridHeadRow>
             </Calendar.GridHead>
             <Calendar.GridBody>
               {(rowIndex) => (
-                <Calendar.GridRow rowIndex={rowIndex}>
-                  <Calendar.WeekNumber />
+                <Calendar.GridRow rowIndex={rowIndex()}>
+                  <Calendar.WeekNumber rowIndex={rowIndex()} />
                   {(date) => (
-                    <Calendar.BodyCell date={date}>
-                      <Calendar.BodyCellTrigger />
-                    </Calendar.BodyCell>
+                    <Calendar.GridBodyCell date={date()}>
+                      <Calendar.GridBodyCellTrigger />
+                    </Calendar.GridBodyCell>
                   )}
                 </Calendar.GridRow>
               )}

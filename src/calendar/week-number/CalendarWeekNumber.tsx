@@ -3,11 +3,12 @@ import { omit } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
-import { useCalendarGridRowContext } from '../grid-row/CalendarGridRowContext'
+import { useCalendarGridContext } from '../grid/CalendarGridContext'
+import { useCalendarRootContext } from '../root/CalendarRootContext'
 
 export interface CalendarWeekNumberState extends Record<string, unknown> {
   /**
-   * Week number for the row.
+   * The displayed week number.
    */
   weekNumber: number
 }
@@ -17,20 +18,30 @@ export interface CalendarWeekNumberProps extends BaseUIComponentProps<
   CalendarWeekNumberState
 > {
   /**
-   * Week number to display. Defaults to the surrounding `<Calendar.GridRow>`'s week number.
+   * 0-based row index within the surrounding `<Calendar.Grid>` used to derive the week number.
+   */
+  rowIndex?: number | undefined
+  /**
+   * Explicit week number to display (overrides `rowIndex`).
    */
   weekNumber?: number | undefined
 }
 
 /**
- * Row header displaying the week number for a `<Calendar.GridRow>`.
+ * Row header displaying the week number for a week row inside `<Calendar.GridRow>`.
  * Renders a `<th scope="row">` element.
  */
 export function CalendarWeekNumber(props: CalendarWeekNumberProps): JSX.Element {
-  const rest = omit(props, 'weekNumber', 'children', 'render', 'class', 'style')
-  const row = useCalendarGridRowContext()
+  const rest = omit(props, 'rowIndex', 'weekNumber', 'children', 'render', 'class', 'style')
+  const root = useCalendarRootContext()
+  const grid = useCalendarGridContext()
 
-  const weekNumber = (): number => props.weekNumber ?? row?.weekNumber() ?? 0
+  const weekNumber = (): number => {
+    if (props.weekNumber !== undefined) {
+      return props.weekNumber
+    }
+    return root.months()[grid.monthIndex()]?.weeks[props.rowIndex ?? 0]?.weekNumber ?? 0
+  }
 
   const state: CalendarWeekNumberState = {
     get weekNumber() {

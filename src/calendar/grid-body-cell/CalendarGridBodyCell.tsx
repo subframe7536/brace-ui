@@ -8,10 +8,10 @@ import { useCalendarRootContext } from '../root/CalendarRootContext'
 import { getWeekday, isSameDay, isSameMonth, isSameYear } from '../utils/date'
 import type { CalendarDate, CalendarView } from '../utils/types'
 
-import { CalendarBodyCellContextProvider } from './CalendarBodyCellContext'
-import type { CalendarBodyCellContextValue } from './CalendarBodyCellContext'
+import { CalendarGridBodyCellContextProvider } from './CalendarGridBodyCellContext'
+import type { CalendarGridBodyCellContextValue } from './CalendarGridBodyCellContext'
 
-export interface CalendarBodyCellState extends Record<string, unknown> {
+export interface CalendarGridBodyCellState extends Record<string, unknown> {
   /**
    * The calendar date represented by this cell.
    */
@@ -70,7 +70,10 @@ export interface CalendarBodyCellState extends Record<string, unknown> {
   weekend: boolean
 }
 
-export interface CalendarBodyCellProps extends BaseUIComponentProps<'td', CalendarBodyCellState> {
+export interface CalendarGridBodyCellProps extends BaseUIComponentProps<
+  'td',
+  CalendarGridBodyCellState
+> {
   /**
    * The `CalendarDate` represented by this cell.
    */
@@ -81,7 +84,7 @@ export interface CalendarBodyCellProps extends BaseUIComponentProps<'td', Calend
  * Grid cell (`role="gridcell"`) representing a single day, month, or year inside `<Calendar.GridRow>`.
  * Renders a `<td>` element.
  */
-export function CalendarBodyCell(props: CalendarBodyCellProps): JSX.Element {
+export function CalendarGridBodyCell(props: CalendarGridBodyCellProps): JSX.Element {
   const rest = omit(props, 'date', 'render', 'class', 'style')
   const root = useCalendarRootContext()
   const grid = useCalendarGridContext()
@@ -155,7 +158,7 @@ export function CalendarBodyCell(props: CalendarBodyCellProps): JSX.Element {
   const weekend = (): boolean =>
     view() === 'day' ? root.weekendDays().has(getWeekday(date())) : false
 
-  const cellContext: CalendarBodyCellContextValue = {
+  const cellContext: CalendarGridBodyCellContextValue = {
     date,
     view,
     selected,
@@ -173,7 +176,7 @@ export function CalendarBodyCell(props: CalendarBodyCellProps): JSX.Element {
     weekend,
   }
 
-  const state: CalendarBodyCellState = {
+  const state: CalendarGridBodyCellState = {
     get date() {
       return date()
     },
@@ -219,7 +222,7 @@ export function CalendarBodyCell(props: CalendarBodyCellProps): JSX.Element {
   }
 
   return (
-    <CalendarBodyCellContextProvider value={cellContext}>
+    <CalendarGridBodyCellContextProvider value={cellContext}>
       <Render
         {...rest}
         defaultTag="td"
@@ -243,11 +246,11 @@ export function CalendarBodyCell(props: CalendarBodyCellProps): JSX.Element {
         data-highlighted-range-end={highlightedRangeEnd() || undefined}
         data-weekend={weekend() || undefined}
       />
-    </CalendarBodyCellContextProvider>
+    </CalendarGridBodyCellContextProvider>
   )
 }
 
-export namespace CalendarBodyCell {
-  export type State = CalendarBodyCellState
-  export type Props = CalendarBodyCellProps
+export namespace CalendarGridBodyCell {
+  export type State = CalendarGridBodyCellState
+  export type Props = CalendarGridBodyCellProps
 }

@@ -12,7 +12,7 @@ export type CalendarGridHeadRowState = Record<string, never>
 
 export type CalendarGridHeadRowChild =
   | JSX.Element
-  | ((weekday: CalendarWeekdayInfo, index: Accessor<number>) => JSX.Element)
+  | ((weekday: Accessor<CalendarWeekdayInfo>, index: number) => JSX.Element)
 
 export interface CalendarGridHeadRowProps extends Omit<
   BaseUIComponentProps<'tr', CalendarGridHeadRowState>,
@@ -20,14 +20,15 @@ export interface CalendarGridHeadRowProps extends Omit<
 > {
   /**
    * Weekday header cells, a render function called for each localized weekday
-   * `(weekday, index) => JSX.Element`, or a mix of static header cells and a render function.
+   * `(weekday, index) => JSX.Element` (where `weekday` is a reactive accessor),
+   * or a mix of static header cells and a render function.
    */
   children?: CalendarGridHeadRowChild | ReadonlyArray<CalendarGridHeadRowChild>
 }
 
 function isWeekdayRenderCallback(
   value: unknown,
-): value is (weekday: CalendarWeekdayInfo, index: Accessor<number>) => JSX.Element {
+): value is (weekday: Accessor<CalendarWeekdayInfo>, index: number) => JSX.Element {
   return typeof value === 'function' && value.length > 0
 }
 
@@ -43,12 +44,18 @@ export function CalendarGridHeadRow(props: CalendarGridHeadRowProps): JSX.Elemen
   const renderChildren = (): JSX.Element => {
     const child = props.children
     if (isWeekdayRenderCallback(child)) {
-      return <For each={root.weekdays()}>{child}</For>
+      return (
+        <For each={root.weekdays()} keyed={false}>
+          {child}
+        </For>
+      )
     }
     if (Array.isArray(child)) {
       return child.map((entry) =>
         isWeekdayRenderCallback(entry) ? (
-          <For each={root.weekdays()}>{entry}</For>
+          <For each={root.weekdays()} keyed={false}>
+            {entry}
+          </For>
         ) : (
           (entry as JSX.Element)
         ),

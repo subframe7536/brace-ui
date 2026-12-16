@@ -275,16 +275,16 @@ export const MODULE_SSR_FIXTURES: Record<string, () => JSX.Element> = {
       <Calendar.Grid view="day">
         <Calendar.GridHead>
           <Calendar.GridHeadRow>
-            {(day) => <Calendar.HeadCell weekday={day} />}
+            {(day) => <Calendar.GridHeadCell weekday={day()} />}
           </Calendar.GridHeadRow>
         </Calendar.GridHead>
         <Calendar.GridBody>
-          {() => (
-            <Calendar.GridRow>
+          {(rowIndex) => (
+            <Calendar.GridRow rowIndex={rowIndex()}>
               {(date) => (
-                <Calendar.BodyCell date={date}>
-                  <Calendar.BodyCellTrigger />
-                </Calendar.BodyCell>
+                <Calendar.GridBodyCell date={date()}>
+                  <Calendar.GridBodyCellTrigger />
+                </Calendar.GridBodyCell>
               )}
             </Calendar.GridRow>
           )}
