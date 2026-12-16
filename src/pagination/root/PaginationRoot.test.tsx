@@ -456,6 +456,86 @@ describe('<Pagination.Root />', () => {
     expect(page3.getAttribute('href')).toBe('?filter=open&page=3')
   })
 
+  it.each([
+    ['root', false],
+    ['part', false],
+    ['page-count', false],
+    ['root', true],
+  ] as const)('blocks an invalidated link (%s, skip handler: %s)', (invalidated, skip) => {
+    const [disabled, setDisabled] = createSignal(false)
+    const [pageCount, setPageCount] = createSignal(3)
+    const onPageChange = vi.fn<OnPageChange>()
+    render(() => (
+      <Pagination.Root
+        defaultPage={1}
+        pageCount={pageCount()}
+        disabled={invalidated === 'root' && disabled()}
+        getHref={(p) => `#page-${p}`}
+        onPageChange={onPageChange}
+      >
+        <Pagination.Next
+          disabled={invalidated === 'part' && disabled()}
+          onClick={(event) => {
+            if (skip) {
+              event.preventBaseUIHandler()
+            }
+            if (invalidated === 'page-count') {
+              setPageCount(1)
+            } else {
+              setDisabled(true)
+            }
+            flush()
+          }}
+        >
+          Next
+        </Pagination.Next>
+      </Pagination.Root>
+    ))
+
+    const next = screen.getByRole('link', { name: 'Next' })
+    expect(next.getAttribute('href')).toBe('#page-2')
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    next.dispatchEvent(click)
+    flush()
+    expect(click.defaultPrevented).toBe(true)
+    expect(onPageChange).not.toHaveBeenCalled()
+    expect(next.getAttribute('href')).toBeNull()
+  })
+
+  it('allows the captured link when the user click handler already reached the last page', () => {
+    let actions!: PaginationRootActions
+    const onPageChange = vi.fn<OnPageChange>()
+    render(() => (
+      <Pagination.Root
+        defaultPage={2}
+        pageCount={3}
+        getHref={(p) => `#page-${p}`}
+        onPageChange={onPageChange}
+        actionsRef={(value) => {
+          actions = value
+        }}
+      >
+        <Pagination.Next
+          onClick={() => {
+            actions.next()
+            flush()
+          }}
+        >
+          Next
+        </Pagination.Next>
+      </Pagination.Root>
+    ))
+
+    const next = screen.getByRole('link', { name: 'Next' })
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    next.dispatchEvent(click)
+    flush()
+    expect(click.defaultPrevented).toBe(false)
+    expect(next.getAttribute('aria-disabled')).toBe('true')
+    expect(onPageChange.mock.calls.map(([page]) => page)).toEqual([3])
+  })
+
   it('keeps the original mixed-mode anchor and page through flush and repeated clicks', async () => {
     let actions!: PaginationRootActions
     const pages: Array<number> = []

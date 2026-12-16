@@ -3,9 +3,10 @@ import { createMemo, createSignal, onSettled } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
-import { invokeHandlers } from '../../internals/events'
+import { ensureBaseUIEvent, invokeHandlers } from '../../internals/events'
 import { REASONS } from '../../internals/reasons'
 import type { BaseUIEvent } from '../../internals/types'
+import { callHandler } from '../../internals/utils'
 import type { PaginationRootContextValue } from '../root/PaginationRootContext'
 
 import { isValidPage } from './range'
@@ -78,9 +79,10 @@ export function createPaginationTrigger(options: PaginationTriggerOptions): Pagi
     }
   })
 
-  const isTargetValid = (): boolean => isValidPage(options.targetPage(), options.root.pageCount())
-  const isDisabled = (): boolean =>
-    options.disabled() || options.root.disabled() || !isTargetValid()
+  const isPageValid = (page: number): boolean => isValidPage(page, options.root.pageCount())
+  const isTargetValid = (): boolean => isPageValid(options.targetPage())
+  const isExplicitlyDisabled = (): boolean => options.disabled() || options.root.disabled()
+  const isDisabled = (): boolean => isExplicitlyDisabled() || !isTargetValid()
 
   const hasGetHref = (): boolean => options.root.getHref() !== undefined
 
@@ -155,19 +157,23 @@ export function createPaginationTrigger(options: PaginationTriggerOptions): Pagi
         clearHoldTimer = setTimeout(clearHeldLink, 0)
       }
 
-      invokeHandlers(event, userClick, (ev) => {
-        const { root, step } = options
-        if (active) {
-          if (!modified) {
-            root.selectPage(
-              active.page,
-              step ? REASONS.triggerPress : REASONS.itemPress,
-              ev,
-              ev.currentTarget,
-            )
-          }
-          return
+      const ev = ensureBaseUIEvent(event)
+      callHandler(ev, userClick)
+      const { root, step } = options
+      if (active) {
+        // Revalidate the clicked page, not the new step target. Even when the
+        // internal handler is skipped, an invalidated href must not navigate.
+        if (isExplicitlyDisabled() || !isPageValid(active.page)) {
+          ev.preventDefault()
+        } else if (!modified && !ev.baseUIHandlerPrevented) {
+          root.selectPage(
+            active.page,
+            step ? REASONS.triggerPress : REASONS.itemPress,
+            ev,
+            ev.currentTarget,
+          )
         }
+      } else if (!ev.baseUIHandlerPrevented) {
         behavior.handleClick(ev, () => {
           if (step) {
             root.stepPage(step, REASONS.triggerPress, ev, ev.currentTarget)
@@ -175,7 +181,8 @@ export function createPaginationTrigger(options: PaginationTriggerOptions): Pagi
             root.selectPage(options.targetPage(), REASONS.itemPress, ev, ev.currentTarget)
           }
         })
-      })
+      }
+
       if (hold && event.defaultPrevented) {
         clearHeldLink()
       }
