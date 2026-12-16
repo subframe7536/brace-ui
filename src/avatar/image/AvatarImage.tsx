@@ -130,7 +130,15 @@ export function AvatarImage(props: AvatarImageProps): JSX.Element {
 
       // Fast path for cached/decoded images
       if (image.complete) {
-        setImageLoadingStatus(image.naturalWidth > 0 ? 'loaded' : 'error')
+        if (image.naturalWidth > 0) {
+          setSkipInitialStartingStyle(true)
+          setImageLoadingStatus('loaded')
+        } else {
+          setSkipInitialStartingStyle(false)
+          setImageLoadingStatus('error')
+        }
+      } else {
+        setSkipInitialStartingStyle(false)
       }
 
       return () => {
@@ -154,13 +162,15 @@ export function AvatarImage(props: AvatarImageProps): JSX.Element {
   })
 
   createEffect(imageLoadingStatus, (status) => {
-    if (status === 'loading' || status === 'error') {
+    if (keepMounted() && (status === 'loading' || status === 'error')) {
       setSkipInitialStartingStyle(false)
     }
   })
 
   const isVisible = () => imageLoadingStatus() === 'loaded'
   const transition = createTransitionStatus({ open: isVisible, element: imageEl })
+
+  let sawStartingWithSkip = false
 
   createEffect(
     () => ({
@@ -169,7 +179,16 @@ export function AvatarImage(props: AvatarImageProps): JSX.Element {
       skip: skipInitialStartingStyle(),
     }),
     ({ status, visible, skip }) => {
-      if (status === 'idle' && visible && skip) {
+      if (!skip) {
+        sawStartingWithSkip = false
+        return
+      }
+      if (status === 'starting') {
+        sawStartingWithSkip = true
+        return
+      }
+      if (status === 'idle' && visible && sawStartingWithSkip) {
+        sawStartingWithSkip = false
         setSkipInitialStartingStyle(false)
       }
     },

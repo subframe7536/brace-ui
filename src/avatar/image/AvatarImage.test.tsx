@@ -773,4 +773,85 @@ describe('audit regression B6: cached Avatar.Image skips initial data-starting-s
       }
     }
   })
+
+  it('skips data-starting-style in default preload mode on cache hit (complete + naturalWidth > 0) while preserving uncached starting-style and error handling', () => {
+    const OriginalImage = window.Image
+    let mode: 'cached' | 'uncached' | 'sync-error' = 'cached'
+    let lastCreatedImage: { onload: (() => void) | null; onerror: (() => void) | null } | undefined
+
+    function recordImage(img: MockImage) {
+      lastCreatedImage = img
+    }
+    class MockImage {
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      crossOrigin: string | null = null
+      referrerPolicy = ''
+      sizes = ''
+      srcset = ''
+      complete = false
+      naturalWidth = 0
+
+      set src(_value: string) {
+        if (mode === 'cached') {
+          this.complete = true
+          this.naturalWidth = 1
+        } else if (mode === 'sync-error') {
+          this.complete = true
+          this.naturalWidth = 0
+        } else {
+          this.complete = false
+          this.naturalWidth = 0
+        }
+        recordImage(this)
+      }
+    }
+
+    ;(window as { Image: unknown }).Image = MockImage
+    try {
+      // 1. Cache hit: complete=true, naturalWidth=1 -> inserts WITHOUT data-starting-style
+      mode = 'cached'
+      const cached = render(() => (
+        <Avatar.Root>
+          <Avatar.Image src="https://example.com/prewarmed.png" alt="Prewarmed" />
+          <Avatar.Fallback>FB</Avatar.Fallback>
+        </Avatar.Root>
+      ))
+      flush()
+      const cachedImg = screen.getByRole('img', { name: 'Prewarmed' })
+      expect(cachedImg.hasAttribute('data-starting-style')).toBe(false)
+      cached.unmount()
+
+      // 2. Uncached: complete=false -> loads async WITH data-starting-style
+      mode = 'uncached'
+      const uncached = render(() => (
+        <Avatar.Root>
+          <Avatar.Image src="https://example.com/uncached.png" alt="Uncached" />
+          <Avatar.Fallback>FB</Avatar.Fallback>
+        </Avatar.Root>
+      ))
+      flush()
+      expect(screen.queryByRole('img', { name: 'Uncached' })).toBeNull()
+      lastCreatedImage?.onload?.()
+      flush()
+      const uncachedImg = screen.getByRole('img', { name: 'Uncached' })
+      expect(uncachedImg.hasAttribute('data-starting-style')).toBe(true)
+      uncached.unmount()
+
+      // 3. Actual error: complete=true, naturalWidth=0 -> renders fallback, no img
+      mode = 'sync-error'
+      const errored = render(() => (
+        <Avatar.Root>
+          <Avatar.Image src="https://example.com/broken.png" alt="Broken" />
+          <Avatar.Fallback>ERR-FB</Avatar.Fallback>
+        </Avatar.Root>
+      ))
+      flush()
+      expect(screen.queryByRole('img', { name: 'Broken' })).toBeNull()
+      expect(screen.getByText('ERR-FB')).toBeTruthy()
+      errored.unmount()
+    } finally {
+      ;(window as { Image: unknown }).Image = OriginalImage
+    }
+  })
 })
