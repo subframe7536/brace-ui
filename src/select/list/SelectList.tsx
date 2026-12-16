@@ -1,9 +1,11 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, omit, onSettled } from 'solid-js'
+import { createSignal, omit, onSettled, untrack } from 'solid-js'
 
 import { createElementSetterRef } from '../../internals/element-ref'
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
+import { createId } from '../../internals/utils'
 import { useSelectContext } from '../root/SelectRootContext'
 
 export interface SelectListState extends Record<string, unknown> {}
@@ -30,16 +32,19 @@ export function SelectList(props: SelectListProps): JSX.Element {
     }
   })
 
+  const [el, setEl] = createSignal<HTMLElement>()
   const listRef = createElementSetterRef(ctx.setListElement)
+  const generatedId = createId(undefined, 'select-list')
+  const defaultListId = untrack(ctx.listId) ?? untrack(generatedId)
+  const fallbackId = () => props.id ?? defaultListId
 
-  createEffect(
-    () => props.id,
-    (id) => {
-      if (typeof id === 'string' && id) {
-        ctx.setListId(id)
-      }
-    },
-  )
+  registerRenderedId({
+    element: el,
+    fallbackId,
+    render: () => props.render,
+    getCurrentId: ctx.listId,
+    setCurrentId: ctx.setListId,
+  })
 
   const baseStyle = (): JSX.CSSProperties | undefined => {
     if (!ctx.alignItemWithTriggerActive()) {
@@ -50,18 +55,18 @@ export function SelectList(props: SelectListProps): JSX.Element {
     }
   }
 
-  const rest = omit(props, 'ref')
+  const rest = omit(props, 'id', 'ref')
 
   return (
     <Render
       defaultTag="div"
-      id={props.id ?? ctx.listId()}
+      id={fallbackId()}
       role="listbox"
       aria-multiselectable={ctx.multiple() ? 'true' : undefined}
       aria-readonly={ctx.readOnly() ? 'true' : undefined}
       aria-labelledby={props['aria-labelledby'] ?? ctx.labelId()}
       {...rest}
-      ref={[props.ref, listRef]}
+      ref={[props.ref, listRef, (node) => setEl(node)]}
       baseStyle={baseStyle()}
     />
   )

@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, omit, untrack } from 'solid-js'
+import { createSignal, omit, untrack } from 'solid-js'
 
 import { createElementSetterRef } from '../../internals/element-ref'
 import { composeHandlers } from '../../internals/events'
@@ -7,6 +7,7 @@ import { createOverlayChangeEventDetails } from '../../internals/overlay/dismiss
 import { containsComposed } from '../../internals/overlay/dom'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { Align, BaseUIComponentProps, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
@@ -51,25 +52,18 @@ export function TooltipPopup(props: TooltipPopupProps): JSX.Element {
   const positioner = useTooltipPositionerContext()
   const portalCtx = useTooltipPortalContext()
   const transitionRef = ctx.transition.createElementRef()
+  const [el, setEl] = createSignal<HTMLElement>()
   const popupRef = createElementSetterRef(ctx.setPopupElement)
   const popupId = createId(() => props.id, 'tooltip-popup')
 
-  createEffect(
-    () => [ctx.open(), popupId()] as const,
-    ([isOpen, id]) => {
-      if (isOpen) {
-        ctx.setPopupId(id)
-        return () => {
-          if (untrack(ctx.popupId) === id) {
-            ctx.setPopupId(undefined)
-          }
-        }
-      }
-      if (untrack(ctx.popupId) === id) {
-        ctx.setPopupId(undefined)
-      }
-    },
-  )
+  registerRenderedId({
+    element: el,
+    fallbackId: popupId,
+    render: () => props.render,
+    getCurrentId: ctx.popupId,
+    setCurrentId: ctx.setPopupId,
+    active: ctx.open,
+  })
 
   const handleMouseEnter = () => {
     if (untrack(ctx.disabled) || untrack(ctx.disableHoverablePopup)) {
@@ -135,7 +129,7 @@ export function TooltipPopup(props: TooltipPopupProps): JSX.Element {
       data-align={positioner.align()}
       data-instant={ctx.instantType()}
       {...rest}
-      ref={[props.ref, transitionRef, popupRef]}
+      ref={[props.ref, transitionRef, popupRef, (node) => setEl(node)]}
       onMouseEnter={composeHandlers(props.onMouseEnter, handleMouseEnter)}
       onMouseLeave={composeHandlers(props.onMouseLeave, handleMouseLeave)}
     />

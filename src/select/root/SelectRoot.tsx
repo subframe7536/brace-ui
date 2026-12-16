@@ -300,7 +300,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   )
 
   const defaultListId = createId(() => (props.id ? `${props.id}-list` : undefined), 'select-list')
-  const [listId, setListId] = createSignal(() => defaultListId())
+  const [listId, setListId] = createSignal<string | undefined>(() => defaultListId())
   const [labelId, setLabelId] = createSignal<string | undefined>(undefined)
   const [hasExplicitList, setHasExplicitList] = createSignal(false)
   const highlightProjection = createHighlightProjection<string>()

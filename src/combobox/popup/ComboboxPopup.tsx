@@ -15,8 +15,10 @@ import { createChangeEventDetails } from '../../internals/event-details'
 import { createOverlayDismissal } from '../../internals/overlay/dismissal'
 import { isInsideOverlayLayer } from '../../internals/overlay/overlay-stack'
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { Align, BaseUIComponentProps, Side } from '../../internals/types'
+import { createId } from '../../internals/utils'
 import { useComboboxRootContext } from '../root/ComboboxRootContext'
 import { ComboboxInternalDismissButton } from '../utils/ComboboxInternalDismissButton'
 import { useListEmpty } from '../utils/parts'
@@ -91,14 +93,17 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
   const [el, setEl] = createSignal<HTMLElement>()
   const empty = createMemo(() => useListEmpty())
 
-  createEffect(
-    () => props.id,
-    (id) => {
-      if (typeof id === 'string' && id) {
-        ctx.setPopupId(id)
-      }
-    },
-  )
+  const generatedId = createId(undefined, 'combobox-popup')
+  const defaultPopupId = untrack(ctx.popupId) ?? untrack(generatedId)
+  const fallbackId = () => props.id ?? defaultPopupId
+
+  registerRenderedId({
+    element: el,
+    fallbackId,
+    render: () => props.render,
+    getCurrentId: ctx.popupId,
+    setCurrentId: ctx.setPopupId,
+  })
 
   createEffect(
     () => ({ node: el(), inputEl: ctx.inputElement() }),
@@ -205,7 +210,7 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
       <Render
         defaultTag="div"
         state={state}
-        id={props.id ?? ctx.popupId()}
+        id={fallbackId()}
         role={ctx.inputInsidePopup() ? 'dialog' : undefined}
         tabindex={props.tabindex ?? -1}
         {...ctx.transition.dataAttrs}

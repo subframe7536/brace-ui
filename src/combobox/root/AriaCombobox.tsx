@@ -345,10 +345,10 @@ export function AriaCombobox<
   const fieldCtx = useFieldRootContext()
 
   const id = createId(() => props.id, 'combobox')
-  const [customListId, setListId] = createSignal<string | undefined>(undefined)
-  const [customPopupId, setPopupId] = createSignal<string | undefined>(undefined)
-  const listId = createMemo(() => customListId() ?? `${id()}-list`)
-  const popupId = createMemo(() => customPopupId() ?? getComboboxPopupId(id()) ?? `${id()}-popup`)
+  const [listId, setListId] = createSignal<string | undefined>(() => `${id()}-list`)
+  const [popupId, setPopupId] = createSignal<string | undefined>(
+    () => getComboboxPopupId(id()) ?? `${id()}-popup`,
+  )
   const [labelId, setLabelId] = createSignal<string | undefined>(undefined)
 
   const selectionMode = (): ComboboxSelectionMode => props.selectionMode

@@ -28,8 +28,10 @@ import {
 import { isInsideOverlayLayer } from '../../internals/overlay/overlay-stack'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { Align, BaseUIComponentProps, Side } from '../../internals/types'
+import { createId } from '../../internals/utils'
 import { usePopoverPositionerContext } from '../positioner/PopoverPositionerContext'
 import { usePopoverContext } from '../root/PopoverRootContext'
 import type {
@@ -101,14 +103,17 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
   const positioner = usePopoverPositionerContext()
   const [el, setEl] = createSignal<HTMLElement>()
 
-  createEffect(
-    () => props.id,
-    (id) => {
-      if (typeof id === 'string' && id) {
-        ctx.setPopupId(id)
-      }
-    },
-  )
+  const generatedId = createId(undefined, 'popover-popup')
+  const defaultPopupId = untrack(ctx.popupId) ?? untrack(generatedId)
+  const fallbackId = () => props.id ?? defaultPopupId
+
+  registerRenderedId({
+    element: el,
+    fallbackId,
+    render: () => props.render,
+    getCurrentId: ctx.popupId,
+    setCurrentId: ctx.setPopupId,
+  })
 
   const transitionRef = ctx.transition.createElementRef()
   const popupRef = createElementSetterRef(ctx.setPopupElement)
@@ -363,7 +368,7 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
       <Render
         defaultTag="div"
         state={state}
-        id={props.id ?? ctx.popupId()}
+        id={fallbackId()}
         role="dialog"
         hidden={!ctx.mounted() ? true : undefined}
         aria-labelledby={ctx.titleId()}

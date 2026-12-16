@@ -121,8 +121,8 @@ export interface SelectContextValue {
   setPositionerElement: (el: HTMLElement | undefined) => void
   arrowElement: Accessor<HTMLElement | undefined>
   setArrowElement: (el: HTMLElement | undefined) => void
-  listId: Accessor<string>
-  setListId: (id: string) => void
+  listId: Accessor<string | undefined>
+  setListId: (id: string | undefined) => void
   labelId: Accessor<string | undefined>
   setLabelId: (id: string | undefined) => void
   hasExplicitList: Accessor<boolean>

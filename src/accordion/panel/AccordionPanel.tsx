@@ -45,6 +45,7 @@ export function AccordionPanel(props: AccordionPanelProps): JSX.Element {
   const panel = createCollapsiblePanel({
     context: collapsible,
     id: () => props.id,
+    render: () => props.render,
     hiddenUntilFound,
     keepMounted,
     heightVar: AccordionPanelCssVars.accordionPanelHeight,

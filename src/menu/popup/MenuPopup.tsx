@@ -5,6 +5,7 @@ import { stopToolbarNavigation } from '../../internals/composite'
 import { composeHandlers } from '../../internals/events'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { Align, BaseUIComponentProps, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
@@ -69,10 +70,16 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
   const filterCtx = ctx.filterContext
   const [el, setEl] = createSignal<HTMLElement>()
 
-  const resolvedId = createId(() => props.id, 'menu-popup')
+  const generatedId = createId(undefined, 'menu-popup')
+  const defaultPopupId = untrack(ctx.popupId) ?? untrack(generatedId)
+  const resolvedId = () => props.id ?? defaultPopupId
 
-  createEffect(resolvedId, (id) => {
-    ctx.setPopupId(id)
+  registerRenderedId({
+    element: el,
+    fallbackId: resolvedId,
+    render: () => props.render,
+    getCurrentId: ctx.popupId,
+    setCurrentId: ctx.setPopupId,
   })
 
   const transitionRef = ctx.transition.createElementRef()
