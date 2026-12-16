@@ -286,9 +286,12 @@ export function SliderRoot<
     () => (props['aria-labelledby'] || undefined) ?? labelId() ?? labelable.labelId(),
   )
 
+  const initialUncontrolledValue = untrack(() => props.defaultValue ?? min())
   const [uncontrolledValue, setUncontrolledValue] = createSignal<number | ReadonlyArray<number>>(
-    untrack(() => props.defaultValue ?? min()),
+    initialUncontrolledValue,
   )
+  let latestUncontrolledValue: number | ReadonlyArray<number> = initialUncontrolledValue
+  const [domSyncTick, setDomSyncTick] = createSignal(0)
   const isControlled = (): boolean => props.value !== undefined
   const valueUnwrapped = createMemo<number | ReadonlyArray<number>>(() =>
     isControlled() ? (props.value as number | ReadonlyArray<number>) : uncontrolledValue(),
@@ -411,9 +414,12 @@ export function SliderRoot<
     newValue: number | Array<number>,
     details: SliderRoot.ChangeEventDetails,
   ): boolean => {
+    const currentCompareValue = untrack(isControlled)
+      ? untrack(valueUnwrapped)
+      : latestUncontrolledValue
     if (
       (typeof newValue === 'number' && Number.isNaN(newValue)) ||
-      areValuesEqual(newValue, untrack(valueUnwrapped))
+      areValuesEqual(newValue, currentCompareValue)
     ) {
       return false
     }
@@ -445,23 +451,32 @@ export function SliderRoot<
 
     lastChangeReason = details.reason
     if (!untrack(isControlled)) {
+      latestUncontrolledValue = newValue
       setUncontrolledValue(newValue)
     }
 
     return true
   }
 
-  const getImmediateThumbValue = (thumbIndex: number): number => {
-    const raw = untrack(isControlled)
-      ? (untrack(() => props.value) as number | ReadonlyArray<number>)
-      : untrack(uncontrolledValue)
+  const normalizeValues = (raw: number | ReadonlyArray<number>): Array<number> => {
     const currentMin = untrack(min)
     const currentMax = untrack(max)
     if (!Array.isArray(raw)) {
-      return clamp(raw as number, currentMin, currentMax)
+      return [clamp(raw as number, currentMin, currentMax)]
     }
-    const sorted = raw.map((val) => clamp(val, currentMin, currentMax)).sort(asc)
-    return sorted[thumbIndex] ?? currentMin
+    return raw.map((val) => clamp(val, currentMin, currentMax)).sort(asc)
+  }
+
+  const getImmediateValues = (): Array<number> => {
+    const raw = untrack(isControlled)
+      ? (untrack(() => props.value) as number | ReadonlyArray<number>)
+      : latestUncontrolledValue
+    return normalizeValues(raw)
+  }
+
+  const getImmediateThumbValue = (thumbIndex: number): number => {
+    const currentMin = untrack(min)
+    return getImmediateValues()[thumbIndex] ?? currentMin
   }
 
   const handleInputChange = (
@@ -475,7 +490,7 @@ export function SliderRoot<
       untrack(min),
       untrack(max),
       untrack(range),
-      untrack(values),
+      getImmediateValues(),
     )
 
     if (validateMinimumDistance(newValue, untrack(step), untrack(minStepsBetweenValues))) {
@@ -490,6 +505,13 @@ export function SliderRoot<
 
       if (applied) {
         onValueCommitted(newValue, createGenericEventDetails(reason, event as never))
+        if (untrack(isControlled)) {
+          if (props.onValueChange) {
+            setDomSyncTick((t) => t + 1)
+            return normalizeValues(newValue)[index] ?? untrack(min)
+          }
+          return getImmediateThumbValue(index)
+        }
       }
     }
 
@@ -554,6 +576,7 @@ export function SliderRoot<
     setControlElement: (el) => {
       controlEl = el
     },
+    domSyncTick,
     format,
     handleInputChange,
     indicatorPosition,

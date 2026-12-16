@@ -307,12 +307,25 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
 
   // Synchronous mirror of the latest uncontrolled value across press-and-hold ticks before Solid 2 flushes signals.
   let latestUncontrolledValue: number | null = untrack(() => props.defaultValue ?? null)
+  const [hiddenSyncTick, setHiddenSyncTick] = createSignal(0)
   let hasPendingCommit = false
   let allowInputSync = true
   let lastChangedValue: number | null = null
 
   const getLatestValue = (): number | null =>
     untrack(isControlled) ? untrack(value) : latestUncontrolledValue
+
+  createEffect(
+    () => [value(), hiddenSyncTick()] as const,
+    ([currentValue]) => {
+      if (hiddenInputEl) {
+        const expected = currentValue === null ? '' : String(currentValue)
+        if (hiddenInputEl.value !== expected) {
+          hiddenInputEl.value = expected
+        }
+      }
+    },
+  )
 
   if (field.hasProvider) {
     createEffect(
@@ -420,12 +433,18 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
 
     lastChangedValue = validatedValue
 
-    const nextValue = untrack(isControlled) ? untrack(value) : validatedValue
+    const controlled = untrack(isControlled)
+    const optimisticControlled = controlled && shouldFireChange && Boolean(props.onValueChange)
+    const nextValue = controlled ? untrack(value) : validatedValue
+    const immediateHiddenValue = optimisticControlled ? validatedValue : nextValue
     if (hiddenInputEl) {
-      const expectedHidden = nextValue === null ? '' : String(nextValue)
+      const expectedHidden = immediateHiddenValue === null ? '' : String(immediateHiddenValue)
       if (hiddenInputEl.value !== expectedHidden) {
         hiddenInputEl.value = expectedHidden
       }
+    }
+    if (optimisticControlled) {
+      setHiddenSyncTick((t) => t + 1)
     }
 
     if (allowInputSync) {
@@ -689,12 +708,21 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
 
     allowInputSync = true
     const applied = setValue(parsedValue, details)
-    const acceptedValue = untrack(isControlled) ? untrack(value) : latestUncontrolledValue
+    const controlled = untrack(isControlled)
+    if (!applied || details.isCanceled || (controlled && !props.onValueChange)) {
+      const restoredValue = controlled ? untrack(value) : latestUncontrolledValue
+      const expected = restoredValue === null ? '' : String(restoredValue)
+      if (event.currentTarget.value !== expected) {
+        event.currentTarget.value = expected
+      }
+      return
+    }
+    const acceptedValue = controlled ? lastChangedValue : latestUncontrolledValue
     const expected = acceptedValue === null ? '' : String(acceptedValue)
     if (event.currentTarget.value !== expected) {
       event.currentTarget.value = expected
     }
-    if (!applied || details.isCanceled || acceptedValue === previousValue) {
+    if (acceptedValue === previousValue) {
       return
     }
     formContext.clearErrors(untrack(name), event.currentTarget)

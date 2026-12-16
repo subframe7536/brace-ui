@@ -136,8 +136,11 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     }
   }
 
-  const getInputControl = () => {
-    const el = findEnabledInput(registeredInputs)
+  const getInputControl = (scopeForm?: HTMLFormElement | null) => {
+    const el =
+      scopeForm !== undefined
+        ? findRepresentativeInput(registeredInputs, scopeForm)
+        : findEnabledInput(registeredInputs)
     return (el && registeredInputs.get(el)?.getControlElement()) || null
   }
 
@@ -183,12 +186,19 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     return true
   }
 
-  const resolveEl = () => {
+  const resolveEl = (scopeForm?: HTMLFormElement | null) => {
     if (registeredInputs.size > 0) {
-      return findEnabledInput(registeredInputs)
+      return scopeForm !== undefined
+        ? findRepresentativeInput(registeredInputs, scopeForm)
+        : findEnabledInput(registeredInputs)
     }
-    if (inputElement && !inputElement.matches(':disabled')) {
-      return inputElement
+    if (inputElement) {
+      if (scopeForm !== undefined) {
+        return isEligibleInput(inputElement, scopeForm) ? inputElement : null
+      }
+      if (!inputElement.matches(':disabled')) {
+        return inputElement
+      }
     }
     return null
   }
@@ -264,7 +274,11 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     return s
   }
 
-  const commit = async (value: unknown, revalidate = false): Promise<void> => {
+  const commit = async (
+    value: unknown,
+    revalidate = false,
+    scopeForm?: HTMLFormElement | null,
+  ): Promise<void> => {
     const seq = ++commitSeq
     const curVD = untrack(params.validityData)
     const curInv = untrack(params.invalid)
@@ -275,9 +289,9 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
       publishState(value, vs, msgs, extInv)
     }
 
-    let el = resolveEl()
+    let el = resolveEl(scopeForm)
     const refresh = () => {
-      el = resolveEl()
+      el = resolveEl(scopeForm)
       return el?.willValidate ? getState(el) : makeState(false)
     }
 
@@ -287,7 +301,7 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
       }
       if (!el.validity.valueMissing) {
         clearCustom()
-        const cur = resolveEl()
+        const cur = resolveEl(scopeForm)
         const foreign = cur?.validity.customError ? nativeErrors(cur) : []
         publish(makeState(foreign.length > 0), foreign, false)
         return
@@ -403,6 +417,7 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     getInputControl,
     commit,
     change,
+    getCommitSeq: () => commitSeq,
     cancelPending,
     syncValidity,
     isEligibleForForm,

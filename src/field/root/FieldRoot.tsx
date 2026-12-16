@@ -219,6 +219,25 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     markedDirty = true
     void validation.commit(reg ? getRegValue(reg) : untrack(validityData).value)
   }
+  const validateForForm = () => {
+    markedDirty = true
+    void validation.commit(
+      reg ? getRegValue(reg) : untrack(validityData).value,
+      false,
+      getElement(),
+    )
+  }
+  const getControlElementForForm = () => {
+    const formEl = getElement()
+    if (validation.registeredInputs.size > 0) {
+      return validation.getInputControl(formEl)
+    }
+    const control = reg?.getControlElement() ?? null
+    if (control && !isElementOwnedByForm(control, formEl)) {
+      return null
+    }
+    return control
+  }
   const isEligibleForForm = (form: HTMLFormElement | null): boolean => {
     if (validation.registeredInputs.size > 0 || validation.getInputElement()) {
       return validation.isEligibleForForm ? validation.isEligibleForForm(form) : true
@@ -236,9 +255,9 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     fields.set(reg.id, {
       getValue: getValueForForm,
       name: nameOverride ?? reg.name,
-      getControlElement: reg.getControlElement,
+      getControlElement: getControlElementForForm,
       validityData: getCombinedFieldValidityData(vd, inv),
-      validate: validateFieldControl,
+      validate: validateForForm,
       isEligible: isEligibleForForm,
     })
   }

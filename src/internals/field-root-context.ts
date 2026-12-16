@@ -190,15 +190,23 @@ export interface FieldValidation {
   /**
    * Returns the focusable control element corresponding to the representative native input, if any.
    */
-  getInputControl: () => HTMLElement | null
+  getInputControl: (scopeForm?: HTMLFormElement | null) => HTMLElement | null
   /**
    * Runs validation immediately for the provided value and updates `validityData`.
    */
-  commit: (value: unknown) => Promise<void>
+  commit: (
+    value: unknown,
+    revalidate?: boolean,
+    scopeForm?: HTMLFormElement | null,
+  ) => Promise<void>
   /**
    * Schedules or cancels debounced on-change validation for the provided value.
    */
   change: (value: unknown, cancelPending?: boolean) => void
+  /**
+   * Returns the current validation commit generation counter.
+   */
+  getCommitSeq?: () => number
   /**
    * Cancels pending debounced/async validation and returns a sequence token for post-reset resync.
    */

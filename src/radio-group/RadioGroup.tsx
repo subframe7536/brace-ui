@@ -256,7 +256,8 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
       registeredGroupInputs.delete(input)
       if (
         nativeInvalidInputs.delete(input) &&
-        input.validationMessage === NATIVE_RADIO_MISSING_MSG
+        input.validity.customError &&
+        (!input.willValidate || input.validationMessage === NATIVE_RADIO_MISSING_MSG)
       ) {
         input.setCustomValidity('')
       }
@@ -282,42 +283,87 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
   if (!form.hasProvider) {
     const clearNativeInvalid = () => {
       for (const el of nativeInvalidInputs) {
-        if (el.validationMessage === NATIVE_RADIO_MISSING_MSG) {
+        if (
+          el.validity.customError &&
+          (!el.willValidate || el.validationMessage === NATIVE_RADIO_MISSING_MSG)
+        ) {
           el.setCustomValidity('')
         }
       }
       nativeInvalidInputs.clear()
     }
-    createEffect(
-      () => [checkedValue(), required(), disabled(), groupInputsVersion()] as const,
-      ([currentVal, isRequired, isDisabled]) => {
-        clearNativeInvalid()
-        if (
-          !isRequired ||
-          isDisabled ||
-          currentVal === undefined ||
-          currentVal === null ||
-          registeredGroupInputs.size === 0
-        ) {
-          return
+
+    const syncNativeInvalid = () => {
+      clearNativeInvalid()
+      const currentVal = untrack(checkedValue)
+      if (
+        !untrack(required) ||
+        untrack(disabled) ||
+        currentVal === undefined ||
+        currentVal === null ||
+        registeredGroupInputs.size === 0
+      ) {
+        return
+      }
+      const byForm = new Map<
+        HTMLFormElement | null,
+        { hasEligibleChecked: boolean; enabledInputs: Array<HTMLInputElement> }
+      >()
+      for (const [el, isChecked] of registeredGroupInputs) {
+        const ownerForm = el.form
+        let bucket = byForm.get(ownerForm)
+        if (!bucket) {
+          bucket = { hasEligibleChecked: false, enabledInputs: [] }
+          byForm.set(ownerForm, bucket)
         }
-        let hasEligibleChecked = false
-        const enabledInputs: Array<HTMLInputElement> = []
-        for (const [el, isChecked] of registeredGroupInputs) {
-          if (!el.matches(':disabled')) {
-            enabledInputs.push(el)
-            if (isChecked ? untrack(isChecked) : el.checked) {
-              hasEligibleChecked = true
-            }
+        if (isEligibleInput(el, ownerForm)) {
+          bucket.enabledInputs.push(el)
+          if (isChecked ? untrack(isChecked) : el.checked) {
+            bucket.hasEligibleChecked = true
           }
         }
-        if (!hasEligibleChecked && enabledInputs.length > 0) {
-          for (const el of enabledInputs) {
+      }
+      for (const bucket of byForm.values()) {
+        if (!bucket.hasEligibleChecked && bucket.enabledInputs.length > 0) {
+          for (const el of bucket.enabledInputs) {
             if (!el.validity.customError) {
               el.setCustomValidity(NATIVE_RADIO_MISSING_MSG)
               nativeInvalidInputs.add(el)
             }
           }
+        }
+      }
+    }
+
+    createEffect(
+      () => [checkedValue(), required(), disabled(), groupInputsVersion()] as const,
+      ([, isRequired, isDisabled]) => {
+        syncNativeInvalid()
+        if (!isRequired || isDisabled || typeof MutationObserver === 'undefined') {
+          return
+        }
+        const observed = new Set<Element>()
+        for (const el of registeredGroupInputs.keys()) {
+          observed.add(el)
+          let parent: Element | null = el.parentElement
+          while (parent) {
+            if (parent.tagName === 'FIELDSET') {
+              observed.add(parent)
+            }
+            parent = parent.parentElement
+          }
+        }
+        if (observed.size === 0) {
+          return
+        }
+        const observer = new MutationObserver(() => {
+          syncNativeInvalid()
+        })
+        for (const node of observed) {
+          observer.observe(node, { attributes: true, attributeFilter: ['disabled', 'form'] })
+        }
+        return () => {
+          observer.disconnect()
         }
       },
     )

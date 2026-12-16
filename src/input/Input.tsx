@@ -169,21 +169,55 @@ export function Input(props: InputProps): JSX.Element {
   createFormResetListener(
     inputElement,
     (event) => {
+      const el = untrack(inputElement)
+      const resetForm = getResetFormFromEvent(event)
+      const expectedMutationSeq = inputMutationSeq
+      const preResetCommitSeq = field.validation.getCommitSeq?.()
+
+      const isResetStale = () =>
+        disposed ||
+        inputMutationSeq !== expectedMutationSeq ||
+        (resetForm !== null && el !== null && el.form !== resetForm)
+
+      const syncAcceptedResetValidation = (actualValue: string) => {
+        const currentCommitSeq = field.validation.getCommitSeq?.()
+        if (preResetCommitSeq !== undefined && currentCommitSeq !== preResetCommitSeq) {
+          return
+        }
+        const resetSeq = field.validation.cancelPending?.()
+        if (resetSeq !== undefined) {
+          field.validation.syncValidity?.(actualValue, resetSeq)
+        } else {
+          field.validation.change(actualValue, true)
+        }
+      }
+
       if (untrack(isControlled)) {
         const currentVal = untrack(serializedValue) ?? ''
-        preserveNativeControlOnReset(
-          untrack(inputElement),
-          currentVal,
-          getResetFormFromEvent(event),
-        )
-        field.validation.change(currentVal, true)
+        preserveNativeControlOnReset(el, currentVal, resetForm)
+        const finalizeControlledReset = () => {
+          if (isResetStale() || event.defaultPrevented) {
+            return
+          }
+          syncAcceptedResetValidation(untrack(serializedValue) ?? currentVal)
+        }
+        queueMicrotask(() => {
+          if (isResetStale() || event.defaultPrevented) {
+            return
+          }
+          if (pendingResetTimer !== undefined) {
+            clearTimeout(pendingResetTimer)
+          }
+          pendingResetTimer = setTimeout(() => {
+            pendingResetTimer = undefined
+            finalizeControlledReset()
+          }, 0)
+        })
         return
       }
 
-      const el = untrack(inputElement)
       const preResetValue = el?.value ?? uncontrolledValue
       const resetValue = el?.defaultValue ?? ''
-      const expectedMutationSeq = inputMutationSeq
       uncontrolledValue = resetValue
       lastEmittedValue = resetValue
       if (field.hasProvider) {
@@ -202,7 +236,7 @@ export function Input(props: InputProps): JSX.Element {
       }
 
       const finalizeReset = () => {
-        if (disposed || inputMutationSeq !== expectedMutationSeq) {
+        if (isResetStale()) {
           return
         }
         if (event.defaultPrevented) {
@@ -214,19 +248,13 @@ export function Input(props: InputProps): JSX.Element {
         lastEmittedValue = actualValue
         if (field.hasProvider) {
           field.setFilled(actualValue !== '')
-          field.setDirty(actualValue !== (untrack(field.validityData).initialValue ?? ''))
         }
-        const resetSeq = field.validation.cancelPending?.()
         form.clearErrors(untrack(name), el)
-        if (resetSeq !== undefined) {
-          field.validation.syncValidity?.(actualValue, resetSeq)
-        } else {
-          field.validation.change(actualValue, true)
-        }
+        syncAcceptedResetValidation(actualValue)
       }
 
       queueMicrotask(() => {
-        if (disposed || inputMutationSeq !== expectedMutationSeq) {
+        if (isResetStale()) {
           return
         }
         if (event.defaultPrevented) {
