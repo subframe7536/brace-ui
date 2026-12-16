@@ -1,4 +1,4 @@
-import { Resizable } from '@subf/ui/resizable'
+import { Resizable } from 'brace-ui/resizable'
 import { Show } from 'solid-js'
 
 const HANDLE_CLASS =

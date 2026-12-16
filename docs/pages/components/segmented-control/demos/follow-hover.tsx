@@ -1,4 +1,4 @@
-import { SegmentedControl } from '@subf/ui/segmented-control'
+import { SegmentedControl } from 'brace-ui/segmented-control'
 import { For } from 'solid-js'
 
 const OPTIONS = [

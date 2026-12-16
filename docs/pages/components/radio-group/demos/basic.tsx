@@ -1,5 +1,5 @@
-import { Radio } from '@subf/ui/radio'
-import { RadioGroup } from '@subf/ui/radio-group'
+import { Radio } from 'brace-ui/radio'
+import { RadioGroup } from 'brace-ui/radio-group'
 import { For, createUniqueId } from 'solid-js'
 
 const APPLES = [

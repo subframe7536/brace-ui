@@ -1,5 +1,5 @@
-import { Resizable } from '@subf/ui/resizable'
-import type { ResizableLayout } from '@subf/ui/resizable'
+import { Resizable } from 'brace-ui/resizable'
+import type { ResizableLayout } from 'brace-ui/resizable'
 import { createSignal } from 'solid-js'
 
 const HANDLE_CLASS =

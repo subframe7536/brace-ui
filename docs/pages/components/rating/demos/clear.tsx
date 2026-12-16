@@ -1,4 +1,4 @@
-import { Rating } from '@subf/ui/rating'
+import { Rating } from 'brace-ui/rating'
 import { createSignal, For } from 'solid-js'
 
 const ITEMS = [1, 2, 3, 4, 5] as const

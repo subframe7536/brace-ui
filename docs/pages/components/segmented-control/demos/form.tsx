@@ -1,6 +1,6 @@
-import { Field } from '@subf/ui/field'
-import { Form } from '@subf/ui/form'
-import { SegmentedControl } from '@subf/ui/segmented-control'
+import { Field } from 'brace-ui/field'
+import { Form } from 'brace-ui/form'
+import { SegmentedControl } from 'brace-ui/segmented-control'
 import { createSignal, Show } from 'solid-js'
 
 const rootClass =

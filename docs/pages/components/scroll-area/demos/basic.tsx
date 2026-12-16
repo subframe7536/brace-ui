@@ -1,4 +1,4 @@
-import { ScrollArea } from '@subf/ui/scroll-area'
+import { ScrollArea } from 'brace-ui/scroll-area'
 
 export function ScrollAreaBasicDemo() {
   return (

@@ -1,4 +1,4 @@
-import { ScrollArea } from '@subf/ui/scroll-area'
+import { ScrollArea } from 'brace-ui/scroll-area'
 import { For } from 'solid-js'
 
 const ITEMS = Array.from({ length: 100 }, (_, i) => i + 1)
