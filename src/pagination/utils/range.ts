@@ -1,28 +1,11 @@
-export interface PaginationPageEntry {
-  readonly type: 'page'
-  readonly page: number
-}
-
-export interface PaginationEllipsisEntry {
-  readonly type: 'ellipsis'
-  readonly position: 'start' | 'end'
-}
-
-export type PaginationEntry = PaginationPageEntry | PaginationEllipsisEntry
+/**
+ * A single entry in a computed pagination range: either a 1-indexed page number
+ * or an ellipsis marker distinguishing the leading and trailing truncation gaps.
+ */
+export type PaginationEntry = number | 'ellipsis-start' | 'ellipsis-end'
 
 export const MAX_SIBLING_COUNT = 100
 export const MAX_BOUNDARY_COUNT = 100
-export const DEFAULT_PAGE_SIZE = 10
-
-export const START_ELLIPSIS: PaginationEllipsisEntry = Object.freeze({
-  type: 'ellipsis',
-  position: 'start',
-})
-
-export const END_ELLIPSIS: PaginationEllipsisEntry = Object.freeze({
-  type: 'ellipsis',
-  position: 'end',
-})
 
 export function normalizeInteger(
   value: number | undefined,
@@ -37,41 +20,52 @@ export function normalizeInteger(
   return Math.min(Math.max(Math.trunc(value), min), max)
 }
 
-export function getTotalPages(total: number, pageSize: number): number {
-  const safeTotal = normalizeInteger(total, 0, 0, Number.MAX_SAFE_INTEGER)
-  const safePageSize = normalizeInteger(pageSize, DEFAULT_PAGE_SIZE, 1, Number.MAX_SAFE_INTEGER)
-  return Math.max(1, Math.ceil(safeTotal / safePageSize))
+export function clampPage(page: number, pageCount: number): number {
+  return Math.min(Math.max(page, 1), Math.max(pageCount, 1))
 }
 
-export function clampPage(page: number, totalPages: number): number {
-  return Math.min(Math.max(page, 1), Math.max(totalPages, 1))
+export function isValidPage(page: number, pageCount: number): boolean {
+  return Number.isInteger(page) && page >= 1 && page <= pageCount
 }
 
-function createPageRange(start: number, end: number): Array<PaginationPageEntry> {
-  if (end < start) {
-    return []
-  }
-
-  const items: Array<PaginationPageEntry> = []
+function pushPageRange(items: Array<PaginationEntry>, start: number, end: number): void {
   for (let page = start; page <= end; page += 1) {
-    items.push({ type: 'page', page })
+    items.push(page)
   }
-  return items
 }
 
 export interface PaginationRangeOptions {
+  /**
+   * The active 1-indexed page number. Clamped to `[1, pageCount]`.
+   */
   page: number
-  totalPages: number
-  siblingCount: number
-  boundaryCount: number
+  /**
+   * The total number of pages. Values below `1` (including `0` for empty data sets)
+   * are normalized to `1`, matching `Pagination.Root`'s minimum-one-page contract.
+   */
+  pageCount: number
+  /**
+   * Number of always-visible sibling pages on each side of the current page.
+   * @default 1
+   */
+  siblingCount?: number | undefined
+  /**
+   * Number of always-visible pages at the beginning and end of the pagination range.
+   * @default 1
+   */
+  boundaryCount?: number | undefined
 }
 
 /**
- * Computes the ordered sequence of page and ellipsis entries for pagination
- * with a constant slot count across pages to prevent layout shift.
+ * Computes the ordered sequence of 1-indexed page numbers and ellipsis markers
+ * (`'ellipsis-start' | 'ellipsis-end'`) with a constant slot count across pages
+ * to prevent layout shift.
+ *
+ * `pageCount` values below `1` are normalized to `1` so empty data sets yield `[1]`,
+ * matching `Pagination.Root`'s minimum-one-page contract.
  */
-export function getPaginationItems(options: PaginationRangeOptions): Array<PaginationEntry> {
-  const safeCount = normalizeInteger(options.totalPages, 1, 1, Number.MAX_SAFE_INTEGER)
+export function paginationRange(options: PaginationRangeOptions): Array<PaginationEntry> {
+  const safeCount = normalizeInteger(options.pageCount, 1, 1, Number.MAX_SAFE_INTEGER)
   const safePage = clampPage(
     normalizeInteger(options.page, 1, 1, Number.MAX_SAFE_INTEGER),
     safeCount,
@@ -80,39 +74,26 @@ export function getPaginationItems(options: PaginationRangeOptions): Array<Pagin
   const safeBoundaryCount = normalizeInteger(options.boundaryCount, 1, 0, MAX_BOUNDARY_COUNT)
 
   const totalVisible = safeBoundaryCount * 2 + safeSiblingCount * 2 + 3
+  const items: Array<PaginationEntry> = []
+
   if (safeCount <= totalVisible) {
-    return createPageRange(1, safeCount)
+    pushPageRange(items, 1, safeCount)
+    return items
   }
 
-  const startPages = createPageRange(1, safeBoundaryCount)
-  const endPages = createPageRange(safeCount - safeBoundaryCount + 1, safeCount)
+  const minStart = safeBoundaryCount + 2
+  const maxStart = safeCount - safeBoundaryCount - safeSiblingCount * 2 - 1
+  const start = Math.min(Math.max(safePage - safeSiblingCount, minStart), maxStart)
+  const end = start + safeSiblingCount * 2
 
-  const siblingsStart = Math.max(
-    Math.min(safePage - safeSiblingCount, safeCount - safeBoundaryCount - safeSiblingCount * 2 - 1),
-    safeBoundaryCount + 2,
+  pushPageRange(items, 1, safeBoundaryCount)
+  items.push(start > minStart ? 'ellipsis-start' : safeBoundaryCount + 1)
+  pushPageRange(items, start, end)
+  items.push(
+    end < safeCount - safeBoundaryCount - 1 ? 'ellipsis-end' : safeCount - safeBoundaryCount,
   )
-  const siblingsEnd = Math.min(
-    Math.max(safePage + safeSiblingCount, safeBoundaryCount + safeSiblingCount * 2 + 2),
-    safeCount - safeBoundaryCount - 1,
-  )
+  pushPageRange(items, safeCount - safeBoundaryCount + 1, safeCount)
 
-  const items: Array<PaginationEntry> = [...startPages]
-
-  if (siblingsStart > safeBoundaryCount + 2) {
-    items.push(START_ELLIPSIS)
-  } else if (safeBoundaryCount + 1 < safeCount - safeBoundaryCount) {
-    items.push({ type: 'page', page: safeBoundaryCount + 1 })
-  }
-
-  items.push(...createPageRange(siblingsStart, siblingsEnd))
-
-  if (siblingsEnd < safeCount - safeBoundaryCount - 1) {
-    items.push(END_ELLIPSIS)
-  } else if (safeCount - safeBoundaryCount > safeBoundaryCount) {
-    items.push({ type: 'page', page: safeCount - safeBoundaryCount })
-  }
-
-  items.push(...endPages)
   return items
 }
 
@@ -124,17 +105,11 @@ export function arePaginationEntriesEqual(
     return false
   }
 
-  return previous.every((entry, index) => {
-    const candidate = next[index]
-    if (!candidate || entry.type !== candidate.type) {
+  for (let i = 0; i < previous.length; i += 1) {
+    if (previous[i] !== next[i]) {
       return false
     }
-    if (entry.type === 'page' && candidate.type === 'page') {
-      return entry.page === candidate.page
-    }
-    if (entry.type === 'ellipsis' && candidate.type === 'ellipsis') {
-      return entry.position === candidate.position
-    }
-    return false
-  })
+  }
+
+  return true
 }

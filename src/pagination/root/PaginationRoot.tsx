@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { untrack, createEffect, createMemo, omit } from 'solid-js'
+import { createEffect, createMemo, latest, omit, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails } from '../../internals/event-details'
@@ -9,13 +9,12 @@ import type { BaseUIComponentProps } from '../../internals/types'
 import {
   arePaginationEntriesEqual,
   clampPage,
-  DEFAULT_PAGE_SIZE,
-  getPaginationItems,
-  getTotalPages,
   MAX_BOUNDARY_COUNT,
   MAX_SIBLING_COUNT,
   normalizeInteger,
+  paginationRange,
 } from '../utils/range'
+import type { PaginationEntry } from '../utils/range'
 
 import { PaginationRootProvider } from './PaginationRootContext'
 import type {
@@ -39,42 +38,38 @@ export interface PaginationRootActions {
    * Navigates to the next page if available.
    */
   next: () => void
-  /**
-   * Updates the number of items displayed per page.
-   */
-  setPageSize: (pageSize: number) => void
 }
 
 export interface PaginationRootState extends Record<string, unknown> {
   /**
-   * The active 1-indexed page number.
+   * The active 1-indexed page number, clamped to `[1, pageCount]`.
    */
   page: number
   /**
-   * The total number of items.
+   * The effective total number of pages (at least `1`).
    */
-  total: number
-  /**
-   * The number of items displayed per page.
-   */
-  pageSize: number
-  /**
-   * The computed total number of pages.
-   */
-  totalPages: number
+  pageCount: number
   /**
    * Whether the pagination component is disabled.
    */
   disabled: boolean
+  /**
+   * The computed sequence of page numbers and ellipsis markers.
+   */
+  readonly items: ReadonlyArray<PaginationEntry>
 }
 
 export interface PaginationRootProps extends BaseUIComponentProps<'nav', PaginationRootState> {
   /**
-   * The total number of items. Used together with `pageSize` to compute the total number of pages.
+   * The total number of pages.
+   * Values below `1` (including `0` for empty data sets) are normalized to `1`;
+   * consumers can conditionally hide pagination when there are zero results.
    */
-  total: number
+  pageCount: number
   /**
    * The controlled 1-indexed page number.
+   * Derived clamping keeps the effective page within `[1, pageCount]` without
+   * mutating the underlying value or firing `onPageChange`.
    */
   page?: number | undefined
   /**
@@ -84,33 +79,20 @@ export interface PaginationRootProps extends BaseUIComponentProps<'nav', Paginat
   defaultPage?: number | undefined
   /**
    * Event handler called when the page number changes.
-   * Calling `eventDetails.cancel()` prevents the page state update only; when rendering
-   * pagination items as links via `getHref`, it does not block browser navigation. To
-   * cancel navigation in link mode, call `event.preventDefault()` on the click event or
-   * use a router guard.
+   * Calling `eventDetails.cancel()` prevents both the internal page state update and
+   * the associated default link navigation (`event.preventDefault()`).
+   * In contrast, calling `event.preventBaseUIHandler()` in a part's `onClick` skips
+   * the internal handler without calling `event.preventDefault()`.
    */
   onPageChange?:
     | ((page: number, eventDetails: PaginationRootChangeEventDetails) => void)
     | undefined
   /**
-   * The controlled number of items per page.
-   */
-  pageSize?: number | undefined
-  /**
-   * The uncontrolled initial number of items per page.
-   * @default 10
-   */
-  defaultPageSize?: number | undefined
-  /**
-   * Event handler called when the page size changes.
-   */
-  onPageSizeChange?:
-    | ((pageSize: number, eventDetails: PaginationRootChangeEventDetails) => void)
-    | undefined
-  /**
-   * Returns a URL for a given 1-indexed page number.
+   * Returns a URL for a given valid 1-indexed page number.
    * When provided, `Pagination.Item`, `Pagination.Previous`, and `Pagination.Next`
-   * render as `<a>` elements with the resolved `href`.
+   * enter link mode and render as `<a>` elements (staying as `<a>` without `href`
+   * at disabled boundaries without calling `getHref` for invalid or disabled targets).
+   * Returning `undefined` for an enabled valid page falls back to a `<button>` element.
    */
   getHref?: ((page: number) => string | undefined) | undefined
   /**
@@ -139,7 +121,9 @@ export interface PaginationRootProps extends BaseUIComponentProps<'nav', Paginat
  * Renders a `<nav>` element.
  */
 export function PaginationRoot(props: PaginationRootProps): JSX.Element {
-  const total = createMemo(() => normalizeInteger(props.total, 0, 0, Number.MAX_SAFE_INTEGER))
+  const resolvePageCount = (): number =>
+    normalizeInteger(props.pageCount, 1, 1, Number.MAX_SAFE_INTEGER)
+  const pageCount = createMemo(resolvePageCount)
   const disabled = () => Boolean(props.disabled)
   const getHref = () => props.getHref
   const siblingCount = createMemo(() =>
@@ -148,23 +132,6 @@ export function PaginationRoot(props: PaginationRootProps): JSX.Element {
   const boundaryCount = createMemo(() =>
     normalizeInteger(props.boundaryCount, 1, 0, MAX_BOUNDARY_COUNT),
   )
-
-  const [pageSize, setRawPageSize] = createControllableValue<
-    number,
-    PaginationRootChangeEventDetails
-  >({
-    value: () =>
-      props.pageSize !== undefined
-        ? normalizeInteger(props.pageSize, DEFAULT_PAGE_SIZE, 1, Number.MAX_SAFE_INTEGER)
-        : undefined,
-    defaultValue: () =>
-      normalizeInteger(props.defaultPageSize, DEFAULT_PAGE_SIZE, 1, Number.MAX_SAFE_INTEGER),
-    onChange: (nextPageSize, eventDetails) => {
-      props.onPageSizeChange?.(nextPageSize, eventDetails)
-    },
-  })
-
-  const totalPages = createMemo(() => getTotalPages(total(), pageSize()))
 
   const [rawPage, setRawPage] = createControllableValue<number, PaginationRootChangeEventDetails>({
     value: () =>
@@ -177,18 +144,48 @@ export function PaginationRoot(props: PaginationRootProps): JSX.Element {
     },
   })
 
-  const page = createMemo(() => clampPage(rawPage(), totalPages()))
+  const page = createMemo(() => clampPage(rawPage(), pageCount()))
 
   const items = createMemo(
     () =>
-      getPaginationItems({
+      paginationRange({
         page: page(),
-        totalPages: totalPages(),
+        pageCount: pageCount(),
         siblingCount: siblingCount(),
         boundaryCount: boundaryCount(),
       }),
     { equals: arePaginationEntriesEqual },
   )
+
+  const transitionPage = (
+    resolveTarget: (current: number, maxPages: number) => number,
+    reason: PaginationRootChangeEventReason,
+    event?: Event,
+    trigger?: Element,
+  ): void => {
+    if (untrack(() => latest(disabled)) && reason !== REASONS.imperativeAction) {
+      return
+    }
+
+    const maxPages = untrack(() => latest(resolvePageCount))
+    const details = createChangeEventDetails(
+      reason,
+      event as never,
+      trigger,
+    ) as PaginationRootChangeEventDetails
+
+    setRawPage((prev) => {
+      const current = clampPage(normalizeInteger(prev, 1, 1, Number.MAX_SAFE_INTEGER), maxPages)
+      const requested = resolveTarget(current, maxPages)
+      const normalized = normalizeInteger(requested, current, 1, Number.MAX_SAFE_INTEGER)
+      const next = clampPage(normalized, maxPages)
+      return next === current ? prev : next
+    }, details)
+
+    if (details.isCanceled) {
+      event?.preventDefault()
+    }
+  }
 
   const selectPage: PaginationRootContextValue['selectPage'] = (
     targetPage,
@@ -196,59 +193,11 @@ export function PaginationRoot(props: PaginationRootProps): JSX.Element {
     event,
     trigger,
   ) => {
-    if (disabled() && reason !== REASONS.imperativeAction) {
-      return
-    }
-
-    const normalized = normalizeInteger(targetPage, page(), 1, Number.MAX_SAFE_INTEGER)
-    const next = clampPage(normalized, totalPages())
-    if (next === page()) {
-      return
-    }
-
-    const details = createChangeEventDetails(
-      reason,
-      event as never,
-      trigger,
-    ) as PaginationRootChangeEventDetails
-    setRawPage(next, details)
+    transitionPage(() => targetPage, reason, event, trigger)
   }
 
-  const selectPageSize: PaginationRootContextValue['selectPageSize'] = (
-    targetPageSize,
-    reason,
-    event,
-    trigger,
-  ) => {
-    if (disabled() && reason !== REASONS.imperativeAction) {
-      return
-    }
-
-    const next = normalizeInteger(targetPageSize, pageSize(), 1, Number.MAX_SAFE_INTEGER)
-    if (next === pageSize()) {
-      return
-    }
-
-    const details = createChangeEventDetails(
-      reason,
-      event as never,
-      trigger,
-    ) as PaginationRootChangeEventDetails
-    setRawPageSize(next, details)
-  }
-
-  const stepPage = (delta: number): void => {
-    const details = createChangeEventDetails(
-      REASONS.imperativeAction,
-      undefined as never,
-      undefined,
-    ) as PaginationRootChangeEventDetails
-    const maxPages = untrack(totalPages)
-    setRawPage((prev) => {
-      const current = clampPage(normalizeInteger(prev, 1, 1, Number.MAX_SAFE_INTEGER), maxPages)
-      const next = clampPage(current + delta, maxPages)
-      return next === current ? prev : next
-    }, details)
+  const stepPage: PaginationRootContextValue['stepPage'] = (delta, reason, event, trigger) => {
+    transitionPage((current) => current + delta, reason, event, trigger)
   }
 
   const actions: PaginationRootActions = {
@@ -256,13 +205,10 @@ export function PaginationRoot(props: PaginationRootProps): JSX.Element {
       selectPage(nextPage, REASONS.imperativeAction)
     },
     previous() {
-      stepPage(-1)
+      stepPage(-1, REASONS.imperativeAction)
     },
     next() {
-      stepPage(1)
-    },
-    setPageSize(nextPageSize) {
-      selectPageSize(nextPageSize, REASONS.imperativeAction)
+      stepPage(1, REASONS.imperativeAction)
     },
   }
 
@@ -277,43 +223,35 @@ export function PaginationRoot(props: PaginationRootProps): JSX.Element {
 
   const contextValue: PaginationRootContextValue = {
     page,
-    total,
-    pageSize,
-    totalPages,
+    pageCount,
     disabled,
     getHref,
     items,
     selectPage,
-    selectPageSize,
+    stepPage,
   }
 
   const state: PaginationRootState = {
     get page() {
       return page()
     },
-    get total() {
-      return total()
-    },
-    get pageSize() {
-      return pageSize()
-    },
-    get totalPages() {
-      return totalPages()
+    get pageCount() {
+      return pageCount()
     },
     get disabled() {
       return disabled()
+    },
+    get items() {
+      return items()
     },
   }
 
   const rest = omit(
     props,
-    'total',
+    'pageCount',
     'page',
     'defaultPage',
     'onPageChange',
-    'pageSize',
-    'defaultPageSize',
-    'onPageSizeChange',
     'getHref',
     'siblingCount',
     'boundaryCount',

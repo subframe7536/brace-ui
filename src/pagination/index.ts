@@ -1,4 +1,5 @@
 export * as Pagination from './index.parts'
+export { paginationRange } from './utils/range'
 
 export type * from './root/PaginationRoot'
 export type * from './list/PaginationList'
@@ -7,7 +8,7 @@ export type * from './item/PaginationItem'
 export type * from './ellipsis/PaginationEllipsis'
 export type * from './previous/PaginationPrevious'
 export type * from './next/PaginationNext'
-export type { PaginationEllipsisEntry, PaginationEntry, PaginationPageEntry } from './utils/range'
+export type { PaginationEntry, PaginationRangeOptions } from './utils/range'
 
 export * as PaginationRootDataAttributes from './root/PaginationRootDataAttributes'
 export * as PaginationItemDataAttributes from './item/PaginationItemDataAttributes'
