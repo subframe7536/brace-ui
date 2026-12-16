@@ -114,7 +114,7 @@ describe('<Toast.Close />', () => {
 
   it('throws when rendered outside Toast.Provider or Toast.Root', () => {
     expect(() => render(() => <Toast.Close>Close</Toast.Close>)).toThrow(
-      /@subf\/ui: ToastProviderContext is missing/,
+      /brace-ui: ToastProviderContext is missing/,
     )
   })
 })

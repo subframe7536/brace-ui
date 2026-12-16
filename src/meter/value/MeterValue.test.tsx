@@ -97,6 +97,6 @@ describe('<Meter.Value />', () => {
   })
 
   it('throws when rendered outside Meter.Root', () => {
-    expect(() => render(() => <Meter.Value />)).toThrow(/@subf\/ui: MeterRootContext is missing/)
+    expect(() => render(() => <Meter.Value />)).toThrow(/brace-ui: MeterRootContext is missing/)
   })
 })

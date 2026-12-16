@@ -409,7 +409,7 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
               }
 
               middleware.push({
-                name: 'subfTransformOrigin',
+                name: 'braceTransformOrigin',
                 fn(state) {
                   return {
                     data: {
@@ -489,7 +489,7 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                 setStyleProperty(
                   styleElement,
                   '--transform-origin',
-                  position.middlewareData.subfTransformOrigin.value,
+                  position.middlewareData.braceTransformOrigin.value,
                 )
 
                 // The first position of an open replaces the `0, 0` placeholder. Like upstream, which

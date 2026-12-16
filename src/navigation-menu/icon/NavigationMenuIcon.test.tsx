@@ -57,7 +57,7 @@ describe('<NavigationMenu.Icon />', () => {
           </NavigationMenu.Root>
         )),
       ).toThrow(
-        '@subf/ui: NavigationMenuItemContext is missing. Ensure it is rendered within <NavigationMenuItemProvider>.',
+        'brace-ui: NavigationMenuItemContext is missing. Ensure it is rendered within <NavigationMenuItemProvider>.',
       )
     } finally {
       errorSpy.mockRestore()

@@ -23,7 +23,7 @@ describe('dialog.Popup', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     try {
-      expect(() => render(() => <Dialog.Popup />)).toThrow(/@subf\/ui: DialogContext is missing/)
+      expect(() => render(() => <Dialog.Popup />)).toThrow(/brace-ui: DialogContext is missing/)
     } finally {
       errorSpy.mockRestore()
     }

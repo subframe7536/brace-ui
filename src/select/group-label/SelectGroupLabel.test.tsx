@@ -91,7 +91,7 @@ describe('select.GroupLabel', () => {
             <Select.GroupLabel>Orphan Label</Select.GroupLabel>
           </Select.Root>
         )),
-      ).toThrow(/@subf\/ui: SelectGroupContext is missing/)
+      ).toThrow(/brace-ui: SelectGroupContext is missing/)
     } finally {
       errorSpy.mockRestore()
     }

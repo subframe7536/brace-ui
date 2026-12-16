@@ -991,7 +991,7 @@ describe('<ScrollArea.Scrollbar /> & <ScrollArea.Thumb />', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(() => render(() => <ScrollArea.Scrollbar />)).toThrow(
-      /@subf\/ui: ScrollAreaRootContext is missing/,
+      /brace-ui: ScrollAreaRootContext is missing/,
     )
     expect(() =>
       render(() => (
@@ -999,6 +999,6 @@ describe('<ScrollArea.Scrollbar /> & <ScrollArea.Thumb />', () => {
           <ScrollArea.Thumb />
         </ScrollArea.Root>
       )),
-    ).toThrow(/@subf\/ui: ScrollAreaScrollbarContext is missing/)
+    ).toThrow(/brace-ui: ScrollAreaScrollbarContext is missing/)
   })
 })

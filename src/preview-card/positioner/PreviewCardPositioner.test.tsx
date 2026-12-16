@@ -55,7 +55,7 @@ describe('<PreviewCard.Positioner />', () => {
           </PreviewCard.Root>
         )),
       ).toThrow(
-        '@subf/ui: PreviewCardPortalContext is missing. Ensure it is rendered within <PreviewCardPortalProvider>.',
+        'brace-ui: PreviewCardPortalContext is missing. Ensure it is rendered within <PreviewCardPortalProvider>.',
       )
     } finally {
       errorSpy.mockRestore()

@@ -85,7 +85,7 @@ describe('<Avatar.Image />', () => {
 
   it('throws when rendered outside Avatar.Root', () => {
     expect(() => render(() => <Avatar.Image src="avatar.png" />)).toThrow(
-      /@subf\/ui: AvatarRootContext is missing/,
+      /brace-ui: AvatarRootContext is missing/,
     )
   })
 

@@ -41,7 +41,7 @@ describe('<Toolbar.Button />', () => {
 
   it('throws when rendered outside Toolbar.Root', () => {
     expect(() => render(() => <Toolbar.Button>Orphan</Toolbar.Button>)).toThrow(
-      '@subf/ui: ToolbarRootContext is missing. Ensure it is rendered within <ToolbarRootProvider>.',
+      'brace-ui: ToolbarRootContext is missing. Ensure it is rendered within <ToolbarRootProvider>.',
     )
   })
 

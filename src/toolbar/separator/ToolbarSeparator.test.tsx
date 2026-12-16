@@ -81,7 +81,7 @@ describe('<Toolbar.Separator />', () => {
 
   it('throws a descriptive error when rendered outside Toolbar.Root', () => {
     expect(() => render(() => <Toolbar.Separator />)).toThrow(
-      '@subf/ui: ToolbarRootContext is missing. Ensure it is rendered within <ToolbarRootProvider>.',
+      'brace-ui: ToolbarRootContext is missing. Ensure it is rendered within <ToolbarRootProvider>.',
     )
   })
 })

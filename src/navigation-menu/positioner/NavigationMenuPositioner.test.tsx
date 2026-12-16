@@ -63,7 +63,7 @@ describe('<NavigationMenu.Positioner />', () => {
           </NavigationMenu.Root>
         )),
       ).toThrow(
-        '@subf/ui: NavigationMenuPortalContext is missing. Ensure it is rendered within <NavigationMenuPortalProvider>.',
+        'brace-ui: NavigationMenuPortalContext is missing. Ensure it is rendered within <NavigationMenuPortalProvider>.',
       )
     } finally {
       errorSpy.mockRestore()

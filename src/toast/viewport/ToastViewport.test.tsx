@@ -120,7 +120,7 @@ describe('<Toast.Viewport />', () => {
   describe('rendering, ARIA & styling', () => {
     it('throws when rendered outside Toast.Provider', () => {
       expect(() => render(() => <Toast.Viewport />)).toThrow(
-        /@subf\/ui: ToastProviderContext is missing/,
+        /brace-ui: ToastProviderContext is missing/,
       )
     })
 

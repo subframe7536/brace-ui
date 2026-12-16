@@ -97,7 +97,7 @@ function performSwipe(
 describe('<Toast.Root />', () => {
   it('throws when rendered outside Toast.Provider', () => {
     expect(() => render(() => <Toast.Root toast={{ id: 'orphan' }} />)).toThrow(
-      /@subf\/ui: ToastProviderContext is missing/,
+      /brace-ui: ToastProviderContext is missing/,
     )
   })
 

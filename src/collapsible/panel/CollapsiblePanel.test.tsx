@@ -10,7 +10,7 @@ const PANEL_CONTENT = 'Collapsible body'
 describe('<Collapsible.Panel />', () => {
   it('throws when rendered outside Collapsible.Root', () => {
     expect(() => render(() => <Collapsible.Panel>Orphan</Collapsible.Panel>)).toThrow(
-      /@subf\/ui: CollapsibleRootContext is missing/,
+      /brace-ui: CollapsibleRootContext is missing/,
     )
   })
 

@@ -74,7 +74,7 @@ describe('<Progress.Label />', () => {
 
   it('throws when rendered outside Progress.Root', () => {
     expect(() => render(() => <Progress.Label>Orphan</Progress.Label>)).toThrow(
-      /@subf\/ui: ProgressRootContext is missing/,
+      /brace-ui: ProgressRootContext is missing/,
     )
   })
 

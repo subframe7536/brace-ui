@@ -19,7 +19,7 @@ describe('createContextProvider', () => {
     }
 
     expect(() => render(() => <RequiredConsumer />)).toThrow(
-      '@subf/ui: SampleContext is missing. Ensure it is rendered within <SampleProvider>.',
+      'brace-ui: SampleContext is missing. Ensure it is rendered within <SampleProvider>.',
     )
 
     render(() => <OptionalConsumer />)

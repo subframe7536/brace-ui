@@ -51,7 +51,7 @@ export function createContextProvider<T extends object>(
   }
 
   const providerTag = name.endsWith('Provider') ? name : `${name}Provider`
-  const message = `@subf/ui: ${name}Context is missing. Ensure it is rendered within <${providerTag}>.`
+  const message = `brace-ui: ${name}Context is missing. Ensure it is rendered within <${providerTag}>.`
 
   function useContextHook(optional?: false): T
   function useContextHook(optional: true): T | undefined

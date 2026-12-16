@@ -91,7 +91,7 @@ describe('<Popover.Arrow />', () => {
   })
 
   it('throws when rendered outside Popover.Root or Popover.Positioner', () => {
-    expect(() => render(() => <Popover.Arrow />)).toThrow(/@subf\/ui: PopoverContext is missing/)
+    expect(() => render(() => <Popover.Arrow />)).toThrow(/brace-ui: PopoverContext is missing/)
 
     let caught: unknown
     render(() => (

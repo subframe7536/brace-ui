@@ -33,6 +33,6 @@ describe('<Switch.Thumb />', () => {
   })
 
   it('throws when rendered outside Switch.Root', () => {
-    expect(() => render(() => <Switch.Thumb />)).toThrow(/@subf\/ui: SwitchRootContext is missing/)
+    expect(() => render(() => <Switch.Thumb />)).toThrow(/brace-ui: SwitchRootContext is missing/)
   })
 })

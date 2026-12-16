@@ -23,7 +23,7 @@ describe('navigationMenuRootContext', () => {
         return null
       }),
     ).toThrow(
-      '@subf/ui: NavigationMenuRootContext is missing. Ensure it is rendered within <NavigationMenuRootProvider>.',
+      'brace-ui: NavigationMenuRootContext is missing. Ensure it is rendered within <NavigationMenuRootProvider>.',
     )
   })
 

@@ -90,6 +90,6 @@ describe('<Popover.Portal />', () => {
           <div>Orphan</div>
         </Popover.Portal>
       )),
-    ).toThrow(/@subf\/ui: PopoverContext is missing/)
+    ).toThrow(/brace-ui: PopoverContext is missing/)
   })
 })
