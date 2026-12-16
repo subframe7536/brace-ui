@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush, omit, Show } from 'solid-js'
+import { createSignal, flush, omit, Show, For } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Field } from '../../field'
@@ -6464,5 +6464,78 @@ describe('<Combobox.Root />', () => {
         expect(typeof b).toBe('string')
       }
     })
+  })
+})
+
+describe('audit D3: virtualized disabled remote rows', () => {
+  it('marks disabled remote filteredItems rows aria-disabled and blocks pointer/hover/keyboard selection', () => {
+    type Row = { id: number; name: string; disabled?: boolean }
+    const [windowItems, setWindowItems] = createSignal<Array<Row>>([
+      { id: 1, name: 'Alice', disabled: true },
+      { id: 2, name: 'Bill' },
+    ])
+    const onValueChange = vi.fn<(value: number | null) => void>()
+    const collection = Combobox.createItems<Row, number>([], {
+      getValue: (x) => x.id,
+      getLabel: (x) => x.name,
+    })
+
+    const { getByRole } = render(() => (
+      <Combobox.Root
+        virtualized
+        defaultOpen
+        items={collection}
+        filteredItems={windowItems()}
+        onValueChange={(v) => onValueChange(v)}
+      >
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <For each={windowItems()}>
+                  {(row, index) => (
+                    <Combobox.Item value={row.id} index={index()}>
+                      {row.name}
+                    </Combobox.Item>
+                  )}
+                </For>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const alice = screen.getByText('Alice')
+    expect(alice.getAttribute('aria-disabled')).toBe('true')
+    expect(alice.hasAttribute('data-disabled')).toBe(true)
+
+    // Pointer hover and click must not highlight or commit disabled remote row
+    fireEvent.mouseMove(alice)
+    flush()
+    expect(alice.hasAttribute('data-highlighted')).toBe(false)
+    fireEvent.click(alice)
+    flush()
+    expect(onValueChange).not.toHaveBeenCalled()
+
+    // ArrowDown skips Alice and highlights Bill
+    const input = getByRole('combobox')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByText('Bill').hasAttribute('data-highlighted')).toBe(true)
+
+    // Reactive window replacement enables Alice
+    setWindowItems([
+      { id: 1, name: 'Alice', disabled: false },
+      { id: 2, name: 'Bill' },
+    ])
+    flush()
+    const enabledAlice = screen.getByText('Alice')
+    expect(enabledAlice.getAttribute('aria-disabled')).toBeNull()
+    fireEvent.click(enabledAlice)
+    flush()
+    expect(onValueChange).toHaveBeenCalledWith(1)
   })
 })

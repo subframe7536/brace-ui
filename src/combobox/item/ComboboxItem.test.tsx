@@ -617,3 +617,58 @@ describe('<Combobox.Item />', () => {
     })
   })
 })
+
+describe('audit D10 & D12: nativeButton and onPointerMove', () => {
+  it('defaults nativeButton items to type="button" and prevents unintended form submit', () => {
+    const onSubmit = vi.fn<(e: SubmitEvent) => void>((e) => e.preventDefault())
+    const { getByText } = render(() => (
+      <form onSubmit={onSubmit}>
+        <Combobox.Root items={['apple', 'banana']} inline>
+          <Combobox.Input />
+          <Combobox.List>
+            <Combobox.Item value="apple" nativeButton render={(p) => <button {...p} />}>
+              apple
+            </Combobox.Item>
+            <Combobox.Item value="banana">banana</Combobox.Item>
+          </Combobox.List>
+        </Combobox.Root>
+      </form>
+    ))
+    flush()
+
+    const nativeItem = getByText('apple')
+    const divItem = getByText('banana')
+    expect(nativeItem.tagName).toBe('BUTTON')
+    expect(nativeItem.getAttribute('type')).toBe('button')
+    expect(nativeItem.getAttribute('role')).toBe('option')
+    expect(divItem.getAttribute('type')).toBeNull()
+
+    fireEvent.click(nativeItem)
+    flush()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('forwards native onPointerMove handler without dropping it', () => {
+    const onPointerMove = vi.fn<() => void>()
+    render(() => (
+      <Combobox.Root items={['apple']} defaultOpen>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Item value="apple" onPointerMove={onPointerMove}>
+                  apple
+                </Combobox.Item>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    fireEvent.pointerMove(screen.getByText('apple'))
+    expect(onPointerMove).toHaveBeenCalledTimes(1)
+  })
+})

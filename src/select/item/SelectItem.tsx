@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createMemo, createSignal, omit, onCleanup, untrack } from 'solid-js'
 
+import { createButtonBehavior } from '../../internals/button-behavior'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { ensureBaseUIEvent } from '../../internals/events'
 import { dispatchClickWithModifiers, isVirtualClick } from '../../internals/pointer-events'
@@ -97,6 +98,14 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
       return disabled()
     },
   }
+
+  const buttonBehavior = createButtonBehavior({
+    disabled,
+    focusableWhenDisabled: () => true,
+    nativeButton: () => Boolean(props.nativeButton),
+    composite: () => true,
+    type: () => (props as { type?: JSX.ButtonHTMLAttributes<HTMLButtonElement>['type'] }).type,
+  })
 
   const rest = omit(
     props,
@@ -427,9 +436,12 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
         <Render
           defaultTag="div"
           state={state}
+          {...(buttonBehavior.type()
+            ? ({ type: buttonBehavior.type() } as Record<string, unknown>)
+            : {})}
           role="option"
           aria-selected={selected() ? 'true' : 'false'}
-          aria-disabled={disabled() ? 'true' : undefined}
+          aria-disabled={buttonBehavior.ariaDisabled()}
           tabindex={filterCtx ? -1 : highlighted() ? 0 : -1}
           data-selected={selected()}
           data-highlighted={highlighted()}

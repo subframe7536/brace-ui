@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
+import { createButtonBehavior } from '../../internals/button-behavior'
 import { composeHandlers } from '../../internals/events'
 import { compareItemEquality } from '../../internals/item-equality'
 import { Render } from '../../internals/render'
@@ -118,6 +119,14 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
     },
   }
 
+  const buttonBehavior = createButtonBehavior({
+    disabled,
+    focusableWhenDisabled: () => true,
+    nativeButton: () => Boolean(props.nativeButton),
+    composite: () => true,
+    type: () => (props as { type?: JSX.ButtonHTMLAttributes<HTMLButtonElement>['type'] }).type,
+  })
+
   const rest = omit(
     props,
     'id',
@@ -129,7 +138,6 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
     'onClick',
     'onMouseDown',
     'onMouseMove',
-    'onPointerMove',
   )
 
   return (
@@ -138,10 +146,13 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
         defaultTag="div"
         state={state}
         id={id()}
+        {...(buttonBehavior.type()
+          ? ({ type: buttonBehavior.type() } as Record<string, unknown>)
+          : {})}
         role={isRow ? 'gridcell' : 'option'}
         tabindex={highlighted() ? 0 : -1}
         aria-selected={ctx.selectionMode() !== 'none' ? (selected() ? 'true' : 'false') : undefined}
-        aria-disabled={disabled() ? 'true' : undefined}
+        aria-disabled={buttonBehavior.ariaDisabled()}
         data-selected={ctx.selectionMode() !== 'none' && selected()}
         data-highlighted={highlighted()}
         data-disabled={disabled()}
@@ -170,6 +181,7 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
         })}
         onClick={composeHandlers(props.onClick, (event) => {
           if (untrack(disabled) || untrack(ctx.readOnly)) {
+            event.preventDefault()
             return
           }
           const originatingEvent = ctx.getSelectionEvent() ?? event

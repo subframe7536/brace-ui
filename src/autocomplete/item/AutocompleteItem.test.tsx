@@ -157,3 +157,31 @@ describe('<Autocomplete.Item />', () => {
     expect(screen.getByRole('option', { name: 'banana' }).hasAttribute('data-selected')).toBe(false)
   })
 })
+
+describe('audit D10: Autocomplete.Item nativeButton', () => {
+  it('defaults nativeButton items to type="button" and preserves option semantics', () => {
+    const onSubmit = vi.fn<(e: SubmitEvent) => void>((e) => e.preventDefault())
+    const { getByText } = render(() => (
+      <form onSubmit={onSubmit}>
+        <Autocomplete.Root items={['apple']} inline>
+          <Autocomplete.Input />
+          <Autocomplete.List>
+            <Autocomplete.Item value="apple" nativeButton render={(p) => <button {...p} />}>
+              apple
+            </Autocomplete.Item>
+          </Autocomplete.List>
+        </Autocomplete.Root>
+      </form>
+    ))
+    flush()
+
+    const nativeItem = getByText('apple')
+    expect(nativeItem.tagName).toBe('BUTTON')
+    expect(nativeItem.getAttribute('type')).toBe('button')
+    expect(nativeItem.getAttribute('role')).toBe('option')
+
+    fireEvent.click(nativeItem)
+    flush()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+})

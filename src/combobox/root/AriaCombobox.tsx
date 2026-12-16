@@ -1135,7 +1135,25 @@ export function AriaCombobox<
   const indexHighlightProjection = createHighlightProjection<number>()
   const highlightedId = highlightProjection.activeKey
 
-  const logicalDisabledItems = createMemo(() => flatItems().filter(hasDisabledMetadata))
+  const logicalDisabledItems = createMemo(() => {
+    const source = flatItems()
+    const filtered = props.filteredItems !== undefined ? flatFilteredItems() : undefined
+    if (!filtered) {
+      return source.filter(hasDisabledMetadata)
+    }
+    const disabledEntries: Array<Item> = []
+    for (let i = 0; i < source.length; i += 1) {
+      if (hasDisabledMetadata(source[i])) {
+        disabledEntries.push(source[i]!)
+      }
+    }
+    for (let i = 0; i < filtered.length; i += 1) {
+      if (hasDisabledMetadata(filtered[i])) {
+        disabledEntries.push(filtered[i]!)
+      }
+    }
+    return disabledEntries
+  })
 
   const isLogicalValueDisabled = (resolvedVal: any): boolean => {
     const disabledEntries = logicalDisabledItems()
@@ -1660,6 +1678,7 @@ export function AriaCombobox<
           setOpen(false, createChangeEventDetails('item-press', event))
         }
         if (untrack(submitOnItemClick)) {
+          flush()
           requestSubmit()
         }
       }

@@ -31,6 +31,8 @@ import {
   createHighlightProjection,
   createSelectionProjection,
 } from '../../internals/highlight-projection'
+import { compareItemEquality } from '../../internals/item-equality'
+import type { ItemEqualityComparer } from '../../internals/item-equality'
 import { acquireAriaHideOutside } from '../../internals/overlay/aria-hide'
 import { compareDomPosition } from '../../internals/overlay/dom'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
@@ -253,12 +255,8 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const highlightItemOnHover = () => props.highlightItemOnHover ?? true
   const rootId = () => props.id
 
-  const itemEquals = (a: unknown, b: unknown): boolean => {
-    if (props.isItemEqualToValue) {
-      return props.isItemEqualToValue(a as Value, b as Value)
-    }
-    return Object.is(a, b)
-  }
+  const itemEquals = (a: unknown, b: unknown): boolean =>
+    compareItemEquality(a, b, props.isItemEqualToValue as ItemEqualityComparer | undefined)
 
   const [value, setValueState] = createControllableValue<unknown, SelectRootChangeEventDetails>({
     value: () => props.value,

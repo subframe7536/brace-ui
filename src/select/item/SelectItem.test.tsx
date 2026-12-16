@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { For } from 'solid-js'
+import { flush, For } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { userClick } from '../../test-util/user-click'
@@ -1519,5 +1519,42 @@ describe('select.Item', () => {
 
       expect(itemEl).toBe(screen.getByRole('option', { name: 'Alpha' }))
     })
+  })
+})
+
+describe('audit D10: Select.Item nativeButton', () => {
+  it('defaults nativeButton items to type="button" and prevents unintended form submit', () => {
+    const onSubmit = vi.fn<(e: SubmitEvent) => void>((e) => e.preventDefault())
+    const { getByText } = render(() => (
+      <form onSubmit={onSubmit}>
+        <Select.Root multiple defaultOpen>
+          <Select.Trigger>
+            <Select.Value placeholder="Choose" />
+          </Select.Trigger>
+          <Select.Positioner>
+            <Select.Popup>
+              <Select.List>
+                <Select.Item value="apple" nativeButton render={(p) => <button {...p} />}>
+                  apple
+                </Select.Item>
+                <Select.Item value="banana">banana</Select.Item>
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Root>
+      </form>
+    ))
+    flush()
+
+    const nativeItem = getByText('apple')
+    const divItem = getByText('banana')
+    expect(nativeItem.tagName).toBe('BUTTON')
+    expect(nativeItem.getAttribute('type')).toBe('button')
+    expect(nativeItem.getAttribute('role')).toBe('option')
+    expect(divItem.getAttribute('type')).toBeNull()
+
+    fireEvent.click(nativeItem)
+    flush()
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 })
