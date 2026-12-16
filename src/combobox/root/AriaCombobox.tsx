@@ -141,6 +141,94 @@ function findGridVerticalTarget(
   return -1
 }
 
+function inferVirtualGridStride(
+  rows: ReadonlyArray<ReadonlyArray<{ index: number; disabled: boolean }>>,
+  totalCount: number,
+): number | null {
+  if (rows.length === 0) {
+    return null
+  }
+  const sortedRows = [...rows].sort((a, b) => (a[0]?.index ?? 0) - (b[0]?.index ?? 0))
+  for (const row of sortedRows) {
+    if (row.length === 0) {
+      return null
+    }
+    for (let c = 1; c < row.length; c += 1) {
+      if (row[c]!.index !== row[0]!.index + c) {
+        return null
+      }
+    }
+  }
+  const lastRow = sortedRows.at(-1)!
+  const lastRowEndsCollection = lastRow.at(-1)!.index === totalCount - 1
+  if (sortedRows.length === 1 && lastRowEndsCollection) {
+    return null
+  }
+  const fullRows =
+    sortedRows.length > 1 && lastRowEndsCollection && lastRow.length < sortedRows[0]!.length
+      ? sortedRows.slice(0, -1)
+      : sortedRows
+  const stride = fullRows[0]!.length
+  if (stride <= 1) {
+    return null
+  }
+  for (const row of fullRows) {
+    if (row.length !== stride || row[0]!.index % stride !== 0) {
+      return null
+    }
+  }
+  if (lastRowEndsCollection && (lastRow.length > stride || lastRow[0]!.index % stride !== 0)) {
+    return null
+  }
+  return stride
+}
+
+function findVirtualGridVerticalTarget(
+  stride: number,
+  totalCount: number,
+  current: number,
+  direction: 'up' | 'down',
+  shouldLoop: boolean,
+  isIndexDisabled: (index: number) => boolean,
+): number {
+  const rowCount = Math.ceil(totalCount / stride)
+  if (rowCount <= 1) {
+    return -1
+  }
+  const curRow = Math.floor(current / stride)
+  const curCol = current % stride
+  const delta = direction === 'down' ? 1 : -1
+  for (let step = 1; step <= rowCount; step += 1) {
+    let targetRow = curRow + delta * step
+    if (targetRow < 0 || targetRow >= rowCount) {
+      if (!shouldLoop) {
+        break
+      }
+      targetRow = ((targetRow % rowCount) + rowCount) % rowCount
+    }
+    if (targetRow === curRow) {
+      break
+    }
+    const rowStart = targetRow * stride
+    const rowEnd = Math.min(totalCount - 1, rowStart + stride - 1)
+    const rowLen = rowEnd - rowStart + 1
+    const clampedCol = Math.min(curCol, rowLen - 1)
+    for (let offset = 0; offset < rowLen; offset += 1) {
+      const leftCol = clampedCol - offset
+      if (leftCol >= 0 && !isIndexDisabled(rowStart + leftCol)) {
+        return rowStart + leftCol
+      }
+      if (offset > 0) {
+        const rightCol = clampedCol + offset
+        if (rightCol < rowLen && !isIndexDisabled(rowStart + rightCol)) {
+          return rowStart + rightCol
+        }
+      }
+    }
+  }
+  return -1
+}
+
 const EMPTY_ARRAY: ReadonlyArray<any> = Object.freeze([])
 
 export interface AriaComboboxState {}
@@ -1100,6 +1188,7 @@ export function AriaCombobox<
       const mode = untrack(selectionMode)
       const isMultiple = mode === 'multiple'
       let nextSelectedAfterReset = untrack(selectedValue)
+      let selectionResetCanceled = false
       if (mode !== 'none' && untrack(() => props.selectedValue === undefined)) {
         const nextDefault =
           isMultiple && Array.isArray(defaultSelected) ? [...defaultSelected] : defaultSelected
@@ -1116,6 +1205,8 @@ export function AriaCombobox<
           setSelectedValue(nextDefault, details)
           if (!details.isCanceled) {
             nextSelectedAfterReset = nextDefault
+          } else {
+            selectionResetCanceled = true
           }
         }
       }
@@ -1132,7 +1223,21 @@ export function AriaCombobox<
       let nextInputAfterReset = untrack(inputValue)
       const targetInputAfterReset = isDerivedSingleText
         ? nextSelectedAfterReset !== undefined && nextSelectedAfterReset !== null
-          ? stringifyAsLabel(nextSelectedAfterReset, untrack(itemToStringLabel))
+          ? (() => {
+              const customLabel = untrack(itemToStringLabel)
+              if (customLabel) {
+                return stringifyAsLabel(nextSelectedAfterReset, customLabel)
+              }
+              const resolved = resolveSelectedLabel(
+                nextSelectedAfterReset,
+                untrack(items),
+                undefined,
+                untrack(isItemEqualToValue),
+              )
+              return typeof resolved === 'string'
+                ? resolved
+                : stringifyAsLabel(nextSelectedAfterReset, undefined)
+            })()
           : ''
         : initialInputValue
       if (isInputControlled) {
@@ -1142,9 +1247,19 @@ export function AriaCombobox<
         setInputValue(targetInputAfterReset, inputDetails)
         if (!inputDetails.isCanceled) {
           nextInputAfterReset = targetInputAfterReset
+          if (!selectionResetCanceled) {
+            hasUserEditedInput = false
+            inputValueIsUserTyped = false
+            setQueryChangedAfterOpen(false)
+          }
         }
         preserveNativeControlOnReset(untrack(inputElement), nextInputAfterReset, resetForm)
       } else {
+        if (!selectionResetCanceled) {
+          hasUserEditedInput = false
+          inputValueIsUserTyped = false
+          setQueryChangedAfterOpen(false)
+        }
         preserveNativeControlOnReset(untrack(inputElement), targetInputAfterReset, resetForm)
       }
       const expectedHiddenValue =
@@ -1853,10 +1968,30 @@ export function AriaCombobox<
             mounted.length >= totalCount ? shouldLoop : false,
           )
           if (nextIndex < 0 && mounted.length < totalCount) {
-            const linearDir = direction === 'down' ? 'next' : 'prev'
-            nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, {
-              loop: shouldLoop,
-            })
+            const stride = inferVirtualGridStride(rows, totalCount)
+            if (stride !== null) {
+              const isVirtualIndexDisabled = (idx: number): boolean => {
+                const mountedItem = logicalCollection.getMountedAt(idx)
+                if (mountedItem && untrack(mountedItem.disabled)) {
+                  return true
+                }
+                const sourceItem = logicalCollection.getItemAt(idx)
+                return sourceItem !== undefined ? isSourceItemDisabled(sourceItem) : true
+              }
+              nextIndex = findVirtualGridVerticalTarget(
+                stride,
+                totalCount,
+                current,
+                direction,
+                shouldLoop,
+                isVirtualIndexDisabled,
+              )
+            } else {
+              const linearDir = direction === 'down' ? 'next' : 'prev'
+              nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, {
+                loop: shouldLoop,
+              })
+            }
           }
         }
       } else {

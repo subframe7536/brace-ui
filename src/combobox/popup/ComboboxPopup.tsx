@@ -199,13 +199,23 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
         return
       }
       const doc = node.ownerDocument
-      const active = doc?.activeElement
+      const docActive = doc?.activeElement
+      const triggerEl = untrack(ctx.triggerElement)
+      const isFocusedInRoot = (target: HTMLElement | null | undefined): boolean => {
+        if (!target) {
+          return false
+        }
+        const root = target.getRootNode()
+        const localActive =
+          root instanceof Document || root instanceof ShadowRoot ? root.activeElement : docActive
+        return localActive === target
+      }
       const canStealFocus =
-        !active ||
-        active === doc.body ||
-        active === doc.documentElement ||
-        active === node ||
-        active === untrack(ctx.triggerElement)
+        !docActive ||
+        docActive === doc.body ||
+        docActive === doc.documentElement ||
+        isFocusedInRoot(node) ||
+        isFocusedInRoot(triggerEl)
 
       if (pendingNestedInputFocus) {
         pendingNestedInputFocus = false

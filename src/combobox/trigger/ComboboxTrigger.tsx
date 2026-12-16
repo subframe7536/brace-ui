@@ -311,12 +311,16 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
             if (untrack(ctx.open)) {
               openedForDrag = true
               ctx.setTriggerDragActive(true)
+              const popupEl = untrack(ctx.popupElement)
+              const popupRoot = popupEl?.getRootNode()
+              const popupActive =
+                popupRoot instanceof Document || popupRoot instanceof ShadowRoot
+                  ? popupRoot.activeElement
+                  : doc.activeElement
               if (
                 currentPointerType !== 'touch' &&
                 (untrack(ctx.inputInsidePopup) ||
-                  Boolean(
-                    doc.activeElement && untrack(ctx.popupElement)?.contains(doc.activeElement),
-                  ))
+                  Boolean(popupActive && popupEl?.contains(popupActive)))
               ) {
                 // Prevent native mousedown focus from pulling focus back from the nested input to trigger.
                 event.preventDefault()
