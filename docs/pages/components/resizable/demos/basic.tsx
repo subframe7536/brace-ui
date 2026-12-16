@@ -1,4 +1,4 @@
-import { Resizable } from '@subf/ui/resizable'
+import { Resizable } from 'brace-ui/resizable'
 
 const HANDLE_CLASS =
   "w-1.5 shrink-0 cursor-ew-resize bg-neutral-200 transition-colors after:absolute after:-inset-x-2 after:inset-y-0 after:content-[''] hover:bg-neutral-400 data-[active]:bg-neutral-500 focus-visible:outline-2 focus-visible:outline-neutral-950 dark:bg-neutral-800 dark:hover:bg-neutral-600 dark:data-[active]:bg-neutral-400 dark:focus-visible:outline-white"

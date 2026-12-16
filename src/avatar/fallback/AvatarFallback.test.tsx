@@ -89,7 +89,7 @@ describe('<Avatar.Fallback />', () => {
 
   it('throws when rendered outside Avatar.Root', () => {
     expect(() => render(() => <Avatar.Fallback>JD</Avatar.Fallback>)).toThrow(
-      /@subf\/ui: AvatarRootContext is missing/,
+      /brace-ui: AvatarRootContext is missing/,
     )
   })
 

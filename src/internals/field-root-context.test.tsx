@@ -148,7 +148,7 @@ describe('field-root-context', () => {
     }
 
     expect(() => render(() => <StrictConsumer />)).toThrow(
-      '@subf/ui: FieldRootContext is missing. Ensure it is rendered within <FieldRootProvider>.',
+      'brace-ui: FieldRootContext is missing. Ensure it is rendered within <FieldRootProvider>.',
     )
   })
 

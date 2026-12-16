@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Autocomplete } from '@subf/ui/autocomplete'
+import { Autocomplete } from 'brace-ui/autocomplete'
 
 export function AutoHighlightAutocompleteDemo(): JSX.Element {
   return (

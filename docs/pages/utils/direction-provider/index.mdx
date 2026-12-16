@@ -2,7 +2,7 @@
 title: DirectionProvider
 description: Provides global LTR/RTL text direction context to Base UI primitives and floating positioning.
 section: Utils
-package: '@subf/ui/direction-provider'
+package: 'brace-ui/direction-provider'
 baseUi: https://base-ui.com/react/utils/direction-provider
 ---
 
@@ -15,7 +15,7 @@ import { DirectionProviderDemo } from './demos/basic'
 Wrap your application (or an RTL subtree) with `DirectionProvider`, and call `useDirection()` in descendants to read a reactive `Accessor<TextDirection>`:
 
 ```tsx title="Anatomy"
-import { DirectionProvider, useDirection } from '@subf/ui/direction-provider'
+import { DirectionProvider, useDirection } from 'brace-ui/direction-provider'
 
 export default () => (
   <DirectionProvider direction="rtl">

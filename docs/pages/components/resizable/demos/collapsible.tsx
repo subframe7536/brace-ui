@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Resizable } from '@subf/ui/resizable'
+import { Resizable } from 'brace-ui/resizable'
 import { createSignal, Show, For } from 'solid-js'
 
 const HANDLE_CLASS =

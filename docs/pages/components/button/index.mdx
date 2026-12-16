@@ -2,7 +2,7 @@
 title: Button
 description: A button component that can be used to trigger actions with native and custom-element keyboard parity.
 section: Components
-package: '@subf/ui/button'
+package: 'brace-ui/button'
 baseUi: https://base-ui.com/react/components/button
 ---
 
@@ -16,7 +16,7 @@ import { ButtonLoadingDemo } from './demos/loading'
 Import the component and render it directly:
 
 ```tsx title="Anatomy"
-import { Button } from '@subf/ui/button'
+import { Button } from 'brace-ui/button'
 
 export default () => <Button>Submit</Button>
 ```
@@ -33,7 +33,7 @@ export default () => <Button>Submit</Button>
 Keep keyboard accessibility while rendering as another element such as a `<div>` by setting `nativeButton={false}`:
 
 ```tsx title="CustomTagButton.tsx"
-import { Button } from '@subf/ui/button'
+import { Button } from 'brace-ui/button'
 
 export default () => (
   <Button render={(props) => <div {...props} />} nativeButton={false}>

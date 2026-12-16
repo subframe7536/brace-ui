@@ -1,4 +1,4 @@
-import { Tabs } from '@subf/ui/tabs'
+import { Tabs } from 'brace-ui/tabs'
 import { For } from 'solid-js'
 
 const TABS = [

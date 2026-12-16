@@ -96,7 +96,7 @@ function buildSearchIndex(docsRoot: string): Array<DocsSearchEntry> {
     for (const item of navSection.items) {
       if (item.external) {
         const description =
-          item.href === '/llms.txt' ? 'LLM-friendly documentation index for @subf/ui.' : undefined
+          item.href === '/llms.txt' ? 'LLM-friendly documentation index for brace-ui.' : undefined
         entries.push({
           id: item.href,
           section: navSection.title,
@@ -194,7 +194,7 @@ function buildSearchIndex(docsRoot: string): Array<DocsSearchEntry> {
 
 export function createDocsSearchPlugin(docsRoot: string): Plugin {
   return {
-    name: 'subf-ui-docs-search-index',
+    name: 'brace-ui-docs-search-index',
     resolveId(id) {
       if (id === VIRTUAL_ID) {
         return RESOLVED_VIRTUAL_ID

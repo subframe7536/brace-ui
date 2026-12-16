@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Checkbox } from '@subf/ui/checkbox'
+import { Checkbox } from 'brace-ui/checkbox'
 
 export function CheckboxBasicDemo() {
   return (

@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { ContextMenu } from '@subf/ui/context-menu'
+import { ContextMenu } from 'brace-ui/context-menu'
 import { For, Show } from 'solid-js'
 
 const MENU_GROUPS = [

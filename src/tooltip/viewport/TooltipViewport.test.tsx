@@ -125,7 +125,7 @@ describe('<Tooltip.Viewport />', () => {
           </Tooltip.Root>
         )),
       ).toThrow(
-        '@subf/ui: TooltipPositionerContext is missing. Ensure it is rendered within <TooltipPositionerProvider>.',
+        'brace-ui: TooltipPositionerContext is missing. Ensure it is rendered within <TooltipPositionerProvider>.',
       )
     } finally {
       spyErr.mockRestore()

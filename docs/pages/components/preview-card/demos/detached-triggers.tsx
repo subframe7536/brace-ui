@@ -1,4 +1,4 @@
-import { PreviewCard } from '@subf/ui/preview-card'
+import { PreviewCard } from 'brace-ui/preview-card'
 
 const demoPreviewCard = PreviewCard.createHandle()
 

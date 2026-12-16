@@ -85,7 +85,7 @@ if (hasMissingGeneratedTypesMd(path.join(docsRoot, 'pages'))) {
 
 const routes = collectRoutes(path.join(docsRoot, 'pages')).sort()
 const demoFiles = collectDemoFiles(path.join(docsRoot, 'pages')).sort()
-const snapshotPath = path.join(os.tmpdir(), `subf-ui-docs-ssr-${process.pid}.json`)
+const snapshotPath = path.join(os.tmpdir(), `brace-ui-docs-ssr-${process.pid}.json`)
 
 const ssrRouteIssues = []
 const ssrDemoIssues = []
@@ -199,7 +199,7 @@ try {
     [vitestCli, 'run', '--config', path.join(__dirname, 'docs-console.vitest.config.ts')],
     {
       cwd: projectRoot,
-      env: { ...process.env, SUBF_DOCS_SSR_SNAPSHOT: snapshotPath },
+      env: { ...process.env, BRACE_DOCS_SSR_SNAPSHOT: snapshotPath },
       // Inherit stdio so hydration failures are visible in CI logs instead of
       // being swallowed into the spawn result object.
       stdio: 'inherit',

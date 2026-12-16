@@ -1,11 +1,11 @@
 ---
 title: Styling
-description: A guide to styling @subf/ui components with UnoCSS, Tailwind CSS, CSS Modules, or plain CSS.
+description: A guide to styling brace-ui components with UnoCSS, Tailwind CSS, CSS Modules, or plain CSS.
 section: Handbook
 baseUi: https://base-ui.com/react/handbook/styling
 ---
 
-`@subf/ui` components are unstyled, ship zero CSS, and work with UnoCSS, Tailwind CSS, CSS Modules, or any other styling solution you prefer. You retain total control of your styling layer.
+`brace-ui` components are unstyled, ship zero CSS, and work with UnoCSS, Tailwind CSS, CSS Modules, or any other styling solution you prefer. You retain total control of your styling layer.
 
 ## Style hooks
 
@@ -14,7 +14,7 @@ baseUi: https://base-ui.com/react/handbook/styling
 Components that render an HTML element accept a `class` prop to style the element with CSS classes:
 
 ```tsx title="switch.tsx"
-import { Switch } from '@subf/ui/switch'
+import { Switch } from 'brace-ui/switch'
 
 export default function StyledThumb() {
   return (
@@ -28,7 +28,7 @@ export default function StyledThumb() {
 The prop can also be passed a reactive function that receives the component's `state` object as an argument:
 
 ```tsx title="switch.tsx"
-import { Switch } from '@subf/ui/switch'
+import { Switch } from 'brace-ui/switch'
 
 export default function StateStyledSwitch() {
   return (
@@ -80,7 +80,7 @@ Check each component's API reference for a complete list of available data attri
 Components that render an HTML element accept a `style` prop as a CSS object, CSS string, or a reactive function receiving the component's `state`:
 
 ```tsx title="switch.tsx"
-import { Switch } from '@subf/ui/switch'
+import { Switch } from 'brace-ui/switch'
 
 export default function InlineStyledThumb() {
   return (
@@ -101,7 +101,7 @@ export default function InlineStyledThumb() {
 Apply utility classes and `data-[...]` attribute variants to each part via the `class` prop:
 
 ```tsx title="menu.tsx"
-import { Menu } from '@subf/ui/menu'
+import { Menu } from 'brace-ui/menu'
 
 export default function ExampleMenu() {
   return (
@@ -131,7 +131,7 @@ export default function ExampleMenu() {
 Apply custom CSS classes to each part via the `class` prop, then style those classes and their `data-*` selectors in a CSS Modules file:
 
 ```tsx title="menu.tsx"
-import { Menu } from '@subf/ui/menu'
+import { Menu } from 'brace-ui/menu'
 import styles from './menu.module.css'
 
 export default function ExampleMenu() {

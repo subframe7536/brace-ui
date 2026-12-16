@@ -1,5 +1,5 @@
 import { useInRouter, useLocation, useSearchParams } from '@solidjs/router'
-import { Pagination } from '@subf/ui/pagination'
+import { Pagination } from 'brace-ui/pagination'
 import { createMemo } from 'solid-js'
 
 const LINK_CLASS =

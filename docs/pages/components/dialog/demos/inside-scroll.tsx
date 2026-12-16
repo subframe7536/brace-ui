@@ -1,4 +1,4 @@
-import { Dialog } from '@subf/ui/dialog'
+import { Dialog } from 'brace-ui/dialog'
 import { For } from 'solid-js'
 
 export function InsideScrollDialogDemo() {

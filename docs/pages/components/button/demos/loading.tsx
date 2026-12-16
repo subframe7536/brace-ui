@@ -1,4 +1,4 @@
-import { Button } from '@subf/ui/button'
+import { Button } from 'brace-ui/button'
 import { createSignal, createUniqueId, onSettled } from 'solid-js'
 
 export function ButtonLoadingDemo() {

@@ -1,4 +1,4 @@
-import { Dialog } from '@subf/ui/dialog'
+import { Dialog } from 'brace-ui/dialog'
 import { For, Show, createSignal } from 'solid-js'
 
 const demoDialog = Dialog.createHandle<number>()

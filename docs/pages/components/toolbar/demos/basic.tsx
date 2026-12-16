@@ -1,8 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { Select } from '@subf/ui/select'
-import { Toggle } from '@subf/ui/toggle'
-import { ToggleGroup } from '@subf/ui/toggle-group'
-import { Toolbar } from '@subf/ui/toolbar'
+import { Select } from 'brace-ui/select'
+import { Toggle } from 'brace-ui/toggle'
+import { ToggleGroup } from 'brace-ui/toggle-group'
+import { Toolbar } from 'brace-ui/toolbar'
 import { For } from 'solid-js'
 
 const ALIGNMENTS = [

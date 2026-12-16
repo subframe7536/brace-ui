@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Toast } from '@subf/ui/toast'
+import { Toast } from 'brace-ui/toast'
 import { For, Show } from 'solid-js'
 
 interface CustomToastData {

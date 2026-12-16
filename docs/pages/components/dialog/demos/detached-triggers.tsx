@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Dialog } from '@subf/ui/dialog'
+import { Dialog } from 'brace-ui/dialog'
 import { For } from 'solid-js'
 
 interface ActionPayload {

@@ -1,4 +1,4 @@
-import { Input } from '@subf/ui/input'
+import { Input } from 'brace-ui/input'
 
 export function InputBasicDemo() {
   return (

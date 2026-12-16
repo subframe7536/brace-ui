@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { OTPField } from '@subf/ui/otp-field'
+import { OTPField } from 'brace-ui/otp-field'
 import { Repeat, createSignal, createUniqueId, onSettled } from 'solid-js'
 
 const CODE_LENGTH = 6

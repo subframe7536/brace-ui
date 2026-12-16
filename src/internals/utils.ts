@@ -51,7 +51,7 @@ export function valueToPercent(value: number, min: number, max: number): number 
 
 export function createId(
   deterministicId?: () => string | boolean | null | undefined,
-  prefix: string | (() => string) = 'subf-ui',
+  prefix: string | (() => string) = 'brace-ui',
 ): Accessor<string> {
   const uniqueId = createUniqueId()
   if (!deterministicId && typeof prefix === 'string') {

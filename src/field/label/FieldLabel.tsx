@@ -83,7 +83,7 @@ export function FieldLabel(props: FieldLabelProps): JSX.Element {
               'Rendering a <label> assumes native label behavior while Base UI treats it as ' +
               'non-native, which can cause unexpected pointer behavior. Use a non-<label> in the ' +
               '`render` prop, or set `nativeLabel` to `true`.'
-          console.error(`@subf/ui: ${message}`)
+          console.error(`brace-ui: ${message}`)
         }
       },
     )

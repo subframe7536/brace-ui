@@ -2,7 +2,7 @@
 title: Combobox
 description: An input combined with a filterable list of predefined items supporting single and multiple selection, chips, groups, and keyboard navigation.
 section: Components
-package: '@subf/ui/combobox'
+package: 'brace-ui/combobox'
 baseUi: https://base-ui.com/react/components/combobox
 ---
 
@@ -28,7 +28,7 @@ import { VirtualizedComboboxDemo } from './demos/virtualized'
 Import the `Combobox` namespace and compose the parts:
 
 ```tsx title="Anatomy"
-import { Combobox } from '@subf/ui/combobox'
+import { Combobox } from 'brace-ui/combobox'
 
 export default () => (
   <Combobox.Root>
@@ -90,7 +90,7 @@ The following example shows a typed wrapper around the Combobox component with c
 
 ```tsx title="Specifying generic type parameters"
 import type { JSX } from 'solid-js'
-import { Combobox } from '@subf/ui/combobox'
+import { Combobox } from 'brace-ui/combobox'
 
 export function MyCombobox<Value, Multiple extends boolean | undefined = false, Item = Value>(
   props: Combobox.Root.Props<Value, Multiple, Item>,

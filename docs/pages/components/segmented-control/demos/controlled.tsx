@@ -1,5 +1,5 @@
-import { SegmentedControl } from '@subf/ui/segmented-control'
-import type { SegmentedControlRootActions } from '@subf/ui/segmented-control'
+import { SegmentedControl } from 'brace-ui/segmented-control'
+import type { SegmentedControlRootActions } from 'brace-ui/segmented-control'
 import { createSignal } from 'solid-js'
 
 type Range = 'day' | 'week' | 'month'

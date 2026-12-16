@@ -665,7 +665,7 @@ describe('<ScrollArea.Viewport />', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(() => render(() => <ScrollArea.Viewport />)).toThrow(
-      /@subf\/ui: ScrollAreaRootContext is missing/,
+      /brace-ui: ScrollAreaRootContext is missing/,
     )
     expect(() =>
       render(() => (
@@ -673,6 +673,6 @@ describe('<ScrollArea.Viewport />', () => {
           <ScrollArea.Content />
         </ScrollArea.Root>
       )),
-    ).toThrow(/@subf\/ui: ScrollAreaViewportContext is missing/)
+    ).toThrow(/brace-ui: ScrollAreaViewportContext is missing/)
   })
 })

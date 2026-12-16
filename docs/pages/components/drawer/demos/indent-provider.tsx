@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Drawer } from '@subf/ui/drawer'
+import { Drawer } from 'brace-ui/drawer'
 import { createSignal } from 'solid-js'
 
 export function IndentProviderDrawerDemo(): JSX.Element {

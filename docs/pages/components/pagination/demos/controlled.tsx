@@ -1,4 +1,4 @@
-import { Pagination } from '@subf/ui/pagination'
+import { Pagination } from 'brace-ui/pagination'
 import { createMemo, createSignal, For } from 'solid-js'
 
 const BUTTON_CLASS =

@@ -1,4 +1,4 @@
-import { AlertDialog } from '@subf/ui/alert-dialog'
+import { AlertDialog } from 'brace-ui/alert-dialog'
 import { For, createSignal } from 'solid-js'
 
 type AlertPayload = { message: string }

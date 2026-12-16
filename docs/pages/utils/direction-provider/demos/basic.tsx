@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { DirectionProvider } from '@subf/ui/direction-provider'
-import { Slider } from '@subf/ui/slider'
+import { DirectionProvider } from 'brace-ui/direction-provider'
+import { Slider } from 'brace-ui/slider'
 
 export function DirectionProviderDemo(): JSX.Element {
   return (

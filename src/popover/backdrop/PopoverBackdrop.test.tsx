@@ -128,6 +128,6 @@ describe('<Popover.Backdrop />', () => {
   })
 
   it('throws when rendered outside Popover.Root', () => {
-    expect(() => render(() => <Popover.Backdrop />)).toThrow(/@subf\/ui: PopoverContext is missing/)
+    expect(() => render(() => <Popover.Backdrop />)).toThrow(/brace-ui: PopoverContext is missing/)
   })
 })

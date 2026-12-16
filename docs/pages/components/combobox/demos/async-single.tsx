@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Combobox } from '@subf/ui/combobox'
+import { Combobox } from 'brace-ui/combobox'
 import { Show, createMemo, createSignal } from 'solid-js'
 
 export function AsyncSingleComboboxDemo(): JSX.Element {

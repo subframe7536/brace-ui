@@ -230,7 +230,7 @@ describe('<Accordion.Trigger />', () => {
 
   it('throws when rendered outside Accordion.Root', () => {
     expect(() => render(() => <Accordion.Trigger>Orphan</Accordion.Trigger>)).toThrow(
-      /@subf\/ui: AccordionRootContext is missing/,
+      /brace-ui: AccordionRootContext is missing/,
     )
   })
 })

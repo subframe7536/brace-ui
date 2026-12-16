@@ -1,15 +1,15 @@
 ---
 title: TypeScript
-description: A guide to using TypeScript namespaces, Props/State/ChangeEventDetails types, and generic wrappers with @subf/ui.
+description: A guide to using TypeScript namespaces, Props/State/ChangeEventDetails types, and generic wrappers with brace-ui.
 section: Handbook
 baseUi: https://base-ui.com/react/handbook/typescript
 ---
 
-`@subf/ui` is written in strict TypeScript and exports full `.d.mts` declarations for every root and subpath entry.
+`brace-ui` is written in strict TypeScript and exports full `.d.mts` declarations for every root and subpath entry.
 
 ## Namespaces
 
-`@subf/ui` uses namespaces to organize types (mirroring Base UI 1:1). Every component part exposes two core interfaces:
+`brace-ui` uses namespaces to organize types (mirroring Base UI 1:1). Every component part exposes two core interfaces:
 
 - `Props` (such as `Tooltip.Root.Props`)
 - `State` (such as `Tooltip.Root.State`)
@@ -19,7 +19,7 @@ baseUi: https://base-ui.com/react/handbook/typescript
 When creating wrapper components, use the `Props` type to accept all underlying props for the part:
 
 ```tsx title="Prop types"
-import { Tooltip } from '@subf/ui/tooltip'
+import { Tooltip } from 'brace-ui/tooltip'
 
 export default function MyTooltip(props: Tooltip.Root.Props) {
   return <Tooltip.Root {...props} />
@@ -31,7 +31,7 @@ export default function MyTooltip(props: Tooltip.Root.Props) {
 The `State` type represents the internal reactive state of a component part, passed to `class`, `style`, and `render` callbacks. For example, `<Popover.Positioner>` exposes its computed `side`, `align`, and `anchorHidden` state:
 
 ```tsx title="Positioner state"
-import { Popover } from '@subf/ui/popover'
+import { Popover } from 'brace-ui/popover'
 
 export default function StatefulPositioner() {
   return (
@@ -58,7 +58,7 @@ Types relating to custom change events are exported on each component root's nam
 - `ChangeEventReason` (such as `Combobox.Root.ChangeEventReason`): The union of possible `reason` strings for a change event.
 
 ```ts title="Change event types"
-import type { Combobox } from '@subf/ui/combobox'
+import type { Combobox } from 'brace-ui/combobox'
 
 export function handleValueChange(
   value: string | null,
@@ -81,14 +81,14 @@ Depending on the component API, additional helper types are exported on componen
 
 - Overlay roots with an `actionsRef` prop export an `Actions` interface (for example `Menu.Root.Actions` or `Popover.Root.Actions`).
 - `Toast` exports `Toast.Root.ToastObject` along with `ToastManagerAddOptions` and `ToastManagerUpdateOptions`.
-- Parts supporting custom rendering use `ComponentRenderProp` from `@subf/ui/types`.
+- Parts supporting custom rendering use `ComponentRenderProp` from `brace-ui/types`.
 
 ## Generic wrapper components
 
 Preserve generic value inference when wrapping typed primitives such as `Select`, `Combobox`, `Autocomplete`, `RadioGroup`, or `ToggleGroup`:
 
 ```tsx title="Typed Select wrapper"
-import { Select } from '@subf/ui/select'
+import { Select } from 'brace-ui/select'
 import type { JSX } from '@solidjs/web'
 
 export default function MySelect<Value = string, Multiple extends boolean | undefined = false>(
@@ -100,7 +100,7 @@ export default function MySelect<Value = string, Multiple extends boolean | unde
 
 ## Shared utility types
 
-Import shared positioning and render types directly from `@subf/ui/types`:
+Import shared positioning and render types directly from `brace-ui/types`:
 
 ```ts title="Shared types"
 import type {
@@ -112,5 +112,5 @@ import type {
   Orientation,
   PositionMethod,
   Side,
-} from '@subf/ui/types'
+} from 'brace-ui/types'
 ```

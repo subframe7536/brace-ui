@@ -18,10 +18,10 @@ describe('docs console warnings (SolidJS DEV hydration)', () => {
   })
 
   it('hydrates and exercises all docs demos with zero console.warn or console.error', async () => {
-    const snapshotPath = process.env.SUBF_DOCS_SSR_SNAPSHOT
+    const snapshotPath = process.env.BRACE_DOCS_SSR_SNAPSHOT
     if (!snapshotPath || !fs.existsSync(snapshotPath)) {
       throw new Error(
-        'Missing SUBF_DOCS_SSR_SNAPSHOT. Run via `pnpm run docs:check-console` (or `pnpm run lint`).',
+        'Missing BRACE_DOCS_SSR_SNAPSHOT. Run via `pnpm run docs:check-console` (or `pnpm run lint`).',
       )
     }
 

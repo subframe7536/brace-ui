@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { PasswordField } from '@subf/ui/password-field'
+import { PasswordField } from 'brace-ui/password-field'
 import { createUniqueId } from 'solid-js'
 
 export function PasswordFieldAnimateBetweenIconsDemo() {

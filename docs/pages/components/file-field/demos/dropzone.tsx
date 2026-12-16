@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { FileField } from '@subf/ui/file-field'
+import { FileField } from 'brace-ui/file-field'
 import { For, Show, createSignal } from 'solid-js'
 
 export function FileFieldDropzoneDemo() {

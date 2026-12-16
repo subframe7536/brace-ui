@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { PreviewCard } from '@subf/ui/preview-card'
+import { PreviewCard } from 'brace-ui/preview-card'
 
 export function BasicPreviewCardDemo(): JSX.Element {
   return (

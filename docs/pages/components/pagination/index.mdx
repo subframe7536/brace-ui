@@ -2,7 +2,7 @@
 title: Pagination
 description: A headless pagination primitive for navigating paged data sets with customizable range truncation.
 section: Components
-package: '@subf/ui/pagination'
+package: 'brace-ui/pagination'
 ---
 
 import { PaginationBasicDemo } from './demos/basic'
@@ -30,7 +30,7 @@ import { PaginationLinksDemo } from './demos/links'
 Import the component parts and compose them inside `Pagination.Root`:
 
 ```tsx title="Anatomy"
-import { Pagination } from '@subf/ui/pagination'
+import { Pagination } from 'brace-ui/pagination'
 
 export default () => (
   <Pagination.Root pageCount={10} defaultPage={1}>
@@ -85,10 +85,10 @@ Because `Pagination.Root` normalizes `pageCount < 1` to `1`, hide the control wh
 </Show>
 ```
 
-For custom compositions outside `Pagination.Items`, read `state.items` from `Pagination.Root` / `Pagination.List` or import the pure `paginationRange` utility directly from `@subf/ui/pagination`:
+For custom compositions outside `Pagination.Items`, read `state.items` from `Pagination.Root` / `Pagination.List` or import the pure `paginationRange` utility directly from `brace-ui/pagination`:
 
 ```ts
-import { paginationRange } from '@subf/ui/pagination'
+import { paginationRange } from 'brace-ui/pagination'
 
 const items = paginationRange({ page: 10, pageCount: 20 })
 // => [1, 'ellipsis-start', 9, 10, 11, 'ellipsis-end', 20]
@@ -96,7 +96,7 @@ const items = paginationRange({ page: 10, pageCount: 20 })
 
 ## Migration notes (preview)
 
-If you are upgrading from an earlier preview of `@subf/ui/pagination`:
+If you are upgrading from an earlier preview of `brace-ui/pagination`:
 
 - Replace `total` / `pageSize` / `defaultPageSize` / `onPageSizeChange` / `actions.setPageSize()` with a required `pageCount` prop and manage `pageSize` in your own state.
 - Update `Pagination.Items` render callbacks from object entries (`item.type === 'page' ? item.page : ...`) to primitive entries (`typeof item === 'number' ? item : ...`, where ellipses are `'ellipsis-start'` and `'ellipsis-end'`).

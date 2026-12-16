@@ -97,7 +97,7 @@ describe('<Tooltip.Portal />', () => {
           </Tooltip.Root>
         )),
       ).toThrow(
-        '@subf/ui: TooltipPortalContext is missing. Ensure it is rendered within <TooltipPortalProvider>.',
+        'brace-ui: TooltipPortalContext is missing. Ensure it is rendered within <TooltipPortalProvider>.',
       )
     } finally {
       spyErr.mockRestore()

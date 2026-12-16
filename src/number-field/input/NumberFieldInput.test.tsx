@@ -30,7 +30,7 @@ describe('<NumberField.Input />', () => {
   })
   it('throws a descriptive error when rendered outside <NumberField.Root>', () => {
     expect(() => render(() => <NumberField.Input />)).toThrow(
-      /@subf\/ui: NumberFieldRootContext is missing/,
+      /brace-ui: NumberFieldRootContext is missing/,
     )
   })
 

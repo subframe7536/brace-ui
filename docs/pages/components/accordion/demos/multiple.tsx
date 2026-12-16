@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Accordion } from '@subf/ui/accordion'
+import { Accordion } from 'brace-ui/accordion'
 import { For } from 'solid-js'
 
 const ITEMS = [

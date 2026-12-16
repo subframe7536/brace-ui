@@ -30,7 +30,7 @@ describe('docs llms.txt and markdown generation', () => {
     const mdx = `---
 title: Example
 description: A sample component using <div>.
-package: '@subf/ui/example'
+package: 'brace-ui/example'
 ---
 
 import { FakeDemo } from './demos/fake'
@@ -51,27 +51,27 @@ const b = 2
       {
         urlPath: '/components/example',
         knownRoutes: new Set(['/components/dialog', '/components/example']),
-        linkPrefix: 'https://ui.subf.dev/',
+        linkPrefix: 'https://brace-ui.subf.dev/',
       },
     )
 
     expect(result.title).toBe('Example')
     expect(result.mdFileName).toBe('components/example.md')
-    expect(result.fileContent).toContain("package: '@subf/ui/example'")
+    expect(result.fileContent).toContain('package: brace-ui/example')
     expect(result.fileContent).not.toContain('import { FakeDemo }')
     expect(result.fileContent).not.toContain('@highlight')
-    expect(result.fileContent).toContain('[Dialog](https://ui.subf.dev/components/dialog.md)')
+    expect(result.fileContent).toContain('[Dialog](https://brace-ui.subf.dev/components/dialog.md)')
     expect(result.fileContent).toContain(
-      '[Anchor](https://ui.subf.dev/components/dialog.md#anatomy)',
+      '[Anchor](https://brace-ui.subf.dev/components/dialog.md#anatomy)',
     )
-    expect(result.fileContent).toContain('[llms.txt](https://ui.subf.dev/llms.txt)')
+    expect(result.fileContent).toContain('[llms.txt](https://brace-ui.subf.dev/llms.txt)')
     expect(result.fileContent).toContain('const a = 1\nconst b = 2')
   })
 
   it('builds llms.txt, llms-full.txt, and per-page .md files for every nav page', () => {
     const outputs = buildLlmsOutputs(docsRoot, {
       base: '/',
-      siteUrl: 'https://ui.subf.dev/',
+      siteUrl: 'https://brace-ui.subf.dev/',
     })
 
     const llmsTxt = outputs.get('llms.txt')
@@ -79,13 +79,13 @@ const b = 2
     expect(llmsTxt).toBeDefined()
     expect(llmsFullTxt).toBeDefined()
 
-    expect(llmsTxt).toContain('# @subf/ui')
+    expect(llmsTxt).toContain('# brace-ui')
     expect(llmsTxt).toContain('## Overview')
     expect(llmsTxt).toContain('## Handbook')
     expect(llmsTxt).toContain('## Utils')
     expect(llmsTxt).toContain('## Components')
-    expect(llmsTxt).toContain('[Dialog](https://ui.subf.dev/components/dialog.md)')
-    expect(llmsTxt).not.toContain('(https://ui.subf.dev/llms.txt.md)')
+    expect(llmsTxt).toContain('[Dialog](https://brace-ui.subf.dev/components/dialog.md)')
+    expect(llmsTxt).not.toContain('(https://brace-ui.subf.dev/llms.txt.md)')
 
     const expectedPages = DOCS_NAV.flatMap((section) =>
       section.items.filter((item) => !item.external),

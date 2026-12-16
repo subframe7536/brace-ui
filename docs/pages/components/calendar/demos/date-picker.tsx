@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import { Calendar, formatCalendarDate } from '@subf/ui/calendar'
-import type { CalendarDate } from '@subf/ui/calendar'
-import { Popover } from '@subf/ui/popover'
+import { Calendar, formatCalendarDate } from 'brace-ui/calendar'
+import type { CalendarDate } from 'brace-ui/calendar'
+import { Popover } from 'brace-ui/popover'
 import { createSignal } from 'solid-js'
 
 const TODAY: CalendarDate = { year: 2026, month: 12, day: 9 }

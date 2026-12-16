@@ -2,7 +2,7 @@
 title: Tabs
 description: A component for toggling between related panels on the same page with animated indicator measurements.
 section: Components
-package: '@subf/ui/tabs'
+package: 'brace-ui/tabs'
 baseUi: https://base-ui.com/react/components/tabs
 ---
 
@@ -16,7 +16,7 @@ import { TabsAnimatedPanelsDemo } from './demos/animated-panels'
 Import the component namespace and assemble the parts you need:
 
 ```tsx title="Anatomy"
-import { Tabs } from '@subf/ui/tabs'
+import { Tabs } from 'brace-ui/tabs'
 
 export default () => (
   <Tabs.Root>
@@ -44,7 +44,7 @@ Animate panels as they activate using `data-starting-style`, `data-ending-style`
 Use the `render` prop with `nativeButton={false}` on `<Tabs.Tab>` to render tabs as anchor elements:
 
 ```tsx title="TabsAsLinks.tsx"
-import { Tabs } from '@subf/ui/tabs'
+import { Tabs } from 'brace-ui/tabs'
 
 export default () => (
   <Tabs.Root defaultValue="overview">

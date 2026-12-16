@@ -73,7 +73,7 @@ describe('<PreviewCard.Viewport />', () => {
     ))
     expect(caught).toBeInstanceOf(Error)
     expect((caught as Error).message).toBe(
-      '@subf/ui: PreviewCardPositionerContext is missing. Ensure it is rendered within <PreviewCardPositionerProvider>.',
+      'brace-ui: PreviewCardPositionerContext is missing. Ensure it is rendered within <PreviewCardPositionerProvider>.',
     )
   })
 })

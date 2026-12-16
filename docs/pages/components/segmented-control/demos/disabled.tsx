@@ -1,4 +1,4 @@
-import { SegmentedControl } from '@subf/ui/segmented-control'
+import { SegmentedControl } from 'brace-ui/segmented-control'
 
 const rootClass =
   'relative isolate inline-flex items-center border border-neutral-950 bg-neutral-100 p-0.5 data-[disabled]:opacity-50 dark:border-white dark:bg-neutral-900'

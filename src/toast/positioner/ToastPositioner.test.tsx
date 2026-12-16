@@ -205,7 +205,7 @@ describe('<Toast.Positioner />', () => {
   it('throws when Toast.Positioner is rendered outside Toast.Provider', () => {
     const toast: Toast.Root.ToastObject = { id: 'orphan', title: 'Orphan' }
     expect(() => render(() => <Toast.Positioner toast={toast} />)).toThrow(
-      /@subf\/ui: ToastProviderContext is missing/,
+      /brace-ui: ToastProviderContext is missing/,
     )
   })
 

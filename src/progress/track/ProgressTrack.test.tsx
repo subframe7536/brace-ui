@@ -62,7 +62,7 @@ describe('<Progress.Track />', () => {
 
   it('throws when rendered outside Progress.Root', () => {
     expect(() => render(() => <Progress.Track />)).toThrow(
-      /@subf\/ui: ProgressRootContext is missing/,
+      /brace-ui: ProgressRootContext is missing/,
     )
   })
 })

@@ -1,4 +1,4 @@
-import { Slider } from '@subf/ui/slider'
+import { Slider } from 'brace-ui/slider'
 
 export function SliderBasicDemo() {
   return (

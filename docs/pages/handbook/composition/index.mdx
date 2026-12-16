@@ -1,18 +1,18 @@
 ---
 title: Composition
-description: A guide to composing @subf/ui components with your own SolidJS 2.0 components using the render prop.
+description: A guide to composing brace-ui components with your own SolidJS 2.0 components using the render prop.
 section: Handbook
 baseUi: https://base-ui.com/react/handbook/composition
 ---
 
-In `@subf/ui`, every visual part accepts a `render` prop designed specifically for SolidJS 2.0's fine-grained JSX without element cloning.
+In `brace-ui`, every visual part accepts a `render` prop designed specifically for SolidJS 2.0's fine-grained JSX without element cloning.
 
 ## Composing custom components
 
-Use the `render` prop to compose an `@subf/ui` part with your own SolidJS components. Most triggers render a `<button>` by default; pass a render function and spread `props` onto your custom component to replace it:
+Use the `render` prop to compose a `brace-ui` part with your own SolidJS components. Most triggers render a `<button>` by default; pass a render function and spread `props` onto your custom component to replace it:
 
 ```tsx title="index.tsx"
-import { Menu } from '@subf/ui/menu'
+import { Menu } from 'brace-ui/menu'
 import type { JSX } from '@solidjs/web'
 
 function MyButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & { size?: 'sm' | 'md' }) {
@@ -39,11 +39,11 @@ Your custom component must forward `ref` and spread all received props onto its 
 
 ## Composing multiple components
 
-When you need to compose multiple `@subf/ui` triggers together (such as attaching a tooltip to a dialog trigger), `render` functions can be nested as deeply as necessary:
+When you need to compose multiple `brace-ui` triggers together (such as attaching a tooltip to a dialog trigger), `render` functions can be nested as deeply as necessary:
 
 ```tsx title="index.tsx"
-import { Dialog } from '@subf/ui/dialog'
-import { Tooltip } from '@subf/ui/tooltip'
+import { Dialog } from 'brace-ui/dialog'
+import { Tooltip } from 'brace-ui/tooltip'
 
 export default function ComposedTriggers() {
   return (
@@ -72,7 +72,7 @@ export default function ComposedTriggers() {
 
 ## How props are merged
 
-When composing parts or passing custom handlers, classes, styles, and refs, `@subf/ui` merges them predictably onto the rendered element:
+When composing parts or passing custom handlers, classes, styles, and refs, `brace-ui` merges them predictably onto the rendered element:
 
 - **`class`**: Class names are combined so both the outer part's classes and your custom classes apply. Both static values and `(state) => ...` callbacks are supported.
 - **`style`**: Style objects are merged, with user-supplied values taking precedence. Both static values and `(state) => ...` callbacks are supported.
@@ -85,30 +85,30 @@ When composing parts or passing custom handlers, classes, styles, and refs, `@su
 You can also use the `render` prop to override the default HTML tag rendered by a part. For example, `<Accordion.Header>` renders an `<h3>` by default, and can be rendered as an `<h2>` to match your page's heading hierarchy:
 
 ```tsx title="index.tsx"
-import { Accordion } from '@subf/ui/accordion'
+import { Accordion } from 'brace-ui/accordion'
 
 export default function HeadingOverrideAccordion() {
   return (
     <Accordion.Root>
       <Accordion.Item>
         <Accordion.Header render={(props) => <h2 {...props} />}>
-          <Accordion.Trigger>What is @subf/ui?</Accordion.Trigger>
+          <Accordion.Trigger>What is brace-ui?</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Panel>@subf/ui is a library of unstyled SolidJS 2.0 components.</Accordion.Panel>
+        <Accordion.Panel>brace-ui is a library of unstyled SolidJS 2.0 components.</Accordion.Panel>
       </Accordion.Item>
     </Accordion.Root>
   )
 }
 ```
 
-When replacing a `<button>`-based part (such as `Button`, `Dialog.Trigger`, `Menu.Trigger`, or `Select.Trigger`) with a non-button element like `<a>` or `<div>`, pass `nativeButton={false}` so `@subf/ui` applies `role="button"`, keyboard activation, and `aria-disabled` automatically.
+When replacing a `<button>`-based part (such as `Button`, `Dialog.Trigger`, `Menu.Trigger`, or `Select.Trigger`) with a non-button element like `<a>` or `<div>`, pass `nativeButton={false}` so `brace-ui` applies `role="button"`, keyboard activation, and `aria-disabled` automatically.
 
 ## Render function
 
 The `render` function receives `(props, state) => JSX.Element`, giving you complete control over prop spreading and letting you render different content based on the component's reactive state:
 
 ```tsx title="switch.tsx"
-import { Switch } from '@subf/ui/switch'
+import { Switch } from 'brace-ui/switch'
 
 export default function CustomThumbSwitch() {
   return (

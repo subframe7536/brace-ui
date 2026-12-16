@@ -1,4 +1,4 @@
-import { OTPField } from '@subf/ui/otp-field'
+import { OTPField } from 'brace-ui/otp-field'
 import { createUniqueId, For } from 'solid-js'
 
 const CODE_LENGTH = 6

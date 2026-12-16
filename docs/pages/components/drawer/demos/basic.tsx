@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Drawer } from '@subf/ui/drawer'
+import { Drawer } from 'brace-ui/drawer'
 
 export function BasicDrawerDemo(): JSX.Element {
   return (

@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Autocomplete } from '@subf/ui/autocomplete'
+import { Autocomplete } from 'brace-ui/autocomplete'
 import { Show, createMemo, createSignal } from 'solid-js'
 
 export function AsyncAutocompleteDemo(): JSX.Element {

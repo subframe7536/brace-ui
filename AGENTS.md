@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Definitive engineering guidelines for coding agents working on **@subf/ui** (`subframe7536/ui`) — a SolidJS 2.0 native headless primitive library and the foundation of [Moraine](https://github.com/subframe7536/moraine).
+Definitive engineering guidelines for coding agents working on **brace-ui** (`subframe7536/brace-ui`) — a SolidJS 2.0 native headless primitive library and the foundation of [Moraine](https://github.com/subframe7536/moraine).
 
 **Project scope:** [Base UI](https://base-ui.com) is the compatibility baseline for component APIs, accessibility, keyboard interactions, DOM contracts, `data-*` attributes, file structure, and default behavior—not the upper bound of functionality. Extend the public API only for reusable primitive-level behavior that cannot reasonably be composed using existing public APIs. Downstream convenience alone does not justify additional props. Preserve Base UI defaults where practical, document intentional deviations, and avoid Moraine-specific abstractions.
 
@@ -44,7 +44,7 @@ Follow Conventional Commits: `<type>(<scope>): <description>`.
 src/                              <── mirrors mui/base-ui/packages/react/src/
 ├── index.ts                      <── `export * from './<component>'` + `export type * from './types'`
 ├── types/
-│   └── index.ts                  <── public Base UI types (`@subf/ui/types`)
+│   └── index.ts                  <── public Base UI types (`brace-ui/types`)
 ├── internals/                    <── private SolidJS 2.0 primitives (NOT exported); full map in .agents/architect.md
 │   ├── render.tsx                <── shared <Render> (function `render` prop, functional class/style)
 │   ├── element-ref.ts            <── ref-callback registration helpers (no React-style `.current`)
@@ -54,7 +54,7 @@ src/                              <── mirrors mui/base-ui/packages/react/src
 │   ├── field-root-context.ts, form-context.ts, labelable-provider.tsx, form-reset.ts, hidden-input.tsx
 │   ├── types.ts, utils.ts, ...
 │   └── overlay/                  <── headless overlay engine (`@floating-ui/dom`, stack, focus, dismissal, hover, aria-hide, scroll-lock)
-├── <component>/                  <── e.g. `dialog/`, `select/` (`@subf/ui/<component>`)
+├── <component>/                  <── e.g. `dialog/`, `select/` (`brace-ui/<component>`)
 │   ├── index.ts                  <── namespace export + `export type *` + `*DataAttributes` / `*CssVariables`
 │   ├── index.parts.ts            <── `export { <Component><Part> as <Part> } from './<part>/<Component><Part>'`
 │   ├── store/<Component>Handle.ts <── only for public `createHandle` / `Handle` (detached triggers)

@@ -1,6 +1,6 @@
 import { useIsRouting, useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
-import { Drawer } from '@subf/ui/drawer'
+import { Drawer } from 'brace-ui/drawer'
 import {
   For,
   Show,
@@ -34,7 +34,7 @@ export function BrandLogo(): JSX.Element {
       <span class="size-5">
         <img src={withBase('/favicon.svg')} alt="" />
       </span>
-      <span>@subf/ui</span>
+      <span>brace-ui</span>
     </span>
   )
 }
@@ -153,7 +153,7 @@ export function DocsLayout(props: { children?: JSX.Element }): JSX.Element {
 
               <div class="flex items-center gap-1.5 sm:gap-1">
                 <a
-                  href="https://github.com/subframe7536/ui"
+                  href="https://github.com/subframe7536/brace-ui"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="GitHub repository"

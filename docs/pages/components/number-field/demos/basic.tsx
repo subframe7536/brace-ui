@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { NumberField } from '@subf/ui/number-field'
+import { NumberField } from 'brace-ui/number-field'
 import { createUniqueId } from 'solid-js'
 
 const stepperClasses =

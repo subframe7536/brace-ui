@@ -1,5 +1,4 @@
 import type { JSX } from '@solidjs/web'
-import { Autocomplete } from '@subf/ui/autocomplete'
 import {
   Virtualizer,
   elementScroll,
@@ -7,6 +6,7 @@ import {
   observeElementRect,
 } from '@tanstack/virtual-core'
 import type { VirtualItem } from '@tanstack/virtual-core'
+import { Autocomplete } from 'brace-ui/autocomplete'
 import {
   For,
   Show,

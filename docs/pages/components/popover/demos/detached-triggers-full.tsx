@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Popover } from '@subf/ui/popover'
+import { Popover } from 'brace-ui/popover'
 import { For } from 'solid-js'
 
 const demoPopover = Popover.createHandle<() => JSX.Element>()

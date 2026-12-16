@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Select } from '@subf/ui/select'
+import { Select } from 'brace-ui/select'
 import { For, Show } from 'solid-js'
 
 const groupedProduce = [

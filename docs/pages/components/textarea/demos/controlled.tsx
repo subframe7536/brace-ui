@@ -1,5 +1,5 @@
-import { Field } from '@subf/ui/field'
-import { Textarea } from '@subf/ui/textarea'
+import { Field } from 'brace-ui/field'
+import { Textarea } from 'brace-ui/textarea'
 import { createSignal } from 'solid-js'
 
 export function TextareaControlledDemo() {

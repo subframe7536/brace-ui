@@ -9,8 +9,8 @@ export default defineConfig({
   resolve: {
     conditions: ['development', 'browser'],
     alias: [
-      { find: /^@subf\/ui\/(.+)$/, replacement: `${sourceRoot}/$1/index.ts` },
-      { find: '@subf/ui', replacement: path.resolve(sourceRoot, 'index.ts') },
+      { find: /^brace-ui\/(.+)$/, replacement: `${sourceRoot}/$1/index.ts` },
+      { find: 'brace-ui', replacement: path.resolve(sourceRoot, 'index.ts') },
       {
         find: /^@solidjs\/testing-library$/,
         replacement: path.resolve('src/test-util/testing-library.ts'),

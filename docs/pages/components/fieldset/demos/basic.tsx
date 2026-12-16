@@ -1,5 +1,5 @@
-import { Field } from '@subf/ui/field'
-import { Fieldset } from '@subf/ui/fieldset'
+import { Field } from 'brace-ui/field'
+import { Fieldset } from 'brace-ui/fieldset'
 
 export function FieldsetBasicDemo() {
   return (

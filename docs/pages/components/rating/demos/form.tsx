@@ -1,6 +1,6 @@
-import { Field } from '@subf/ui/field'
-import { Form } from '@subf/ui/form'
-import { Rating } from '@subf/ui/rating'
+import { Field } from 'brace-ui/field'
+import { Form } from 'brace-ui/form'
+import { Rating } from 'brace-ui/rating'
 import { createSignal, For, Show } from 'solid-js'
 
 const ITEMS = [1, 2, 3, 4, 5] as const

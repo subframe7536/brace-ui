@@ -35,7 +35,7 @@ describe('dialog.Portal', () => {
           </Dialog.Root>
         )),
       ).toThrow(
-        '@subf/ui: DialogPortalContext is missing. Ensure it is rendered within <DialogPortalProvider>.',
+        'brace-ui: DialogPortalContext is missing. Ensure it is rendered within <DialogPortalProvider>.',
       )
     } finally {
       errorSpy.mockRestore()

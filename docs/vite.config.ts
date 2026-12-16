@@ -29,7 +29,7 @@ export default defineConfig({
     createDocsSearchPlugin(docsRoot),
     createDocsLlmsPlugin(docsRoot),
     {
-      name: 'subf-ui-docs-demo-hmr',
+      name: 'brace-ui-docs-demo-hmr',
       handleHotUpdate({ file, server }) {
         if (!file.includes('/pages/') || !file.includes('/demos/')) {
           return
@@ -64,8 +64,8 @@ export default defineConfig({
   ],
   resolve: {
     alias: [
-      { find: /^@subf\/ui\/(.+)$/, replacement: `${sourceRoot}/$1/index.ts` },
-      { find: '@subf/ui', replacement: path.resolve(sourceRoot, 'index.ts') },
+      { find: /^brace-ui\/(.+)$/, replacement: `${sourceRoot}/$1/index.ts` },
+      { find: 'brace-ui', replacement: path.resolve(sourceRoot, 'index.ts') },
     ],
     dedupe: ['solid-js', '@solidjs/web', '@solidjs/router'],
   },

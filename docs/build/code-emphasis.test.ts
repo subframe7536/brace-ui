@@ -17,7 +17,7 @@ describe('code-emphasis preprocessing', () => {
       '<!-- @highlight -->',
       '<span>hi</span>',
       '# @highlight',
-      'pnpm add @subf/ui',
+      'pnpm add brace-ui',
     ].join('\n')
 
     const result = preprocessCodeEmphasis(code)
@@ -28,7 +28,7 @@ describe('code-emphasis preprocessing', () => {
         '<div />',
         '.foo { color: red; }',
         '<span>hi</span>',
-        'pnpm add @subf/ui',
+        'pnpm add brace-ui',
       ].join('\n'),
     )
 

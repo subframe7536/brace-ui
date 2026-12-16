@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Collapsible } from '@subf/ui/collapsible'
+import { Collapsible } from 'brace-ui/collapsible'
 import { For } from 'solid-js'
 
 const RECOVERY_KEYS = ['alien-bean-pasta', 'wild-irish-burrito', 'horse-battery-staple'] as const

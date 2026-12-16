@@ -1,4 +1,4 @@
-import { Meter } from '@subf/ui/meter'
+import { Meter } from 'brace-ui/meter'
 
 export function MeterBasicDemo() {
   return (

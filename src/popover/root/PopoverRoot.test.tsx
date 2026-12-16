@@ -3178,13 +3178,13 @@ describe('<Popover.Root />', () => {
 
     it('throws when Popover.Backdrop is rendered outside Popover.Root', () => {
       expect(() => render(() => <Popover.Backdrop />)).toThrow(
-        /@subf\/ui: PopoverContext is missing/,
+        /brace-ui: PopoverContext is missing/,
       )
     })
 
     it('throws when Popover.Portal is rendered outside Popover.Root', () => {
       expect(() => render(() => <Popover.Portal>x</Popover.Portal>)).toThrow(
-        /@subf\/ui: PopoverContext is missing/,
+        /brace-ui: PopoverContext is missing/,
       )
     })
 
@@ -3195,7 +3195,7 @@ describe('<Popover.Root />', () => {
             <Popover.Popup>No Positioner</Popover.Popup>
           </Popover.Root>
         )),
-      ).toThrow(/@subf\/ui: PopoverPositionerContext is missing/)
+      ).toThrow(/brace-ui: PopoverPositionerContext is missing/)
     })
 
     it('throws when Popover.Arrow is rendered outside Popover.Positioner', () => {
@@ -3205,12 +3205,12 @@ describe('<Popover.Root />', () => {
             <Popover.Arrow />
           </Popover.Root>
         )),
-      ).toThrow(/@subf\/ui: PopoverPositionerContext is missing/)
+      ).toThrow(/brace-ui: PopoverPositionerContext is missing/)
     })
 
     it('throws when Popover.Viewport is rendered outside Popover.Root', () => {
       expect(() => render(() => <Popover.Viewport>x</Popover.Viewport>)).toThrow(
-        /@subf\/ui: PopoverContext is missing/,
+        /brace-ui: PopoverContext is missing/,
       )
     })
   })

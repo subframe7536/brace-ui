@@ -40,7 +40,7 @@ describe('toast.Provider & ToastManager', () => {
     }
 
     expect(() => render(() => <InvalidConsumer />)).toThrow(
-      '@subf/ui: ToastProviderContext is missing. Ensure it is rendered within <ToastProvider>.',
+      'brace-ui: ToastProviderContext is missing. Ensure it is rendered within <ToastProvider>.',
     )
   })
 

@@ -1,4 +1,4 @@
-import { Separator } from '@subf/ui/separator'
+import { Separator } from 'brace-ui/separator'
 
 export function SeparatorBasicDemo() {
   return (

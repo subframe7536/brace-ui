@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Menu } from '@subf/ui/menu'
+import { Menu } from 'brace-ui/menu'
 import { For, Show } from 'solid-js'
 
 const MENU_GROUPS = [

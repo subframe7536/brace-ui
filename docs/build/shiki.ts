@@ -8,7 +8,7 @@ import {
   preprocessCodeEmphasis,
 } from './code-emphasis.ts'
 
-const GLOBAL_SHIKI_KEY = Symbol.for('subf.ui.docs.shikiStyleToClass')
+const GLOBAL_SHIKI_KEY = Symbol.for('brace.ui.docs.shikiStyleToClass')
 
 type ShikiGlobal = typeof globalThis & {
   [GLOBAL_SHIKI_KEY]?: ReturnType<typeof transformerStyleToClass>
@@ -118,7 +118,7 @@ export async function highlightCode(
 
   const transformers: Array<ShikiTransformer> = [
     {
-      name: 'subf-ui:no-tabindex',
+      name: 'brace-ui:no-tabindex',
       pre(node) {
         node.properties.tabIndex = -1
       },

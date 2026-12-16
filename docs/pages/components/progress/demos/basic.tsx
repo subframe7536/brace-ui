@@ -1,4 +1,4 @@
-import { Progress } from '@subf/ui/progress'
+import { Progress } from 'brace-ui/progress'
 import { createSignal, onSettled } from 'solid-js'
 
 export function ProgressBasicDemo() {

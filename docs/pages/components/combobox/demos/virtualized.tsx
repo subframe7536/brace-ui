@@ -1,5 +1,4 @@
 import type { JSX } from '@solidjs/web'
-import { Combobox } from '@subf/ui/combobox'
 import {
   Virtualizer,
   elementScroll,
@@ -7,6 +6,7 @@ import {
   observeElementRect,
 } from '@tanstack/virtual-core'
 import type { VirtualItem } from '@tanstack/virtual-core'
+import { Combobox } from 'brace-ui/combobox'
 import {
   For,
   Show,

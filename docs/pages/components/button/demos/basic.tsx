@@ -1,4 +1,4 @@
-import { Button } from '@subf/ui/button'
+import { Button } from 'brace-ui/button'
 
 export function ButtonBasicDemo() {
   return (

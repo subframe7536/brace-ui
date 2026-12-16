@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { AlertDialog } from '@subf/ui/alert-dialog'
-import { Menu } from '@subf/ui/menu'
+import { AlertDialog } from 'brace-ui/alert-dialog'
+import { Menu } from 'brace-ui/menu'
 import { createSignal } from 'solid-js'
 
 export function AlertDialogOpenFromMenuDemo() {

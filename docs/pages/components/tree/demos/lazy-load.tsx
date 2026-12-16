@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Tree } from '@subf/ui/tree'
+import { Tree } from 'brace-ui/tree'
 import { Match, Switch } from 'solid-js'
 
 interface RemoteNode {
