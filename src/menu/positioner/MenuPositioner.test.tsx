@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { createStore, createSignal, flush } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
 import { DirectionProvider } from '../../direction-provider'
@@ -734,5 +734,64 @@ describe('audit regressions A1+C12, A2, A3 on Menu.Positioner', () => {
     const subPos = screen.getByTestId('rtl-sub-pos')
     expect(subPos.getAttribute('data-side')).toBe('inline-end')
     expect(subPos.getAttribute('data-align')).toBe('start')
+  })
+
+  it('repositions and flips when a createStore collisionPadding mutates without untracked reads', async () => {
+    const origInnerWidth = window.innerWidth
+    const origInnerHeight = window.innerHeight
+    Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 260, configurable: true })
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const anchor = document.createElement('button')
+    anchor.getBoundingClientRect = () => new DOMRect(100, 140, 80, 30)
+    document.body.append(anchor)
+
+    const [padding, setPadding] = createStore({ top: 0, right: 0, bottom: 0, left: 0 })
+
+    try {
+      render(() => (
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner
+              data-testid="store-padding-menu-pos"
+              anchor={anchor}
+              side="bottom"
+              collisionPadding={padding}
+            >
+              <Menu.Popup>
+                <Menu.Item>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+
+      const pos = screen.getByTestId('store-padding-menu-pos')
+      pos.getBoundingClientRect = () => new DOMRect(0, 0, 100, 70)
+      window.dispatchEvent(new Event('resize'))
+
+      await vi.waitFor(() => {
+        expect(pos.getAttribute('data-side')).toBe('bottom')
+      })
+
+      setPadding((draft) => {
+        draft.bottom = 80
+      })
+
+      await vi.waitFor(() => {
+        expect(pos.getAttribute('data-side')).toBe('top')
+      })
+
+      const allWarnings = [...warnSpy.mock.calls, ...errorSpy.mock.calls].flat().join(' ')
+      expect(allWarnings).not.toContain('STRICT_READ_UNTRACKED')
+    } finally {
+      warnSpy.mockRestore()
+      errorSpy.mockRestore()
+      anchor.remove()
+      Object.defineProperty(window, 'innerWidth', { value: origInnerWidth, configurable: true })
+      Object.defineProperty(window, 'innerHeight', { value: origInnerHeight, configurable: true })
+    }
   })
 })

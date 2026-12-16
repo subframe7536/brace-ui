@@ -277,7 +277,7 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                 options.gutter(),
                 options.hideWhenDetached?.(),
                 options.inline?.(),
-                options.overflowPadding(),
+                resolveCollisionPadding(options.overflowPadding()),
                 options.overlap?.(),
                 options.placement?.(),
                 options.positionMethod?.(),
@@ -301,7 +301,7 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
               gutter,
               hideWhenDetached,
               inlineCoords,
-              overflowPadding,
+              resolvedPadding,
               overlapValue,
               explicitPlacement,
               positionMethod,
@@ -336,7 +336,6 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
               const placement: Placement = requestedSide
                 ? resolveFloatingPlacement(requestedSide, requestedAlign ?? 'center', textDirection)
                 : (explicitPlacement ?? 'bottom')
-              const resolvedPadding = resolveCollisionPadding(overflowPadding)
               const referenceContext =
                 'contextElement' in reference ? reference.contextElement : undefined
               const dpr = floating.ownerDocument.defaultView?.devicePixelRatio || 1
