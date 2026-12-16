@@ -10,6 +10,7 @@ import {
 import { useLabelableContext } from '../../internals/labelable-provider'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
+import type { FileFieldRoot } from '../root/FileFieldRoot'
 import { useFileFieldRootContext } from '../root/FileFieldRootContext'
 import { matchesDraggedItemType } from '../utils/validate'
 
@@ -18,6 +19,7 @@ const INTERACTIVE_SELECTOR = 'button,input,select,textarea,a[href],label,[role="
 interface WebkitFileSystemEntry {
   isFile: boolean
   isDirectory: boolean
+  name?: string
   fullPath?: string
 }
 
@@ -44,59 +46,104 @@ type DataTransferItemWithEntry = Omit<DataTransferItem, 'webkitGetAsEntry'> & {
   webkitGetAsEntry?: () => WebkitFileSystemEntry | null
 }
 
+interface CollectedEntryResult {
+  files: Array<File>
+  errors: Array<FileFieldRoot.ReadError>
+}
+
+function resolveEntryPath(entry: WebkitFileSystemEntry, parentPath: string): string {
+  const fromFullPath = entry.fullPath?.replace(/^\/+/, '')
+  if (fromFullPath) {
+    return fromFullPath
+  }
+  const name = entry.name ?? ''
+  return parentPath && name ? `${parentPath}/${name}` : name || parentPath
+}
+
 function readAllDirectoryEntries(
   reader: WebkitFileSystemDirectoryReader,
-): Promise<Array<WebkitFileSystemEntry>> {
+  dirPath: string,
+): Promise<{
+  entries: Array<WebkitFileSystemEntry>
+  errors: Array<FileFieldRoot.ReadError>
+}> {
   return new Promise((resolve) => {
     const all: Array<WebkitFileSystemEntry> = []
     const readBatch = (): void => {
-      reader.readEntries(
-        (batch) => {
-          if (batch.length === 0) {
-            resolve(all)
-            return
-          }
-          all.push(...batch)
-          readBatch()
-        },
-        () => resolve(all),
-      )
+      try {
+        reader.readEntries(
+          (batch) => {
+            if (batch.length === 0) {
+              resolve({ entries: all, errors: [] })
+              return
+            }
+            all.push(...batch)
+            readBatch()
+          },
+          (cause) => resolve({ entries: all, errors: [{ path: dirPath, cause }] }),
+        )
+      } catch (error) {
+        resolve({ entries: all, errors: [{ path: dirPath, cause: error }] })
+      }
     }
     readBatch()
   })
 }
 
-async function collectFilesFromEntry(entry: WebkitFileSystemEntry): Promise<Array<File>> {
+async function collectFilesFromEntry(
+  entry: WebkitFileSystemEntry,
+  parentPath = '',
+): Promise<CollectedEntryResult> {
+  const entryPath = resolveEntryPath(entry, parentPath)
+
   if (entry.isFile) {
     const fileEntry = entry as WebkitFileSystemFileEntry
     return new Promise((resolve) => {
-      fileEntry.file(
-        (file) => {
-          if (fileEntry.fullPath && !file.webkitRelativePath) {
-            try {
-              Object.defineProperty(file, 'webkitRelativePath', {
-                value: fileEntry.fullPath.replace(/^\/+/, ''),
-                configurable: true,
-              })
-            } catch {
-              // Ignore if webkitRelativePath is non-configurable.
+      try {
+        fileEntry.file(
+          (file) => {
+            if (entryPath && !file.webkitRelativePath) {
+              try {
+                Object.defineProperty(file, 'webkitRelativePath', {
+                  value: entryPath,
+                  configurable: true,
+                })
+              } catch {
+                // Ignore if webkitRelativePath is non-configurable.
+              }
             }
-          }
-          resolve([file])
-        },
-        () => resolve([]),
-      )
+            resolve({ files: [file], errors: [] })
+          },
+          (cause) => resolve({ files: [], errors: [{ path: entryPath, cause }] }),
+        )
+      } catch (error) {
+        resolve({ files: [], errors: [{ path: entryPath, cause: error }] })
+      }
     })
   }
 
   if (entry.isDirectory) {
     const dirEntry = entry as WebkitFileSystemDirectoryEntry
-    const children = await readAllDirectoryEntries(dirEntry.createReader())
-    const nested = await Promise.all(children.map((child) => collectFilesFromEntry(child)))
-    return nested.flat()
+    let reader: WebkitFileSystemDirectoryReader
+    try {
+      reader = dirEntry.createReader()
+    } catch (error) {
+      return { files: [], errors: [{ path: entryPath, cause: error }] }
+    }
+    const { entries: children, errors: dirErrors } = await readAllDirectoryEntries(
+      reader,
+      entryPath,
+    )
+    const nested = await Promise.all(
+      children.map((child) => collectFilesFromEntry(child, entryPath)),
+    )
+    return {
+      files: nested.flatMap((result) => result.files),
+      errors: [...dirErrors, ...nested.flatMap((result) => result.errors)],
+    }
   }
 
-  return []
+  return { files: [], errors: [] }
 }
 
 function getDroppedEntries(dataTransfer: DataTransfer | null): Array<WebkitFileSystemEntry> {
@@ -337,10 +384,11 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
       const entries = getDroppedEntries(event.dataTransfer)
       if (entries.some((entry) => entry.isDirectory)) {
         const asyncToken = root.beginAsyncSelection()
-        void Promise.all(entries.map((entry) => collectFilesFromEntry(entry))).then((groups) => {
-          const extractedFiles = groups.flat()
-          if (extractedFiles.length > 0) {
-            root.addFiles(extractedFiles, 'drop', event, triggerEl, asyncToken)
+        void Promise.all(entries.map((entry) => collectFilesFromEntry(entry))).then((results) => {
+          const extractedFiles = results.flatMap((result) => result.files)
+          const readErrors = results.flatMap((result) => result.errors)
+          if (extractedFiles.length > 0 || readErrors.length > 0) {
+            root.addFiles(extractedFiles, 'drop', event, triggerEl, asyncToken, readErrors)
           }
         })
         return

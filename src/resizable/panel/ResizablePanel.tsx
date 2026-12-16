@@ -6,7 +6,11 @@ import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, Orientation } from '../../internals/types'
 import { createId } from '../../internals/utils'
 import { useResizableRootContext } from '../root/ResizableRootContext'
-import type { ResizableItem, ResizablePanelRegistration } from '../root/ResizableRootContext'
+import type {
+  ResizableItem,
+  ResizablePanelRegistration,
+  ResizablePanelResizeStrategy,
+} from '../root/ResizableRootContext'
 import { clamp, fixToPrecision } from '../utils/size'
 
 import { ResizablePanelProvider } from './ResizablePanelContext'
@@ -54,19 +58,21 @@ export interface ResizablePanelState extends Record<string, unknown> {
   transitioning: boolean
 }
 
+export type { ResizablePanelResizeStrategy }
+
 export interface ResizablePanelActions {
   /**
    * Collapses the panel to `collapsedSize`.
    */
-  collapse: () => void
+  collapse: (strategy?: ResizablePanelResizeStrategy) => void
   /**
    * Expands the panel to its last expanded size, or `min`.
    */
-  expand: () => void
+  expand: (strategy?: ResizablePanelResizeStrategy) => void
   /**
    * Resizes the panel to a percentage of the group (0-100).
    */
-  resize: (size: number) => void
+  resize: (size: number, strategy?: ResizablePanelResizeStrategy) => void
   /**
    * Returns the current size of the panel as a percentage of the group (0-100).
    */
@@ -216,9 +222,9 @@ export function ResizablePanel(props: ResizablePanelProps): JSX.Element {
   }
 
   const actions: ResizablePanelActions = {
-    collapse: () => ctx.collapsePanel(panelId()),
-    expand: () => ctx.expandPanel(panelId()),
-    resize: (nextSize) => ctx.resizePanel(panelId(), nextSize),
+    collapse: (strategy) => ctx.collapsePanel(panelId(), strategy),
+    expand: (strategy) => ctx.expandPanel(panelId(), strategy),
+    resize: (nextSize, strategy) => ctx.resizePanel(panelId(), nextSize, strategy),
     getSize: () => size() ?? 0,
     isCollapsed: collapsed,
   }
@@ -328,4 +334,5 @@ export namespace ResizablePanel {
   export type Props = ResizablePanelProps
   export type State = ResizablePanelState
   export type Actions = ResizablePanelActions
+  export type ResizeStrategy = ResizablePanelResizeStrategy
 }

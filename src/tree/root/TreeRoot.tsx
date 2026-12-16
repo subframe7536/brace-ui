@@ -134,6 +134,12 @@ export interface TreeRootProps<T = unknown, Mode extends TreeSelectionMode = 'si
    */
   isItemDisabled?: ((item: T) => boolean) | undefined
   /**
+   * Returns whether an item can be selected. Non-selectable items remain navigable,
+   * expandable, and independently checkable, and omit `aria-selected`.
+   * @default () => true
+   */
+  isItemSelectable?: ((item: T) => boolean) | undefined
+  /**
    * Marks an item as a leaf so it is never treated as a lazy branch when `loadChildren` is set.
    */
   isItemLeaf?: ((item: T) => boolean) | undefined
@@ -309,6 +315,9 @@ export function TreeRoot<T = unknown, Mode extends TreeSelectionMode = 'single'>
     get isItemDisabled() {
       return props.isItemDisabled
     },
+    get isItemSelectable() {
+      return props.isItemSelectable
+    },
     get isItemLeaf() {
       return props.isItemLeaf
     },
@@ -398,6 +407,7 @@ export function TreeRoot<T = unknown, Mode extends TreeSelectionMode = 'single'>
     'itemToStringLabel',
     'getItemChildren',
     'isItemDisabled',
+    'isItemSelectable',
     'isItemLeaf',
     'loadChildren',
     'onLoadChildrenSuccess',

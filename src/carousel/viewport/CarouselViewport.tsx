@@ -272,6 +272,18 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     const align = untrack(root.align)
     const isRtl = orientation === 'horizontal' && untrack(direction) === 'rtl'
     const offset = getTargetScrollOffset(viewport, slideEl, orientation, align, isRtl)
+    const maxScroll =
+      orientation === 'horizontal'
+        ? viewport.scrollWidth - viewport.clientWidth
+        : viewport.scrollHeight - viewport.clientHeight
+    const currentOffset = orientation === 'horizontal' ? viewport.scrollLeft : viewport.scrollTop
+    if (maxScroll > 0 && Math.abs(currentOffset - offset) <= SCROLL_TOLERANCE_PX) {
+      isProgrammaticScroll = false
+      programmaticTargetOffset = null
+      scrollEndTimeout.clear()
+      updateMetrics(viewport)
+      return
+    }
     const instant = Boolean(options?.instant) || untrack(root.prefersReducedMotion)
 
     isProgrammaticScroll = true
@@ -465,7 +477,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       root.setDragging(false)
       if (targetIndex !== untrack(root.index)) {
         const accepted = root.syncIndexFromScroll(targetIndex, 'pointer', event)
-        if (accepted) {
+        if (accepted && untrack(root.index) === targetIndex) {
           scrollToSlide(targetIndex)
         }
       } else {

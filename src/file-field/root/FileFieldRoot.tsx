@@ -49,11 +49,23 @@ export type FileFieldRootRejectionReason = FileFieldRejectionReason
 
 export type FileFieldRootFileRejection = FileFieldRejection
 
+export interface FileFieldRootReadError {
+  /**
+   * Relative path of the file or directory entry that failed to read.
+   */
+  path: string
+  /**
+   * Underlying error reported while reading the dropped filesystem entry.
+   */
+  cause: unknown
+}
+
 export type FileFieldRootAnnouncementEvent =
   | {
       type: 'add'
       accepted: Array<File>
       rejected: Array<FileFieldRejection>
+      readErrorCount?: number | undefined
       files: Array<File>
       reason: FileFieldRootChangeEventReason
     }
@@ -61,6 +73,13 @@ export type FileFieldRootAnnouncementEvent =
       type: 'reject'
       accepted: Array<File>
       rejected: Array<FileFieldRejection>
+      readErrorCount?: number | undefined
+      files: Array<File>
+      reason: FileFieldRootChangeEventReason
+    }
+  | {
+      type: 'read-error'
+      readErrorCount: number
       files: Array<File>
       reason: FileFieldRootChangeEventReason
     }
@@ -82,32 +101,46 @@ export type FileFieldRootAnnouncementEvent =
       reason: FileFieldRootChangeEventReason
     }
 
+function formatReadErrorPart(count: number): string {
+  return count === 1 ? '1 file failed to read.' : `${count} files failed to read.`
+}
+
 function defaultGetAnnouncement(event: FileFieldRootAnnouncementEvent): string {
   switch (event.type) {
     case 'add': {
       const firstAccepted = event.accepted[0]
-      const addedPart =
+      const parts = [
         event.accepted.length === 1 && firstAccepted
           ? `Added ${firstAccepted.name}.`
-          : `Added ${event.accepted.length} files.`
+          : `Added ${event.accepted.length} files.`,
+      ]
       if (event.rejected.length > 0) {
-        const rejectedPart =
+        parts.push(
           event.rejected.length === 1
             ? '1 file rejected.'
-            : `${event.rejected.length} files rejected.`
-        return `${addedPart} ${rejectedPart}`
+            : `${event.rejected.length} files rejected.`,
+        )
       }
-      return addedPart
+      if (event.readErrorCount && event.readErrorCount > 0) {
+        parts.push(formatReadErrorPart(event.readErrorCount))
+      }
+      return parts.join(' ')
     }
     case 'reject': {
       const firstRejected = event.rejected[0]
-      if (event.rejected.length === 1 && firstRejected) {
-        return firstRejected.message
-          ? `Rejected ${firstRejected.file.name}: ${firstRejected.message}.`
-          : `Rejected ${firstRejected.file.name}.`
+      const rejectedPart =
+        event.rejected.length === 1 && firstRejected
+          ? firstRejected.message
+            ? `Rejected ${firstRejected.file.name}: ${firstRejected.message}.`
+            : `Rejected ${firstRejected.file.name}.`
+          : `${event.rejected.length} files rejected.`
+      if (event.readErrorCount && event.readErrorCount > 0) {
+        return `${rejectedPart} ${formatReadErrorPart(event.readErrorCount)}`
       }
-      return `${event.rejected.length} files rejected.`
+      return rejectedPart
     }
+    case 'read-error':
+      return formatReadErrorPart(event.readErrorCount)
     case 'remove':
       return `Removed ${event.file.name}.`
     case 'clear':
@@ -182,6 +215,17 @@ export interface FileFieldRootProps extends Omit<
   onReject?:
     | ((
         rejections: Array<FileFieldRoot.FileRejection>,
+        eventDetails: FileFieldRoot.ChangeEventDetails,
+      ) => void)
+    | undefined
+  /**
+   * Callback fired when one or more dropped filesystem entries fail to read.
+   * Call `eventDetails.cancel()` to reject the entire drop instead of committing
+   * the readable subset.
+   */
+  onReadError?:
+    | ((
+        errors: Array<FileFieldRoot.ReadError>,
         eventDetails: FileFieldRoot.ChangeEventDetails,
       ) => void)
     | undefined
@@ -360,8 +404,15 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
     event: Event,
     trigger?: Element,
     asyncToken?: number,
+    readErrors?: ReadonlyArray<FileFieldRoot.ReadError>,
   ): void => {
-    if (disposed || untrack(disabled) || untrack(readOnly) || incomingFiles.length === 0) {
+    const errors = readErrors ? [...readErrors] : []
+    if (
+      disposed ||
+      untrack(disabled) ||
+      untrack(readOnly) ||
+      (incomingFiles.length === 0 && errors.length === 0)
+    ) {
       return
     }
     if (asyncToken !== undefined) {
@@ -372,7 +423,37 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
       selectionEpoch += 1
     }
 
+    const expectedEpoch = selectionEpoch
+    const eventDetails = createChangeEventDetails(reason, event, trigger)
+
+    if (errors.length > 0) {
+      props.onReadError?.(errors, eventDetails)
+      if (
+        disposed ||
+        untrack(disabled) ||
+        untrack(readOnly) ||
+        selectionEpoch !== expectedEpoch ||
+        eventDetails.isCanceled
+      ) {
+        return
+      }
+    }
+
+    const readErrorCount = errors.length > 0 ? errors.length : undefined
     const currentFiles = untrack(files)
+
+    if (incomingFiles.length === 0) {
+      if (readErrorCount) {
+        announce({
+          type: 'read-error',
+          readErrorCount,
+          files: currentFiles,
+          reason,
+        })
+      }
+      return
+    }
+
     const { accepted, rejected, nextFiles } = validateFiles(incomingFiles, currentFiles, {
       accept: props.accept,
       multiple: props.multiple,
@@ -384,19 +465,21 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
       allowDuplicates: props.allowDuplicates,
     })
 
-    const eventDetails = createChangeEventDetails(reason, event, trigger)
-
     if (rejected.length > 0) {
       props.onReject?.(rejected, eventDetails)
+      if (disposed || untrack(disabled) || untrack(readOnly) || selectionEpoch !== expectedEpoch) {
+        return
+      }
     }
 
     if (accepted.length > 0 && !eventDetails.isCanceled) {
       setFiles(nextFiles, eventDetails)
-      if (!eventDetails.isCanceled) {
+      if (!eventDetails.isCanceled && !disposed && selectionEpoch === expectedEpoch) {
         announce({
           type: 'add',
           accepted,
           rejected,
+          readErrorCount,
           files: nextFiles,
           reason,
         })
@@ -406,6 +489,14 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
         type: 'reject',
         accepted: [],
         rejected,
+        readErrorCount,
+        files: currentFiles,
+        reason,
+      })
+    } else if (readErrorCount && !eventDetails.isCanceled) {
+      announce({
+        type: 'read-error',
+        readErrorCount,
         files: currentFiles,
         reason,
       })
@@ -724,6 +815,7 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
     'defaultValue',
     'onValueChange',
     'onReject',
+    'onReadError',
     'accept',
     'multiple',
     'directory',
@@ -798,5 +890,6 @@ export namespace FileFieldRoot {
   export type ChangeEventDetails = FileFieldRootChangeEventDetails
   export type RejectionReason = FileFieldRootRejectionReason
   export type FileRejection = FileFieldRootFileRejection
+  export type ReadError = FileFieldRootReadError
   export type AnnouncementEvent = FileFieldRootAnnouncementEvent
 }
