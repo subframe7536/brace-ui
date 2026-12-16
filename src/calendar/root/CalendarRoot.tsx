@@ -292,12 +292,8 @@ export interface CalendarRootState extends Record<string, unknown> {
 
 export interface CalendarRootBaseProps extends Omit<
   BaseUIComponentProps<'div', CalendarRootState>,
-  'children' | 'defaultValue'
+  'defaultValue'
 > {
-  /**
-   * Calendar content or a render function receiving the reactive `CalendarInstance`.
-   */
-  children?: JSX.Element | ((calendar: CalendarInstance) => JSX.Element)
   /**
    * Controlled active view (`'day'`, `'month'`, or `'year'`).
    */
@@ -1957,9 +1953,7 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
         onFocusIn={handleRootFocusIn}
         onFocusOut={handleRootFocusOut}
       >
-        {typeof props.children === 'function'
-          ? (props.children as (calendar: CalendarInstance) => JSX.Element)(instance)
-          : props.children}
+        {props.children}
         <Show
           when={
             fieldName() !== undefined ||

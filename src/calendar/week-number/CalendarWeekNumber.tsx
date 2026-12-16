@@ -3,6 +3,7 @@ import { omit } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
+import { useCalendarGridRowContext } from '../grid-row/CalendarGridRowContext'
 
 export interface CalendarWeekNumberState extends Record<string, unknown> {
   /**
@@ -16,9 +17,9 @@ export interface CalendarWeekNumberProps extends BaseUIComponentProps<
   CalendarWeekNumberState
 > {
   /**
-   * Week number to display (typically `week.weekNumber`).
+   * Week number to display. Defaults to the surrounding `<Calendar.GridRow>`'s week number.
    */
-  weekNumber: number
+  weekNumber?: number | undefined
 }
 
 /**
@@ -27,10 +28,13 @@ export interface CalendarWeekNumberProps extends BaseUIComponentProps<
  */
 export function CalendarWeekNumber(props: CalendarWeekNumberProps): JSX.Element {
   const rest = omit(props, 'weekNumber', 'children', 'render', 'class', 'style')
+  const row = useCalendarGridRowContext()
+
+  const weekNumber = (): number => props.weekNumber ?? row?.weekNumber() ?? 0
 
   const state: CalendarWeekNumberState = {
     get weekNumber() {
-      return props.weekNumber
+      return weekNumber()
     },
   }
 
@@ -43,10 +47,10 @@ export function CalendarWeekNumber(props: CalendarWeekNumberProps): JSX.Element 
       class={props.class}
       style={props.style}
       scope={props.scope ?? 'row'}
-      aria-label={props['aria-label'] ?? `Week ${props.weekNumber}`}
+      aria-label={props['aria-label'] ?? `Week ${weekNumber()}`}
       data-week-number=""
     >
-      {props.children ?? props.weekNumber}
+      {props.children ?? weekNumber()}
     </Render>
   )
 }

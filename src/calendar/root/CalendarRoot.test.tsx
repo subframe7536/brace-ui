@@ -16,6 +16,40 @@ import type {
 
 const TODAY: CalendarDate = { year: 2026, month: 12, day: 9 }
 
+function DayGrids(props: { showWeekNumbers?: boolean }) {
+  const calendar = Calendar.useCalendar()
+  return (
+    <For each={calendar.months()}>
+      {(_month, index) => (
+        <Calendar.Grid view="day" monthIndex={index()}>
+          <Calendar.GridHead>
+            <Calendar.GridHeadRow>
+              <Show when={props.showWeekNumbers}>
+                <Calendar.HeadCell>Wk</Calendar.HeadCell>
+              </Show>
+              {(day) => <Calendar.HeadCell weekday={day} />}
+            </Calendar.GridHeadRow>
+          </Calendar.GridHead>
+          <Calendar.GridBody>
+            {() => (
+              <Calendar.GridRow>
+                <Show when={props.showWeekNumbers}>
+                  <Calendar.WeekNumber />
+                </Show>
+                {(date) => (
+                  <Calendar.BodyCell date={date}>
+                    <Calendar.BodyCellTrigger />
+                  </Calendar.BodyCell>
+                )}
+              </Calendar.GridRow>
+            )}
+          </Calendar.GridBody>
+        </Calendar.Grid>
+      )}
+    </For>
+  )
+}
+
 function FullCalendar(
   props: Calendar.Root.Props & {
     showWeekNumbers?: boolean
@@ -27,92 +61,47 @@ function FullCalendar(
 ) {
   return (
     <Calendar.Root today={TODAY} locale="en-US" {...props}>
-      {(calendar) => (
-        <>
-          <Calendar.Header>
-            <Calendar.PrevTrigger aria-label={props.prevLabel} step={props.prevStep}>
-              Prev
-            </Calendar.PrevTrigger>
-            <Calendar.ViewTrigger>
-              <Calendar.Heading />
-            </Calendar.ViewTrigger>
-            <Calendar.NextTrigger aria-label={props.nextLabel} step={props.nextStep}>
-              Next
-            </Calendar.NextTrigger>
-          </Calendar.Header>
+      <Calendar.Header>
+        <Calendar.PrevTrigger aria-label={props.prevLabel} step={props.prevStep}>
+          Prev
+        </Calendar.PrevTrigger>
+        <Calendar.ViewTrigger>
+          <Calendar.Heading />
+        </Calendar.ViewTrigger>
+        <Calendar.NextTrigger aria-label={props.nextLabel} step={props.nextStep}>
+          Next
+        </Calendar.NextTrigger>
+      </Calendar.Header>
 
-          <For each={calendar.months()}>
-            {(month, index) => (
-              <Calendar.Grid view="day" monthIndex={index()}>
-                <Calendar.GridHead>
-                  <Calendar.GridHeadRow>
-                    <Show when={props.showWeekNumbers}>
-                      <Calendar.HeadCell>Wk</Calendar.HeadCell>
-                    </Show>
-                    <For each={calendar.weekdays()}>
-                      {(day) => <Calendar.HeadCell weekday={day} />}
-                    </For>
-                  </Calendar.GridHeadRow>
-                </Calendar.GridHead>
-                <Calendar.GridBody>
-                  <For each={month.weeks}>
-                    {(week) => (
-                      <Calendar.GridRow>
-                        <Show when={props.showWeekNumbers}>
-                          <Calendar.WeekNumber weekNumber={week.weekNumber} />
-                        </Show>
-                        <For each={week.days}>
-                          {(date) => (
-                            <Calendar.Cell date={date}>
-                              <Calendar.CellTrigger />
-                            </Calendar.Cell>
-                          )}
-                        </For>
-                      </Calendar.GridRow>
-                    )}
-                  </For>
-                </Calendar.GridBody>
-              </Calendar.Grid>
-            )}
-          </For>
+      <DayGrids showWeekNumbers={props.showWeekNumbers} />
 
-          <Calendar.Grid view="month">
-            <Calendar.GridBody>
-              <For each={calendar.monthRows()}>
-                {(row) => (
-                  <Calendar.GridRow>
-                    <For each={row}>
-                      {(item) => (
-                        <Calendar.Cell date={item.date}>
-                          <Calendar.CellTrigger>{item.shortLabel}</Calendar.CellTrigger>
-                        </Calendar.Cell>
-                      )}
-                    </For>
-                  </Calendar.GridRow>
-                )}
-              </For>
-            </Calendar.GridBody>
-          </Calendar.Grid>
+      <Calendar.Grid view="month">
+        <Calendar.GridBody>
+          {() => (
+            <Calendar.GridRow>
+              {(date) => (
+                <Calendar.BodyCell date={date}>
+                  <Calendar.BodyCellTrigger />
+                </Calendar.BodyCell>
+              )}
+            </Calendar.GridRow>
+          )}
+        </Calendar.GridBody>
+      </Calendar.Grid>
 
-          <Calendar.Grid view="year">
-            <Calendar.GridBody>
-              <For each={calendar.yearRows()}>
-                {(row) => (
-                  <Calendar.GridRow>
-                    <For each={row}>
-                      {(item) => (
-                        <Calendar.Cell date={item.date}>
-                          <Calendar.CellTrigger>{item.label}</Calendar.CellTrigger>
-                        </Calendar.Cell>
-                      )}
-                    </For>
-                  </Calendar.GridRow>
-                )}
-              </For>
-            </Calendar.GridBody>
-          </Calendar.Grid>
-        </>
-      )}
+      <Calendar.Grid view="year">
+        <Calendar.GridBody>
+          {() => (
+            <Calendar.GridRow>
+              {(date) => (
+                <Calendar.BodyCell date={date}>
+                  <Calendar.BodyCellTrigger />
+                </Calendar.BodyCell>
+              )}
+            </Calendar.GridRow>
+          )}
+        </Calendar.GridBody>
+      </Calendar.Grid>
     </Calendar.Root>
   )
 }
@@ -885,29 +874,23 @@ describe('calendar', () => {
         vi.fn<(value: CalendarDate | null, details: Calendar.Root.ChangeEventDetails) => void>()
       const { container: c2 } = render(() => (
         <Calendar.Root today={TODAY} onValueChange={onValueChange}>
-          {(cal) => (
-            <Calendar.Grid>
-              <Calendar.GridBody>
-                <For each={cal.months()[0]!.weeks}>
-                  {(week) => (
-                    <Calendar.GridRow>
-                      <For each={week.days}>
-                        {(date) => (
-                          <Calendar.Cell date={date}>
-                            <Calendar.CellTrigger
-                              onClick={(e) => {
-                                e.preventBaseUIHandler()
-                              }}
-                            />
-                          </Calendar.Cell>
-                        )}
-                      </For>
-                    </Calendar.GridRow>
+          <Calendar.Grid>
+            <Calendar.GridBody>
+              {() => (
+                <Calendar.GridRow>
+                  {(date) => (
+                    <Calendar.BodyCell date={date}>
+                      <Calendar.BodyCellTrigger
+                        onClick={(e) => {
+                          e.preventBaseUIHandler()
+                        }}
+                      />
+                    </Calendar.BodyCell>
                   )}
-                </For>
-              </Calendar.GridBody>
-            </Calendar.Grid>
-          )}
+                </Calendar.GridRow>
+              )}
+            </Calendar.GridBody>
+          </Calendar.Grid>
         </Calendar.Root>
       ))
 
@@ -982,6 +965,38 @@ describe('calendar', () => {
       expect(rootEl).toBe(section)
       expect(section.classList.contains('is-disabled')).toBe(true)
       expect((section as HTMLElement).style.opacity).toBe('0.5')
+    })
+
+    it('supports explicit rowIndex on GridRow and implicit/explicit WeekNumber', () => {
+      const { container } = render(() => (
+        <Calendar.Root today={TODAY} weekStartsOn={1} locale="en-US">
+          <Calendar.Grid>
+            <Calendar.GridHead>
+              <Calendar.GridHeadRow>
+                <Calendar.HeadCell>Wk</Calendar.HeadCell>
+                {(day) => <Calendar.HeadCell weekday={day} />}
+              </Calendar.GridHeadRow>
+            </Calendar.GridHead>
+            <Calendar.GridBody>
+              {(rowIndex) => (
+                <Calendar.GridRow rowIndex={rowIndex}>
+                  <Calendar.WeekNumber />
+                  {(date) => (
+                    <Calendar.BodyCell date={date}>
+                      <Calendar.BodyCellTrigger />
+                    </Calendar.BodyCell>
+                  )}
+                </Calendar.GridRow>
+              )}
+            </Calendar.GridBody>
+          </Calendar.Grid>
+        </Calendar.Root>
+      ))
+
+      const weekNumbers = Array.from(
+        container.querySelectorAll<HTMLElement>('th[data-week-number]'),
+      ).map((el) => el.textContent?.trim())
+      expect(weekNumbers).toEqual(['49', '50', '51', '52', '53'])
     })
   })
 })

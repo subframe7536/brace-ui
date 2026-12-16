@@ -1,4 +1,4 @@
-export enum CalendarCellTriggerDataAttributes {
+export enum CalendarBodyCellTriggerDataAttributes {
   /**
    * Present when the cell is selected.
    */

@@ -265,45 +265,31 @@ export const MODULE_SSR_FIXTURES: Record<string, () => JSX.Element> = {
       defaultValue={CALENDAR_TODAY}
       locale="en-US"
     >
-      {(calendar) => (
-        <>
-          <Calendar.Header>
-            <Calendar.PrevTrigger>Prev</Calendar.PrevTrigger>
-            <Calendar.ViewTrigger>
-              <Calendar.Heading />
-            </Calendar.ViewTrigger>
-            <Calendar.NextTrigger>Next</Calendar.NextTrigger>
-          </Calendar.Header>
-          <For each={calendar.months()}>
-            {(month, index) => (
-              <Calendar.Grid view="day" monthIndex={index()}>
-                <Calendar.GridHead>
-                  <Calendar.GridHeadRow>
-                    <For each={calendar.weekdays()}>
-                      {(day) => <Calendar.HeadCell weekday={day} />}
-                    </For>
-                  </Calendar.GridHeadRow>
-                </Calendar.GridHead>
-                <Calendar.GridBody>
-                  <For each={month.weeks}>
-                    {(week) => (
-                      <Calendar.GridRow>
-                        <For each={week.days}>
-                          {(date) => (
-                            <Calendar.Cell date={date}>
-                              <Calendar.CellTrigger />
-                            </Calendar.Cell>
-                          )}
-                        </For>
-                      </Calendar.GridRow>
-                    )}
-                  </For>
-                </Calendar.GridBody>
-              </Calendar.Grid>
-            )}
-          </For>
-        </>
-      )}
+      <Calendar.Header>
+        <Calendar.PrevTrigger>Prev</Calendar.PrevTrigger>
+        <Calendar.ViewTrigger>
+          <Calendar.Heading />
+        </Calendar.ViewTrigger>
+        <Calendar.NextTrigger>Next</Calendar.NextTrigger>
+      </Calendar.Header>
+      <Calendar.Grid view="day">
+        <Calendar.GridHead>
+          <Calendar.GridHeadRow>
+            {(day) => <Calendar.HeadCell weekday={day} />}
+          </Calendar.GridHeadRow>
+        </Calendar.GridHead>
+        <Calendar.GridBody>
+          {() => (
+            <Calendar.GridRow>
+              {(date) => (
+                <Calendar.BodyCell date={date}>
+                  <Calendar.BodyCellTrigger />
+                </Calendar.BodyCell>
+              )}
+            </Calendar.GridRow>
+          )}
+        </Calendar.GridBody>
+      </Calendar.Grid>
     </Calendar.Root>
   ),
 

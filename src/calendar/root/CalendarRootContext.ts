@@ -15,8 +15,7 @@ import type {
 } from '../utils/types'
 
 /**
- * Public reactive handle returned by `Calendar.useCalendar()` and passed to
- * `<Calendar.Root>` render-function children.
+ * Public reactive handle returned by `Calendar.useCalendar()`.
  */
 export interface CalendarInstance {
   /**

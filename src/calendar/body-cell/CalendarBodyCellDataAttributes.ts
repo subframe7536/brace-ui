@@ -1,4 +1,4 @@
-export enum CalendarCellDataAttributes {
+export enum CalendarBodyCellDataAttributes {
   /**
    * Present when the cell is selected.
    */

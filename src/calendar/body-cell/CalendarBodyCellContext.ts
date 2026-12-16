@@ -3,7 +3,7 @@ import type { Accessor } from 'solid-js'
 import { createContextProvider } from '../../internals/create-context-provider'
 import type { CalendarDate, CalendarView } from '../utils/types'
 
-export interface CalendarCellContextValue {
+export interface CalendarBodyCellContextValue {
   readonly date: Accessor<CalendarDate>
   readonly view: Accessor<CalendarView>
   readonly selected: Accessor<boolean>
@@ -21,7 +21,7 @@ export interface CalendarCellContextValue {
   readonly weekend: Accessor<boolean>
 }
 
-const [CalendarCellContextProvider, useCalendarCellContext] =
-  createContextProvider<CalendarCellContextValue>('CalendarCell')
+const [CalendarBodyCellContextProvider, useCalendarBodyCellContext] =
+  createContextProvider<CalendarBodyCellContextValue>('CalendarBodyCell')
 
-export { CalendarCellContextProvider, useCalendarCellContext }
+export { CalendarBodyCellContextProvider, useCalendarBodyCellContext }
