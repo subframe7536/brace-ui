@@ -12,21 +12,6 @@ import type {
 } from './types'
 import { EMPTY_STATE, mergeClass, mergeStyles } from './utils'
 
-const renderElements = new WeakSet<(...args: Array<any>) => any>()
-
-/**
- * Returns true if `value` is a user-provided render callback function rather than
- * a SolidJS 2.0 reactive element/memo accessor (such as `<Render>`'s `dynamic()` output
- * or a JSX-compiled `memo()` wrapper around child components).
- */
-export function isRenderCallback(value: unknown): value is (...args: Array<any>) => any {
-  return (
-    typeof value === 'function' &&
-    !renderElements.has(value as (...args: Array<any>) => any) &&
-    Object.getOwnPropertySymbols(value).length === 0
-  )
-}
-
 export type RenderProps<
   Tag extends IntrinsicElementTag = IntrinsicElementTag,
   State extends Record<string, unknown> = Record<string, never>,
@@ -95,9 +80,5 @@ export function Render<
     return props.defaultTag
   })
 
-  const element = <Component {...rest} class={resolvedClass()} style={resolvedStyle()} />
-  if (typeof element === 'function') {
-    renderElements.add(element as (...args: Array<any>) => any)
-  }
-  return element
+  return <Component {...rest} class={resolvedClass()} style={resolvedStyle()} />
 }

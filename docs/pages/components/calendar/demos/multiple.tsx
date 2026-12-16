@@ -41,26 +41,27 @@ export function CalendarMultipleDemo() {
 
         <Calendar.Grid class="border-collapse">
           <Calendar.GridHead>
-            <Calendar.GridHeadRow>
-              {(day) => (
+            <Calendar.GridHeadRow
+              renderItem={(day) => (
                 <Calendar.GridHeadCell
                   weekday={day()}
                   class="h-8 w-9 text-center text-xs font-medium text-neutral-500 dark:text-neutral-400"
                 />
               )}
-            </Calendar.GridHeadRow>
+            />
           </Calendar.GridHead>
-          <Calendar.GridBody>
-            {(weekIndex) => (
-              <Calendar.GridRow weekIndex={weekIndex()}>
-                {(date) => (
+          <Calendar.GridBody
+            renderItem={(weekIndex) => (
+              <Calendar.GridRow
+                weekIndex={weekIndex()}
+                renderItem={(date) => (
                   <Calendar.GridBodyCell date={date()} class="p-0.5 text-center">
                     <Calendar.GridBodyCellTrigger class={CELL_BTN} />
                   </Calendar.GridBodyCell>
                 )}
-              </Calendar.GridRow>
+              />
             )}
-          </Calendar.GridBody>
+          />
         </Calendar.Grid>
       </Calendar.Root>
 

@@ -1,8 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { For, createMemo, omit } from 'solid-js'
+import { For, Show, createMemo, omit } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
-import { Render, isRenderCallback } from '../../internals/render'
+import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { EMPTY_STATE } from '../../internals/utils'
 import { useCalendarGridContext } from '../grid/CalendarGridContext'
@@ -10,24 +10,24 @@ import { useCalendarRootContext } from '../root/CalendarRootContext'
 
 export type CalendarGridBodyState = Record<string, never>
 
-export interface CalendarGridBodyProps extends Omit<
-  BaseUIComponentProps<'tbody', CalendarGridBodyState>,
-  'children'
+export interface CalendarGridBodyProps extends BaseUIComponentProps<
+  'tbody',
+  CalendarGridBodyState
 > {
   /**
-   * Render function called for each row in the grid, receiving a reactive 0-based week/row index accessor.
-   * Also accepts static `JSX.Element` children for custom layouts.
+   * Render function called for each visible row, with a reactive 0-based week/row index.
+   * Generated items appear after any `children`.
    */
-  children?: JSX.Element | ((weekIndex: Accessor<number>, index: number) => JSX.Element)
+  renderItem?: ((weekIndex: Accessor<number>, index: number) => JSX.Element) | undefined
 }
 
 /**
  * Body container for calendar rows inside `<Calendar.Grid>`.
- * Automatically iterates over visible rows (weeks in day view, or month/year rows) when given a render-function child.
+ * Renders items automatically when given a `renderItem` callback.
  * Renders a `<tbody>` element.
  */
 export function CalendarGridBody(props: CalendarGridBodyProps): JSX.Element {
-  const rest = omit(props, 'children', 'render', 'class', 'style')
+  const rest = omit(props, 'children', 'renderItem', 'render', 'class', 'style')
   const root = useCalendarRootContext()
   const grid = useCalendarGridContext()
 
@@ -45,19 +45,6 @@ export function CalendarGridBody(props: CalendarGridBodyProps): JSX.Element {
 
   const weekIndices = createMemo(() => Array.from({ length: rowCount() }, (_, i) => i))
 
-  const renderChildren = (): JSX.Element => {
-    const child = props.children
-    if (isRenderCallback(child)) {
-      const renderRow = child as (weekIndex: Accessor<number>, index: number) => JSX.Element
-      return (
-        <For each={weekIndices()} keyed={false}>
-          {renderRow}
-        </For>
-      )
-    }
-    return child
-  }
-
   return (
     <Render
       {...rest}
@@ -67,7 +54,14 @@ export function CalendarGridBody(props: CalendarGridBodyProps): JSX.Element {
       class={props.class}
       style={props.style}
     >
-      {renderChildren()}
+      {props.children}
+      <Show when={props.renderItem} keyed>
+        {(renderItem) => (
+          <For each={weekIndices()} keyed={false}>
+            {renderItem}
+          </For>
+        )}
+      </Show>
     </Render>
   )
 }

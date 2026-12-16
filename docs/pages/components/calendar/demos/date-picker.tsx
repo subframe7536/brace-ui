@@ -46,26 +46,27 @@ export function CalendarDatePickerDemo() {
 
               <Calendar.Grid class="border-collapse">
                 <Calendar.GridHead>
-                  <Calendar.GridHeadRow>
-                    {(day) => (
+                  <Calendar.GridHeadRow
+                    renderItem={(day) => (
                       <Calendar.GridHeadCell
                         weekday={day()}
                         class="h-8 w-9 text-center text-xs font-medium text-neutral-500 dark:text-neutral-400"
                       />
                     )}
-                  </Calendar.GridHeadRow>
+                  />
                 </Calendar.GridHead>
-                <Calendar.GridBody>
-                  {(weekIndex) => (
-                    <Calendar.GridRow weekIndex={weekIndex()}>
-                      {(dayDate) => (
+                <Calendar.GridBody
+                  renderItem={(weekIndex) => (
+                    <Calendar.GridRow
+                      weekIndex={weekIndex()}
+                      renderItem={(dayDate) => (
                         <Calendar.GridBodyCell date={dayDate()} class="p-0.5 text-center">
                           <Calendar.GridBodyCellTrigger class={CELL_BTN} />
                         </Calendar.GridBodyCell>
                       )}
-                    </Calendar.GridRow>
+                    />
                   )}
-                </Calendar.GridBody>
+                />
               </Calendar.Grid>
             </Calendar.Root>
           </Popover.Popup>

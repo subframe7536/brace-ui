@@ -51,26 +51,27 @@ export default () => (
 
     <Calendar.Grid>
       <Calendar.GridHead>
-        <Calendar.GridHeadRow>
-          {(day) => <Calendar.GridHeadCell weekday={day()} />}
-        </Calendar.GridHeadRow>
+        <Calendar.GridHeadRow renderItem={(day) => <Calendar.GridHeadCell weekday={day()} />} />
       </Calendar.GridHead>
 
-      <Calendar.GridBody>
-        {(weekIndex) => (
-          <Calendar.GridRow weekIndex={weekIndex()}>
-            {(date) => (
+      <Calendar.GridBody
+        renderItem={(weekIndex) => (
+          <Calendar.GridRow
+            weekIndex={weekIndex()}
+            renderItem={(date) => (
               <Calendar.GridBodyCell date={date()}>
                 <Calendar.GridBodyCellTrigger />
               </Calendar.GridBodyCell>
             )}
-          </Calendar.GridRow>
+          />
         )}
-      </Calendar.GridBody>
+      />
     </Calendar.Grid>
   </Calendar.Root>
 )
 ```
+
+`Calendar.GridHeadRow`, `Calendar.GridBody`, and `Calendar.GridRow` accept a `renderItem` callback for weekday headings, rows, and dates respectively. Any ordinary JSX children render first. You can omit `renderItem` to supply your own rows or cells with JSX, including `<Show>` or `<For>`.
 
 ## Examples
 

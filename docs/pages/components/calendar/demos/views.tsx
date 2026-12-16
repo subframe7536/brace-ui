@@ -33,54 +33,57 @@ export function CalendarViewsDemo() {
 
       <Calendar.Grid view="day" class="border-collapse">
         <Calendar.GridHead>
-          <Calendar.GridHeadRow>
-            {(day) => (
+          <Calendar.GridHeadRow
+            renderItem={(day) => (
               <Calendar.GridHeadCell
                 weekday={day()}
                 class="h-8 w-9 text-center text-xs font-medium text-neutral-500 dark:text-neutral-400"
               />
             )}
-          </Calendar.GridHeadRow>
+          />
         </Calendar.GridHead>
-        <Calendar.GridBody>
-          {(weekIndex) => (
-            <Calendar.GridRow weekIndex={weekIndex()}>
-              {(date) => (
+        <Calendar.GridBody
+          renderItem={(weekIndex) => (
+            <Calendar.GridRow
+              weekIndex={weekIndex()}
+              renderItem={(date) => (
                 <Calendar.GridBodyCell date={date()} class="p-0.5 text-center">
                   <Calendar.GridBodyCellTrigger class={DAY_BTN} />
                 </Calendar.GridBodyCell>
               )}
-            </Calendar.GridRow>
+            />
           )}
-        </Calendar.GridBody>
+        />
       </Calendar.Grid>
 
       <Calendar.Grid view="month" class="border-collapse">
-        <Calendar.GridBody>
-          {(weekIndex) => (
-            <Calendar.GridRow weekIndex={weekIndex()}>
-              {(date) => (
+        <Calendar.GridBody
+          renderItem={(weekIndex) => (
+            <Calendar.GridRow
+              weekIndex={weekIndex()}
+              renderItem={(date) => (
                 <Calendar.GridBodyCell date={date()} class="p-1 text-center">
                   <Calendar.GridBodyCellTrigger class={PERIOD_BTN} />
                 </Calendar.GridBodyCell>
               )}
-            </Calendar.GridRow>
+            />
           )}
-        </Calendar.GridBody>
+        />
       </Calendar.Grid>
 
       <Calendar.Grid view="year" class="border-collapse">
-        <Calendar.GridBody>
-          {(weekIndex) => (
-            <Calendar.GridRow weekIndex={weekIndex()}>
-              {(date) => (
+        <Calendar.GridBody
+          renderItem={(weekIndex) => (
+            <Calendar.GridRow
+              weekIndex={weekIndex()}
+              renderItem={(date) => (
                 <Calendar.GridBodyCell date={date()} class="p-1 text-center">
                   <Calendar.GridBodyCellTrigger class={PERIOD_BTN} />
                 </Calendar.GridBodyCell>
               )}
-            </Calendar.GridRow>
+            />
           )}
-        </Calendar.GridBody>
+        />
       </Calendar.Grid>
     </Calendar.Root>
   )

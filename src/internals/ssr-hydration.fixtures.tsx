@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { For, Show } from 'solid-js'
+import type { Accessor } from 'solid-js'
 
 import { Accordion } from '../accordion'
 import { AlertDialog } from '../alert-dialog'
@@ -8,6 +9,7 @@ import { Avatar } from '../avatar'
 import { Breadcrumbs } from '../breadcrumbs'
 import { Button } from '../button'
 import { Calendar } from '../calendar'
+import type { CalendarDate } from '../calendar'
 import { Carousel } from '../carousel'
 import { Checkbox } from '../checkbox'
 import { CheckboxGroup } from '../checkbox-group'
@@ -161,6 +163,94 @@ const TREE_ITEMS = [
   { id: 'readme', label: 'README.md' },
 ] as const
 
+const CALENDAR_COMPOSITION_TODAY = { year: 2026, month: 12, day: 9 }
+
+function ManualCalendarRows(props: { showWeekNumbers: boolean }): JSX.Element {
+  const calendar = Calendar.useCalendar()
+
+  return (
+    <>
+      <Calendar.GridHead>
+        <Calendar.GridHeadRow>
+          <Show when={props.showWeekNumbers}>
+            <Calendar.GridHeadCell>Wk</Calendar.GridHeadCell>
+          </Show>
+          <For each={calendar.weekdays()}>{(day) => <Calendar.GridHeadCell weekday={day} />}</For>
+        </Calendar.GridHeadRow>
+      </Calendar.GridHead>
+      <Calendar.GridBody>
+        <For each={calendar.months()[0]!.weeks}>
+          {(week) => (
+            <Calendar.GridRow>
+              <Show when={props.showWeekNumbers}>
+                <Calendar.WeekNumber weekNumber={week.weekNumber} />
+              </Show>
+              <For each={week.days}>
+                {(date) => (
+                  <Calendar.GridBodyCell date={date}>
+                    <Calendar.GridBodyCellTrigger />
+                  </Calendar.GridBodyCell>
+                )}
+              </For>
+            </Calendar.GridRow>
+          )}
+        </For>
+      </Calendar.GridBody>
+    </>
+  )
+}
+
+function GeneratedCalendarRows(props: { showWeekNumbers: boolean }): JSX.Element {
+  const renderDate = Object.assign(
+    (date: Accessor<CalendarDate>) => (
+      <Calendar.GridBodyCell date={date()}>
+        <Calendar.GridBodyCellTrigger />
+      </Calendar.GridBodyCell>
+    ),
+    { [Symbol('metadata')]: true },
+  )
+
+  return (
+    <>
+      <Calendar.GridHead>
+        <Calendar.GridHeadRow renderItem={() => <Calendar.GridHeadCell>—</Calendar.GridHeadCell>}>
+          <Show when={props.showWeekNumbers}>
+            <Calendar.GridHeadCell>Wk</Calendar.GridHeadCell>
+          </Show>
+        </Calendar.GridHeadRow>
+      </Calendar.GridHead>
+      <Calendar.GridBody
+        renderItem={(weekIndex) => (
+          <Calendar.GridRow weekIndex={weekIndex()} renderItem={renderDate}>
+            <Show when={props.showWeekNumbers}>
+              <Calendar.WeekNumber weekIndex={weekIndex()} />
+            </Show>
+          </Calendar.GridRow>
+        )}
+      />
+    </>
+  )
+}
+
+export function CalendarCompositionFixture(props: {
+  manual: boolean
+  showWeekNumbers?: boolean
+}): JSX.Element {
+  return (
+    <Calendar.Root today={CALENDAR_COMPOSITION_TODAY} locale="en-US" weekStartsOn={1}>
+      <Calendar.Heading />
+      <Calendar.Grid>
+        <Show
+          when={props.manual}
+          fallback={<GeneratedCalendarRows showWeekNumbers={props.showWeekNumbers ?? true} />}
+        >
+          <ManualCalendarRows showWeekNumbers={props.showWeekNumbers ?? true} />
+        </Show>
+      </Calendar.Grid>
+    </Calendar.Root>
+  )
+}
+
 export const MODULE_SSR_FIXTURES: Record<string, () => JSX.Element> = {
   accordion: () => (
     <Accordion.Root defaultValue={['a']}>
@@ -274,21 +364,20 @@ export const MODULE_SSR_FIXTURES: Record<string, () => JSX.Element> = {
       </Calendar.Header>
       <Calendar.Grid view="day">
         <Calendar.GridHead>
-          <Calendar.GridHeadRow>
-            {(day) => <Calendar.GridHeadCell weekday={day()} />}
-          </Calendar.GridHeadRow>
+          <Calendar.GridHeadRow renderItem={(day) => <Calendar.GridHeadCell weekday={day()} />} />
         </Calendar.GridHead>
-        <Calendar.GridBody>
-          {(weekIndex) => (
-            <Calendar.GridRow weekIndex={weekIndex()}>
-              {(date) => (
+        <Calendar.GridBody
+          renderItem={(weekIndex) => (
+            <Calendar.GridRow
+              weekIndex={weekIndex()}
+              renderItem={(date) => (
                 <Calendar.GridBodyCell date={date()}>
                   <Calendar.GridBodyCellTrigger />
                 </Calendar.GridBodyCell>
               )}
-            </Calendar.GridRow>
+            />
           )}
-        </Calendar.GridBody>
+        />
       </Calendar.Grid>
     </Calendar.Root>
   ),
