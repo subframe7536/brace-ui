@@ -3,28 +3,25 @@ import type { JSX } from '@solidjs/web'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { usePaginationRootContext } from '../root/PaginationRootContext'
+import type { PaginationEntry } from '../utils/range'
 
 export interface PaginationListState extends Record<string, unknown> {
   /**
-   * The active 1-indexed page number.
+   * The active 1-indexed page number, clamped to `[1, pageCount]`.
    */
   page: number
   /**
-   * The total number of items.
+   * The effective total number of pages (at least `1`).
    */
-  total: number
-  /**
-   * The number of items displayed per page.
-   */
-  pageSize: number
-  /**
-   * The computed total number of pages.
-   */
-  totalPages: number
+  pageCount: number
   /**
    * Whether the pagination component is disabled.
    */
   disabled: boolean
+  /**
+   * The computed sequence of page numbers and ellipsis markers.
+   */
+  readonly items: ReadonlyArray<PaginationEntry>
 }
 
 export interface PaginationListProps extends BaseUIComponentProps<'div', PaginationListState> {}
@@ -40,17 +37,14 @@ export function PaginationList(props: PaginationListProps): JSX.Element {
     get page() {
       return root.page()
     },
-    get total() {
-      return root.total()
-    },
-    get pageSize() {
-      return root.pageSize()
-    },
-    get totalPages() {
-      return root.totalPages()
+    get pageCount() {
+      return root.pageCount()
     },
     get disabled() {
       return root.disabled()
+    },
+    get items() {
+      return root.items()
     },
   }
 

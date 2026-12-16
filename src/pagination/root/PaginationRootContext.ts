@@ -16,9 +16,7 @@ export type PaginationRootChangeEventDetails =
 
 export interface PaginationRootContextValue {
   page: Accessor<number>
-  total: Accessor<number>
-  pageSize: Accessor<number>
-  totalPages: Accessor<number>
+  pageCount: Accessor<number>
   disabled: Accessor<boolean>
   getHref: Accessor<((page: number) => string | undefined) | undefined>
   items: Accessor<ReadonlyArray<PaginationEntry>>
@@ -28,8 +26,8 @@ export interface PaginationRootContextValue {
     event?: Event,
     trigger?: Element,
   ) => void
-  selectPageSize: (
-    targetPageSize: number,
+  stepPage: (
+    delta: number,
     reason: PaginationRootChangeEventReason,
     event?: Event,
     trigger?: Element,

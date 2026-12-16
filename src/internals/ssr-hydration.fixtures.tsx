@@ -573,18 +573,16 @@ export const MODULE_SSR_FIXTURES: Record<string, () => JSX.Element> = {
   ),
 
   pagination: () => (
-    <Pagination.Root total={50} pageSize={10} defaultPage={2}>
+    <Pagination.Root pageCount={5} defaultPage={2}>
       <Pagination.Previous>Prev</Pagination.Previous>
       <Pagination.List>
         <Pagination.Items>
-          {(item) => (
-            <Show
-              when={item.type === 'page' ? item.page : undefined}
-              fallback={<Pagination.Ellipsis />}
-            >
-              {(page) => <Pagination.Item page={page()}>{page()}</Pagination.Item>}
-            </Show>
-          )}
+          {(item) => {
+            if (typeof item !== 'number') {
+              return <Pagination.Ellipsis />
+            }
+            return <Pagination.Item page={item}>{item}</Pagination.Item>
+          }}
         </Pagination.Items>
       </Pagination.List>
       <Pagination.Next>Next</Pagination.Next>
