@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { For, Show, createMemo, omit } from 'solid-js'
+import { For, createMemo, omit } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
 import { Render } from '../../internals/render'
@@ -13,31 +13,33 @@ const EMPTY_DATES: ReadonlyArray<CalendarDate> = []
 
 export type CalendarGridRowState = Record<string, never>
 
-export interface CalendarGridRowProps extends BaseUIComponentProps<'tr', CalendarGridRowState> {
+export interface CalendarGridRowProps extends Omit<
+  BaseUIComponentProps<'tr', CalendarGridRowState>,
+  'children'
+> {
   /**
    * 0-based week/row index within the surrounding `<Calendar.Grid>`.
    */
-  weekIndex?: number | undefined
+  weekIndex: number
   /**
    * Render function called for each date in this row, with a reactive date accessor.
-   * Generated items appear after any `children`.
    */
-  renderItem?: ((date: Accessor<CalendarDate>, index: number) => JSX.Element) | undefined
+  children: (date: Accessor<CalendarDate>, index: number) => JSX.Element
 }
 
 /**
  * A single row of calendar cells inside `<Calendar.GridBody>`.
- * Renders items automatically when given a `renderItem` callback.
+ * Iterates over its items using its children as a render function.
  * Renders a `<tr>` element.
  */
 export function CalendarGridRow(props: CalendarGridRowProps): JSX.Element {
-  const rest = omit(props, 'weekIndex', 'children', 'renderItem', 'render', 'class', 'style')
+  const rest = omit(props, 'weekIndex', 'children', 'render', 'class', 'style')
   const root = useCalendarRootContext()
   const grid = useCalendarGridContext()
 
   const dates = createMemo<ReadonlyArray<CalendarDate>>(() => {
     const v = grid.view()
-    const idx = props.weekIndex ?? 0
+    const idx = props.weekIndex
     if (v === 'day') {
       const month = root.months()[grid.monthIndex()]
       return month?.weeks[idx]?.days ?? EMPTY_DATES
@@ -59,14 +61,9 @@ export function CalendarGridRow(props: CalendarGridRowProps): JSX.Element {
       class={props.class}
       style={props.style}
     >
-      {props.children}
-      <Show when={props.renderItem} keyed>
-        {(renderItem) => (
-          <For each={dates()} keyed={false}>
-            {renderItem}
-          </For>
-        )}
-      </Show>
+      <For each={dates()} keyed={false}>
+        {props.children}
+      </For>
     </Render>
   )
 }

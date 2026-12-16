@@ -23,28 +23,33 @@ function DayGrids(props: { showWeekNumbers?: boolean }) {
       {(_month, index) => (
         <Calendar.Grid view="day" monthIndex={index()}>
           <Calendar.GridHead>
-            <Calendar.GridHeadRow renderItem={(day) => <Calendar.GridHeadCell weekday={day()} />}>
-              <Show when={props.showWeekNumbers}>
-                <Calendar.GridHeadCell>Wk</Calendar.GridHeadCell>
-              </Show>
+            <Calendar.GridHeadRow>
+              {(day, index) => (
+                <>
+                  <Show when={index === 0 && props.showWeekNumbers}>
+                    <Calendar.GridHeadCell>Wk</Calendar.GridHeadCell>
+                  </Show>
+                  <Calendar.GridHeadCell weekday={day()} />
+                </>
+              )}
             </Calendar.GridHeadRow>
           </Calendar.GridHead>
-          <Calendar.GridBody
-            renderItem={(weekIndex) => (
-              <Calendar.GridRow
-                weekIndex={weekIndex()}
-                renderItem={(date) => (
-                  <Calendar.GridBodyCell date={date()}>
-                    <Calendar.GridBodyCellTrigger />
-                  </Calendar.GridBodyCell>
+          <Calendar.GridBody>
+            {(weekIndex) => (
+              <Calendar.GridRow weekIndex={weekIndex()}>
+                {(date, index) => (
+                  <>
+                    <Show when={index === 0 && props.showWeekNumbers}>
+                      <Calendar.WeekNumber weekIndex={weekIndex()} />
+                    </Show>
+                    <Calendar.GridBodyCell date={date()}>
+                      <Calendar.GridBodyCellTrigger />
+                    </Calendar.GridBodyCell>
+                  </>
                 )}
-              >
-                <Show when={props.showWeekNumbers}>
-                  <Calendar.WeekNumber weekIndex={weekIndex()} />
-                </Show>
               </Calendar.GridRow>
             )}
-          />
+          </Calendar.GridBody>
         </Calendar.Grid>
       )}
     </For>
@@ -77,33 +82,31 @@ function FullCalendar(
       <DayGrids showWeekNumbers={props.showWeekNumbers} />
 
       <Calendar.Grid view="month">
-        <Calendar.GridBody
-          renderItem={(weekIndex) => (
-            <Calendar.GridRow
-              weekIndex={weekIndex()}
-              renderItem={(date) => (
+        <Calendar.GridBody>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
+              {(date) => (
                 <Calendar.GridBodyCell date={date()}>
                   <Calendar.GridBodyCellTrigger />
                 </Calendar.GridBodyCell>
               )}
-            />
+            </Calendar.GridRow>
           )}
-        />
+        </Calendar.GridBody>
       </Calendar.Grid>
 
       <Calendar.Grid view="year">
-        <Calendar.GridBody
-          renderItem={(weekIndex) => (
-            <Calendar.GridRow
-              weekIndex={weekIndex()}
-              renderItem={(date) => (
+        <Calendar.GridBody>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
+              {(date) => (
                 <Calendar.GridBodyCell date={date()}>
                   <Calendar.GridBodyCellTrigger />
                 </Calendar.GridBodyCell>
               )}
-            />
+            </Calendar.GridRow>
           )}
-        />
+        </Calendar.GridBody>
       </Calendar.Grid>
     </Calendar.Root>
   )
@@ -504,20 +507,21 @@ describe('calendar', () => {
       const renderGrid = (monthIndex: number) => (
         <Calendar.Grid monthIndex={monthIndex}>
           <Calendar.GridHead>
-            <Calendar.GridHeadRow renderItem={(day) => <Calendar.GridHeadCell weekday={day()} />} />
+            <Calendar.GridHeadRow>
+              {(day) => <Calendar.GridHeadCell weekday={day()} />}
+            </Calendar.GridHeadRow>
           </Calendar.GridHead>
-          <Calendar.GridBody
-            renderItem={(weekIndex) => (
-              <Calendar.GridRow
-                weekIndex={weekIndex()}
-                renderItem={(date) => (
+          <Calendar.GridBody>
+            {(weekIndex) => (
+              <Calendar.GridRow weekIndex={weekIndex()}>
+                {(date) => (
                   <Calendar.GridBodyCell date={date()}>
                     <Calendar.GridBodyCellTrigger />
                   </Calendar.GridBodyCell>
                 )}
-              />
+              </Calendar.GridRow>
             )}
-          />
+          </Calendar.GridBody>
         </Calendar.Grid>
       )
 
@@ -928,11 +932,10 @@ describe('calendar', () => {
       const { container: c2 } = render(() => (
         <Calendar.Root today={TODAY} onValueChange={onValueChange}>
           <Calendar.Grid>
-            <Calendar.GridBody
-              renderItem={(weekIndex) => (
-                <Calendar.GridRow
-                  weekIndex={weekIndex()}
-                  renderItem={(date) => (
+            <Calendar.GridBody>
+              {(weekIndex) => (
+                <Calendar.GridRow weekIndex={weekIndex()}>
+                  {(date) => (
                     <Calendar.GridBodyCell date={date()}>
                       <Calendar.GridBodyCellTrigger
                         onClick={(e) => {
@@ -941,9 +944,9 @@ describe('calendar', () => {
                       />
                     </Calendar.GridBodyCell>
                   )}
-                />
+                </Calendar.GridRow>
               )}
-            />
+            </Calendar.GridBody>
           </Calendar.Grid>
         </Calendar.Root>
       ))
@@ -1021,29 +1024,38 @@ describe('calendar', () => {
       expect((section as HTMLElement).style.opacity).toBe('0.5')
     })
 
-    it('supports explicit weekIndex on GridRow and implicit/explicit WeekNumber', () => {
+    it('renders week numbers from the row index', () => {
       const { container } = render(() => (
         <Calendar.Root today={TODAY} weekStartsOn={1} locale="en-US">
           <Calendar.Grid>
             <Calendar.GridHead>
-              <Calendar.GridHeadRow renderItem={(day) => <Calendar.GridHeadCell weekday={day()} />}>
-                <Calendar.GridHeadCell>Wk</Calendar.GridHeadCell>
+              <Calendar.GridHeadRow>
+                {(day, index) => (
+                  <>
+                    <Show when={index === 0}>
+                      <Calendar.GridHeadCell>Wk</Calendar.GridHeadCell>
+                    </Show>
+                    <Calendar.GridHeadCell weekday={day()} />
+                  </>
+                )}
               </Calendar.GridHeadRow>
             </Calendar.GridHead>
-            <Calendar.GridBody
-              renderItem={(weekIndex) => (
-                <Calendar.GridRow
-                  weekIndex={weekIndex()}
-                  renderItem={(date) => (
-                    <Calendar.GridBodyCell date={date()}>
-                      <Calendar.GridBodyCellTrigger />
-                    </Calendar.GridBodyCell>
+            <Calendar.GridBody>
+              {(weekIndex) => (
+                <Calendar.GridRow weekIndex={weekIndex()}>
+                  {(date, index) => (
+                    <>
+                      <Show when={index === 0}>
+                        <Calendar.WeekNumber weekIndex={weekIndex()} />
+                      </Show>
+                      <Calendar.GridBodyCell date={date()}>
+                        <Calendar.GridBodyCellTrigger />
+                      </Calendar.GridBodyCell>
+                    </>
                   )}
-                >
-                  <Calendar.WeekNumber weekIndex={weekIndex()} />
                 </Calendar.GridRow>
               )}
-            />
+            </Calendar.GridBody>
           </Calendar.Grid>
         </Calendar.Root>
       ))
@@ -1059,11 +1071,11 @@ describe('calendar', () => {
         <Calendar.Root today={TODAY} locale="en-US">
           <Calendar.Grid>
             <Calendar.GridHead>
-              <Calendar.GridHeadRow renderItem={() => <th>—</th>} />
+              <Calendar.GridHeadRow>{() => <th>—</th>}</Calendar.GridHeadRow>
             </Calendar.GridHead>
-            <Calendar.GridBody
-              renderItem={() => <Calendar.GridRow weekIndex={0} renderItem={() => <td>—</td>} />}
-            />
+            <Calendar.GridBody>
+              {() => <Calendar.GridRow weekIndex={0}>{() => <td>—</td>}</Calendar.GridRow>}
+            </Calendar.GridBody>
           </Calendar.Grid>
         </Calendar.Root>
       ))
@@ -1077,22 +1089,36 @@ describe('calendar', () => {
       expect(firstRowCells.every((cell) => cell.textContent === '—')).toBe(true)
     })
 
-    it('supports mixing static cells with zero-argument render callbacks in GridRow and GridHeadRow', () => {
+    it('supports returning extra cells at the first iterator index', () => {
       const { container } = render(() => (
         <Calendar.Root today={TODAY} weekStartsOn={1} locale="en-US">
           <Calendar.Grid>
             <Calendar.GridHead>
-              <Calendar.GridHeadRow renderItem={() => <th>—</th>}>
-                <Calendar.GridHeadCell>Wk</Calendar.GridHeadCell>
+              <Calendar.GridHeadRow>
+                {(_item, index) => (
+                  <>
+                    <Show when={index === 0}>
+                      <Calendar.GridHeadCell>Wk</Calendar.GridHeadCell>
+                    </Show>
+                    <th>—</th>
+                  </>
+                )}
               </Calendar.GridHeadRow>
             </Calendar.GridHead>
-            <Calendar.GridBody
-              renderItem={(weekIndex) => (
-                <Calendar.GridRow weekIndex={weekIndex()} renderItem={() => <td>—</td>}>
-                  <Calendar.WeekNumber weekIndex={weekIndex()} />
+            <Calendar.GridBody>
+              {(weekIndex) => (
+                <Calendar.GridRow weekIndex={weekIndex()}>
+                  {(_item, index) => (
+                    <>
+                      <Show when={index === 0}>
+                        <Calendar.WeekNumber weekIndex={weekIndex()} />
+                      </Show>
+                      <td>—</td>
+                    </>
+                  )}
                 </Calendar.GridRow>
               )}
-            />
+            </Calendar.GridBody>
           </Calendar.Grid>
         </Calendar.Root>
       ))

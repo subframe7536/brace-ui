@@ -51,27 +51,28 @@ export default () => (
 
     <Calendar.Grid>
       <Calendar.GridHead>
-        <Calendar.GridHeadRow renderItem={(day) => <Calendar.GridHeadCell weekday={day()} />} />
+        <Calendar.GridHeadRow>
+          {(day) => <Calendar.GridHeadCell weekday={day()} />}
+        </Calendar.GridHeadRow>
       </Calendar.GridHead>
 
-      <Calendar.GridBody
-        renderItem={(weekIndex) => (
-          <Calendar.GridRow
-            weekIndex={weekIndex()}
-            renderItem={(date) => (
+      <Calendar.GridBody>
+        {(weekIndex) => (
+          <Calendar.GridRow weekIndex={weekIndex()}>
+            {(date) => (
               <Calendar.GridBodyCell date={date()}>
                 <Calendar.GridBodyCellTrigger />
               </Calendar.GridBodyCell>
             )}
-          />
+          </Calendar.GridRow>
         )}
-      />
+      </Calendar.GridBody>
     </Calendar.Grid>
   </Calendar.Root>
 )
 ```
 
-`Calendar.GridHeadRow`, `Calendar.GridBody`, and `Calendar.GridRow` accept a `renderItem` callback for weekday headings, rows, and dates respectively. Any ordinary JSX children render first. You can omit `renderItem` to supply your own rows or cells with JSX, including `<Show>` or `<For>`.
+`Calendar.GridHeadRow`, `Calendar.GridBody`, and `Calendar.GridRow` each take a single render function as their children. `Calendar.GridRow` requires the `weekIndex` from `Calendar.GridBody`. To prepend a week-number header, return it only for the first item in the callback. For a fully custom layout, use native `tr` and `tbody` elements under `Calendar.Grid`; they can contain your own `<For>` and `<Show>`, and `Calendar.GridBodyCell` and `Calendar.GridBodyCellTrigger` still work inside them.
 
 ## Examples
 
