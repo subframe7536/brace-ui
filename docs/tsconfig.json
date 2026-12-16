@@ -3,8 +3,8 @@
   "compilerOptions": {
     "types": ["vite/client", "node", "solid-file-router/client"],
     "paths": {
-      "@subf/ui": ["../src/index.ts"],
-      "@subf/ui/*": ["../src/*/index.ts"]
+      "brace-ui": ["../src/index.ts"],
+      "brace-ui/*": ["../src/*/index.ts"]
     }
   },
   "include": [

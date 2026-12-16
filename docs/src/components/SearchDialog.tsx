@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
-import { Autocomplete } from '@subf/ui/autocomplete'
-import { Dialog } from '@subf/ui/dialog'
+import { Autocomplete } from 'brace-ui/autocomplete'
+import { Dialog } from 'brace-ui/dialog'
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
 import type { DocsSearchEntry } from 'virtual:docs-search-index'
 

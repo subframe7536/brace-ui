@@ -8,7 +8,7 @@ import type { MdxOptions } from 'solid-file-router/plugin'
 
 import { highlightCode } from './shiki.ts'
 
-const SITE_NAME = '@subf/ui'
+const SITE_NAME = 'brace-ui'
 
 function buildCodeBlockNode(
   result: {
@@ -176,7 +176,7 @@ function createDemoSourcePlugin(ctx: PluginFactoryContext) {
   const importMap = parseMdxImportMap(ctx.source)
 
   return defineMdastPlugin({
-    name: 'subf-ui-docs-demo-source',
+    name: 'brace-ui-docs-demo-source',
     async mdxJsxFlowElement(node) {
       if (node.name !== 'Demo') {
         return
@@ -226,7 +226,7 @@ function createDemoSourcePlugin(ctx: PluginFactoryContext) {
 
 function createCodeHighlightPlugin() {
   return defineMdastPlugin({
-    name: 'subf-ui-docs-code',
+    name: 'brace-ui-docs-code',
     async code(node) {
       const result = await highlightCode(node.value, node.lang ?? '', node.meta ?? undefined)
       return buildCodeBlockNode(result)

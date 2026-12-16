@@ -1,7 +1,7 @@
 import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
-import { Collapsible } from '@subf/ui/collapsible'
-import { Popover } from '@subf/ui/popover'
+import { Collapsible } from 'brace-ui/collapsible'
+import { Popover } from 'brace-ui/popover'
 import type { MdxHeading } from 'solid-file-router/mdx'
 import {
   For,

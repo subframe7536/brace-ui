@@ -1,14 +1,14 @@
 import type { JSX } from '@solidjs/web'
-import { Accordion } from '@subf/ui/accordion'
-import { AlertDialog } from '@subf/ui/alert-dialog'
-import { Checkbox } from '@subf/ui/checkbox'
-import { Dialog } from '@subf/ui/dialog'
-import { Input } from '@subf/ui/input'
-import { Popover } from '@subf/ui/popover'
-import { Select } from '@subf/ui/select'
-import { Slider } from '@subf/ui/slider'
-import { Switch } from '@subf/ui/switch'
-import { Tabs } from '@subf/ui/tabs'
+import { Accordion } from 'brace-ui/accordion'
+import { AlertDialog } from 'brace-ui/alert-dialog'
+import { Checkbox } from 'brace-ui/checkbox'
+import { Dialog } from 'brace-ui/dialog'
+import { Input } from 'brace-ui/input'
+import { Popover } from 'brace-ui/popover'
+import { Select } from 'brace-ui/select'
+import { Slider } from 'brace-ui/slider'
+import { Switch } from 'brace-ui/switch'
+import { Tabs } from 'brace-ui/tabs'
 import { For, createSignal } from 'solid-js'
 
 import { withBase } from '../../base'
@@ -55,7 +55,7 @@ const DISCLOSURE_ITEMS = [
   },
   {
     title: 'Import only what you need',
-    body: 'Subpath exports like @subf/ui/dialog keep your bundle lean with only @floating-ui/dom as a dependency.',
+    body: 'Subpath exports like brace-ui/dialog keep your bundle lean with only @floating-ui/dom as a dependency.',
   },
 ] as const
 

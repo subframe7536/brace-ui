@@ -1044,7 +1044,7 @@ export function createCodeEmphasisTransformer(
   emphasis: PreprocessedCodeEmphasis,
 ): ShikiTransformer {
   return {
-    name: 'subf-ui:code-emphasis',
+    name: 'brace-ui:code-emphasis',
     pre(node) {
       if (emphasis.focusedVisibleLines.size > 0) {
         node.properties['data-has-focus'] = ''

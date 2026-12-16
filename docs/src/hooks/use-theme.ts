@@ -2,7 +2,7 @@ import { createEffect, createSignal } from 'solid-js'
 
 export type Theme = 'light' | 'dark'
 
-const STORAGE_KEY = 'subf-ui-theme'
+const STORAGE_KEY = 'brace-ui-theme'
 
 function applyTheme(next: Theme) {
   if (typeof document === 'undefined') {

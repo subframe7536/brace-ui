@@ -61,7 +61,7 @@ export function DocPage(props: DocPageProps): JSX.Element {
     if (!pkg) {
       return ''
     }
-    const subpath = pkg.replace(/^@subf\/ui\/?/, '')
+    const subpath = pkg.replace(/^brace-ui\/?/, '')
     return subpath
       ? `https://github.com/subframe7536/ui/tree/main/src/${subpath}`
       : 'https://github.com/subframe7536/ui/tree/main/src'

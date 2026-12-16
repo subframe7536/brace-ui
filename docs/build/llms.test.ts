@@ -30,7 +30,7 @@ describe('docs llms.txt and markdown generation', () => {
     const mdx = `---
 title: Example
 description: A sample component using <div>.
-package: '@subf/ui/example'
+package: 'brace-ui/example'
 ---
 
 import { FakeDemo } from './demos/fake'
@@ -57,7 +57,7 @@ const b = 2
 
     expect(result.title).toBe('Example')
     expect(result.mdFileName).toBe('components/example.md')
-    expect(result.fileContent).toContain("package: '@subf/ui/example'")
+    expect(result.fileContent).toContain('package: brace-ui/example')
     expect(result.fileContent).not.toContain('import { FakeDemo }')
     expect(result.fileContent).not.toContain('@highlight')
     expect(result.fileContent).toContain('[Dialog](https://ui.subf.dev/components/dialog.md)')
@@ -79,7 +79,7 @@ const b = 2
     expect(llmsTxt).toBeDefined()
     expect(llmsFullTxt).toBeDefined()
 
-    expect(llmsTxt).toContain('# @subf/ui')
+    expect(llmsTxt).toContain('# brace-ui')
     expect(llmsTxt).toContain('## Overview')
     expect(llmsTxt).toContain('## Handbook')
     expect(llmsTxt).toContain('## Utils')
