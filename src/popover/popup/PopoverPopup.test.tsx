@@ -476,4 +476,51 @@ describe('<Popover.Popup />', () => {
 
     iframe.remove()
   })
+
+  it('preserves accepted touch modality on delayed controlled open + intervening Shift and reports empty on programmatic close', () => {
+    const [open, setOpen] = createSignal(false)
+    const initialTypes: Array<string> = []
+    const finalTypes: Array<string> = []
+
+    render(() => (
+      <Popover.Root
+        open={open()}
+        onOpenChange={() => {
+          // Delayed controlled open handled externally
+        }}
+      >
+        <Popover.Trigger>Touch Popover</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup
+              data-testid="delayed-touch-popover"
+              initialFocus={(interactionType) => {
+                initialTypes.push(interactionType)
+                return true
+              }}
+              finalFocus={(interactionType) => {
+                finalTypes.push(interactionType)
+                return true
+              }}
+            >
+              <button type="button">Inside</button>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Touch Popover' })
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' })
+    fireEvent.click(trigger, { detail: 1 })
+
+    fireEvent.keyDown(document, { key: 'Shift' })
+    setOpen(true)
+    flush()
+    expect(initialTypes).toEqual(['touch'])
+
+    setOpen(false)
+    flush()
+    expect(finalTypes).toEqual([''])
+  })
 })

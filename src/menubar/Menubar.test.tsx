@@ -799,4 +799,52 @@ describe('menubar Menu.Trigger press and touch cooldown contracts (C6)', () => {
       vi.useRealTimers()
     }
   })
+
+  it('opens closed menubar on real touch tap (pointerdown -> compat mousedown -> click) and closes after 340ms while preserving keyboard detail=0 within cooldown', () => {
+    vi.useFakeTimers()
+    try {
+      render(() => (
+        <Menubar>
+          <Menu.Root>
+            <Menu.Trigger>File</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>New</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      ))
+
+      const fileBtn = screen.getByRole('menuitem', { name: 'File' })
+      expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+
+      // Real touch first tap on closed Menubar: pointerdown(touch) -> compat mousedown -> click(detail=1)
+      fireEvent.pointerDown(fileBtn, { pointerType: 'touch' })
+      fireEvent.mouseDown(fileBtn, { button: 0 })
+      fireEvent.click(fileBtn, { detail: 1 })
+      expect(fileBtn.getAttribute('aria-expanded')).toBe('true')
+
+      // Touch tap after 340ms closes the menu
+      vi.advanceTimersByTime(340)
+      fireEvent.pointerDown(fileBtn, { pointerType: 'touch' })
+      fireEvent.mouseDown(fileBtn, { button: 0 })
+      fireEvent.click(fileBtn, { detail: 1 })
+      expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+
+      // Re-open via touch, then keyboard detail=0 click within 300ms cooldown still closes
+      fireEvent.pointerDown(fileBtn, { pointerType: 'touch' })
+      fireEvent.focus(fileBtn)
+      fireEvent.mouseDown(fileBtn, { button: 0 })
+      fireEvent.click(fileBtn, { detail: 1 })
+      expect(fileBtn.getAttribute('aria-expanded')).toBe('true')
+
+      fireEvent.click(fileBtn, { detail: 0 })
+      expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

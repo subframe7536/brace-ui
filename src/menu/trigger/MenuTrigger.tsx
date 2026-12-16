@@ -426,7 +426,9 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
           if (untrack(disabled)) {
             return
           }
-          const isMenubarPrimaryPress = isInMenubar && event.button === 0 && !event.ctrlKey
+          const isTouchCompatMouseDown = lastPointerDownType === 'touch'
+          const isMenubarPrimaryPress =
+            isInMenubar && event.button === 0 && !event.ctrlKey && !isTouchCompatMouseDown
           if (!isMenubarPrimaryPress) {
             ignoreNextMouseClick = false
           }
@@ -460,17 +462,22 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
           }
           ignoreNextMouseClick = false
           if (
+            !isKeyboardClick &&
             isInMenubar &&
             lastPointerDownType === 'touch' &&
             lastFocusOpenTime > 0 &&
             Date.now() - lastFocusOpenTime < 300
           ) {
+            lastPointerDownType = ''
             invokeHandlers(
               event as MouseEvent & { currentTarget: HTMLButtonElement; target: Element },
               props.onClick,
               () => {},
             )
             return
+          }
+          if (!isKeyboardClick) {
+            lastPointerDownType = ''
           }
           invokeHandlers(
             event as MouseEvent & { currentTarget: HTMLButtonElement; target: Element },

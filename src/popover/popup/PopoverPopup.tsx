@@ -28,7 +28,7 @@ import {
   focusEdgeTabbable,
   isOutsideFocusEvent,
 } from '../../internals/overlay/focus-guards'
-import { isInsideOverlayLayer } from '../../internals/overlay/overlay-stack'
+import { isInsideOverlayLayer, pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
@@ -120,6 +120,28 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
     },
   )
 
+  // Register on the overlay stack before focus management runs so nested
+  // popups inside a non-modal parent dialog are already on top when focus moves.
+  createEffect(
+    () => {
+      if (!ctx.open()) {
+        return null
+      }
+      const node = el()
+      const triggerDoc = ctx.triggerElement()?.ownerDocument
+      if (!node) {
+        return null
+      }
+      return node.isConnected ? node.ownerDocument : (triggerDoc ?? node.ownerDocument)
+    },
+    (ownerDoc) => {
+      if (!ownerDoc) {
+        return
+      }
+      return untrack(() => pushOverlayLayer(ctx.layerEntry))
+    },
+  )
+
   // Focus management (skipped when opened via hover).
   let previouslyFocused: HTMLElement | undefined
   let dismissedToOutsideFocusable = false
@@ -146,7 +168,9 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
       const activeEl = getActiveElement(doc)
       previouslyFocused = isHTMLElement(activeEl) ? activeEl : undefined
 
-      const openInteraction = getLastInteractionType(doc, reason ?? null)
+      const openInteraction = ctx.resolveInteractionType
+        ? ctx.resolveInteractionType(true)
+        : getLastInteractionType(doc, reason ?? null)
       const initAction = resolveOverlayFocusTarget(props.initialFocus, openInteraction)
       if (initAction.type === 'element') {
         focusWithoutScrolling(initAction.element)
@@ -166,7 +190,9 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
         dismissedToOutsideFocusable = false
         dismissedByOutsidePress = false
         dismissedOutsideTarget = null
-        const closeInteraction = getLastInteractionType(doc, untrack(ctx.openReason) ?? null)
+        const closeInteraction = ctx.resolveInteractionType
+          ? ctx.resolveInteractionType(false)
+          : getLastInteractionType(doc, untrack(ctx.openReason) ?? null)
         const finalAction = resolveOverlayFocusTarget(props.finalFocus, closeInteraction)
         if (finalAction.type === 'none') {
           return

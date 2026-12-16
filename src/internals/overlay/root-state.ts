@@ -11,6 +11,8 @@ import type { TransitionStatus, TransitionStatusController } from '../transition
 import { createOverlayChangeEventDetails } from './dismissal'
 import type { OverlayChangeEventDetails } from './dismissal'
 import { containsComposed } from './dom'
+import { getLastInteractionType } from './focus'
+import type { InteractionType } from './focus'
 import { useOverlayHandle } from './handle'
 import type { OverlayHandle, OverlayHandleRootAdapter, OverlayHandleTriggerEntry } from './handle'
 
@@ -126,6 +128,8 @@ export interface CreateDetachedOverlayRootOptions<
   clearPayloadOnTriggerNull?: boolean
   /** Whether switching triggers while already open calls `onOpenChange(true, details)` (`true` for Tooltip/PreviewCard, `false` for Popover). @default false */
   notifyOnTriggerSwitchWhileOpen?: boolean
+  /** Optional owner document resolver for capturing accepted interaction modality. */
+  getOwnerDocument?: () => Document | undefined
   /** Whether function children should execute inside `untrack`. @default true */
   untrackChildren?: boolean
 }
@@ -147,6 +151,7 @@ export interface DetachedOverlayRootController<
   payload: Accessor<Payload | undefined>
   setPayload: (nextPayload: Payload | undefined) => void
   lastOpenChangeReason: Accessor<Reason | undefined>
+  resolveInteractionType: (targetOpen: boolean) => InteractionType
   triggersVersion: Accessor<number>
   setOpen: (nextOpen: boolean, eventDetails: Details) => void
   createEventDetails: (reason: Reason, event?: Event, trigger?: Element) => Details
@@ -268,7 +273,34 @@ export function createDetachedOverlayRoot<
     wasOpen: boolean
     allowSameState: boolean
   } | null = null
+  let pendingAcceptedInteraction: {
+    target: boolean
+    interactionType: InteractionType
+  } | null = null
+  let committedInteractionTarget = prevObservedOpen
+  let committedInteractionType: InteractionType = ''
   const [requestVersion, setRequestVersion] = createSignal(0)
+
+  function captureAcceptedInteraction(nextOpen: boolean, details: Details): void {
+    const doc =
+      options.getOwnerDocument?.() ??
+      untrack(triggerElement)?.ownerDocument ??
+      (typeof document !== 'undefined' ? document : undefined)
+    pendingAcceptedInteraction = {
+      target: nextOpen,
+      interactionType: getLastInteractionType(doc, details.reason, details.event),
+    }
+  }
+
+  function resolveInteractionType(targetOpen: boolean): InteractionType {
+    if (pendingAcceptedInteraction && pendingAcceptedInteraction.target === targetOpen) {
+      return pendingAcceptedInteraction.interactionType
+    }
+    if (committedInteractionTarget === targetOpen) {
+      return committedInteractionType
+    }
+    return ''
+  }
 
   function commitOpenChange(
     nextOpen: boolean,
@@ -316,6 +348,17 @@ export function createDetachedOverlayRoot<
 
       const wasOpen = prevObservedOpen
       prevObservedOpen = isOpen
+
+      const acceptedInteraction = pendingAcceptedInteraction
+      if (acceptedInteraction && acceptedInteraction.target === isOpen) {
+        committedInteractionTarget = isOpen
+        committedInteractionType = acceptedInteraction.interactionType
+        pendingAcceptedInteraction = null
+      } else {
+        committedInteractionTarget = isOpen
+        committedInteractionType = ''
+        pendingAcceptedInteraction = null
+      }
 
       if (hasPendingUncontrolledCommit && pendingUncontrolledOpen === isOpen) {
         hasPendingUncontrolledCommit = false
@@ -403,6 +446,10 @@ export function createDetachedOverlayRoot<
 
     if (details.isCanceled) {
       return
+    }
+
+    if (wasOpen !== nextOpen) {
+      captureAcceptedInteraction(nextOpen, details)
     }
 
     if (isControlled) {
@@ -562,6 +609,7 @@ export function createDetachedOverlayRoot<
     payload: payloadState,
     setPayload,
     lastOpenChangeReason,
+    resolveInteractionType,
     triggersVersion,
     setOpen,
     createEventDetails,

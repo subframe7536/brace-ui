@@ -2,6 +2,7 @@ import type { Accessor } from 'solid-js'
 
 import { createContextProvider } from '../../internals/create-context-provider'
 import type { BaseUIChangeEventDetails } from '../../internals/event-details'
+import type { InteractionType } from '../../internals/overlay/focus'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import type { Point } from '../../internals/overlay/safe-polygon'
 import type { REASONS } from '../../internals/reasons'
@@ -66,6 +67,7 @@ export interface PopoverContextValue<Payload = unknown> {
   disabled: Accessor<boolean>
   trapsFocus: Accessor<boolean>
   openReason: Accessor<PopoverRootChangeEventReason | undefined>
+  resolveInteractionType?: (targetOpen: boolean) => InteractionType
   instantType: Accessor<PopoverInstantType>
   /**
    * The stored `instantType`, including a `trigger-change` value that `instantType` hides while

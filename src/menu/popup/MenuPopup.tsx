@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { stopToolbarNavigation } from '../../internals/composite'
 import { composeHandlers } from '../../internals/events'
+import { getActiveElement, isNode } from '../../internals/overlay/dom'
 import { resolveOverlayFocusTarget } from '../../internals/overlay/focus'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
@@ -126,7 +127,7 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
         target = untrack(ctx.triggerElement)
       }
     }
-    if (target && target.isConnected && target.ownerDocument?.contains(target)) {
+    if (target && target.isConnected) {
       target.focus({ preventScroll: true })
     }
   }
@@ -138,18 +139,14 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
         wasOpen = true
         const focusTarget =
           (filterCtx ? untrack(filterCtx.focusOwnerElement) : undefined) ?? list ?? node
-        if (
-          focusTarget &&
-          focusTarget.isConnected &&
-          focusTarget.ownerDocument?.contains(focusTarget)
-        ) {
+        if (focusTarget && focusTarget.isConnected) {
           focusTarget.focus({ preventScroll: true })
         }
       } else if (isOpen && wasOpen && node && list && !filterCtx) {
         // The list holds the `menu` role, so a pointer open lands focus on it rather than on
         // the presentational popup, even when the list registers after the popup.
         const ownerDoc = node.ownerDocument
-        if (ownerDoc?.activeElement === node && list.isConnected && ownerDoc.contains(list)) {
+        if (getActiveElement(ownerDoc) === node && list.isConnected) {
           list.focus({ preventScroll: true })
         }
       }
@@ -197,7 +194,7 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
 
   function handleKeyDown(event: KeyboardEvent) {
     const node = untrack(el)
-    if (node && event.target instanceof Node && !node.contains(event.target)) {
+    if (node && isNode(event.target) && !node.contains(event.target)) {
       return
     }
     stopToolbarNavigation(event)

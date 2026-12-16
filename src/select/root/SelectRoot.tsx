@@ -33,7 +33,6 @@ import {
 } from '../../internals/highlight-projection'
 import { compareDomPosition } from '../../internals/overlay/dom'
 import { acquireInteractionTypeTracker } from '../../internals/overlay/focus'
-import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
 import { REASONS } from '../../internals/reasons'
@@ -670,19 +669,6 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
       (popupElement() ?? positionerElement() ?? triggerElement())?.ownerDocument ??
       (typeof document !== 'undefined' ? document : undefined),
     (doc) => acquireInteractionTypeTracker(doc),
-  )
-
-  createEffect(
-    () => ({
-      isOpen: open(),
-      ownerDoc: (popupElement() ?? positionerElement() ?? triggerElement())?.ownerDocument,
-    }),
-    ({ isOpen, ownerDoc }) => {
-      if (!isOpen || !ownerDoc) {
-        return
-      }
-      return untrack(() => pushOverlayLayer(layerEntry))
-    },
   )
 
   const overlayPolicy = resolveOverlayPolicy({

@@ -19,6 +19,7 @@ import {
   resolveOverlayFocusTarget,
 } from '../../internals/overlay/focus'
 import type { OverlayFocusTarget } from '../../internals/overlay/focus'
+import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
@@ -84,6 +85,28 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       allowDisabled: true,
     })
   }
+
+  // Register on the overlay stack before focus management runs so nested
+  // selects inside a non-modal parent dialog are already on top when focus moves.
+  createEffect(
+    () => {
+      if (!ctx.open()) {
+        return null
+      }
+      const node = el()
+      const triggerDoc = ctx.triggerElement()?.ownerDocument
+      if (!node) {
+        return null
+      }
+      return node.isConnected ? node.ownerDocument : (triggerDoc ?? node.ownerDocument)
+    },
+    (ownerDoc) => {
+      if (!ownerDoc) {
+        return
+      }
+      return untrack(() => pushOverlayLayer(ctx.layerEntry))
+    },
+  )
 
   let focusedInputForOpen = false
   let previousSelectedId: string | undefined

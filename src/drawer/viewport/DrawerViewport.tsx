@@ -844,7 +844,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
         const currentTarget = event.currentTarget as HTMLElement
         const elementAtPoint =
           getElementAtPoint(currentTarget.getRootNode(), event.clientX, event.clientY) ??
-          (getEventTarget(event) instanceof Element ? (getEventTarget(event) as Element) : null)
+          (isElement(getEventTarget(event)) ? (getEventTarget(event) as Element) : null)
 
         if (isSwipeIgnoredTarget(elementAtPoint) || isDrawerContentTarget(elementAtPoint)) {
           return
@@ -898,7 +898,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
 
         const elementAtPoint =
           getElementAtPoint(rootElement.getRootNode(), touch.clientX, touch.clientY) ??
-          (getEventTarget(event) instanceof Element ? (getEventTarget(event) as Element) : null)
+          (isElement(getEventTarget(event)) ? (getEventTarget(event) as Element) : null)
         const eventTarget = getEventTarget(event)
         const target = isElement(eventTarget) ? eventTarget : rootElement
         if (!containsComposed(rootElement, target)) {

@@ -4,7 +4,6 @@ import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 import { containsComposed } from '../../internals/overlay/dom'
 import { acquireInteractionTypeTracker } from '../../internals/overlay/focus'
 import { createHoverController } from '../../internals/overlay/hover'
-import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
 import {
@@ -141,6 +140,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     defaultTriggerId: () => props.defaultTriggerId,
     handle: () => props.handle,
     actionsRef: () => props.actionsRef,
+    getOwnerDocument: () => (untrack(popupElement) ?? untrack(positionerElement))?.ownerDocument,
     onOpenChange: (nextOpen, eventDetails) => props.onOpenChange?.(nextOpen, eventDetails),
     onOpenChangeComplete: (nextOpen) => props.onOpenChangeComplete?.(nextOpen),
     onTriggerElementChange(prevEl, nextEl, isOpen) {
@@ -177,6 +177,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     transitionStatus,
     transition,
     lastOpenChangeReason: openReason,
+    resolveInteractionType,
     activeTriggerId,
     setActiveTriggerId,
     triggerElement,
@@ -257,19 +258,6 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
       cancelHoverOpen()
     }
   })
-
-  createEffect(
-    () => ({
-      isOpen: open(),
-      ownerDoc: (popupElement() ?? positionerElement() ?? triggerElement())?.ownerDocument,
-    }),
-    ({ isOpen, ownerDoc }) => {
-      if (!isOpen || !ownerDoc) {
-        return
-      }
-      return untrack(() => pushOverlayLayer(layerEntry))
-    },
-  )
 
   const trapsFocus = createMemo(() => {
     if (openReason() === REASONS.triggerHover) {
@@ -369,6 +357,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     disabled,
     trapsFocus,
     openReason,
+    resolveInteractionType,
     instantType,
     rawInstantType,
     isInsideAnyTrigger: root.isInsideAnyTrigger,

@@ -7,6 +7,8 @@ import {
   getEventTarget,
   isAndroidPlatform as isAndroid,
   isElement,
+  isHTMLElement,
+  isNode,
   safelyChangePointerCapture,
 } from '../../internals/overlay/dom'
 import {
@@ -112,9 +114,9 @@ export function findScrollableAncestor(
   boundary: HTMLElement,
   axis: ScrollAxis,
 ): HTMLElement | null {
-  let current: Node | null = target instanceof Node ? target : null
+  let current: Node | null = isNode(target) ? target : null
   while (current && current !== boundary) {
-    if (current instanceof HTMLElement && isScrollableOnAxis(current, axis)) {
+    if (isHTMLElement(current) && isScrollableOnAxis(current, axis)) {
       return current
     }
     current = getComposedParent(current)
@@ -131,7 +133,7 @@ export function findScrollableTouchTarget(
   if (ancestor) {
     return ancestor
   }
-  if (boundary instanceof HTMLElement && isScrollableOnAxis(boundary, axis)) {
+  if (isHTMLElement(boundary) && isScrollableOnAxis(boundary, axis)) {
     return boundary
   }
   return null
@@ -439,7 +441,7 @@ export function createSwipeDismiss(options: CreateSwipeDismissOptions): SwipeDis
     const root = getElement()?.getRootNode()
     const elementAtPoint = getElementAtPoint(root, position.x, position.y)
     const target = elementAtPoint ?? getEventTarget(event)
-    return target instanceof Element ? (target as HTMLElement) : null
+    return isElement(target) ? (target as HTMLElement) : null
   }
 
   function clearPendingSwipeStartState() {
@@ -1014,9 +1016,9 @@ function isAtSwipeStartEdge(
   const dismissFromStartEdge = shouldDismissFromStartEdge(direction, axis)
   const { offset, max } = getScrollMetrics(scrollTarget, axis)
   const style = scrollTarget.ownerDocument.defaultView?.getComputedStyle(scrollTarget)
+  const isFlexContainer = style?.display === 'flex' || style?.display === 'inline-flex'
   if (axis === 'horizontal') {
     const isRtl = style?.direction === 'rtl'
-    const isFlexContainer = style?.display === 'flex' || style?.display === 'inline-flex'
     const isRowReverse = isFlexContainer && style?.flexDirection === 'row-reverse'
     const isReversed = isRtl !== isRowReverse
     if (isReversed) {
@@ -1029,7 +1031,7 @@ function isAtSwipeStartEdge(
       : offset >= max - SCROLL_EDGE_TOLERANCE
   }
 
-  const isColumnReverse = style?.flexDirection === 'column-reverse'
+  const isColumnReverse = isFlexContainer && style?.flexDirection === 'column-reverse'
   if (isColumnReverse) {
     return dismissFromStartEdge
       ? offset <= -max + SCROLL_EDGE_TOLERANCE
