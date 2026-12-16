@@ -48,6 +48,45 @@ function isPointerTypeAllowedForRepeat(
   return allowed === pointerType
 }
 
+interface SuppressedClick {
+  pointerId: number | null
+  pointerType: string | undefined
+}
+
+function getClickPointerId(event: MouseEvent): number | undefined {
+  if ('pointerId' in event && typeof event.pointerId === 'number' && event.pointerId >= 0) {
+    return event.pointerId
+  }
+  return undefined
+}
+
+function getClickPointerType(event: MouseEvent): string | undefined {
+  if ('pointerType' in event && typeof event.pointerType === 'string' && event.pointerType !== '') {
+    return event.pointerType
+  }
+  return undefined
+}
+
+function isPointerClickEvent(event: MouseEvent): boolean {
+  return event.detail > 0 || getClickPointerType(event) !== undefined
+}
+
+function matchesSuppressedClick(event: MouseEvent, token: SuppressedClick): boolean {
+  if (!isPointerClickEvent(event)) {
+    return false
+  }
+  const clickPointerId = getClickPointerId(event)
+  const clickPointerType = getClickPointerType(event)
+
+  if (clickPointerId !== undefined && token.pointerId !== null) {
+    return clickPointerId === token.pointerId
+  }
+  if (clickPointerType !== undefined && token.pointerType !== undefined) {
+    return clickPointerType === token.pointerType
+  }
+  return true
+}
+
 export interface StepperButtonState extends NumberFieldRootState {
   /**
    * Whether the stepper button is currently pressed.
@@ -94,7 +133,7 @@ export function useNumberFieldStepperButton(
 
   let lastTriggerEvent: PointerEvent | MouseEvent | undefined
   let pendingRawValue: number | null = null
-  let skipNextClick = false
+  const suppressedClicks: Array<SuppressedClick> = []
   let attachedReleaseWindow: Window | undefined
   const [active, setActive] = createSignal(false)
   let isHolding = false
@@ -102,9 +141,32 @@ export function useNumberFieldStepperButton(
   let isTouchingButton = false
   let activePointerId: number | null = null
   let activePointerType: string | undefined
+  let activeButtonElement: HTMLElement | null = null
   let downCoords = { x: 0, y: 0 }
   let movesAfterTouch = 0
   let touchSettleTimer: ReturnType<typeof setTimeout> | undefined
+
+  const clearSuppressedClick = (
+    pointerId: number | null,
+    pointerType: string | undefined,
+  ): void => {
+    const normalizedType = pointerType || undefined
+    for (let i = suppressedClicks.length - 1; i >= 0; i -= 1) {
+      const entry = suppressedClicks[i]
+      if (entry && entry.pointerId === pointerId && entry.pointerType === normalizedType) {
+        suppressedClicks.splice(i, 1)
+      }
+    }
+  }
+
+  const recordSuppressedClick = (
+    pointerId: number | null,
+    pointerType: string | undefined,
+  ): void => {
+    const normalizedType = pointerType || undefined
+    clearSuppressedClick(pointerId, normalizedType)
+    suppressedClicks.push({ pointerId, pointerType: normalizedType })
+  }
 
   const clearTouchSettleTimer = (): void => {
     if (touchSettleTimer !== undefined) {
@@ -157,6 +219,7 @@ export function useNumberFieldStepperButton(
     throttleMs: () => untrack(root.repeatThrottle),
     isDisabled: () => untrack(disabled) || untrack(readOnly),
     manageGlobalRelease: false,
+    contextMenuTarget: () => activeButtonElement,
     onStep: performStep,
   })
 
@@ -184,6 +247,7 @@ export function useNumberFieldStepperButton(
     isTouchingButton = false
     activePointerId = null
     activePointerType = undefined
+    activeButtonElement = null
     movesAfterTouch = 0
     clearTouchSettleTimer()
     detachReleaseListeners()
@@ -203,10 +267,23 @@ export function useNumberFieldStepperButton(
     ) {
       return
     }
+    if (
+      activePointerId === null &&
+      activePointerType !== undefined &&
+      nativeEvent.pointerType !== undefined &&
+      nativeEvent.pointerType !== activePointerType
+    ) {
+      return
+    }
     const wasHolding = isHolding
+    const releasedPointerId = activePointerId
+    const releasedPointerType = activePointerType
     cancelHold()
     if (!wasHolding) {
       return
+    }
+    if (nativeEvent.type === 'pointerup') {
+      recordSuppressedClick(releasedPointerId, releasedPointerType)
     }
     const committed = root.getLastChangedValue() ?? untrack(() => root.state.value)
     root.onValueCommitted(committed, createGenericEventDetails(pressReason, nativeEvent as never))
@@ -219,8 +296,8 @@ export function useNumberFieldStepperButton(
       root.focusInput()
     }
 
+    clearSuppressedClick(activePointerId, activePointerType)
     lastTriggerEvent = event
-    skipNextClick = true
     isHolding = true
     isPaused = false
     setActive(true)
@@ -252,13 +329,36 @@ export function useNumberFieldStepperButton(
     },
   )
 
-  onCleanup(stopHold)
+  onCleanup(() => {
+    stopHold()
+    suppressedClicks.length = 0
+  })
 
   const handlePointerDown = (
     event: PointerEvent & { currentTarget: HTMLButtonElement; target: Element },
   ): void => {
     if (event.defaultPrevented || event.button !== 0) {
       return
+    }
+
+    if (isHolding || touchSettleTimer !== undefined || activePointerId !== null) {
+      // Do not allow a second pointer to steal an already-owned hold or clear its click suppression.
+      if (
+        activePointerId !== null &&
+        event.pointerId !== undefined &&
+        event.pointerId !== activePointerId
+      ) {
+        return
+      }
+      if (
+        activePointerId === null &&
+        activePointerType !== undefined &&
+        event.pointerType !== undefined &&
+        event.pointerType !== activePointerType
+      ) {
+        return
+      }
+      cancelHold()
     }
 
     const isTouchLike = isTouchLikePointerType(event.pointerType)
@@ -268,7 +368,6 @@ export function useNumberFieldStepperButton(
 
     // Touch/pen clicks arrive via `onClick` by default so scrolling isn't hijacked by pointerdown.
     if (isTouchLike && !repeatAllowed) {
-      skipNextClick = false
       return
     }
 
@@ -282,25 +381,13 @@ export function useNumberFieldStepperButton(
       return
     }
 
-    if (isHolding || touchSettleTimer !== undefined || activePointerId !== null) {
-      // Do not allow a second pointer to steal an already-owned hold.
-      if (
-        activePointerId !== null &&
-        event.pointerId !== undefined &&
-        event.pointerId !== activePointerId
-      ) {
-        return
-      }
-      cancelHold()
-    }
-
     const win = event.currentTarget.ownerDocument?.defaultView ?? window
     activePointerId = event.pointerId ?? null
     activePointerType = event.pointerType
+    activeButtonElement = event.currentTarget
 
     if (isTouchLike) {
       // Wait briefly before starting auto-repeat so quick taps and scroll gestures are not hijacked.
-      skipNextClick = false
       downCoords = { x: event.clientX, y: event.clientY }
       movesAfterTouch = 0
       attachReleaseListeners(win)
@@ -381,11 +468,14 @@ export function useNumberFieldStepperButton(
   const handleClick = (
     event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element },
   ): void => {
-    const shouldSkip = skipNextClick
-    skipNextClick = false
+    const matchIndex = suppressedClicks.findIndex((token) => matchesSuppressedClick(event, token))
+    if (matchIndex !== -1) {
+      suppressedClicks.splice(matchIndex, 1)
+      return
+    }
 
     const isDisabled = untrack(disabled) || untrack(readOnly)
-    if (event.defaultPrevented || isDisabled || shouldSkip) {
+    if (event.defaultPrevented || isDisabled) {
       return
     }
 

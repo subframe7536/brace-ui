@@ -92,5 +92,55 @@ describe('createPressAndHold', () => {
     controller.stop()
     controller.start()
     expect(onStep).toHaveBeenCalledTimes(4)
+    controller.stop()
+  })
+
+  it('suppresses contextmenu globally by default and scopes suppression when contextMenuTarget is provided', () => {
+    const onStep = vi.fn<(...args: Array<any>) => any>()
+    const button = document.createElement('button')
+    const icon = document.createElement('span')
+    const outside = document.createElement('div')
+    button.append(icon)
+    document.body.append(button, outside)
+
+    try {
+      const dispatchContextMenu = (target: EventTarget): Event => {
+        const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+        target.dispatchEvent(event)
+        return event
+      }
+
+      // Baseline default without contextMenuTarget: suppresses everywhere while active
+      const defaultController = createPressAndHold({ onStep })
+      defaultController.start()
+      expect(dispatchContextMenu(outside).defaultPrevented).toBe(true)
+      defaultController.stop()
+      expect(dispatchContextMenu(outside).defaultPrevented).toBe(false)
+
+      // Scoped contextMenuTarget: suppresses only the target and its descendants
+      const scopedController = createPressAndHold({
+        onStep,
+        manageGlobalRelease: false,
+        contextMenuTarget: () => button,
+      })
+      scopedController.start()
+      expect(dispatchContextMenu(button).defaultPrevented).toBe(true)
+      expect(dispatchContextMenu(icon).defaultPrevented).toBe(true)
+      expect(dispatchContextMenu(outside).defaultPrevented).toBe(false)
+
+      scopedController.pause()
+      expect(dispatchContextMenu(button).defaultPrevented).toBe(false)
+
+      scopedController.resume()
+      expect(dispatchContextMenu(button).defaultPrevented).toBe(true)
+      expect(dispatchContextMenu(icon).defaultPrevented).toBe(true)
+      expect(dispatchContextMenu(outside).defaultPrevented).toBe(false)
+
+      scopedController.stop()
+      expect(dispatchContextMenu(button).defaultPrevented).toBe(false)
+    } finally {
+      button.remove()
+      outside.remove()
+    }
   })
 })

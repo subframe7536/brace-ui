@@ -981,6 +981,194 @@ describe('useNumberFieldStepperButton', () => {
           flush()
           expect(onValueChange).not.toHaveBeenCalled()
         })
+
+        it('restricts contextmenu suppression to the active stepper and its descendants across touch hold, reentry, and release', () => {
+          vi.useFakeTimers()
+          const Stepper = isIncrement ? NumberField.Increment : NumberField.Decrement
+          render(() => (
+            <div>
+              <NumberField.Root defaultValue={0} repeat={{ pointerTypes: 'all' }}>
+                <NumberField.Group>
+                  <Stepper data-testid="stepper">
+                    <span data-testid="stepper-child">{isIncrement ? '+' : '-'}</span>
+                  </Stepper>
+                  <NumberField.Input />
+                </NumberField.Group>
+              </NumberField.Root>
+              <div data-testid="outside">Outside</div>
+            </div>
+          ))
+
+          const button = screen.getByTestId('stepper')
+          const child = screen.getByTestId('stepper-child')
+          const outside = screen.getByTestId('outside')
+
+          const dispatchContextMenu = (target: EventTarget): Event => {
+            const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+            target.dispatchEvent(event)
+            return event
+          }
+
+          // Explicit touch hold
+          fireEvent.pointerDown(button, { button: 0, pointerId: 1, pointerType: 'touch' })
+          vi.advanceTimersByTime(50)
+          flush()
+
+          expect(dispatchContextMenu(button).defaultPrevented).toBe(true)
+          expect(dispatchContextMenu(child).defaultPrevented).toBe(true)
+          expect(dispatchContextMenu(outside).defaultPrevented).toBe(false)
+
+          fireEvent.pointerUp(window, { button: 0, pointerId: 1, pointerType: 'touch' })
+          expect(dispatchContextMenu(button).defaultPrevented).toBe(false)
+          expect(dispatchContextMenu(child).defaultPrevented).toBe(false)
+
+          // Mouse hold + mouseLeave pause + mouseEnter reentry
+          fireEvent.pointerDown(button, { button: 0, pointerId: 2, pointerType: 'mouse' })
+          expect(dispatchContextMenu(button).defaultPrevented).toBe(true)
+          expect(dispatchContextMenu(child).defaultPrevented).toBe(true)
+          expect(dispatchContextMenu(outside).defaultPrevented).toBe(false)
+
+          fireEvent.mouseLeave(button)
+          expect(dispatchContextMenu(button).defaultPrevented).toBe(false)
+
+          fireEvent.mouseEnter(button)
+          expect(dispatchContextMenu(button).defaultPrevented).toBe(true)
+          expect(dispatchContextMenu(child).defaultPrevented).toBe(true)
+          expect(dispatchContextMenu(outside).defaultPrevented).toBe(false)
+
+          fireEvent.pointerUp(window, { button: 0, pointerId: 2, pointerType: 'mouse' })
+          expect(dispatchContextMenu(button).defaultPrevented).toBe(false)
+        })
+
+        it('keeps click suppression bound to the owner gesture across concurrent permitted and excluded pointers', () => {
+          vi.useFakeTimers()
+          render(() => <TestNumberField />)
+
+          const button = screen.getByRole('button')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          const dispatchPointerClick = (pointerId: number, pointerType: string) => {
+            const clickEvent = new MouseEvent('click', {
+              bubbles: true,
+              cancelable: true,
+              detail: 1,
+            })
+            Object.defineProperty(clickEvent, 'pointerId', { value: pointerId })
+            Object.defineProperty(clickEvent, 'pointerType', { value: pointerType })
+            fireEvent(button, clickEvent)
+          }
+
+          // Permitted mouse starts holding (steps once: 0 -> 1)
+          fireEvent.pointerDown(button, { button: 0, pointerId: 1, pointerType: 'mouse' })
+          expect(input.value).toBe(steps[1])
+
+          // Excluded touch presses down while mouse holds: must not steal hold or clear mouse click suppression
+          fireEvent.pointerDown(button, { button: 0, pointerId: 2, pointerType: 'touch' })
+          expect(input.value).toBe(steps[1])
+
+          // Excluded touch lifts and clicks while mouse is still held: touch click steps once (1 -> 2)
+          fireEvent.pointerUp(window, { button: 0, pointerId: 2, pointerType: 'touch' })
+          dispatchPointerClick(2, 'touch')
+          expect(input.value).toBe(steps[2])
+
+          // Mouse lifts and emits its trailing click: must be suppressed (stays at 2, no double step)
+          fireEvent.pointerUp(window, { button: 0, pointerId: 1, pointerType: 'mouse' })
+          dispatchPointerClick(1, 'mouse')
+          expect(input.value).toBe(steps[2])
+
+          // Reverse order: mouse releases first, excluded touch click arrives before mouse click
+          fireEvent.pointerDown(button, { button: 0, pointerId: 3, pointerType: 'mouse' })
+          expect(Number(input.value)).toBe(Number(steps[1]) * 3)
+          fireEvent.pointerDown(button, { button: 0, pointerId: 4, pointerType: 'touch' })
+          fireEvent.pointerUp(window, { button: 0, pointerId: 3, pointerType: 'mouse' })
+          fireEvent.pointerUp(window, { button: 0, pointerId: 4, pointerType: 'touch' })
+
+          // Touch click arrives first: steps once (3 -> 4) and does not consume mouse suppression
+          dispatchPointerClick(4, 'touch')
+          expect(Number(input.value)).toBe(Number(steps[1]) * 4)
+
+          // Mouse click arrives second: still suppressed (stays at 4)
+          dispatchPointerClick(3, 'mouse')
+          expect(Number(input.value)).toBe(Number(steps[1]) * 4)
+        })
+
+        it('does not suppress keyboard or programmatic clicks or let them consume pointer suppression', () => {
+          vi.useFakeTimers()
+          render(() => <TestNumberField />)
+
+          const button = screen.getByRole('button')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          const dispatchPointerClick = (pointerId: number, pointerType: string) => {
+            const clickEvent = new MouseEvent('click', {
+              bubbles: true,
+              cancelable: true,
+              detail: 1,
+            })
+            Object.defineProperty(clickEvent, 'pointerId', { value: pointerId })
+            Object.defineProperty(clickEvent, 'pointerType', { value: pointerType })
+            fireEvent(button, clickEvent)
+          }
+
+          // Mouse press + release arms suppression for pointerId 1
+          fireEvent.pointerDown(button, { button: 0, pointerId: 1, pointerType: 'mouse' })
+          expect(input.value).toBe(steps[1])
+          fireEvent.pointerUp(window, { button: 0, pointerId: 1, pointerType: 'mouse' })
+
+          // Programmatic / keyboard click (detail: 0, no pointerType) must still step and not consume token
+          fireEvent.click(button)
+          expect(input.value).toBe(steps[2])
+
+          const keyboardClick = new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            detail: 0,
+          })
+          Object.defineProperty(keyboardClick, 'pointerId', { value: -1 })
+          Object.defineProperty(keyboardClick, 'pointerType', { value: '' })
+          fireEvent(button, keyboardClick)
+          expect(Number(input.value)).toBe(Number(steps[1]) * 3)
+
+          // Mouse trailing click is still suppressed
+          dispatchPointerClick(1, 'mouse')
+          expect(Number(input.value)).toBe(Number(steps[1]) * 3)
+        })
+
+        it('keeps permitted touch hold and excluded mouse click isolated without double stepping', () => {
+          vi.useFakeTimers()
+          render(() => <TestNumberField repeat={{ pointerTypes: 'touch' }} />)
+
+          const button = screen.getByRole('button')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          const dispatchPointerClick = (pointerId: number, pointerType: string) => {
+            const clickEvent = new MouseEvent('click', {
+              bubbles: true,
+              cancelable: true,
+              detail: 1,
+            })
+            Object.defineProperty(clickEvent, 'pointerId', { value: pointerId })
+            Object.defineProperty(clickEvent, 'pointerType', { value: pointerType })
+            fireEvent(button, clickEvent)
+          }
+
+          // Permitted touch holds past settle (0 -> 1)
+          fireEvent.pointerDown(button, { button: 0, pointerId: 1, pointerType: 'touch' })
+          vi.advanceTimersByTime(50)
+          flush()
+          expect(input.value).toBe(steps[1])
+
+          // Excluded mouse presses, lifts, and clicks while touch holds: must not steal hold, steps once via click (1 -> 2)
+          fireEvent.pointerDown(button, { button: 0, pointerId: 2, pointerType: 'mouse' })
+          fireEvent.pointerUp(window, { button: 0, pointerId: 2, pointerType: 'mouse' })
+          dispatchPointerClick(2, 'mouse')
+          expect(input.value).toBe(steps[2])
+
+          // Touch lifts and emits synthesized click: suppressed (stays at 2)
+          fireEvent.pointerUp(window, { button: 0, pointerId: 1, pointerType: 'touch' })
+          dispatchPointerClick(1, 'touch')
+          expect(input.value).toBe(steps[2])
+        })
       })
     },
   )

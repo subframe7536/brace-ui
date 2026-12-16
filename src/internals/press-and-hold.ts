@@ -30,6 +30,11 @@ export interface CreatePressAndHoldOptions {
    * @default true
    */
   manageGlobalRelease?: boolean
+  /**
+   * Optional element (or accessor) used to scope `contextmenu` suppression to the active held
+   * control and its descendants. When omitted, any `contextmenu` event while active is suppressed.
+   */
+  contextMenuTarget?: Element | null | (() => Element | null | undefined)
 }
 
 export interface PressAndHoldController {
@@ -56,13 +61,24 @@ type PressAndHoldState =
 
 const IDLE_STATE: PressAndHoldState = { status: 'idle' }
 
+function isContainedTarget(container: Element, target: EventTarget | null): boolean {
+  if (!target) {
+    return false
+  }
+  if (target === container) {
+    return true
+  }
+  const nodeCtor =
+    container.ownerDocument?.defaultView?.Node ?? (typeof Node !== 'undefined' ? Node : undefined)
+  if (nodeCtor && target instanceof nodeCtor) {
+    return container.contains(target)
+  }
+  return false
+}
+
 /**
  * Auto-repeating pointer hold controller for stepper buttons (`NumberField`) and scroll controls.
  */
-function handleContextMenu(event: Event): void {
-  event.preventDefault()
-}
-
 export function createPressAndHold(options: CreatePressAndHoldOptions): PressAndHoldController {
   const getInitialDelayMs = (): number =>
     typeof options.initialDelayMs === 'function'
@@ -80,6 +96,20 @@ export function createPressAndHold(options: CreatePressAndHoldOptions): PressAnd
 
   const handleGlobalRelease = (): void => {
     stop()
+  }
+
+  const handleContextMenu = (event: Event): void => {
+    if (options.contextMenuTarget === undefined) {
+      event.preventDefault()
+      return
+    }
+    const targetElement =
+      typeof options.contextMenuTarget === 'function'
+        ? options.contextMenuTarget()
+        : options.contextMenuTarget
+    if (targetElement && isContainedTarget(targetElement, event.target)) {
+      event.preventDefault()
+    }
   }
 
   function attachGlobalListeners(win: Window | undefined): () => void {
