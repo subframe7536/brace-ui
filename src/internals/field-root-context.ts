@@ -6,6 +6,7 @@ import { createContextProvider } from './create-context-provider'
 import { useFormContext } from './form-context'
 import type { FormErrors, FormValidationMode } from './form-context'
 import { useLabelableContext } from './labelable-provider'
+import { observeElementId } from './rendered-id'
 import type { MaybeAccessor } from './types'
 
 /**
@@ -500,18 +501,35 @@ export function useFieldMessageId(
       render: render?.(),
     }),
     ({ isActive, node }) => {
-      if (!isActive) {
+      if (!isActive || !node) {
         return
       }
-      const domId = node?.getAttribute('id') || undefined
-      if (!domId) {
-        return
+      let currentId: string | undefined
+      const sync = () => {
+        const domId = node.getAttribute('id') || undefined
+        if (domId === currentId) {
+          return
+        }
+        const prevId = currentId
+        currentId = domId
+        setMessageIds((prev) => {
+          const next = prevId ? prev.filter((item) => item !== prevId) : prev
+          if (domId && !next.includes(domId)) {
+            return [...next, domId]
+          }
+          return next
+        })
       }
-
-      setMessageIds((prev) => (prev.includes(domId) ? prev : [...prev, domId]))
+      sync()
+      const stopObserving = observeElementId(node, sync)
 
       return () => {
-        setMessageIds((prev) => prev.filter((item) => item !== domId))
+        stopObserving?.()
+        if (currentId) {
+          const prevId = currentId
+          currentId = undefined
+          setMessageIds((prev) => prev.filter((item) => item !== prevId))
+        }
       }
     },
   )

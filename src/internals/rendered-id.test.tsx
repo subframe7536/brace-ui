@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { flush } from 'solid-js'
+import { createSignal, flush, Show } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
 import { Accordion } from '../accordion'
@@ -307,5 +307,158 @@ describe('rendered DOM ID registration (B1 + C9)', () => {
     expect(screen.getByTestId('tt-trig').getAttribute('aria-describedby')).toBe(
       'existing-desc actual-tt-popup',
     )
+  })
+
+  it('updates and clears ARIA references when stable render callbacks mutate or remove element ids via own signals', async () => {
+    const [tabId, setTabId] = createSignal<string | undefined>('sig-tab-1')
+    const [panelId, setPanelId] = createSignal<string | undefined>('sig-panel-1')
+    const [dialogId, setDialogId] = createSignal<string | undefined>('sig-dlg-1')
+    const [menuId, setMenuId] = createSignal<string | undefined>('sig-mnu-1')
+    const [tooltipId, setTooltipId] = createSignal<string | undefined>('sig-tt-1')
+
+    const tabRender = (p: Record<string, unknown>) => <button {...p} id={tabId()} />
+    const panelRender = (p: Record<string, unknown>) => <div {...p} id={panelId()} />
+    const dialogRender = (p: Record<string, unknown>) => <div {...p} id={dialogId()} />
+    const menuRender = (p: Record<string, unknown>) => <div {...p} id={menuId()} />
+    const tooltipRender = (p: Record<string, unknown>) => <div {...p} id={tooltipId()} />
+
+    render(() => (
+      <div>
+        <Tabs.Root defaultValue="a">
+          <Tabs.List>
+            <Tabs.Tab value="a" data-testid="sig-tab" render={tabRender}>
+              Tab A
+            </Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="a" data-testid="sig-panel" render={panelRender}>
+            Panel A
+          </Tabs.Panel>
+        </Tabs.Root>
+
+        <Dialog.Root defaultOpen>
+          <Dialog.Trigger data-testid="sig-dlg-trig">Dlg</Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Popup render={dialogRender}>Dialog Body</Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+
+        <Menu.Root defaultOpen>
+          <Menu.Trigger data-testid="sig-mnu-trig">Menu</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup render={menuRender}>
+                <Menu.Item>One</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+
+        <Tooltip.Provider>
+          <Tooltip.Root defaultOpen>
+            <Tooltip.Trigger data-testid="sig-tt-trig" aria-describedby="base-desc">
+              Tip
+            </Tooltip.Trigger>
+            <Tooltip.Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Popup render={tooltipRender}>Tooltip Body</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        </Tooltip.Provider>
+      </div>
+    ))
+    flush()
+
+    expect(screen.getByTestId('sig-tab').getAttribute('aria-controls')).toBe('sig-panel-1')
+    expect(screen.getByTestId('sig-panel').getAttribute('aria-labelledby')).toBe('sig-tab-1')
+    expect(screen.getByTestId('sig-dlg-trig').getAttribute('aria-controls')).toBe('sig-dlg-1')
+    expect(screen.getByTestId('sig-mnu-trig').getAttribute('aria-controls')).toBe('sig-mnu-1')
+    expect(screen.getByTestId('sig-tt-trig').getAttribute('aria-describedby')).toBe(
+      'base-desc sig-tt-1',
+    )
+
+    // Mutate IDs via own signals inside stable render callbacks
+    setTabId('sig-tab-2')
+    setPanelId('sig-panel-2')
+    setDialogId('sig-dlg-2')
+    setMenuId('sig-mnu-2')
+    setTooltipId('sig-tt-2')
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(screen.getByTestId('sig-tab').getAttribute('aria-controls')).toBe('sig-panel-2')
+    expect(screen.getByTestId('sig-panel').getAttribute('aria-labelledby')).toBe('sig-tab-2')
+    expect(screen.getByTestId('sig-dlg-trig').getAttribute('aria-controls')).toBe('sig-dlg-2')
+    expect(screen.getByTestId('sig-mnu-trig').getAttribute('aria-controls')).toBe('sig-mnu-2')
+    expect(screen.getByTestId('sig-tt-trig').getAttribute('aria-describedby')).toBe(
+      'base-desc sig-tt-2',
+    )
+
+    // Remove IDs via own signals -> ARIA references clear instead of retaining stale IDs
+    setTabId(undefined)
+    setPanelId(undefined)
+    setDialogId(undefined)
+    setMenuId(undefined)
+    setTooltipId(undefined)
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(screen.getByTestId('sig-tab').getAttribute('aria-controls')).toBeNull()
+    expect(screen.getByTestId('sig-panel').getAttribute('aria-labelledby')).toBeNull()
+    expect(screen.getByTestId('sig-dlg-trig').getAttribute('aria-controls')).toBeNull()
+    expect(screen.getByTestId('sig-mnu-trig').getAttribute('aria-controls')).toBeNull()
+    expect(screen.getByTestId('sig-tt-trig').getAttribute('aria-describedby')).toBe('base-desc')
+  })
+
+  it('preserves Combobox.List explicit override id when only Root id changes and handles simultaneous updates and detach', async () => {
+    const [rootId, setRootId] = createSignal('cb-root-1')
+    const [overrideId, setOverrideId] = createSignal<string | undefined>('override-a')
+    const [showList, setShowList] = createSignal(true)
+    const listRender = (p: Record<string, unknown>) => <div {...p} id={overrideId()} />
+
+    render(() => (
+      <Combobox.Root id={rootId()} defaultOpen items={['Apple']}>
+        <Combobox.Input aria-label="CB Override Input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Show when={showList()} fallback={null}>
+                <Combobox.List id="override-a" render={listRender}>
+                  <Combobox.Item value="Apple">Apple</Combobox.Item>
+                </Combobox.List>
+              </Show>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByLabelText('CB Override Input')
+    expect(input.getAttribute('aria-controls')).toBe('override-a')
+
+    // Change only Root id -> explicit fixed override-a must NOT be discarded
+    setRootId('cb-root-2')
+    flush()
+    await Promise.resolve()
+    flush()
+    expect(input.getAttribute('aria-controls')).toBe('override-a')
+
+    // Simultaneous update of Root id and render signal -> DOM override wins
+    setRootId('cb-root-3')
+    setOverrideId('override-b')
+    flush()
+    await Promise.resolve()
+    flush()
+    expect(input.getAttribute('aria-controls')).toBe('override-b')
+
+    // Detach list -> falls back cleanly to current root-derived id
+    setShowList(false)
+    flush()
+    await Promise.resolve()
+    flush()
+    expect(input.getAttribute('aria-controls')).toBe('cb-root-3-list')
   })
 })

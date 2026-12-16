@@ -1,9 +1,10 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit, untrack } from 'solid-js'
+import { createSignal, omit } from 'solid-js'
 
 import { composeHandlers } from '../../internals/events'
 import { preventLabelTextSelection } from '../../internals/labelable-provider'
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { createId, mergeGetterState } from '../../internals/utils'
 import { useSelectContext } from '../root/SelectRootContext'
@@ -28,20 +29,13 @@ export function SelectLabel(props: SelectLabelProps): JSX.Element {
   const id = createId(() => props.id, 'select-label')
   const [el, setEl] = createSignal<HTMLElement>()
 
-  createEffect(
-    () => ({ node: el(), propId: id() }),
-    ({ node }) => {
-      const domId = node?.getAttribute('id') || undefined
-      if (domId) {
-        ctx.setLabelId(domId)
-      }
-      return () => {
-        if (domId && untrack(ctx.labelId) === domId) {
-          ctx.setLabelId(undefined)
-        }
-      }
-    },
-  )
+  registerRenderedId({
+    element: el,
+    fallbackId: id,
+    render: () => props.render,
+    getCurrentId: ctx.labelId,
+    setCurrentId: ctx.setLabelId,
+  })
 
   const state: SelectLabelState = mergeGetterState(ctx.fieldState, {
     get disabled() {

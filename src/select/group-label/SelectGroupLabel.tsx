@@ -1,7 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit, untrack } from 'solid-js'
+import { createSignal, omit } from 'solid-js'
 
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { createId } from '../../internals/utils'
 import { useSelectGroupContext } from '../root/SelectRootContext'
@@ -19,20 +20,13 @@ export function SelectGroupLabel(props: SelectGroupLabelProps): JSX.Element {
   const id = createId(() => props.id, 'select-group-label')
   const [el, setEl] = createSignal<HTMLElement>()
 
-  createEffect(
-    () => ({ node: el(), propId: id() }),
-    ({ node }) => {
-      const domId = node?.getAttribute('id') || undefined
-      if (domId) {
-        groupCtx.setLabelId(domId)
-      }
-      return () => {
-        if (domId && untrack(groupCtx.labelId) === domId) {
-          groupCtx.setLabelId(undefined)
-        }
-      }
-    },
-  )
+  registerRenderedId({
+    element: el,
+    fallbackId: id,
+    render: () => props.render,
+    getCurrentId: groupCtx.labelId,
+    setCurrentId: groupCtx.setLabelId,
+  })
 
   const rest = omit(props, 'id', 'ref')
 

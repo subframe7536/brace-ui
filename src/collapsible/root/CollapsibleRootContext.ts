@@ -203,10 +203,21 @@ export function useManagedIdRegistration(
         if (!node) {
           return
         }
-        const domId = node.getAttribute('id') || null
-        setId(() => domId)
+        let lastDomId: string | null = null
+        const sync = () => {
+          const domId = node.getAttribute('id') || null
+          lastDomId = domId
+          setId(() => domId)
+        }
+        sync()
+        const MutationObserverCtor =
+          node.ownerDocument?.defaultView?.MutationObserver ??
+          (typeof MutationObserver !== 'undefined' ? MutationObserver : undefined)
+        const observer = MutationObserverCtor ? new MutationObserverCtor(sync) : undefined
+        observer?.observe(node, { attributes: true, attributeFilter: ['id'] })
         return () => {
-          setId((currentId) => (currentId === domId ? null : currentId))
+          observer?.disconnect()
+          setId((currentId) => (currentId === lastDomId ? null : currentId))
         }
       }
       setId((currentId) => regId ?? (currentId === null ? undefined : currentId))

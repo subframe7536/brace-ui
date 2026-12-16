@@ -1,7 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit, untrack } from 'solid-js'
+import { createSignal, omit } from 'solid-js'
 
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { createId } from '../../internals/utils'
 import { usePopoverContext } from '../root/PopoverRootContext'
@@ -19,20 +20,13 @@ export function PopoverTitle(props: PopoverTitleProps): JSX.Element {
   const id = createId(() => props.id, 'popover-title')
   const [el, setEl] = createSignal<HTMLElement>()
 
-  createEffect(
-    () => ({ node: el(), propId: id(), render: props.render }),
-    ({ node }) => {
-      const domId = node?.getAttribute('id') || undefined
-      if (domId) {
-        ctx.setTitleId(domId)
-      }
-      return () => {
-        if (domId && untrack(ctx.titleId) === domId) {
-          ctx.setTitleId(undefined)
-        }
-      }
-    },
-  )
+  registerRenderedId({
+    element: el,
+    fallbackId: id,
+    render: () => props.render,
+    getCurrentId: ctx.titleId,
+    setCurrentId: ctx.setTitleId,
+  })
 
   const rest = omit(props, 'id', 'ref')
 
