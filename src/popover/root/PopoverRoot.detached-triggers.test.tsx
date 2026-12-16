@@ -817,3 +817,82 @@ describe('popover.Root detached triggers', () => {
     expect(screen.getByTestId('p2').textContent).toBe('Second Popover')
   })
 })
+
+describe('audit regressions C7 & C8: Popover hover cancel and undefined payload clearing', () => {
+  it('c7: actionsRef.close() and handle.close() cancel pending delayed hover open', () => {
+    vi.useFakeTimers()
+    try {
+      const handle = Popover.createHandle()
+      let actions: Popover.Root.Actions | undefined
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <Popover.Root
+          handle={handle}
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChange={onOpenChange}
+        >
+          <Popover.Trigger openOnHover delay={100}>
+            Hover Popover
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="c7-popover-popup">Content</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ))
+      flush()
+
+      const trigger = screen.getByRole('button', { name: 'Hover Popover' })
+      fireEvent.mouseEnter(trigger)
+      actions?.close()
+      vi.advanceTimersByTime(200)
+      flush()
+      expect(screen.queryByTestId('c7-popover-popup')).toBeNull()
+      expect(onOpenChange).not.toHaveBeenCalled()
+
+      fireEvent.mouseEnter(trigger)
+      handle.close()
+      vi.advanceTimersByTime(200)
+      flush()
+      expect(screen.queryByTestId('c7-popover-popup')).toBeNull()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('c8: clicking trigger B without payload clears previous trigger A payload', () => {
+    const handle = Popover.createHandle<string>()
+    render(() => (
+      <div>
+        <Popover.Trigger handle={handle} payload="payload-A">
+          Trigger A
+        </Popover.Trigger>
+        <Popover.Trigger handle={handle}>Trigger B</Popover.Trigger>
+        <Popover.Root handle={handle}>
+          {({ payload }) => (
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="c8-popover-popup">
+                  {payload ?? 'NO_PAYLOAD'}
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          )}
+        </Popover.Root>
+      </div>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger A' }))
+    flush()
+    expect(screen.getByTestId('c8-popover-popup').textContent).toBe('payload-A')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger B' }))
+    flush()
+    expect(screen.getByTestId('c8-popover-popup').textContent).toBe('NO_PAYLOAD')
+  })
+})

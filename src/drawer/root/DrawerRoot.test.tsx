@@ -1211,3 +1211,39 @@ describe('audit regression C4: Drawer actions.unmount forwarding', () => {
     expect(onOpenChangeComplete).toHaveBeenCalledWith(false)
   })
 })
+
+describe('audit regression C1: Drawer.Root preventScroll', () => {
+  it('supports independent preventScroll for modal=true/false and modal=false/true without changing modal behavior', () => {
+    const [open1, setOpen1] = createSignal(true)
+    const { unmount: unmount1 } = render(() => (
+      <Drawer.Root open={open1()} onOpenChange={setOpen1} modal preventScroll={false}>
+        <Drawer.Portal>
+          <Drawer.Viewport>
+            <Drawer.Popup>Modal no scroll lock</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ))
+    flush()
+    expect(document.body.style.overflow).not.toBe('hidden')
+    unmount1()
+    flush()
+
+    const [open2, setOpen2] = createSignal(true)
+    const { unmount: unmount2 } = render(() => (
+      <Drawer.Root open={open2()} onOpenChange={setOpen2} modal={false} preventScroll>
+        <Drawer.Portal>
+          <Drawer.Viewport>
+            <Drawer.Popup>Nonmodal scroll lock</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ))
+    flush()
+    expect(document.body.style.overflow).toBe('hidden')
+    setOpen2(false)
+    flush()
+    expect(document.body.style.overflow).not.toBe('hidden')
+    unmount2()
+  })
+})

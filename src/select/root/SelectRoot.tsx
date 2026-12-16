@@ -31,11 +31,10 @@ import {
   createHighlightProjection,
   createSelectionProjection,
 } from '../../internals/highlight-projection'
-import { acquireAriaHideOutside } from '../../internals/overlay/aria-hide'
 import { compareDomPosition } from '../../internals/overlay/dom'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
-import { acquireBodyScrollLock } from '../../internals/overlay/scroll-lock'
+import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
 import { REASONS } from '../../internals/reasons'
 import { createTransitionStatus } from '../../internals/transition-status'
 import type { Align, Side } from '../../internals/types'
@@ -168,6 +167,11 @@ export interface SelectRootProps<Value = string, Multiple extends boolean | unde
    * @default true
    */
   modal?: boolean | undefined
+  /**
+   * Whether document scroll is prevented while the select is open.
+   * Defaults to `true` when `modal` is `true`, and `false` otherwise.
+   */
+  preventScroll?: boolean | undefined
   /**
    * Whether the component should ignore user interaction.
    * @default false
@@ -667,20 +671,17 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     return untrack(() => pushOverlayLayer(layerEntry))
   })
 
-  createEffect(
-    () => ({ isOpen: open(), isModal: modal(), popup: popupElement() }),
-    ({ isOpen, isModal, popup }) => {
-      if (!isOpen || !isModal || !popup) {
-        return
-      }
-      const releaseScroll = acquireBodyScrollLock(popup)
-      const releaseAria = acquireAriaHideOutside(popup)
-      return () => {
-        releaseAria()
-        releaseScroll()
-      }
-    },
-  )
+  const overlayPolicy = resolveOverlayPolicy({
+    modal,
+    preventScroll: () => props.preventScroll,
+  })
+
+  createOverlayModalEffects({
+    active: open,
+    popupElement,
+    shouldLockScroll: overlayPolicy.shouldLockScroll,
+    shouldAriaHide: overlayPolicy.shouldAriaHide,
+  })
 
   // oxlint-disable-next-line subf/solid-reactivity -- one-time read during setup; the prop is not expected to change
   if (props.actionsRef) {

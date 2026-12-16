@@ -113,6 +113,7 @@ export interface CreateDetachedOverlayRootOptions<
   onOpenCommitted?: (nextOpen: boolean, eventDetails: Details, wasOpen: boolean) => void
   onTriggerUnmount?: (entry: TriggerEntry, activeId: string | null, isOpen: boolean) => void
   onBeforeImperativeOpen?: () => void
+  onBeforeImperativeClose?: () => void
   onTriggerSync?: (entry: TriggerEntry) => void
   onTriggerElementChange?: (
     prevEl: HTMLElement | undefined,
@@ -444,9 +445,7 @@ export function createDetachedOverlayRoot<
         setTriggerElement(el)
       }
       const triggerPayload = untrack(entry.payload)
-      if (triggerPayload !== undefined) {
-        setPayload(triggerPayload)
-      }
+      setPayload(triggerPayload)
       options.onTriggerSync?.(entry)
     },
   )
@@ -480,6 +479,7 @@ export function createDetachedOverlayRoot<
   function openWithPayload(nextPayload: Payload): void {
     options.onBeforeImperativeOpen?.()
     if (options.resetTriggerOnOpenWithPayload !== false) {
+      prevSyncedTriggerId = null
       setActiveTriggerId(null)
       setTriggerElement(undefined)
     }
@@ -488,6 +488,7 @@ export function createDetachedOverlayRoot<
   }
 
   function closeImperatively(): void {
+    options.onBeforeImperativeClose?.()
     setOpen(false, createEventDetails(REASONS.imperativeAction as Reason))
   }
 

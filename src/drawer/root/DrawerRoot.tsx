@@ -76,6 +76,11 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   modal?: boolean | 'trap-focus' | undefined
   /**
+   * Whether document scroll is prevented while the drawer is open.
+   * Defaults to `true` when `modal` is `true`, and `false` otherwise.
+   */
+  preventScroll?: boolean | undefined
+  /**
    * Event handler called when the drawer is opened or closed.
    */
   onOpenChange?: ((open: boolean, eventDetails: DrawerRootChangeEventDetails) => void) | undefined
@@ -440,6 +445,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRootProps<Payload>): 
         onOpenChangeComplete={props.onOpenChangeComplete}
         disablePointerDismissal={props.disablePointerDismissal}
         modal={props.modal}
+        preventScroll={props.preventScroll}
         actionsRef={props.actionsRef ? handleActionsRef : undefined}
         handle={props.handle}
         triggerId={props.triggerId}

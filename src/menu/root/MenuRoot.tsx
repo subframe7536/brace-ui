@@ -106,6 +106,12 @@ export interface MenuRootProps<Payload = unknown> {
    */
   modal?: boolean | undefined
   /**
+   * Whether document scroll is prevented while the menu is open.
+   * Defaults to `true` when `modal` is `true`, and `false` otherwise.
+   * Nested menus and menus opened by hover never lock scroll.
+   */
+  preventScroll?: boolean | undefined
+  /**
    * Event handler called when the menu is opened or closed.
    */
   onOpenChange?: ((open: boolean, eventDetails: MenuRootChangeEventDetails) => void) | undefined
@@ -718,6 +724,9 @@ export function MenuRootInternal<Payload = unknown>(
       nextTriggerId !== untrack(resolvedActiveTriggerId)
 
     if (prevOpen === nextOpen && !isTriggerSwitch) {
+      if (!nextOpen) {
+        hover.cancelOpen()
+      }
       return false
     }
 
@@ -1048,6 +1057,7 @@ export function MenuRootInternal<Payload = unknown>(
       }
       return {
         isModal: modal(),
+        preventScroll: props.preventScroll,
         reason: openReason(),
         doc: resolvedOwnerDocument(),
       }
@@ -1057,10 +1067,11 @@ export function MenuRootInternal<Payload = unknown>(
         return
       }
 
-      const { isModal, reason, doc } = active
+      const { isModal, preventScroll, reason, doc } = active
       const popLayer = pushOverlayLayer(layerEntry)
-      const shouldApplyModal = isModal && !untrack(nested) && reason !== REASONS.triggerHover
-      const releaseScrollLock = shouldApplyModal
+      const shouldLockScroll =
+        (preventScroll ?? isModal) && !untrack(nested) && reason !== REASONS.triggerHover
+      const releaseScrollLock = shouldLockScroll
         ? acquireBodyScrollLock(untrack(popupElement) ?? untrack(triggerElement) ?? doc.body)
         : undefined
 

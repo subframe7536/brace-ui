@@ -156,6 +156,9 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
         )
       }
     },
+    onBeforeImperativeClose() {
+      cancelHoverOpen()
+    },
     onOpenCommitted(nextOpen, eventDetails) {
       if (nextOpen) {
         setInstantType(undefined)
@@ -299,9 +302,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
       setActiveTriggerId(triggerId)
       setTriggerElement(triggerEl)
       setActiveHoverConfig(hoverConfig)
-      if (triggerPayload !== undefined) {
-        setPayload(triggerPayload)
-      }
+      setPayload(triggerPayload)
       setStickIfOpen(true)
       setOpen(true, createEventDetails(REASONS.triggerHover, event, triggerEl))
     })
