@@ -32,6 +32,7 @@ import {
   createSelectionProjection,
 } from '../../internals/highlight-projection'
 import { compareDomPosition } from '../../internals/overlay/dom'
+import { acquireInteractionTypeTracker } from '../../internals/overlay/focus'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
@@ -245,6 +246,9 @@ function sortItemsByDomOrder(list: Array<SelectRegisteredItem>): Array<SelectReg
 export function SelectRoot<Value = string, Multiple extends boolean | undefined = false>(
   props: SelectRootProps<Value, Multiple>,
 ): JSX.Element {
+  if (typeof document !== 'undefined') {
+    onCleanup(acquireInteractionTypeTracker(document))
+  }
   const filterProvider = useOptionalSelectFilterProviderContext()?.config ?? null
   const multiple = () => Boolean(props.multiple)
   const field = useFieldRootContext(true)

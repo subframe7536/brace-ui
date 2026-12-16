@@ -1269,3 +1269,58 @@ describe('select.Popup', () => {
     })
   })
 })
+
+describe('interaction-aware finalFocus (D5)', () => {
+  it('passes real interactionType to finalFocus and restores trigger when returning true', () => {
+    const seen: Array<string> = []
+    render(() => (
+      <Select.Root>
+        <Select.Trigger>Choose</Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup
+              finalFocus={(type) => {
+                seen.push(type)
+                return true
+              }}
+            >
+              <Select.Item value="a">A</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ))
+
+    const trigger = screen.getByRole('combobox')
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+    fireEvent.click(trigger)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(seen).toEqual(['keyboard'])
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('opts out of restoring focus when finalFocus callback returns false', () => {
+    render(() => (
+      <Select.Root>
+        <Select.Trigger>Choose</Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup finalFocus={() => false}>
+              <Select.Item value="a">A</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ))
+
+    const trigger = screen.getByRole('combobox')
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+    fireEvent.click(trigger)
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    outside.focus()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(document.activeElement).toBe(outside)
+    outside.remove()
+  })
+})

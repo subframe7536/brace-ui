@@ -40,6 +40,7 @@ import {
 } from '../../internals/item-equality'
 import type { ItemEqualityComparer } from '../../internals/item-equality'
 import { compareDomPosition } from '../../internals/overlay/dom'
+import { acquireInteractionTypeTracker } from '../../internals/overlay/focus'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
@@ -341,6 +342,9 @@ export function AriaCombobox<
   Mode extends ComboboxSelectionMode = 'none',
   Item = Value,
 >(props: AriaComboboxProps<Value, Mode, Item>): JSX.Element {
+  if (typeof document !== 'undefined') {
+    onCleanup(acquireInteractionTypeTracker(document))
+  }
   const formCtx = useFormContext()
   const fieldCtx = useFieldRootContext()
 

@@ -199,6 +199,10 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
     },
   })
 
+  let ignoreNextMouseClick = false
+  let lastFocusOpenTime = 0
+  let lastPointerDownType = ''
+
   function handleActivate(event: MouseEvent) {
     const ctx = getCtx()
     if (!ctx || untrack(disabled)) {
@@ -213,6 +217,17 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
       triggerId: untrack(triggerId),
       payload: props.payload,
     })
+  }
+
+  function handleMouseDown(event: MouseEvent) {
+    if (!isInMenubar || event.button !== 0 || untrack(disabled)) {
+      return
+    }
+    if (lastPointerDownType === 'touch') {
+      return
+    }
+    ignoreNextMouseClick = true
+    handleActivate(event)
   }
 
   function handlePointerEnter(event: PointerEvent) {
@@ -280,6 +295,9 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
         triggerId: untrack(triggerId),
         payload: props.payload,
       })
+      if (untrack(ctx.open)) {
+        lastFocusOpenTime = Date.now()
+      }
     }
   }
 
@@ -370,6 +388,8 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
     'id',
     'ref',
     'onClick',
+    'onMouseDown',
+    'onPointerDown',
     'onKeyDown',
     'onKeyUp',
     'onPointerEnter',
@@ -399,10 +419,50 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
         data-disabled={disabled()}
         {...rest}
         ref={[props.ref, (node) => setEl(node)]}
+        onPointerDown={composeHandlers(props.onPointerDown, (event: PointerEvent) => {
+          lastPointerDownType = event.pointerType
+        })}
+        onMouseDown={(event: MouseEvent) => {
+          if (untrack(disabled)) {
+            return
+          }
+          invokeHandlers(
+            event as MouseEvent & { currentTarget: HTMLButtonElement; target: Element },
+            props.onMouseDown,
+            // oxlint-disable-next-line subf/solid-reactivity -- callback runs inside an event handler, not during render
+            (e: MouseEvent) => {
+              handleMouseDown(e)
+            },
+          )
+        }}
         onClick={(event: MouseEvent) => {
           if (untrack(disabled)) {
             event.preventDefault()
             event.stopPropagation()
+            return
+          }
+          const isKeyboardClick = event.detail === 0
+          if (!isKeyboardClick && ignoreNextMouseClick) {
+            ignoreNextMouseClick = false
+            invokeHandlers(
+              event as MouseEvent & { currentTarget: HTMLButtonElement; target: Element },
+              props.onClick,
+              () => {},
+            )
+            return
+          }
+          ignoreNextMouseClick = false
+          if (
+            isInMenubar &&
+            lastPointerDownType === 'touch' &&
+            lastFocusOpenTime > 0 &&
+            Date.now() - lastFocusOpenTime < 300
+          ) {
+            invokeHandlers(
+              event as MouseEvent & { currentTarget: HTMLButtonElement; target: Element },
+              props.onClick,
+              () => {},
+            )
             return
           }
           invokeHandlers(

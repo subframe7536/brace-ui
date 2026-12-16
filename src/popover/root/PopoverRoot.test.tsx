@@ -3215,3 +3215,46 @@ describe('<Popover.Root />', () => {
     })
   })
 })
+
+describe('interaction-aware initialFocus and finalFocus (C2)', () => {
+  it('passes real interactionType and defaults to popup on touch tap', () => {
+    const seenInitial: Array<string> = []
+    const seenFinal: Array<string> = []
+    render(() => (
+      <Popover.Root>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup
+              data-testid="popover-popup"
+              initialFocus={(type) => {
+                seenInitial.push(type)
+                return true
+              }}
+              finalFocus={(type) => {
+                seenFinal.push(type)
+                return false
+              }}
+            >
+              <input aria-label="Search" />
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Open' })
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' })
+    fireEvent.click(trigger)
+    expect(seenInitial).toEqual(['touch'])
+    expect(document.activeElement).toBe(screen.getByTestId('popover-popup'))
+
+    const other = document.createElement('button')
+    document.body.append(other)
+    other.focus()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(seenFinal).toEqual(['keyboard'])
+    expect(document.activeElement).toBe(other)
+    other.remove()
+  })
+})

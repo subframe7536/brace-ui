@@ -4019,3 +4019,65 @@ describe('audit regressions C1 & C7: Menu preventScroll and hover cancellation',
     }
   })
 })
+
+describe('escape focus delegation and allowPropagation (C6)', () => {
+  it('does not unconditionally focus trigger on Escape when Menu.Popup sets finalFocus={false}', () => {
+    render(() => (
+      <Menu.Root>
+        <Menu.Trigger>Open Menu</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup finalFocus={false}>
+              <Menu.Item>One</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Open Menu' })
+    fireEvent.click(trigger)
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    outside.focus()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(document.activeElement).toBe(outside)
+    outside.remove()
+  })
+
+  it('honors details.allowPropagation() on Escape keydown', () => {
+    let parentSawEscape = false
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        parentSawEscape = true
+      }
+    }
+    window.addEventListener('keydown', onWindowKeyDown)
+    try {
+      render(() => (
+        <Menu.Root
+          onOpenChange={(_open, details) => {
+            if (details.reason === 'escape-key') {
+              details.allowPropagation()
+            }
+          }}
+        >
+          <Menu.Trigger>Open Menu</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>One</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open Menu' }))
+      fireEvent.keyDown(document.body, { key: 'Escape', bubbles: true })
+      expect(parentSawEscape).toBe(true)
+    } finally {
+      window.removeEventListener('keydown', onWindowKeyDown)
+    }
+  })
+})

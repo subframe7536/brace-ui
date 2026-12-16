@@ -1,9 +1,10 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, flush, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, flush, onCleanup, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../internals/controllable-value'
 import { createOverlayChangeEventDetails } from '../../internals/overlay/dismissal'
 import { containsComposed } from '../../internals/overlay/dom'
+import { acquireInteractionTypeTracker } from '../../internals/overlay/focus'
 import { useOverlayHandle } from '../../internals/overlay/handle'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
@@ -105,6 +106,9 @@ export interface DialogRootProps<Payload = unknown> {
  */
 export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): JSX.Element {
   const parentDialog = useOptionalDialogContext()
+  if (typeof document !== 'undefined') {
+    onCleanup(acquireInteractionTypeTracker(document))
+  }
   const modal = createMemo(() => props.modal ?? true)
   const disablePointerDismissal = createMemo(() => props.disablePointerDismissal ?? false)
   const role = createMemo(() => props.role ?? 'dialog')

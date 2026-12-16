@@ -697,6 +697,8 @@ export function MenuRootInternal<Payload = unknown>(
     }
   }
 
+  let lastPropagationAllowed = false
+
   function setOpen(
     nextOpen: boolean,
     reason: MenuRootChangeEventReason,
@@ -730,7 +732,9 @@ export function MenuRootInternal<Payload = unknown>(
       return false
     }
 
+    lastPropagationAllowed = false
     setOpenState(nextOpen, details)
+    lastPropagationAllowed = details.isPropagationAllowed
 
     if (details.isCanceled) {
       return false
@@ -1124,10 +1128,8 @@ export function MenuRootInternal<Payload = unknown>(
           const closed = setOpen(false, REASONS.escapeKey, event, untrack(triggerElement))
           if (closed) {
             event.preventDefault()
-            event.stopPropagation()
-            const trig = untrack(triggerElement)
-            if (trig?.isConnected) {
-              trig.focus({ preventScroll: true })
+            if (!lastPropagationAllowed) {
+              event.stopPropagation()
             }
           }
         }

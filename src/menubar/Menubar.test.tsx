@@ -701,3 +701,99 @@ describe('<Menubar />', () => {
     })
   })
 })
+
+describe('menubar Menu.Trigger press and touch cooldown contracts (C6)', () => {
+  it('opens on primary mousedown, suppresses matching click, and honors preventBaseUIHandler', () => {
+    let blockNext = true
+    render(() => (
+      <Menubar>
+        <Menu.Root>
+          <Menu.Trigger
+            onMouseDown={(e) => {
+              if (blockNext) {
+                ;(e as MouseEvent & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.()
+              }
+            }}
+          >
+            File
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>New</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menubar>
+    ))
+
+    const fileBtn = screen.getByRole('menuitem', { name: 'File' })
+    fireEvent.mouseDown(fileBtn, { button: 0 })
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+
+    blockNext = false
+    fireEvent.mouseDown(fileBtn, { button: 0 })
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('true')
+    // Matching click from the same press must not immediately close the menu
+    fireEvent.click(fileBtn, { detail: 1 })
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('true')
+
+    // Keyboard click (detail: 0) still toggles normally
+    fireEvent.click(fileBtn, { detail: 0 })
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('suppresses immediate touch click within 300ms after focus-open and allows closing after 310ms', () => {
+    vi.useFakeTimers()
+    try {
+      render(() => (
+        <Menubar>
+          <Menu.Root>
+            <Menu.Trigger>File</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>New</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <Menu.Root>
+            <Menu.Trigger>Edit</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Copy</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      ))
+
+      const fileBtn = screen.getByRole('menuitem', { name: 'File' })
+      const editBtn = screen.getByRole('menuitem', { name: 'Edit' })
+
+      fireEvent.mouseDown(fileBtn, { button: 0 })
+      expect(fileBtn.getAttribute('aria-expanded')).toBe('true')
+
+      // Touch-focusing Edit opens Edit via triggerFocus
+      fireEvent.pointerDown(editBtn, { pointerType: 'touch' })
+      fireEvent.focus(editBtn)
+      expect(editBtn.getAttribute('aria-expanded')).toBe('true')
+
+      // Immediate synthetic click at t=0 must NOT close Edit
+      fireEvent.click(editBtn, { detail: 1 })
+      expect(editBtn.getAttribute('aria-expanded')).toBe('true')
+
+      // Touch click after 310ms SHOULD close Edit
+      vi.advanceTimersByTime(310)
+      fireEvent.pointerDown(editBtn, { pointerType: 'touch' })
+      fireEvent.click(editBtn, { detail: 1 })
+      expect(editBtn.getAttribute('aria-expanded')).toBe('false')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

@@ -467,3 +467,51 @@ describe('<Combobox.Popup />', () => {
     expect(popup.getAttribute('data-side-state')).toBe('bottom')
   })
 })
+
+describe('interaction-aware nested input focus (D5)', () => {
+  it('resolves initialFocus and finalFocus once with real interactionType, focuses popup on touch and input on mouse, and restores trigger on Escape', () => {
+    const initialCalls: Array<string> = []
+    const finalCalls: Array<string> = []
+    render(() => (
+      <Combobox.Root items={['Alpha', 'Beta']}>
+        <Combobox.Trigger>Open Combobox</Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup
+              data-testid="cb-popup"
+              initialFocus={(type) => {
+                initialCalls.push(type)
+                return true
+              }}
+              finalFocus={(type) => {
+                finalCalls.push(type)
+                return true
+              }}
+            >
+              <Combobox.Input aria-label="Nested search" />
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Open Combobox' })
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' })
+    fireEvent.click(trigger)
+    expect(initialCalls).toEqual(['touch'])
+    expect(finalCalls).toEqual([])
+    expect(document.activeElement).toBe(screen.getByTestId('cb-popup'))
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(finalCalls).toEqual(['keyboard'])
+    expect(document.activeElement).toBe(trigger)
+
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+    fireEvent.click(trigger)
+    expect(initialCalls).toEqual(['touch', 'mouse'])
+    expect(document.activeElement).toBe(screen.getByLabelText('Nested search'))
+  })
+})

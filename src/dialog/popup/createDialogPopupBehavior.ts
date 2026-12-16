@@ -15,6 +15,8 @@ import {
   focusContent,
   focusTrigger,
   focusWithoutScrolling,
+  getLastInteractionType,
+  resolveOverlayFocusTarget,
 } from '../../internals/overlay/focus'
 import { createOutsidePressHandlers } from '../../internals/overlay/outside-press'
 import type { OutsidePressMode } from '../../internals/overlay/outside-press'
@@ -24,11 +26,6 @@ import { useMenuPositionerContext } from '../../menu/positioner/MenuPositionerCo
 import type { DialogContextValue } from '../root/DialogRootContext'
 
 import type { FocusTarget } from './DialogPopup'
-
-function resolveTarget(target: FocusTarget): HTMLElement | undefined {
-  const resolved = typeof target === 'function' ? target() : target
-  return isHTMLElement(resolved) ? resolved : undefined
-}
 
 export interface CreateDialogPopupBehaviorOptions {
   ctx: DialogContextValue<any>
@@ -97,6 +94,7 @@ export function createDialogPopupBehavior(
   // Focus management: focus target on open and restore trigger / previously focused element on close.
   let previouslyFocused: HTMLElement | undefined
   let dismissedByPointerDownOutside = false
+  let dismissedByEscape = false
   let dismissedByFocusOut = false
   let outsidePressFocusTimer: number | undefined
   const clearOutsidePressFocusTimer = (): void => {
@@ -113,30 +111,40 @@ export function createDialogPopupBehavior(
       }
       clearOutsidePressFocusTimer()
       dismissedByPointerDownOutside = false
+      dismissedByEscape = false
       const doc = node.ownerDocument
       const activeEl = getActiveElement(doc)
       previouslyFocused = isHTMLElement(activeEl) ? activeEl : undefined
 
-      const initFocus = untrack(options.initialFocus)
-      if (initFocus !== false) {
-        const custom = resolveTarget(initFocus)
-        if (custom) {
-          focusWithoutScrolling(custom)
-        } else if (options.defaultInitialFocus === 'content') {
-          focusContent(node)
-        } else {
+      const openInteraction = getLastInteractionType(doc)
+      const initAction = resolveOverlayFocusTarget(untrack(options.initialFocus), openInteraction)
+      if (initAction.type === 'element') {
+        focusWithoutScrolling(initAction.element)
+      } else if (initAction.type === 'default') {
+        if (openInteraction === 'touch' || options.defaultInitialFocus === 'popup') {
           focusWithoutScrolling(node)
+        } else {
+          focusContent(node)
         }
       }
 
       return () => {
         clearOutsidePressFocusTimer()
         const wasPointerDownOutside = dismissedByPointerDownOutside
+        const wasEscape = dismissedByEscape
         const wasFocusOut = dismissedByFocusOut
         dismissedByPointerDownOutside = false
+        dismissedByEscape = false
         dismissedByFocusOut = false
-        const finFocus = untrack(options.finalFocus)
-        if (finFocus === false || wasFocusOut) {
+        if (wasFocusOut) {
+          return
+        }
+        const closeInteraction = getLastInteractionType(
+          doc,
+          wasEscape ? REASONS.escapeKey : undefined,
+        )
+        const finalAction = resolveOverlayFocusTarget(untrack(options.finalFocus), closeInteraction)
+        if (finalAction.type === 'none') {
           return
         }
         const schedulePostPointerFocus = (restore: () => void): void => {
@@ -155,8 +163,8 @@ export function createDialogPopupBehavior(
             }
           }, 0)
         }
-        const customFinal = resolveTarget(finFocus)
-        if (customFinal) {
+        if (finalAction.type === 'element') {
+          const customFinal = finalAction.element
           focusWithoutScrolling(customFinal)
           schedulePostPointerFocus(() => {
             if (customFinal.isConnected) {
@@ -212,12 +220,16 @@ export function createDialogPopupBehavior(
           return
         }
         dismissedByPointerDownOutside = false
+        dismissedByEscape = true
         const details = createOverlayChangeEventDetails(
           REASONS.escapeKey,
           event,
           untrack(ctx.triggerElement),
         )
         ctx.setOpen(false, details)
+        if (details.isCanceled) {
+          dismissedByEscape = false
+        }
         if (!details.isCanceled && !details.isPropagationAllowed) {
           event.stopPropagation()
         }

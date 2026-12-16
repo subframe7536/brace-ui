@@ -18,7 +18,10 @@ import {
   focusTrigger,
   focusWithoutScrolling,
   getClosestFocusableElement,
+  getLastInteractionType,
+  resolveOverlayFocusTarget,
 } from '../../internals/overlay/focus'
+import type { OverlayFocusTarget } from '../../internals/overlay/focus'
 import {
   FocusGuard,
   createTriggerFocusGuards,
@@ -38,12 +41,7 @@ import type {
   PopoverRootChangeEventReason,
 } from '../root/PopoverRootContext'
 
-export type PopoverFocusTarget =
-  | boolean
-  | HTMLElement
-  | null
-  | (() => HTMLElement | boolean | null | undefined | void)
-  | undefined
+export type PopoverFocusTarget = OverlayFocusTarget
 
 export interface PopoverPopupState extends Record<string, unknown> {
   /**
@@ -85,11 +83,6 @@ export interface PopoverPopupProps extends BaseUIComponentProps<'div', PopoverPo
    * - `HTMLElement` or getter: Move focus to the specified element.
    */
   finalFocus?: PopoverFocusTarget
-}
-
-function resolveFocusTarget(target: PopoverFocusTarget): HTMLElement | boolean | undefined {
-  const resolved = typeof target === 'function' ? target() : target
-  return isHTMLElement(resolved) || typeof resolved === 'boolean' ? resolved : undefined
 }
 
 /**
@@ -153,10 +146,13 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
       const activeEl = getActiveElement(doc)
       previouslyFocused = isHTMLElement(activeEl) ? activeEl : undefined
 
-      const resolvedInitial = resolveFocusTarget(props.initialFocus)
-      if (resolvedInitial !== false) {
-        if (isHTMLElement(resolvedInitial)) {
-          focusWithoutScrolling(resolvedInitial)
+      const openInteraction = getLastInteractionType(doc, reason)
+      const initAction = resolveOverlayFocusTarget(props.initialFocus, openInteraction)
+      if (initAction.type === 'element') {
+        focusWithoutScrolling(initAction.element)
+      } else if (initAction.type === 'default') {
+        if (openInteraction === 'touch') {
+          focusWithoutScrolling(node)
         } else {
           focusContent(node)
         }
@@ -170,8 +166,9 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
         dismissedToOutsideFocusable = false
         dismissedByOutsidePress = false
         dismissedOutsideTarget = null
-        const resolvedFinal = resolveFocusTarget(props.finalFocus)
-        if (resolvedFinal === false) {
+        const closeInteraction = getLastInteractionType(doc, untrack(ctx.openReason))
+        const finalAction = resolveOverlayFocusTarget(props.finalFocus, closeInteraction)
+        if (finalAction.type === 'none') {
           return
         }
         const schedulePostPointerFocus = (restore: () => void, onlyIfBodyFocused: boolean) => {
@@ -191,7 +188,8 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
             restore()
           }, 0)
         }
-        if (isHTMLElement(resolvedFinal)) {
+        if (finalAction.type === 'element') {
+          const resolvedFinal = finalAction.element
           focusWithoutScrolling(resolvedFinal)
           const outsideFocusable = getClosestFocusableElement(outsideTarget)
           schedulePostPointerFocus(() => {

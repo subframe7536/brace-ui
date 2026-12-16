@@ -10,12 +10,15 @@ import { createElementSetterRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
 import { createOverlayDismissal } from '../../internals/overlay/dismissal'
-import { getActiveElement, getEventTarget, isHTMLElement } from '../../internals/overlay/dom'
+import { getActiveElement, getEventTarget } from '../../internals/overlay/dom'
 import {
   focusTrigger,
   focusWithoutScrolling,
   getClosestFocusableElement,
+  getLastInteractionType,
+  resolveOverlayFocusTarget,
 } from '../../internals/overlay/focus'
+import type { OverlayFocusTarget } from '../../internals/overlay/focus'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
@@ -35,7 +38,7 @@ export interface SelectPopupProps extends BaseUIComponentProps<'div', SelectPopu
   /**
    * Determines the element to focus when the select popup is closed.
    */
-  finalFocus?: boolean | HTMLElement | (() => HTMLElement | null | undefined) | undefined
+  finalFocus?: OverlayFocusTarget
 }
 
 const LIST_FUNCTIONAL_STYLES: JSX.CSSProperties = {
@@ -146,6 +149,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
   let dismissedToOutsideFocusable = false
   let dismissedByOutsidePress = false
   let dismissedOutsideTarget: EventTarget | null = null
+  let lastDismissReason: string | undefined
   let outsidePressFocusTimer: number | undefined
   const clearOutsidePressFocusTimer = () => {
     if (outsidePressFocusTimer !== undefined) {
@@ -164,6 +168,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       dismissedToOutsideFocusable = false
       dismissedByOutsidePress = false
       dismissedOutsideTarget = null
+      lastDismissReason = undefined
       const doc = node.ownerDocument
 
       return () => {
@@ -171,16 +176,20 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
         const skipRestoreForOutsideTarget = dismissedToOutsideFocusable
         const wasOutsidePress = dismissedByOutsidePress
         const outsideTarget = dismissedOutsideTarget
+        const closeReason = lastDismissReason
         dismissedToOutsideFocusable = false
         dismissedByOutsidePress = false
         dismissedOutsideTarget = null
+        lastDismissReason = undefined
 
-        const finalFocus = untrack(() => props.finalFocus)
-        if (finalFocus === false) {
+        const closeInteraction = getLastInteractionType(doc, closeReason)
+        const finalAction = resolveOverlayFocusTarget(
+          untrack(() => props.finalFocus),
+          closeInteraction,
+        )
+        if (finalAction.type === 'none') {
           return
         }
-
-        const resolvedFinal = typeof finalFocus === 'function' ? finalFocus() : finalFocus
 
         const schedulePostPointerFocus = (restore: () => void, onlyIfBodyFocused: boolean) => {
           if (!wasOutsidePress) {
@@ -200,7 +209,8 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
           }, 0)
         }
 
-        if (isHTMLElement(resolvedFinal)) {
+        if (finalAction.type === 'element') {
+          const resolvedFinal = finalAction.element
           focusWithoutScrolling(resolvedFinal)
           schedulePostPointerFocus(() => {
             if (!resolvedFinal.isConnected) {
@@ -221,10 +231,6 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
               focusWithoutScrolling(resolvedFinal)
             }
           }, false)
-          return
-        }
-
-        if (finalFocus !== undefined && finalFocus !== true) {
           return
         }
 
@@ -264,6 +270,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
         untrack(ctx.triggerElement),
       ),
     onDismiss(reason, event, details) {
+      lastDismissReason = reason
       const isOutsidePress = reason === REASONS.outsidePress && !event.defaultPrevented
       dismissedByOutsidePress = isOutsidePress
       dismissedOutsideTarget = isOutsidePress ? getEventTarget(event) : null

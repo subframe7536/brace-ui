@@ -1,3 +1,5 @@
+import { REASONS } from '../reasons'
+
 import {
   containsComposed,
   getActiveElement,
@@ -7,6 +9,158 @@ import {
   isHTMLElement,
   isNode,
 } from './dom'
+
+export type InteractionType = 'mouse' | 'touch' | 'pen' | 'keyboard' | ''
+
+export type OverlayFocusTarget =
+  | boolean
+  | HTMLElement
+  | null
+  | ((interactionType: InteractionType) => boolean | HTMLElement | null | undefined | void)
+  | undefined
+
+export type ResolvedFocusAction =
+  | { type: 'none' }
+  | { type: 'default' }
+  | { type: 'element'; element: HTMLElement }
+
+interface DocumentInteractionState {
+  type: InteractionType
+  lastTouchTime: number
+  count: number
+  cleanup: () => void
+}
+
+const documentInteractionStates = new WeakMap<Document, DocumentInteractionState>()
+
+/**
+ * Ref-counted capture listener tracking the latest native user interaction type per document.
+ */
+export function acquireInteractionTypeTracker(doc: Document | null | undefined): () => void {
+  if (!doc) {
+    return () => {}
+  }
+  const existing = documentInteractionStates.get(doc)
+  if (existing) {
+    existing.count += 1
+    let released = false
+    return () => {
+      if (released) {
+        return
+      }
+      released = true
+      existing.count -= 1
+      if (existing.count <= 0) {
+        existing.cleanup()
+        documentInteractionStates.delete(doc)
+      }
+    }
+  }
+
+  const state: DocumentInteractionState = {
+    type: '',
+    lastTouchTime: 0,
+    count: 1,
+    cleanup: () => {},
+  }
+
+  const onPointerDown = (event: PointerEvent): void => {
+    const pt = event.pointerType
+    if (pt === 'touch') {
+      state.type = 'touch'
+      state.lastTouchTime = Date.now()
+    } else if (pt === 'pen') {
+      state.type = 'pen'
+    } else if (pt === 'mouse') {
+      state.type = 'mouse'
+    }
+  }
+  const onTouchStart = (): void => {
+    state.type = 'touch'
+    state.lastTouchTime = Date.now()
+  }
+  const onMouseDown = (): void => {
+    if (state.type === 'touch' && Date.now() - state.lastTouchTime < 500) {
+      return
+    }
+    state.type = 'mouse'
+  }
+  const onKeyDown = (): void => {
+    state.type = 'keyboard'
+  }
+
+  doc.addEventListener('pointerdown', onPointerDown, true)
+  doc.addEventListener('touchstart', onTouchStart, true)
+  doc.addEventListener('mousedown', onMouseDown, true)
+  doc.addEventListener('keydown', onKeyDown, true)
+
+  state.cleanup = () => {
+    doc.removeEventListener('pointerdown', onPointerDown, true)
+    doc.removeEventListener('touchstart', onTouchStart, true)
+    doc.removeEventListener('mousedown', onMouseDown, true)
+    doc.removeEventListener('keydown', onKeyDown, true)
+  }
+
+  documentInteractionStates.set(doc, state)
+
+  let released = false
+  return () => {
+    if (released) {
+      return
+    }
+    released = true
+    state.count -= 1
+    if (state.count <= 0) {
+      state.cleanup()
+      documentInteractionStates.delete(doc)
+    }
+  }
+}
+
+export function getLastInteractionType(
+  doc: Document | null | undefined,
+  reason?: string,
+): InteractionType {
+  if (reason === REASONS.escapeKey || reason === REASONS.listNavigation) {
+    return 'keyboard'
+  }
+  if (reason === REASONS.imperativeAction || reason === REASONS.none) {
+    return ''
+  }
+  if (reason === REASONS.triggerHover) {
+    return 'mouse'
+  }
+  if (!doc) {
+    return ''
+  }
+  return documentInteractionStates.get(doc)?.type ?? ''
+}
+
+export function resolveOverlayFocusTarget(
+  target: OverlayFocusTarget,
+  interactionType: InteractionType,
+): ResolvedFocusAction {
+  if (target === false) {
+    return { type: 'none' }
+  }
+  if (target === true || target === undefined || target === null) {
+    return { type: 'default' }
+  }
+  if (typeof target === 'function') {
+    const result = target(interactionType)
+    if (result === false || result === null) {
+      return { type: 'none' }
+    }
+    if (isHTMLElement(result)) {
+      return { type: 'element', element: result }
+    }
+    return { type: 'default' }
+  }
+  if (isHTMLElement(target)) {
+    return { type: 'element', element: target }
+  }
+  return { type: 'default' }
+}
 
 const FOCUSABLE_SELECTOR_PARTS = [
   'a[href]',

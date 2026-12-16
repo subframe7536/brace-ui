@@ -1744,3 +1744,71 @@ describe('audit regressions C3, C4, C5, C10', () => {
     }
   })
 })
+
+describe('interaction-aware initialFocus and finalFocus (C2)', () => {
+  it('passes real interactionType to initialFocus/finalFocus and honors false return', () => {
+    const seenInitial: Array<string> = []
+    const seenFinal: Array<string> = []
+    render(() => (
+      <Dialog.Root>
+        <Dialog.Trigger>Open</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Popup
+            initialFocus={(type) => {
+              seenInitial.push(type)
+              return false
+            }}
+            finalFocus={(type) => {
+              seenFinal.push(type)
+              return false
+            }}
+          >
+            <input aria-label="Name" />
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Open' })
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+    fireEvent.click(trigger, { detail: 0 })
+
+    expect(seenInitial).toEqual(['keyboard'])
+    expect(document.activeElement).toBe(trigger)
+
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    outside.focus()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(seenFinal).toEqual(['keyboard'])
+    expect(document.activeElement).toBe(outside)
+    outside.remove()
+  })
+
+  it('defaults initial focus to popup on touch tap instead of first input, but focuses input on mouse click', () => {
+    render(() => (
+      <Dialog.Root>
+        <Dialog.Trigger>Touch Open</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Popup data-testid="dialog-popup">
+            <input aria-label="First field" />
+            <Dialog.Close>Close</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Touch Open' })
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' })
+    fireEvent.click(trigger)
+    expect(document.activeElement).toBe(screen.getByTestId('dialog-popup'))
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Close' }), { pointerType: 'mouse' })
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+    fireEvent.click(trigger)
+    expect(document.activeElement).toBe(screen.getByLabelText('First field'))
+  })
+})
