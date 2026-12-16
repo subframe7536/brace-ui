@@ -98,6 +98,40 @@ const wrappedTuples = new WeakMap<ReadonlyArray<unknown>, [unknown, unknown]>()
  * receives a `BaseUIEvent` with `preventBaseUIHandler()` attached, preserving
  * referential identity via WeakMap caching.
  */
+const eventTypeGetter =
+  typeof Event !== 'undefined'
+    ? Object.getOwnPropertyDescriptor(Event.prototype, 'type')?.get
+    : undefined
+
+function isDOMEvent(value: unknown): value is Event {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  if (typeof Event !== 'undefined' && value instanceof Event) {
+    return true
+  }
+  if (eventTypeGetter) {
+    try {
+      return typeof eventTypeGetter.call(value) === 'string'
+    } catch {
+      // Fall through to realm-local Event constructor check.
+    }
+  }
+  const candidate = value as {
+    view?: { Event?: unknown } | null
+    target?: { ownerDocument?: { defaultView?: { Event?: unknown } | null } | null } | null
+    currentTarget?: { ownerDocument?: { defaultView?: { Event?: unknown } | null } | null } | null
+  }
+  const ownerWin =
+    candidate.view ??
+    candidate.target?.ownerDocument?.defaultView ??
+    candidate.currentTarget?.ownerDocument?.defaultView
+  if (ownerWin && typeof ownerWin.Event === 'function' && value instanceof ownerWin.Event) {
+    return true
+  }
+  return false
+}
+
 export function wrapBaseUIHandler(handler: unknown): unknown {
   if (typeof handler === 'function') {
     const fn = handler as (...args: Array<unknown>) => unknown
@@ -105,11 +139,11 @@ export function wrapBaseUIHandler(handler: unknown): unknown {
     if (existing) {
       return existing
     }
-    const wrapped = (event: unknown) => {
-      if (event instanceof Event) {
+    const wrapped = function (this: unknown, event: unknown) {
+      if (isDOMEvent(event)) {
         ensureBaseUIEvent(event)
       }
-      return fn(event)
+      return fn.call(this, event)
     }
     wrappedSingleHandlers.set(fn, wrapped)
     wrappedSingleHandlers.set(wrapped, wrapped)
@@ -123,11 +157,11 @@ export function wrapBaseUIHandler(handler: unknown): unknown {
     const fn = handler[0] as (...args: Array<unknown>) => unknown
     let wrappedFn = wrappedTupleHandlers.get(fn)
     if (!wrappedFn) {
-      wrappedFn = (data: unknown, event: unknown) => {
-        if (event instanceof Event) {
+      wrappedFn = function (this: unknown, data: unknown, event: unknown) {
+        if (isDOMEvent(event)) {
           ensureBaseUIEvent(event)
         }
-        return fn(data, event)
+        return fn.call(this, data, event)
       }
       wrappedTupleHandlers.set(fn, wrappedFn)
       wrappedTupleHandlers.set(wrappedFn, wrappedFn)
