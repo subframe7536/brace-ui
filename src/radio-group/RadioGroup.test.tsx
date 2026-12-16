@@ -1926,5 +1926,59 @@ describe('<RadioGroup />', () => {
       expect(onBlurStillDelivered).toHaveBeenCalledTimes(1)
       expect(validateFocusOut).not.toHaveBeenCalled()
     })
+
+    it('e8: clears sticky custom error on barred fieldset radio when another enabled radio is selected and tracks raw fieldset eligibility without clobbering consumer errors', async () => {
+      const { container } = render(() => (
+        <form data-testid="raw-fieldset-form">
+          <RadioGroup name="r" defaultValue="a" required>
+            <Radio.Root value="a" disabled aria-label="Option A" />
+            <fieldset data-testid="fs-b">
+              <Radio.Root value="b" aria-label="Option B" />
+            </fieldset>
+            <fieldset data-testid="fs-c">
+              <Radio.Root value="c" aria-label="Option C" />
+            </fieldset>
+          </RadioGroup>
+        </form>
+      ))
+      flush()
+
+      const form = container.querySelector('form') as HTMLFormElement
+      const fsB = screen.getByTestId('fs-b') as HTMLFieldSetElement
+      const fsC = screen.getByTestId('fs-c') as HTMLFieldSetElement
+      const radioC = screen.getByRole('radio', { name: 'Option C' })
+
+      // Initially only disabled A is checked -> invalid
+      expect(form.checkValidity()).toBe(false)
+
+      // Disable B's raw fieldset, select C, re-enable B's raw fieldset -> valid with r=c
+      fsB.disabled = true
+      await Promise.resolve()
+      fireEvent.click(radioC)
+      flush()
+      fsB.disabled = false
+      await Promise.resolve()
+      expect(new FormData(form).get('r')).toBe('c')
+      expect(form.checkValidity()).toBe(true)
+
+      // Negative control 1: disabling C's raw fieldset while C is selected (and B is enabled) -> invalid again
+      fsC.disabled = true
+      await Promise.resolve()
+      expect(new FormData(form).get('r')).toBeNull()
+      expect(form.checkValidity()).toBe(false)
+
+      // Negative control 2: re-enabling C's fieldset restores validity, and consumer custom error on B is not clobbered
+      fsC.disabled = false
+      await Promise.resolve()
+      expect(form.checkValidity()).toBe(true)
+      const inputB = fsB.querySelector('input[type="radio"]') as HTMLInputElement
+      inputB.setCustomValidity('Consumer error')
+      fsC.disabled = true
+      await Promise.resolve()
+      fsC.disabled = false
+      await Promise.resolve()
+      expect(inputB.validationMessage).toBe('Consumer error')
+      expect(form.checkValidity()).toBe(false)
+    })
   })
 })

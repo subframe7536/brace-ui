@@ -2804,5 +2804,57 @@ describe('grouped clipboard amounts', () => {
       expect(new FormData(form).get('ro')).toBe('12')
       expect(onReadOnlyChange).not.toHaveBeenCalled()
     })
+
+    it('preserves immediate FormData on raw dispatchEvent before flush for controlled accepted NumberField and restores on cancel/ignore (E6)', () => {
+      const [acceptedVal, setAcceptedVal] = createSignal<number | null>(12)
+
+      render(() => (
+        <form data-testid="raw-nf-form">
+          <NumberField.Root
+            name="accepted"
+            value={acceptedVal()}
+            onValueChange={(next) => setAcceptedVal(next)}
+          >
+            <NumberField.Input />
+          </NumberField.Root>
+          <NumberField.Root
+            name="canceled"
+            value={12}
+            onValueChange={(_, details) => details.cancel()}
+          >
+            <NumberField.Input />
+          </NumberField.Root>
+          <NumberField.Root name="ignored" value={12} onValueChange={() => {}}>
+            <NumberField.Input />
+          </NumberField.Root>
+        </form>
+      ))
+      flush()
+
+      const form = screen.getByTestId('raw-nf-form') as HTMLFormElement
+      const [acceptedInput, canceledInput, ignoredInput] = Array.from(
+        form.querySelectorAll('input[type="number"]'),
+      ) as Array<HTMLInputElement>
+
+      // Raw dispatchEvent BEFORE any flush: accepted controlled value is preserved immediately
+      acceptedInput!.value = '19'
+      acceptedInput!.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(acceptedInput!.value).toBe('19')
+      expect(new FormData(form).get('accepted')).toBe('19')
+
+      // Canceled restores immediately even before flush
+      canceledInput!.value = '19'
+      canceledInput!.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(canceledInput!.value).toBe('12')
+      expect(new FormData(form).get('canceled')).toBe('12')
+
+      // Ignored controlled restores on flush
+      ignoredInput!.value = '19'
+      ignoredInput!.dispatchEvent(new Event('change', { bubbles: true }))
+      flush()
+      expect(ignoredInput!.value).toBe('12')
+      expect(new FormData(form).get('ignored')).toBe('12')
+      expect(new FormData(form).get('accepted')).toBe('19')
+    })
   })
 })

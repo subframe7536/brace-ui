@@ -4,6 +4,7 @@ import { For, Show, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Checkbox } from '../checkbox'
+import { CheckboxGroup } from '../checkbox-group'
 import { Field } from '../field'
 import { Fieldset } from '../fieldset'
 import { Input } from '../input'
@@ -1428,6 +1429,78 @@ describe('<Form />', () => {
         expect.objectContaining({ qty: 11, portalNote: 'updated' }),
         expect.anything(),
       )
+    })
+
+    it('scopes mixed-owner CheckboxGroup representative to actual form owner while preserving Field-local validation (E1/E2)', () => {
+      const submitA = vi.fn<(values: Record<string, unknown>) => void>()
+      const actions: { formA: FormActions | null; fieldLocal: { validate: () => void } | null } = {
+        formA: null,
+        fieldLocal: null,
+      }
+
+      render(() => (
+        <>
+          <Form
+            id="mix-form-a"
+            data-testid="mix-form-a"
+            onFormSubmit={submitA}
+            actionsRef={(a) => {
+              actions.formA = a
+            }}
+          >
+            <Field.Root
+              name="choices"
+              actionsRef={(a) => {
+                actions.fieldLocal = a
+              }}
+            >
+              <CheckboxGroup defaultValue={['a']}>
+                <Checkbox.Root value="a" required data-testid="cb-a" aria-label="Choice A" />
+                <Checkbox.Root
+                  value="b"
+                  required
+                  form="mix-form-b"
+                  data-testid="cb-b"
+                  aria-label="Choice B"
+                />
+              </CheckboxGroup>
+              <Field.Error data-testid="mix-err" />
+            </Field.Root>
+            <button type="submit">Submit A</button>
+          </Form>
+          <Form id="mix-form-b" data-testid="mix-form-b" />
+        </>
+      ))
+      flush()
+
+      const cbA = screen.getByTestId('cb-a')
+      const cbB = screen.getByTestId('cb-b')
+
+      // Form A submit & Form.actions.validate only consider A-owned checked checkbox A, NOT B-owned unchecked required B
+      actions.formA?.validate()
+      flush()
+      expect(screen.queryByTestId('mix-err')).toBeNull()
+
+      fireEvent.submit(screen.getByTestId('mix-form-a'))
+      flush()
+      expect(submitA).toHaveBeenCalledTimes(1)
+      expect(submitA).toHaveBeenCalledWith({ choices: ['a'] }, expect.anything())
+      expect(document.activeElement).not.toBe(cbB)
+
+      // Field-local validation still validates all local enabled controls (including B)
+      actions.fieldLocal?.validate()
+      flush()
+      expect(screen.getByTestId('mix-err')).toBeTruthy()
+
+      // Negative control: unchecking A causes Form A submit to block and focus A (never B)
+      fireEvent.click(cbA)
+      flush()
+      submitA.mockClear()
+      fireEvent.submit(screen.getByTestId('mix-form-a'))
+      flush()
+      expect(submitA).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(cbA)
+      expect(document.activeElement).not.toBe(cbB)
     })
   })
 })

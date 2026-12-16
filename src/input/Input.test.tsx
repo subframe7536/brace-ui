@@ -389,4 +389,135 @@ describe('<Input />', () => {
     expect(screen.queryByTestId('teardown-error')).toBeNull()
     expect(screen.getByTestId('field-root').hasAttribute('data-invalid')).toBe(false)
   })
+
+  it('preserves pending validator on late-canceled controlled reset, does not kill same-task actionsRef.validate, and keeps sticky dirty on accepted reset (E5)', async () => {
+    // 1) Late-canceled controlled native reset must NOT cancel pending async validator
+    let resolveControlled!: (msg: string | null) => void
+    const controlledValidate = vi.fn<() => Promise<string | null>>(
+      () =>
+        new Promise<string | null>((resolve) => {
+          resolveControlled = resolve
+        }),
+    )
+    const [ctrlVal, setCtrlVal] = createSignal('123')
+
+    // 2) Reset then actionsRef.validate in same task must NOT kill newer generation
+    let resolveNewer!: (msg: string | null) => void
+    let callCount = 0
+    const genValidate = vi.fn<() => Promise<string | null>>(() => {
+      callCount += 1
+      return new Promise<string | null>((resolve) => {
+        if (callCount === 2) {
+          resolveNewer = resolve
+        }
+      })
+    })
+    const actions: { field: { validate: () => void } | null } = { field: null }
+
+    render(() => (
+      <>
+        <Form data-testid="ctrl-reset-form">
+          <Field.Root name="ctrl" validationMode="onChange" validate={controlledValidate}>
+            <Input
+              data-testid="ctrl-input"
+              value={ctrlVal()}
+              onValueChange={(next) => setCtrlVal(next)}
+            />
+            <Field.Error data-testid="ctrl-error" />
+          </Field.Root>
+        </Form>
+        <Form data-testid="gen-reset-form">
+          <Field.Root
+            name="gen"
+            data-testid="gen-field"
+            validationMode="onChange"
+            validate={genValidate}
+            actionsRef={(a) => {
+              actions.field = a
+            }}
+          >
+            <Input data-testid="gen-input" defaultValue="123" />
+            <Field.Error data-testid="gen-error" />
+          </Field.Root>
+        </Form>
+        <Form data-testid="dirty-reset-form">
+          <Field.Root name="sticky" data-testid="dirty-field" validationMode="onChange">
+            <Input data-testid="dirty-input" defaultValue="123" pattern="\d{3}" />
+            <Field.Error data-testid="dirty-error" />
+          </Field.Root>
+        </Form>
+      </>
+    ))
+    flush()
+
+    // Case 1: Late-canceled controlled reset
+    const ctrlForm = screen.getByTestId('ctrl-reset-form') as HTMLFormElement
+    const ctrlInput = screen.getByTestId('ctrl-input') as HTMLInputElement
+    const cancelCtrlReset = (ev: Event) => {
+      if (ev.target === ctrlForm) {
+        ev.preventDefault()
+      }
+    }
+    window.addEventListener('reset', cancelCtrlReset)
+    try {
+      fireEvent.input(ctrlInput, { target: { value: 'bad' } })
+      flush()
+      ctrlForm.reset()
+      await new Promise<void>((r) => {
+        setTimeout(r, 10)
+      })
+      resolveControlled('Controlled async error')
+      await Promise.resolve()
+      await Promise.resolve()
+      flush()
+      expect(ctrlInput.value).toBe('bad')
+      expect(ctrlInput.getAttribute('aria-invalid')).toBe('true')
+      expect(screen.getByTestId('ctrl-error').textContent).toBe('Controlled async error')
+    } finally {
+      window.removeEventListener('reset', cancelCtrlReset)
+    }
+
+    // Case 2: Reset then actionsRef.validate in same task must NOT kill newer generation
+    const genForm = screen.getByTestId('gen-reset-form') as HTMLFormElement
+    const genInput = screen.getByTestId('gen-input') as HTMLInputElement
+    fireEvent.input(genInput, { target: { value: 'abc' } })
+    flush()
+    expect(callCount).toBe(1)
+
+    genForm.reset()
+    actions.field?.validate()
+    expect(callCount).toBe(2)
+
+    await new Promise<void>((r) => {
+      setTimeout(r, 10)
+    })
+    resolveNewer('Newer validation error')
+    await Promise.resolve()
+    await Promise.resolve()
+    flush()
+    expect(genInput.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByTestId('gen-error').textContent).toBe('Newer validation error')
+
+    // Case 3: Accepted trusted reset clears aria-invalid/error while keeping sticky dirty
+    const dirtyForm = screen.getByTestId('dirty-reset-form') as HTMLFormElement
+    const dirtyField = screen.getByTestId('dirty-field')
+    const dirtyInput = screen.getByTestId('dirty-input') as HTMLInputElement
+    fireEvent.input(dirtyInput, { target: { value: 'abc' } })
+    flush()
+    expect(dirtyField.hasAttribute('data-dirty')).toBe(true)
+    expect(dirtyInput.getAttribute('aria-invalid')).toBe('true')
+
+    const trustedReset = new Event('reset', { bubbles: true, cancelable: true })
+    dirtyForm.dispatchEvent(trustedReset)
+    await Promise.resolve()
+    dirtyInput.value = dirtyInput.defaultValue
+    await new Promise<void>((r) => {
+      setTimeout(r, 10)
+    })
+    flush()
+    expect(dirtyInput.value).toBe('123')
+    expect(dirtyInput.getAttribute('aria-invalid')).toBeNull()
+    expect(screen.queryByTestId('dirty-error')).toBeNull()
+    expect(dirtyField.hasAttribute('data-dirty')).toBe(true)
+  })
 })
