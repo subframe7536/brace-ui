@@ -1,17 +1,17 @@
 <p align="center">
   <a href="https://ui.subf.dev">
-    <img src="./docs/public/og-image.png" alt="@subf/ui — Unstyled UI components for SolidJS 2.0" width="800" />
+    <img src="./docs/public/og-image.png" alt="brace-ui — Unstyled UI components for SolidJS 2.0" width="800" />
   </a>
 </p>
 
-# @subf/ui
+# brace-ui
 
 Unstyled, accessible UI primitives built natively for **SolidJS 2.0**, inspired by [Base UI](https://base-ui.com) ergonomics.
 
 - **Built for SolidJS 2.0** — Written in plain Solid JSX with fine-grained reactivity. No React compatibility layer.
 - **Accessible by default** — Keyboard navigation, focus management, and ARIA attributes work out of the box.
 - **Bring your own styles** — Ships zero CSS. Style with any tool (UnoCSS, Tailwind, CSS Modules, plain CSS) using `data-*` state attributes, CSS variables, or `class` / `style` functions.
-- **Small and tree-shakeable** — Import each component from its own path (`@subf/ui/dialog`). The only runtime dependency is `@floating-ui/dom`.
+- **Small and tree-shakeable** — Import each component from its own path (`brace-ui/dialog`). The only runtime dependency is `@floating-ui/dom`.
 - **Familiar API** — Same parts, props, and behavior as [Base UI](https://base-ui.com), so its docs and examples translate directly.
 
 ## Quick Start
@@ -19,15 +19,15 @@ Unstyled, accessible UI primitives built natively for **SolidJS 2.0**, inspired 
 ### Install
 
 ```bash
-pnpm add @subf/ui solid-js @solidjs/web
+pnpm add brace-ui solid-js @solidjs/web
 ```
 
 ### Usage
 
-Import components from their subpath entry (recommended) or from `@subf/ui`:
+Import components from their subpath entry (recommended) or from `brace-ui`:
 
 ```tsx
-import { Dialog } from '@subf/ui/dialog'
+import { Dialog } from 'brace-ui/dialog'
 
 export function App() {
   return (

@@ -48,7 +48,7 @@ const DEMO_IDENTIFIER_ALIASES = {
   PasswordFieldPreview: 'PasswordField',
 }
 
-/** React-only utilities intentionally excluded from @subf/ui (SolidJS 2.0). */
+/** React-only utilities intentionally excluded from brace-ui (SolidJS 2.0). */
 const EXCLUDED_BASE_UI_MODULES = new Set(['merge-props', 'use-render'])
 
 function isExcludedModule(name) {
@@ -1149,14 +1149,14 @@ function isUiPackageImport(source) {
   return (
     source === '@base-ui/react' ||
     source.startsWith('@base-ui/react/') ||
-    source === '@subf/ui' ||
-    source.startsWith('@subf/ui/')
+    source === 'brace-ui' ||
+    source.startsWith('brace-ui/')
   )
 }
 
 /**
  * Extract UI component parts, API calls, and component-specific props used in a
- * demo `.tsx` file via AST, normalizing `@base-ui/react/*` and `@subf/ui/*`.
+ * demo `.tsx` file via AST, normalizing `@base-ui/react/*` and `brace-ui/*`.
  */
 function analyzeDemoFile(filePath) {
   const info = getFileInfo(filePath)
@@ -1164,7 +1164,7 @@ function analyzeDemoFile(filePath) {
     return null
   }
 
-  // Map local identifier -> canonical exported name from @base-ui/react or @subf/ui
+  // Map local identifier -> canonical exported name from @base-ui/react or brace-ui
   const uiIdentifiers = new Map()
   for (const [localName, imp] of info.imports.entries()) {
     if (isUiPackageImport(imp.source)) {
@@ -2033,7 +2033,7 @@ function checkGlobalParity(localPkg) {
     })
   }
 
-  // 2. Public @subf/ui/types parity (ignoring React-only HTMLProps)
+  // 2. Public brace-ui/types parity (ignoring React-only HTMLProps)
   const baseTypes = parseExportedTypes(
     path.join(BASE_UI_SRC, 'types', 'index.ts'),
   ).namedTypes.filter((t) => t !== 'HTMLProps')
@@ -2080,7 +2080,7 @@ function main() {
       [
         'Usage: node scripts/check-parity.mjs [options]',
         '',
-        'AST-based parity audit of @subf/ui against ref/base-ui (powered by vite parseSync):',
+        'AST-based parity audit of brace-ui against ref/base-ui (powered by vite parseSync):',
         '  - package/build exports (src/index.ts, package.json, tsdown.config.ts)',
         '  - sub-components / parts (index.parts.ts / index.ts)',
         '  - component Props parity (deep recursive type & inheritance resolution)',

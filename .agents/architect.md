@@ -1,8 +1,8 @@
-# @subf/ui Architecture & Base UI Dependency Graph
+# brace-ui Architecture & Base UI Dependency Graph
 
-Architecture and component dependency reference for **@subf/ui** (`subframe7536/ui`), which mirrors the full [`mui/base-ui`](https://github.com/mui/base-ui) (`@base-ui/react`) component surface on native **SolidJS 2.0 JSX and fine-grained reactivity**.
+Architecture and component dependency reference for **brace-ui** (`subframe7536/ui`), which mirrors the full [`mui/base-ui`](https://github.com/mui/base-ui) (`@base-ui/react`) component surface on native **SolidJS 2.0 JSX and fine-grained reactivity**.
 
-**Project phase: parity maintenance and foundation hardening.** `@subf/ui` ships 52 public modules: 39 Base UI components, 2 providers, and 11 `@subf/ui` extensions. The architecture and dependency graph below describe the Solid implementation in `src/`; [§2.1](#21-local-reference-submodules-ref) records the upstream changes for the next sync. Use [`skills/base-ui-parity/SKILL.md`](./skills/base-ui-parity/SKILL.md) for the audit/sync workflow and `pnpm run check:parity` for live gaps.
+**Project phase: parity maintenance and foundation hardening.** `brace-ui` ships 52 public modules: 39 Base UI components, 2 providers, and 11 `brace-ui` extensions. The architecture and dependency graph below describe the Solid implementation in `src/`; [§2.1](#21-local-reference-submodules-ref) records the upstream changes for the next sync. Use [`skills/base-ui-parity/SKILL.md`](./skills/base-ui-parity/SKILL.md) for the audit/sync workflow and `pnpm run check:parity` for live gaps.
 
 For upstream and Solid 2.0 reference inspection, **always check the local git submodules in `ref/`** (`ref/base-ui`, `ref/kobalte`) rather than fetching or cloning from remote.
 
@@ -20,9 +20,9 @@ For upstream and Solid 2.0 reference inspection, **always check the local git su
 ## 2. Complete Layered Architecture
 
 ```text
-@subf/ui (Base UI-compatible surface + headless extensions)
+brace-ui (Base UI-compatible surface + headless extensions)
 ├── Layer 0: Public Types & Providers
-│   ├── src/types/                  # Shared Base UI public types (@subf/ui/types)
+│   ├── src/types/                  # Shared Base UI public types (brace-ui/types)
 │   ├── src/direction-provider/     # RTL / LTR direction context (DirectionProvider)
 │   └── src/csp-provider/           # Content-Security-Policy nonce context (CSPProvider)
 │
@@ -84,7 +84,7 @@ For upstream and Solid 2.0 reference inspection, **always check the local git su
 │       ├── dom                     # Event target, platform & Shadow DOM helpers
 │       └── handle                  # Detached trigger handle & reactive payload handoff pattern
 │
-├── Layer 2: Public Base UI Components (src/<component>/ -> @subf/ui/<component>)
+├── Layer 2: Public Base UI Components (src/<component>/ -> brace-ui/<component>)
 │   ├── Display & Action (5):        Avatar, Button, Meter, Progress, Separator
 │   ├── Form & Inputs (15):          Form, Field, Fieldset, Input, Checkbox, CheckboxGroup,
 │   │                                Radio, RadioGroup, Switch, Toggle, ToggleGroup,
@@ -94,7 +94,7 @@ For upstream and Solid 2.0 reference inspection, **always check the local git su
 │   │                                PreviewCard, Toast
 │   ├── Menus & Pickers (7):         Select, Menu, ContextMenu, Menubar, NavigationMenu,
 │                                    Combobox, Autocomplete
-│   └── @subf/ui extensions (11):    Breadcrumbs, Calendar, Carousel, FileField, Pagination,
+│   └── brace-ui extensions (11):    Breadcrumbs, Calendar, Carousel, FileField, Pagination,
 │                                    Rating, Resizable, SegmentedControl, Stepper, Textarea, Tree
 │
 ├── Layer 3: Docs, Demos & Automation
@@ -251,7 +251,7 @@ Component dependencies list cross-module source references. The shared contexts 
 
 ## 4. Base UI -> SolidJS 2.0 Mechanism Mapping
 
-| Base UI (`@base-ui/react`)                      | `@subf/ui` (SolidJS 2.0)                                                                                       | Notes & Intentional Boundaries                                                                                                                                                                        |
+| Base UI (`@base-ui/react`)                      | `brace-ui` (SolidJS 2.0)                                                                                       | Notes & Intentional Boundaries                                                                                                                                                                        |
 | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Store` + `useStore` + selectors                | `createSignal`, `createMemo`, `createContextProvider`                                                          | Fine-grained per-property tracking; no external subscription bridge. `store/` is only mirrored for public `<Component>Handle` APIs.                                                                   |
 | `useRenderElement` + `cloneElement`             | Direct JSX or shared `<Render defaultTag render state />` (`src/internals/render.tsx`)                         | Only function `render={(props, state) => ...}` is supported; element (`render={<a />}`) and string-tag render props are omitted.                                                                      |

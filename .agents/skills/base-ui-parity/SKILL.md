@@ -1,6 +1,6 @@
 ---
 name: base-ui-parity
-description: End-to-end workflow for syncing @subf/ui (SolidJS 2.0) with upstream mui/base-ui — auditing and updating existing components, props, DOM attributes, a11y, keyboard events, tests, MDX docs, and demos for complete Base UI parity, or porting a newly added upstream component.
+description: End-to-end workflow for syncing brace-ui (SolidJS 2.0) with upstream mui/base-ui — auditing and updating existing components, props, DOM attributes, a11y, keyboard events, tests, MDX docs, and demos for complete Base UI parity, or porting a newly added upstream component.
 ---
 
 # Base UI Parity Sync & Update Workflow
@@ -38,7 +38,7 @@ Every parity update or new-component port **MUST** achieve complete 1:1 coverage
    - **a11y & keyboard map**: Walk through every ARIA attribute and `onKeyDown` / `keydown` handler in upstream source and tests; list every key and state transition.
    - **Upstream test suites**: Enumerate every `*.test.tsx` file and every `it(...)` block in upstream `<component>/`. Classify each strictly as:
      - **Migrate (required)**: All component behavior, props, DOM attributes, a11y, keyboard, pointer/touch, transitions, controlled/uncontrolled, render prop, and detached handle tests.
-     - **Skip only when not applicable**: React-internal store tests (`store.test.tsx`), React element-cloning `render={<a />}` tests, and unexported internal/experimental parts (`SelectFilterRoot`, `useToastLabelPart`). Every upstream component exists in `@subf/ui`, so cross-component integration tests are always **migrate (required)**.
+     - **Skip only when not applicable**: React-internal store tests (`store.test.tsx`), React element-cloning `render={<a />}` tests, and unexported internal/experimental parts (`SelectFilterRoot`, `useToastLabelPart`). Every upstream component exists in `brace-ui`, so cross-component integration tests are always **migrate (required)**.
    - **Upstream docs & demos**: Enumerate every demo and API table in upstream `docs/src/app/(docs)/react/components/<component>/`.
 
 4. **Confirm skips explicitly**: If any upstream test or demo is skipped as React-only, state the exact list and reason before proceeding.
@@ -90,7 +90,7 @@ Mirror `mui/base-ui/packages/react/src/<component>/` 1:1 under `src/<component>/
 ## Phase 3: Complete Test Suite Migration
 
 1. **Colocate tests** beside every part: `src/<component>/<part>/<Component><Part>.test.tsx` (plus `root/<Component>Root.detached-triggers.test.tsx` when detached handles exist).
-2. **Follow `@subf/ui` testing patterns**:
+2. **Follow `brace-ui` testing patterns**:
    - Tests run in Vitest + `jsdom`; `@solidjs/testing-library` is aliased to `src/test-util/testing-library.ts`, which flushes Solid 2 microtasks after every `fireEvent`.
    - Call `flush()` from `solid-js` after direct signal writes (`setOpen(false); flush()`).
    - When an overlay is open with `modal={true}`, outside elements (including the trigger) are inside an `aria-hidden="true"` container—query them with `{ hidden: true }`.
@@ -116,7 +116,7 @@ docs/pages/components/<component>/
 └── types.ts      <── GENERATED part list wiring types.md into the page — do not edit
 ```
 
-1. **Migrate all applicable demos** into `demos/*.tsx` using `@subf/ui/<component>` and UnoCSS:
+1. **Migrate all applicable demos** into `demos/*.tsx` using `brace-ui/<component>` and UnoCSS:
    - Cover the primary usage plus every upstream feature demo (controlled, grouped/disabled, multiple, nested, detached triggers, scroll arrows, transitions, etc.). `check:parity` reports docs example drift.
    - Write idiomatic Solid 2.0 demos: `<For>` / `<Repeat>` for lists, `onSettled` for post-mount work, native `class` values — no React-style patterns.
    - For components like `Select` whose popup is unmounted initially, always pass `items` to `<Select.Root>` when using `defaultValue` so SSR and initial closed state display labels rather than raw values.
