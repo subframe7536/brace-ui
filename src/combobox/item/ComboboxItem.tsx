@@ -161,9 +161,6 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
         {...rest}
         ref={[props.ref, (node) => setEl(node)]}
         onPointerDown={composeHandlers(props.onPointerDown, (event) => {
-          if (event.isPrimary) {
-            ctx.setPointerDownItem(event.currentTarget)
-          }
           event.preventDefault()
         })}
         onMouseDown={composeHandlers(props.onMouseDown, (event) => {
@@ -171,16 +168,16 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
           event.preventDefault()
         })}
         onMouseUp={composeHandlers(props.onMouseUp, (event) => {
-          const startedOnItem = ctx.consumePointerDownItem(event.currentTarget)
           if (
+            !ctx.isTriggerDragActive() ||
             untrack(disabled) ||
             untrack(ctx.readOnly) ||
             event.button !== 0 ||
-            startedOnItem ||
             !untrack(highlighted)
           ) {
             return
           }
+          ctx.setTriggerDragActive(false)
           ctx.handleSelection(
             untrack(() => ctx.resolveItemValue(itemValue())),
             event,

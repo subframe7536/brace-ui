@@ -112,37 +112,69 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
   const transitionRef = ctx.transition.createElementRef()
   const popupRef = createElementSetterRef(ctx.setPopupElement, ctx.popupElement)
 
+  let canAutoFocusNestedInput = false
+  let pendingNestedInputFocus = false
+  let lastNestedInput: HTMLInputElement | undefined
+
+  const getNestedInput = (node: HTMLElement): HTMLElement | null => {
+    const inputEl = untrack(ctx.inputElement)
+    if (inputEl && node.contains(inputEl)) {
+      return inputEl
+    }
+    return node.querySelector<HTMLElement>('[role="combobox"]')
+  }
+
   // Focus input/initialFocus when opened and restore finalFocus when closed
   createEffect(
-    () => ({ isOpen: ctx.open(), node: el(), inside: ctx.inputInsidePopup() }),
-    ({ isOpen, node, inside }) => {
+    () => ({ isOpen: ctx.open(), node: el() }),
+    ({ isOpen, node }) => {
       if (!isOpen || !node) {
+        canAutoFocusNestedInput = false
+        pendingNestedInputFocus = false
+        lastNestedInput = undefined
         return
       }
+      canAutoFocusNestedInput = false
+      pendingNestedInputFocus = false
+      lastNestedInput = undefined
+
       const initialFocus = props.initialFocus
       if (initialFocus !== false) {
         if (typeof initialFocus === 'function') {
           const target = initialFocus('pointer')
           if (target instanceof HTMLElement) {
             target.focus({ preventScroll: true })
-          } else if (target === true && inside) {
-            ;(
-              untrack(ctx.inputElement) ?? node.querySelector<HTMLElement>('[role="combobox"]')
-            )?.focus({
-              preventScroll: true,
-            })
+          } else if (target === true) {
+            canAutoFocusNestedInput = true
+            const nested = getNestedInput(node)
+            if (nested) {
+              nested.focus({ preventScroll: true })
+              if (nested instanceof HTMLInputElement) {
+                lastNestedInput = nested
+              }
+            } else {
+              pendingNestedInputFocus = true
+            }
           }
         } else if (initialFocus instanceof HTMLElement) {
           initialFocus.focus({ preventScroll: true })
-        } else if (inside) {
-          ;(
-            untrack(ctx.inputElement) ?? node.querySelector<HTMLElement>('[role="combobox"]')
-          )?.focus({
-            preventScroll: true,
-          })
+        } else {
+          canAutoFocusNestedInput = true
+          const nested = getNestedInput(node)
+          if (nested) {
+            nested.focus({ preventScroll: true })
+            if (nested instanceof HTMLInputElement) {
+              lastNestedInput = nested
+            }
+          } else {
+            pendingNestedInputFocus = true
+          }
         }
       }
       return () => {
+        canAutoFocusNestedInput = false
+        pendingNestedInputFocus = false
+        lastNestedInput = undefined
         const finalFocus = props.finalFocus
         if (finalFocus === false) {
           return
@@ -156,6 +188,36 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
           finalFocus.focus({ preventScroll: true })
         }
       }
+    },
+  )
+
+  // Focus nested input when it mounts deferred after open or remounts while open
+  createEffect(
+    () => ({ isOpen: ctx.open(), node: el(), inputEl: ctx.inputElement() }),
+    ({ isOpen, node, inputEl }) => {
+      if (!isOpen || !node || !inputEl || !node.contains(inputEl)) {
+        return
+      }
+      if (pendingNestedInputFocus) {
+        pendingNestedInputFocus = false
+        lastNestedInput = inputEl
+        inputEl.focus({ preventScroll: true })
+        return
+      }
+      if (canAutoFocusNestedInput && lastNestedInput && lastNestedInput !== inputEl) {
+        const doc = node.ownerDocument
+        const active = doc?.activeElement
+        if (
+          !active ||
+          active === doc.body ||
+          active === node ||
+          active === untrack(ctx.triggerElement) ||
+          !node.contains(active)
+        ) {
+          inputEl.focus({ preventScroll: true })
+        }
+      }
+      lastNestedInput = inputEl
     },
   )
 

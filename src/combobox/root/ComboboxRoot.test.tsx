@@ -6710,4 +6710,191 @@ describe('audit regressions D6, D7, D9', () => {
     flush()
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['CA', 'OR', 'NY'])
   })
+
+  it('d6: virtualized=true with all rows mounted uses 2D movement, falls back to nearest enabled cell in destination row, and preserves native Left/Right before highlight', () => {
+    const items = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']
+    render(() => (
+      <Combobox.Root items={items} grid virtualized defaultOpen>
+        <Combobox.Input data-testid="virt-grid-input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Row>
+                  <Combobox.Item value="A1" index={0}>
+                    A1
+                  </Combobox.Item>
+                  <Combobox.Item value="A2" index={1}>
+                    A2
+                  </Combobox.Item>
+                  <Combobox.Item value="A3" index={2}>
+                    A3
+                  </Combobox.Item>
+                </Combobox.Row>
+                <Combobox.Row>
+                  <Combobox.Item value="B1" index={3}>
+                    B1
+                  </Combobox.Item>
+                  <Combobox.Item value="B2" index={4} disabled>
+                    B2
+                  </Combobox.Item>
+                  <Combobox.Item value="B3" index={5}>
+                    B3
+                  </Combobox.Item>
+                </Combobox.Row>
+                <Combobox.Row>
+                  <Combobox.Item value="C1" index={6}>
+                    C1
+                  </Combobox.Item>
+                  <Combobox.Item value="C2" index={7}>
+                    C2
+                  </Combobox.Item>
+                  <Combobox.Item value="C3" index={8}>
+                    C3
+                  </Combobox.Item>
+                </Combobox.Row>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('virt-grid-input') as HTMLInputElement
+
+    // Before any highlight, ArrowRight / ArrowLeft preserve native caret movement (not defaultPrevented, no highlight)
+    const rightBefore = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      bubbles: true,
+      cancelable: true,
+    })
+    input.dispatchEvent(rightBefore)
+    flush()
+    expect(rightBefore.defaultPrevented).toBe(false)
+    expect(screen.getByRole('gridcell', { name: 'A1' }).hasAttribute('data-highlighted')).toBe(
+      false,
+    )
+
+    // ArrowDown highlights A1, ArrowRight moves to A2 (col 1)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'A1' }).hasAttribute('data-highlighted')).toBe(true)
+
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'A2' }).hasAttribute('data-highlighted')).toBe(true)
+
+    // ArrowDown from A2 (col 1): B2 is disabled, so lands on nearest enabled cell in destination row (B1, col 0)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'B1' }).hasAttribute('data-highlighted')).toBe(true)
+
+    // ArrowDown from B1 (col 0) moves 2D to C1 (col 0), not linear next item B3
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'C1' }).hasAttribute('data-highlighted')).toBe(true)
+  })
+
+  it('d7: accepted controlled query typed on first edit clears correctly on Escape', () => {
+    const [query, setQuery] = createSignal('')
+    const onInputValueChange = vi.fn<(val: string, details: any) => void>((val) => {
+      setQuery(val)
+    })
+    render(() => (
+      <TestCombobox
+        multiple
+        defaultOpen
+        inputValue={query()}
+        onInputValueChange={onInputValueChange}
+      />
+    ))
+    flush()
+
+    const input = screen.getByRole('combobox') as HTMLInputElement
+    // First edit while open with controlled inputValue
+    fireEvent.input(input, { target: { value: 'ap' } })
+    flush()
+    expect(input.value).toBe('ap')
+
+    // Escape closes and clears controlled query
+    fireEvent.keyDown(input, { key: 'Escape' })
+    flush()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(query()).toBe('')
+    expect(onInputValueChange).toHaveBeenLastCalledWith(
+      '',
+      expect.objectContaining({ reason: 'input-clear', isItemPress: false }),
+    )
+  })
+
+  it('d9: preserves typed query equal to old selected label when option label updates, while untouched selection refreshes', () => {
+    interface OptionItem {
+      id: string
+      label: string
+    }
+    const makeItems = (appleLabel: string) =>
+      Combobox.createItems<OptionItem, string>(
+        [
+          { id: '1', label: appleLabel },
+          { id: '2', label: 'Banana' },
+        ],
+        { getValue: (x) => x.id, getLabel: (x) => x.label },
+      )
+    const [items, setItems] = createSignal(makeItems('Apple'))
+    render(() => (
+      <>
+        <Combobox.Root items={items()} defaultValue="1">
+          <Combobox.Input data-testid="untouched-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: OptionItem) => (
+                    <Combobox.Item value={item.id}>{item.label}</Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+
+        <Combobox.Root items={items()} defaultValue="1">
+          <Combobox.Input data-testid="typed-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: OptionItem) => (
+                    <Combobox.Item value={item.id}>{item.label}</Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </>
+    ))
+    flush()
+
+    const untouchedInput = screen.getByTestId('untouched-input') as HTMLInputElement
+    const typedInput = screen.getByTestId('typed-input') as HTMLInputElement
+    expect(untouchedInput.value).toBe('Apple')
+    expect(typedInput.value).toBe('Apple')
+
+    // User types a query that happens to equal the old selected label ('Apple')
+    fireEvent.input(typedInput, { target: { value: 'Appl' } })
+    flush()
+    fireEvent.input(typedInput, { target: { value: 'Apple' } })
+    flush()
+    expect(typedInput.value).toBe('Apple')
+
+    // Option label updates from 'Apple' -> 'Green Apple'
+    setItems(makeItems('Green Apple'))
+    flush()
+
+    // Untouched selection refreshes to new label; typed query is NOT overwritten
+    expect(untouchedInput.value).toBe('Green Apple')
+    expect(typedInput.value).toBe('Apple')
+  })
 })

@@ -422,6 +422,11 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
             }
           }
 
+          // Preserve native Left/Right caret movement before any grid cell is highlighted.
+          if (untrack(ctx.activeIndex) === null) {
+            return
+          }
+
           // Keep text caret movement ahead of grid cell navigation while the caret can move.
           if (selStart !== selEnd) {
             return

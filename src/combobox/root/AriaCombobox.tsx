@@ -67,6 +67,80 @@ import type { FilterItemToString } from './utils'
 import { flattenLeafItems, isGroupedItems, resolveSelectedLabel } from './utils/resolveValueLabel'
 import type { Group } from './utils/resolveValueLabel'
 
+function buildGridRows(
+  list: ReadonlyArray<ComboboxRegisteredItem>,
+  useLogicalIndex: boolean,
+): Array<Array<{ index: number; disabled: boolean }>> {
+  const rowMap = new Map<Element | number, Array<{ index: number; disabled: boolean }>>()
+  let syntheticRowKey = 0
+  for (let i = 0; i < list.length; i += 1) {
+    const entry = list[i]!
+    const el = untrack(entry.element)
+    const rowEl = el?.closest('[role="row"]')
+    const key: Element | number = rowEl ?? syntheticRowKey++
+    let row = rowMap.get(key)
+    if (!row) {
+      row = []
+      rowMap.set(key, row)
+    }
+    const idx = useLogicalIndex ? (untrack(entry.index) ?? i) : i
+    row.push({ index: idx, disabled: untrack(entry.disabled) })
+  }
+  return Array.from(rowMap.values())
+}
+
+function findGridVerticalTarget(
+  rows: ReadonlyArray<ReadonlyArray<{ index: number; disabled: boolean }>>,
+  current: number,
+  direction: 'up' | 'down',
+  shouldLoop: boolean,
+): number {
+  let curRow = -1
+  let curCol = -1
+  for (let r = 0; r < rows.length; r += 1) {
+    const c = rows[r]!.findIndex((cell) => cell.index === current)
+    if (c >= 0) {
+      curRow = r
+      curCol = c
+      break
+    }
+  }
+  if (curRow < 0 || rows.length === 0) {
+    return -1
+  }
+  const delta = direction === 'down' ? 1 : -1
+  for (let step = 1; step <= rows.length; step += 1) {
+    let targetRowIdx = curRow + delta * step
+    if (targetRowIdx < 0 || targetRowIdx >= rows.length) {
+      if (!shouldLoop) {
+        break
+      }
+      targetRowIdx = ((targetRowIdx % rows.length) + rows.length) % rows.length
+    }
+    if (targetRowIdx === curRow) {
+      break
+    }
+    const targetRow = rows[targetRowIdx]!
+    if (targetRow.length === 0) {
+      continue
+    }
+    const clampedCol = Math.min(curCol, targetRow.length - 1)
+    for (let offset = 0; offset < targetRow.length; offset += 1) {
+      const leftIdx = clampedCol - offset
+      if (leftIdx >= 0 && !targetRow[leftIdx]!.disabled) {
+        return targetRow[leftIdx]!.index
+      }
+      if (offset > 0) {
+        const rightIdx = clampedCol + offset
+        if (rightIdx < targetRow.length && !targetRow[rightIdx]!.disabled) {
+          return targetRow[rightIdx]!.index
+        }
+      }
+    }
+  }
+  return -1
+}
+
 const EMPTY_ARRAY: ReadonlyArray<any> = Object.freeze([])
 
 export interface AriaComboboxState {}
@@ -548,24 +622,24 @@ export function AriaCombobox<
     undefined,
   )
   const [inputInsidePopupSignal, setInputInsidePopupSignal] = createSignal(false)
-  const inputInsidePopup = createMemo(
-    () => inputInsidePopupSignal() || (Boolean(triggerElement()) && !inputElement()),
-  )
+  const inputInsidePopup = inputInsidePopupSignal
+  let hasUserEditedInput = false
+  let inputValueIsUserTyped = false
   const setInputInsidePopup = (inside: boolean) => {
     setInputInsidePopupSignal(inside)
     if (
       inside &&
-      !hasExplicitInputValue &&
+      !hasUserEditedInput &&
+      (!hasExplicitInputValue || untrack(inputValue) !== initialInputValue) &&
       props.inputValue === undefined &&
       untrack(single) &&
-      untrack(inputValue) === initialInputValue &&
-      initialInputValue !== ''
+      untrack(inputValue) !== ''
     ) {
       setInputValueInternal('')
     }
   }
   const [inputFocused, setInputFocused] = createSignal(false)
-  let pointerDownItem: HTMLElement | null = null
+  let triggerDragActive = false
 
   // Positioning state
   const [side, setSide] = createSignal<Side>('bottom')
@@ -586,7 +660,10 @@ export function AriaCombobox<
           untrack(inputInsidePopup) &&
           !untrack(inline) &&
           props.inputValue === undefined &&
-          untrack(inputValue) !== ''
+          untrack(inputValue) !== '' &&
+          (!hasExplicitInputValue ||
+            hasUserEditedInput ||
+            untrack(inputValue) !== initialInputValue)
         ) {
           setInputValue(
             '',
@@ -735,6 +812,8 @@ export function AriaCombobox<
     if (!nextOpen) {
       pendingOpenHighlight = null
       pendingInitialSelectionHighlight = false
+      triggerDragActive = false
+      pendingControlledTypedQuery = undefined
       const currentQuery = String(untrack(inputValue)).trim()
       const hadQueryChange = untrack(queryChangedAfterOpen)
       if (!untrack(inline)) {
@@ -743,7 +822,8 @@ export function AriaCombobox<
       setQueryChangedAfterOpen(false)
       if (
         untrack(multiple) &&
-        (hadQueryChange || (eventDetails.reason === 'item-press' && currentQuery !== '')) &&
+        currentQuery !== '' &&
+        (hadQueryChange || eventDetails.reason === 'item-press') &&
         (!untrack(inputInsidePopup) || untrack(inline))
       ) {
         setInputValue(
@@ -774,7 +854,7 @@ export function AriaCombobox<
       } else {
         pendingOpenHighlight = null
         pendingInitialSelectionHighlight =
-          untrack(inputInsidePopup) &&
+          (untrack(inputInsidePopup) || !untrack(inputElement)) &&
           untrack(selectionMode) !== 'none' &&
           untrack(hasSelectedValue) &&
           eventDetails.reason !== 'input-change'
@@ -795,17 +875,43 @@ export function AriaCombobox<
       }
     | undefined
   const [queryTransitionTick, setQueryTransitionTick] = createSignal(0)
+  let pendingControlledTypedQuery: { prevValue: string } | undefined
+
+  createEffect(
+    () => ({ isOpen: open(), val: inputValue() }),
+    ({ isOpen, val }) => {
+      if (!isOpen) {
+        pendingControlledTypedQuery = undefined
+        return
+      }
+      if (pendingControlledTypedQuery && val !== pendingControlledTypedQuery.prevValue) {
+        pendingControlledTypedQuery = undefined
+        setQueryChangedAfterOpen(val.trim() !== '')
+      }
+    },
+    { defer: true },
+  )
 
   const setInputValue = (nextValue: string, eventDetails: ComboboxChangeEventDetails) => {
     const prevValue = untrack(inputValue)
-    if (eventDetails.reason === 'input-change' && nextValue === prevValue) {
-      return
+    if (eventDetails.reason === 'input-change') {
+      hasUserEditedInput = true
+      inputValueIsUserTyped = true
+      if (nextValue === prevValue) {
+        return
+      }
     }
     props.onInputValueChange?.(nextValue, eventDetails)
     if (eventDetails.isCanceled) {
       return
     }
     setInputValueInternal(nextValue)
+    if (eventDetails.reason === 'input-clear' && eventDetails.isItemPress === undefined) {
+      hasUserEditedInput = true
+      inputValueIsUserTyped = true
+    } else if (eventDetails.reason !== 'input-change') {
+      inputValueIsUserTyped = false
+    }
     const isTyped = eventDetails.reason === 'input-change' || eventDetails.reason === 'input-clear'
     const hadQuery = prevValue.trim() !== ''
     const hasQuery = nextValue.trim() !== ''
@@ -815,11 +921,21 @@ export function AriaCombobox<
       setQueryTransitionTick((t) => t + 1)
     }
     if (untrack(open)) {
-      const actualHasQuery =
-        props.inputValue !== undefined ? untrack(inputValue).trim() !== '' : hasQuery
-      setQueryChangedAfterOpen(
-        isTyped ? actualHasQuery : actualHasQuery || untrack(queryChangedAfterOpen),
-      )
+      if (props.inputValue !== undefined) {
+        const currentControlled = untrack(inputValue)
+        if (isTyped) {
+          if (currentControlled !== prevValue) {
+            pendingControlledTypedQuery = undefined
+            setQueryChangedAfterOpen(currentControlled.trim() !== '')
+          } else {
+            pendingControlledTypedQuery = { prevValue }
+          }
+        } else if (currentControlled.trim() !== '') {
+          setQueryChangedAfterOpen(true)
+        }
+      } else {
+        setQueryChangedAfterOpen(isTyped ? hasQuery : hasQuery || untrack(queryChangedAfterOpen))
+      }
     }
   }
 
@@ -874,10 +990,15 @@ export function AriaCombobox<
         untrack(isItemEqualToValue),
       )
       const labelRefreshed =
-        label !== prevResolvedLabel && untrack(inputValue) === prevResolvedLabel
+        !inputValueIsUserTyped &&
+        label !== prevResolvedLabel &&
+        untrack(inputValue) === prevResolvedLabel
       prevSingleSelected = val
       prevResolvedLabel = label
       if (selectionChanged || labelRefreshed) {
+        if (selectionChanged) {
+          inputValueIsUserTyped = false
+        }
         setInputValueInternal(label)
       }
     },
@@ -1690,13 +1811,39 @@ export function AriaCombobox<
     event: KeyboardEvent,
   ) => {
     if (untrack(isLogicalVirtualized)) {
-      if (logicalCollection.count() === 0) {
+      const totalCount = logicalCollection.count()
+      if (totalCount === 0) {
         return
       }
-      const linearDir = direction === 'down' ? 'next' : direction === 'up' ? 'prev' : direction
-      const nextIndex = logicalCollection.getNextEnabledIndex(untrack(activeIndex), linearDir, {
-        loop: untrack(loopFocus),
-      })
+      const shouldLoop = untrack(loopFocus)
+      const current = untrack(activeIndex)
+      let nextIndex: number
+
+      if (untrack(grid) && (direction === 'up' || direction === 'down')) {
+        const mounted = untrack(registeredItems)
+        if (mounted.length >= totalCount) {
+          if (current === null || current < 0 || current >= totalCount) {
+            nextIndex = logicalCollection.getNextEnabledIndex(
+              null,
+              direction === 'up' ? 'prev' : 'next',
+              { loop: shouldLoop },
+            )
+          } else {
+            const rows = buildGridRows(mounted, true)
+            nextIndex = findGridVerticalTarget(rows, current, direction, shouldLoop)
+          }
+        } else {
+          const linearDir = direction === 'down' ? 'next' : 'prev'
+          nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, {
+            loop: shouldLoop,
+          })
+        }
+      } else {
+        const linearDir = direction === 'down' ? 'next' : direction === 'up' ? 'prev' : direction
+        nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, {
+          loop: shouldLoop,
+        })
+      }
 
       if (nextIndex >= 0) {
         setActiveIndex(nextIndex, 'keyboard', event)
@@ -1715,62 +1862,14 @@ export function AriaCombobox<
     }
     const current = untrack(activeIndex)
     const shouldLoop = untrack(loopFocus)
-    let nextIndex = -1
+    let nextIndex: number
 
     if (untrack(grid) && (direction === 'up' || direction === 'down')) {
-      const rowMap = new Map<Element | number, Array<{ listIndex: number; disabled: boolean }>>()
-      let syntheticRowKey = 0
-      for (let i = 0; i < list.length; i += 1) {
-        const entry = list[i]!
-        const el = untrack(entry.element)
-        const rowEl = el?.closest('[role="row"]')
-        const key: Element | number = rowEl ?? syntheticRowKey++
-        let row = rowMap.get(key)
-        if (!row) {
-          row = []
-          rowMap.set(key, row)
-        }
-        row.push({ listIndex: i, disabled: untrack(entry.disabled) })
-      }
-      const rows = Array.from(rowMap.values())
       if (current === null || current < 0 || current >= list.length) {
         nextIndex = findBoundaryEnabledIndex(list, direction === 'up')
       } else {
-        let curRow = -1
-        let curCol = -1
-        for (let r = 0; r < rows.length; r += 1) {
-          const c = rows[r]!.findIndex((cell) => cell.listIndex === current)
-          if (c >= 0) {
-            curRow = r
-            curCol = c
-            break
-          }
-        }
-        if (curRow >= 0 && rows.length > 0) {
-          const delta = direction === 'down' ? 1 : -1
-          for (let step = 1; step <= rows.length; step += 1) {
-            let targetRowIdx = curRow + delta * step
-            if (targetRowIdx < 0 || targetRowIdx >= rows.length) {
-              if (!shouldLoop) {
-                break
-              }
-              targetRowIdx = ((targetRowIdx % rows.length) + rows.length) % rows.length
-            }
-            if (targetRowIdx === curRow) {
-              break
-            }
-            const targetRow = rows[targetRowIdx]!
-            if (targetRow.length === 0) {
-              continue
-            }
-            const clampedCol = Math.min(curCol, targetRow.length - 1)
-            const candidate = targetRow[clampedCol]
-            if (candidate && !candidate.disabled) {
-              nextIndex = candidate.listIndex
-              break
-            }
-          }
-        }
+        const rows = buildGridRows(list, false)
+        nextIndex = findGridVerticalTarget(rows, current, direction, shouldLoop)
       }
     } else {
       const linearDir = direction === 'down' ? 'next' : direction === 'up' ? 'prev' : direction
@@ -2039,13 +2138,9 @@ export function AriaCombobox<
     setSelectionEvent: (event) => {
       selectionEvent = event
     },
-    setPointerDownItem: (el) => {
-      pointerDownItem = el
-    },
-    consumePointerDownItem: (el) => {
-      const startedHere = pointerDownItem === el
-      pointerDownItem = null
-      return startedHere
+    isTriggerDragActive: () => triggerDragActive,
+    setTriggerDragActive: (active) => {
+      triggerDragActive = active
     },
     handleClear,
     navigateList,

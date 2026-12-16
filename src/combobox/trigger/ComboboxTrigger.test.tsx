@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { createSignal, flush, Show } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Field } from '../../field'
@@ -645,17 +645,32 @@ describe('<Combobox.Trigger />', () => {
 })
 
 describe('audit regressions D8 & D11', () => {
-  it('d8: infers popup-input trigger ARIA before first open and restores plain button for external input', () => {
+  it('d8: keeps actual listbox relationship for Trigger+List without nested input and upgrades to dialog combobox only when nested input mounts', () => {
     render(() => (
       <>
         <Combobox.Root items={['Apple', 'Banana']} required>
-          <Combobox.Trigger data-testid="nested-trigger">
-            <Combobox.Value placeholder="Pick" />
+          <Combobox.Trigger data-testid="list-only-trigger">
+            <Combobox.Value placeholder="Pick list" />
           </Combobox.Trigger>
           <Combobox.Portal>
             <Combobox.Positioner>
-              <Combobox.Popup>
-                <Combobox.Input />
+              <Combobox.Popup data-testid="list-only-popup">
+                <Combobox.List data-testid="list-only-list">
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+
+        <Combobox.Root items={['Apple', 'Banana']} required>
+          <Combobox.Trigger data-testid="nested-trigger">
+            <Combobox.Value placeholder="Pick nested" />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="nested-popup">
+                <Combobox.Input data-testid="nested-input" />
                 <Combobox.List>
                   {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
                 </Combobox.List>
@@ -681,9 +696,31 @@ describe('audit regressions D8 & D11', () => {
     ))
     flush()
 
+    // Trigger+List without nested input: not falsely identified as combobox controlling dialog
+    const listOnlyTrigger = screen.getByTestId('list-only-trigger')
+    expect(listOnlyTrigger.getAttribute('role')).toBeNull()
+    expect(listOnlyTrigger.getAttribute('aria-haspopup')).toBe('listbox')
+    expect(listOnlyTrigger.getAttribute('aria-required')).toBeNull()
+    expect(listOnlyTrigger.getAttribute('tabindex')).toBe('0')
+
+    fireEvent.click(listOnlyTrigger)
+    flush()
+    const listOnlyPopup = screen.getByTestId('list-only-popup')
+    const listOnlyList = screen.getByTestId('list-only-list')
+    expect(listOnlyPopup.getAttribute('role')).toBeNull()
+    expect(listOnlyTrigger.getAttribute('role')).toBeNull()
+    expect(listOnlyTrigger.getAttribute('aria-haspopup')).toBe('listbox')
+    expect(listOnlyTrigger.getAttribute('aria-controls')).toBe(listOnlyList.id)
+
+    // Nested input combobox: upgrades to combobox controlling dialog popup when nested input mounts
     const nestedTrigger = screen.getByTestId('nested-trigger')
+    fireEvent.click(nestedTrigger)
+    flush()
+    const nestedPopup = screen.getByTestId('nested-popup')
+    expect(nestedPopup.getAttribute('role')).toBe('dialog')
     expect(nestedTrigger.getAttribute('role')).toBe('combobox')
     expect(nestedTrigger.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(nestedTrigger.getAttribute('aria-controls')).toBe(nestedPopup.id)
     expect(nestedTrigger.getAttribute('aria-required')).toBe('true')
 
     // Negative control: external-input trigger is a plain button
@@ -691,6 +728,109 @@ describe('audit regressions D8 & D11', () => {
     expect(extTrigger.getAttribute('role')).toBeNull()
     expect(extTrigger.getAttribute('aria-haspopup')).toBe('listbox')
     expect(extTrigger.getAttribute('aria-required')).toBeNull()
+    expect(extTrigger.getAttribute('tabindex')).toBe('-1')
+  })
+
+  it('d8: prevents native mousedown focus-steal on nested Combobox and handles deferred mount and remount of nested input', () => {
+    const [showInput, setShowInput] = createSignal(false)
+    const [inputKey, setInputKey] = createSignal(0)
+    render(() => (
+      <Combobox.Root items={['Apple', 'Banana']}>
+        <Combobox.Trigger data-testid="deferred-trigger">Pick</Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="deferred-popup">
+              <Show when={showInput()}>
+                <Show
+                  when={inputKey() % 2 === 0}
+                  fallback={<Combobox.Input data-testid="remounted-input" />}
+                >
+                  <Combobox.Input data-testid="initial-input" />
+                </Show>
+              </Show>
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('deferred-trigger')
+    // Open while nested input is not yet mounted
+    fireEvent.mouseDown(trigger, { button: 0 })
+    flush()
+    fireEvent.mouseUp(trigger, { button: 0 })
+    flush()
+    expect(screen.queryByTestId('initial-input')).toBeNull()
+
+    // Deferred nested input mounts while open -> receives focus
+    setShowInput(true)
+    flush()
+    const initialInput = screen.getByTestId('initial-input')
+    expect(document.activeElement).toBe(initialInput)
+
+    // Remount nested input while open -> new input receives focus
+    setInputKey(1)
+    flush()
+    const remountedInput = screen.getByTestId('remounted-input')
+    expect(document.activeElement).toBe(remountedInput)
+
+    // Close and reopen via primary mousedown with input mounted -> mousedown defaultPrevented keeps focus on nested input
+    fireEvent.keyDown(remountedInput, { key: 'Escape' })
+    flush()
+    const md = new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true })
+    trigger.dispatchEvent(md)
+    flush()
+    expect(md.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(screen.getByTestId('remounted-input'))
+  })
+
+  it('d8: preserves untouched explicit defaultInputValue across open/close and clears edited query for fresh search on reopen', () => {
+    render(() => (
+      <Combobox.Root items={['Apple', 'Banana', 'Cherry']} defaultInputValue="Ap">
+        <Combobox.Trigger data-testid="default-val-trigger">Pick</Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.Input data-testid="default-val-input" />
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('default-val-trigger')
+    // First open: untouched explicit defaultInputValue is preserved
+    fireEvent.click(trigger)
+    flush()
+    let input = screen.getByTestId('default-val-input') as HTMLInputElement
+    expect(input.value).toBe('Ap')
+
+    // Close without editing -> reopen still preserves untouched defaultInputValue
+    fireEvent.keyDown(input, { key: 'Escape' })
+    flush()
+    fireEvent.click(trigger)
+    flush()
+    input = screen.getByTestId('default-val-input') as HTMLInputElement
+    expect(input.value).toBe('Ap')
+
+    // User edits query -> close -> reopen starts with fresh empty search
+    fireEvent.input(input, { target: { value: 'Ban' } })
+    flush()
+    expect(input.value).toBe('Ban')
+    fireEvent.keyDown(input, { key: 'Escape' })
+    flush()
+    fireEvent.click(trigger)
+    flush()
+    input = screen.getByTestId('default-val-input') as HTMLInputElement
+    expect(input.value).toBe('')
   })
 
   it('d8: supports closed trigger typeahead on unmounted items, skips disabled, respects readOnly, and highlights selection on reopen', () => {
@@ -756,7 +896,7 @@ describe('audit regressions D8 & D11', () => {
         </Combobox.Trigger>
         <Combobox.Portal>
           <Combobox.Positioner>
-            <Combobox.Popup>
+            <Combobox.Popup data-testid="drag-popup">
               <Combobox.Input />
               <Combobox.List>
                 {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
@@ -785,7 +925,24 @@ describe('audit regressions D8 & D11', () => {
     )
     expect(screen.queryByRole('listbox')).toBeNull()
 
-    // Press trigger -> hover Banana -> release on Banana -> commits exactly once
+    // Next programmatic/AT click right after outside release still opens immediately
+    trigger.click()
+    flush()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+
+    // Mousedown on popup padding -> move to Banana -> mouseup on Banana must NOT commit
+    const popup = screen.getByTestId('drag-popup')
+    const bananaInOpen = screen.getByRole('option', { name: 'Banana' })
+    fireEvent.mouseDown(popup, { button: 0 })
+    fireEvent.mouseMove(bananaInOpen)
+    flush()
+    fireEvent.mouseUp(bananaInOpen, { button: 0 })
+    flush()
+    expect(onValueChange).not.toHaveBeenCalled()
+
+    // Close and test true trigger drag-release over item -> commits once
+    fireEvent.keyDown(document.activeElement ?? trigger, { key: 'Escape' })
+    flush()
     fireEvent.mouseDown(trigger, { button: 0 })
     flush()
     const banana = screen.getByRole('option', { name: 'Banana' })
@@ -797,6 +954,123 @@ describe('audit regressions D8 & D11', () => {
     expect(onValueChange).toHaveBeenCalledWith(
       'Banana',
       expect.objectContaining({ reason: 'item-press' }),
+    )
+  })
+
+  it('d11: scopes gesture to owning primary pointer, prevents commit after pointercancel, restores next activation, and cleans up listeners on cancel/unmount', () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    const { unmount } = render(() => (
+      <Combobox.Root items={['Apple', 'Banana']} onValueChange={onValueChange}>
+        <Combobox.Trigger data-testid="cancel-trigger">Pick</Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('cancel-trigger')
+    // Start primary pointer gesture (pointerId: 1)
+    trigger.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    fireEvent.mouseDown(trigger, { button: 0 })
+    flush()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+
+    // Canceled gesture via pointercancel must clear drag state so releasing on item does NOT commit
+    const cancelEv = new Event('pointercancel', { bubbles: true })
+    document.dispatchEvent(cancelEv)
+    flush()
+    expect(trigger.hasAttribute('data-pressed')).toBe(false)
+    const banana = screen.getByRole('option', { name: 'Banana' })
+    fireEvent.mouseMove(banana)
+    flush()
+    fireEvent.mouseUp(banana, { button: 0 })
+    flush()
+    expect(onValueChange).not.toHaveBeenCalled()
+
+    // Next programmatic click works immediately (closes since it was open) and reopens cleanly
+    trigger.click()
+    flush()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    trigger.click()
+    flush()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+
+    // Unmount mid-gesture removes document listeners cleanly
+    fireEvent.keyDown(trigger, { key: 'Escape' })
+    flush()
+    fireEvent.mouseDown(trigger, { button: 0 })
+    flush()
+    const addedMouseUp = addSpy.mock.calls.filter(([type]) => type === 'mouseup').length
+    const addedPointerCancel = addSpy.mock.calls.filter(([type]) => type === 'pointercancel').length
+    unmount()
+    const removedMouseUp = removeSpy.mock.calls.filter(([type]) => type === 'mouseup').length
+    const removedPointerCancel = removeSpy.mock.calls.filter(
+      ([type]) => type === 'pointercancel',
+    ).length
+    expect(removedMouseUp).toBeGreaterThanOrEqual(addedMouseUp)
+    expect(removedPointerCancel).toBeGreaterThanOrEqual(addedPointerCancel)
+    addSpy.mockRestore()
+    removeSpy.mockRestore()
+  })
+
+  it('d11: real trigger onClick preventBaseUIHandler cannot be bypassed by mousedown opening', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    let prevent = true
+    render(() => (
+      <Combobox.Root items={['Apple', 'Banana']} onOpenChange={onOpenChange}>
+        <Combobox.Trigger
+          data-testid="prevent-trigger"
+          onClick={(event) => {
+            if (prevent) {
+              event.preventBaseUIHandler()
+            }
+          }}
+        >
+          Pick
+        </Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('prevent-trigger')
+    // Full mouse sequence when preventBaseUIHandler() is called -> must NOT open
+    fireEvent.mouseDown(trigger, { button: 0 })
+    flush()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    fireEvent.mouseUp(trigger, { button: 0 })
+    fireEvent.click(trigger)
+    flush()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    // Negative control: when preventBaseUIHandler() is NOT called, click opens normally
+    prevent = false
+    fireEvent.mouseDown(trigger, { button: 0 })
+    fireEvent.mouseUp(trigger, { button: 0 })
+    fireEvent.click(trigger)
+    flush()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    expect(onOpenChange).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({ reason: 'trigger-press' }),
     )
   })
 })

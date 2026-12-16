@@ -183,9 +183,9 @@ export interface ComboboxRootContextValue {
   // Selection event ref for keyboard Enter -> item.click() attribution
   getSelectionEvent: () => MouseEvent | PointerEvent | KeyboardEvent | null
   setSelectionEvent: (event: MouseEvent | PointerEvent | KeyboardEvent | null) => void
-  // Pointer-down item tracking for drag-release selection (D11)
-  setPointerDownItem: (el: HTMLElement | null) => void
-  consumePointerDownItem: (el: HTMLElement) => boolean
+  // Trigger primary-pointer drag-to-select state (D11)
+  isTriggerDragActive: () => boolean
+  setTriggerDragActive: (active: boolean) => void
   // Clear selection / input helper
   handleClear: (event: MouseEvent | KeyboardEvent) => void
   // Navigation helpers
