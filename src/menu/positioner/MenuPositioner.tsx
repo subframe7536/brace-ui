@@ -6,10 +6,17 @@ import { createElementSetterRef } from '../../internals/element-ref'
 import { getFloatingArrowStyles, useFloatingPosition } from '../../internals/overlay/floating'
 import type { FloatingArrowData } from '../../internals/overlay/floating'
 import { InternalBackdrop } from '../../internals/overlay/internal-backdrop'
-import { parseFloatingPlacement, resolveFloatingPlacement } from '../../internals/overlay/placement'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
-import type { Align, BaseUIComponentProps, CollisionAvoidance, Side } from '../../internals/types'
+import type {
+  Align,
+  BaseUIComponentProps,
+  CollisionAvoidance,
+  CollisionPadding,
+  OffsetFunctionData,
+  PositionerOffset,
+  Side,
+} from '../../internals/types'
 import { useOptionalMenuPortalContext } from '../portal/MenuPortalContext'
 import { useMenuRootContext } from '../root/MenuRootContext'
 
@@ -21,14 +28,9 @@ export type MenuCollisionBoundary =
   | Array<Element>
   | { x: number; y: number; width: number; height: number }
 
-export type MenuPositionerOffsetData = {
-  anchor: { width: number; height: number }
-  positioner: { width: number; height: number }
-  side: Side
-  align: Align
-}
+export type MenuPositionerOffsetData = OffsetFunctionData
 
-export type MenuPositionerOffset = number | ((data: MenuPositionerOffsetData) => number)
+export type MenuPositionerOffset = PositionerOffset
 
 export interface MenuPositionerState extends Record<string, unknown> {
   /**
@@ -98,10 +100,7 @@ export interface MenuPositionerProps extends BaseUIComponentProps<'div', MenuPos
    * Additional space to maintain from the edge of the collision boundary.
    * @default 5
    */
-  collisionPadding?:
-    | number
-    | { top?: number; right?: number; bottom?: number; left?: number }
-    | undefined
+  collisionPadding?: CollisionPadding | undefined
   /**
    * Minimum distance to maintain between the arrow and the edges of the popup.
    * @default 5
@@ -146,10 +145,10 @@ export function MenuPositioner(props: MenuPositionerProps): JSX.Element {
     }
     const p = ctx.parent()
     if (p.type === 'menu') {
-      return 'right'
+      return 'inline-end'
     }
     if (p.type === 'menubar') {
-      return p.context.orientation() === 'vertical' ? 'right' : 'bottom'
+      return p.context.orientation() === 'vertical' ? 'inline-end' : 'bottom'
     }
     return 'bottom'
   })
@@ -177,35 +176,6 @@ export function MenuPositioner(props: MenuPositionerProps): JSX.Element {
     },
   )
 
-  const resolvedCollisionPadding = createMemo(() => {
-    const pad = props.collisionPadding
-    if (typeof pad === 'number') {
-      return pad
-    }
-    if (pad && typeof pad === 'object') {
-      return pad.top ?? pad.right ?? pad.bottom ?? pad.left ?? 5
-    }
-    return 5
-  })
-
-  function resolveOffset(offset: MenuPositionerOffset | undefined, fallback: number): number {
-    if (typeof offset === 'number') {
-      return offset
-    }
-    if (typeof offset === 'function') {
-      const refEl = getReferenceElement()
-      const anchorRect = refEl?.getBoundingClientRect()
-      const posRect = untrack(el)?.getBoundingClientRect()
-      return offset({
-        anchor: { width: anchorRect?.width ?? 0, height: anchorRect?.height ?? 0 },
-        positioner: { width: posRect?.width ?? 0, height: posRect?.height ?? 0 },
-        side: untrack(ctx.side),
-        align: untrack(ctx.align),
-      })
-    }
-    return fallback
-  }
-
   function getReferenceElement(): ReferenceElement | undefined {
     if (typeof props.anchor === 'function') {
       return props.anchor() ?? undefined
@@ -227,18 +197,19 @@ export function MenuPositioner(props: MenuPositionerProps): JSX.Element {
     arrowElement: arrowEl,
     arrowPadding: () => props.arrowPadding,
     getReferenceElement,
-    placement: () => resolveFloatingPlacement(requestedSide(), requestedAlign()),
+    side: requestedSide,
+    align: requestedAlign,
     gutter: () => {
       const defaultSideOffset =
         isContextMenuRoot() && props.side === undefined && requestedAlign() !== 'center' ? -5 : 0
-      return resolveOffset(props.sideOffset, defaultSideOffset)
+      return props.sideOffset ?? defaultSideOffset
     },
     shift: () => {
       const defaultAlignOffset =
         isContextMenuRoot() && props.side === undefined && requestedAlign() !== 'center' ? 2 : 0
-      return resolveOffset(props.alignOffset, defaultAlignOffset)
+      return props.alignOffset ?? defaultAlignOffset
     },
-    overflowPadding: resolvedCollisionPadding,
+    overflowPadding: () => props.collisionPadding,
     positionMethod: () => (isContextMenuRoot() ? 'fixed' : props.positionMethod),
     collisionBoundary: () => props.collisionBoundary,
     collisionAvoidance: () => props.collisionAvoidance,
@@ -249,10 +220,9 @@ export function MenuPositioner(props: MenuPositionerProps): JSX.Element {
     sameWidth: () => false,
     onArrowPositionChange: setArrowData,
     onAnchorHiddenChange: setAnchorHidden,
-    onPlacementChange(actualPlacement) {
-      const parsed = parseFloatingPlacement(actualPlacement)
-      ctx.setSide(parsed.side)
-      ctx.setAlign(parsed.align)
+    onPlacementChange(nextSide, nextAlign) {
+      ctx.setSide(nextSide)
+      ctx.setAlign(nextAlign)
     },
     onPositionedChange() {
       const node = untrack(el)

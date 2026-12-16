@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
+import { DirectionProvider } from '../direction-provider'
 import { Menu } from '../menu'
 
 import { Menubar } from './Menubar'
@@ -698,6 +699,47 @@ describe('<Menubar />', () => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'Commands' }))
       expect(screen.getByPlaceholderText('Filter...')).toBeTruthy()
       expect(screen.getByRole('menuitem', { name: 'Open File' })).toBeTruthy()
+    })
+  })
+})
+
+describe('vertical Menubar RTL keyboard and logical default side (C12)', () => {
+  it('opens vertical menubar submenu on ArrowLeft in RTL and ignores ArrowRight, focusing first enabled item', async () => {
+    render(() => (
+      <DirectionProvider direction="rtl">
+        <Menubar orientation="vertical">
+          <Menu.Root>
+            <Menu.Trigger>File</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner data-testid="v-menubar-pos">
+                <Menu.Popup>
+                  <Menu.Item disabled>Disabled</Menu.Item>
+                  <Menu.Item>New</Menu.Item>
+                  <Menu.Item>More</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      </DirectionProvider>
+    ))
+
+    const fileBtn = screen.getByRole('menuitem', { name: 'File' })
+    fileBtn.focus()
+
+    // Opposite arrow (ArrowRight in RTL) must not open
+    fireEvent.keyDown(fileBtn, { key: 'ArrowRight' })
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+
+    // Logical forward arrow (ArrowLeft in RTL) opens and focuses first enabled item
+    fireEvent.keyDown(fileBtn, { key: 'ArrowLeft' })
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByTestId('v-menubar-pos').getAttribute('data-side')).toBe('inline-end')
+
+    await vi.waitFor(() => {
+      expect(screen.getByRole('menuitem', { name: 'New' }).hasAttribute('data-highlighted')).toBe(
+        true,
+      )
     })
   })
 })

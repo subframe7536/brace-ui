@@ -6,7 +6,13 @@ import { createElementSetterRef } from '../../internals/element-ref'
 import { composeHandlers } from '../../internals/events'
 import { useOverlayPositioner } from '../../internals/overlay/positioner'
 import { Render } from '../../internals/render'
-import type { Align, BaseUIComponentProps, CollisionAvoidance, Side } from '../../internals/types'
+import type {
+  Align,
+  BaseUIComponentProps,
+  CollisionAvoidance,
+  PositionerOffset,
+  Side,
+} from '../../internals/types'
 import { usePreviewCardPortalContext } from '../portal/PreviewCardPortalContext'
 import { usePreviewCardRootContext } from '../root/PreviewCardRootContext'
 import type { PreviewCardInstantType } from '../root/PreviewCardRootContext'
@@ -66,7 +72,7 @@ export interface PreviewCardPositionerProps extends BaseUIComponentProps<
    * Distance between the anchor and the popup in pixels.
    * @default 0
    */
-  sideOffset?: number | undefined
+  sideOffset?: PositionerOffset | undefined
   /**
    * How to align the popup relative to the specified side.
    * @default 'center'
@@ -76,7 +82,7 @@ export interface PreviewCardPositionerProps extends BaseUIComponentProps<
    * Additional offset along the alignment axis in pixels.
    * @default 0
    */
-  alignOffset?: number | undefined
+  alignOffset?: PositionerOffset | undefined
   /**
    * An element or a rectangle that delimits the area that the popup is confined to.
    * @default 'clipping-ancestors'

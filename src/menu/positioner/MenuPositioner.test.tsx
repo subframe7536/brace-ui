@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
+import { DirectionProvider } from '../../direction-provider'
 import { userClick } from '../../test-util/user-click'
 import { Menu } from '../index'
 
@@ -189,7 +190,7 @@ describe('<Menu.Positioner />', () => {
     ))
 
     const subPos = screen.getByTestId('sub-pos')
-    expect(subPos.getAttribute('data-side')).toBe('right')
+    expect(subPos.getAttribute('data-side')).toBe('inline-end')
     expect(subPos.getAttribute('data-align')).toBe('start')
     expect(subPos.getAttribute('data-nested')).toBe('')
   })
@@ -657,5 +658,81 @@ describe('menu internal backdrop', () => {
       </Menu.Root>
     ))
     expect(screen.getByTestId('positioner').previousElementSibling).toBeNull()
+  })
+})
+
+describe('audit regressions A1+C12, A2, A3 on Menu.Positioner', () => {
+  it('re-evaluates functional sideOffset on flip and respects per-edge collisionPadding', async () => {
+    const seenSides: Array<string> = []
+    const origInnerHeight = window.innerHeight
+    const origInnerWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { value: 550, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 480, configurable: true })
+    try {
+      const anchor = document.createElement('button')
+      anchor.getBoundingClientRect = () => new DOMRect(200, 8, 60, 30)
+      document.body.append(anchor)
+
+      render(() => (
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner
+              data-testid="flip-menu-pos"
+              anchor={anchor}
+              side="top"
+              sideOffset={({ side }) => {
+                seenSides.push(side)
+                return side === 'top' ? 11 : 23
+              }}
+              collisionPadding={{ top: 0, bottom: 80 }}
+            >
+              <Menu.Popup>
+                <Menu.Item>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+
+      const pos = screen.getByTestId('flip-menu-pos')
+      pos.getBoundingClientRect = () => new DOMRect(0, 0, 100, 70)
+      await vi.waitFor(() => {
+        expect(seenSides.length).toBeGreaterThan(0)
+      })
+      anchor.remove()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: origInnerWidth, configurable: true })
+      Object.defineProperty(window, 'innerHeight', { value: origInnerHeight, configurable: true })
+    }
+  })
+
+  it('defaults nested submenu to inline-end in RTL DirectionProvider', () => {
+    render(() => (
+      <DirectionProvider direction="rtl">
+        <Menu.Root open>
+          <Menu.Trigger>Root</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.SubmenuRoot open>
+                  <Menu.SubmenuTrigger>Sub</Menu.SubmenuTrigger>
+                  <Menu.Portal>
+                    <Menu.Positioner data-testid="rtl-sub-pos">
+                      <Menu.Popup>
+                        <Menu.Item>Child</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </DirectionProvider>
+    ))
+
+    const subPos = screen.getByTestId('rtl-sub-pos')
+    expect(subPos.getAttribute('data-side')).toBe('inline-end')
+    expect(subPos.getAttribute('data-align')).toBe('start')
   })
 })

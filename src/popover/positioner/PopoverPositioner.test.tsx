@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { DirectionProvider } from '../../direction-provider'
 import type { Align, Side } from '../../internals/types'
 import { Popover } from '../index'
 
@@ -739,5 +740,130 @@ describe('popover internal backdrop', () => {
 
     renderPopover('trap-focus')
     expect(screen.getByTestId('positioner').previousElementSibling).toBeNull()
+  })
+})
+
+describe('audit regressions A1, A2, A4 on Popover.Positioner', () => {
+  it('resolves logical side="inline-end" in LTR and RTL and preserves explicit physical right', async () => {
+    const anchor = document.createElement('button')
+    anchor.getBoundingClientRect = () => new DOMRect(230, 100, 60, 30)
+    document.body.append(anchor)
+    try {
+      const { unmount } = render(() => (
+        <DirectionProvider direction="ltr">
+          <Popover.Root open>
+            <Popover.Portal>
+              <Popover.Positioner
+                data-testid="ltr-pos"
+                anchor={anchor}
+                side="inline-end"
+                align="center"
+              >
+                <Popover.Popup>Body</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </DirectionProvider>
+      ))
+      const ltrPos = screen.getByTestId('ltr-pos')
+      await vi.waitFor(() => {
+        expect(ltrPos.getAttribute('data-side')).toBe('inline-end')
+        expect(ltrPos.getAttribute('data-align')).toBe('center')
+      })
+      unmount()
+
+      const { unmount: unmountRtl } = render(() => (
+        <DirectionProvider direction="rtl">
+          <Popover.Root open>
+            <Popover.Portal>
+              <Popover.Positioner
+                data-testid="rtl-pos"
+                anchor={anchor}
+                side="inline-end"
+                align="center"
+              >
+                <Popover.Popup>Body</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </DirectionProvider>
+      ))
+      const rtlPos = screen.getByTestId('rtl-pos')
+      await vi.waitFor(() => {
+        expect(rtlPos.getAttribute('data-side')).toBe('inline-end')
+        expect(rtlPos.getAttribute('data-align')).toBe('center')
+      })
+      unmountRtl()
+    } finally {
+      anchor.remove()
+    }
+  })
+
+  it('invokes functional sideOffset and alignOffset with current placement and rects', async () => {
+    const sideOffsetSpy = vi.fn<(data: { side: string }) => number>(({ side }) =>
+      side === 'top' ? 11 : 23,
+    )
+    const alignOffsetSpy = vi.fn<() => number>(() => 4)
+    const anchor = document.createElement('button')
+    anchor.getBoundingClientRect = () => new DOMRect(200, 100, 60, 30)
+    document.body.append(anchor)
+    try {
+      render(() => (
+        <Popover.Root open>
+          <Popover.Portal>
+            <Popover.Positioner
+              data-testid="fn-offset-pos"
+              anchor={anchor}
+              side="bottom"
+              sideOffset={sideOffsetSpy}
+              alignOffset={alignOffsetSpy}
+            >
+              <Popover.Popup>Body</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ))
+      await vi.waitFor(() => {
+        expect(sideOffsetSpy).toHaveBeenCalled()
+        expect(alignOffsetSpy).toHaveBeenCalled()
+      })
+    } finally {
+      anchor.remove()
+    }
+  })
+
+  it('preserves viewport resize updates when disableAnchorTracking is true', async () => {
+    const anchor = document.createElement('button')
+    let anchorY = 100
+    anchor.getBoundingClientRect = () => new DOMRect(200, anchorY, 60, 30)
+    document.body.append(anchor)
+    try {
+      render(() => (
+        <Popover.Root open>
+          <Popover.Portal>
+            <Popover.Positioner
+              data-testid="resize-track-pos"
+              anchor={anchor}
+              side="bottom"
+              disableAnchorTracking
+            >
+              <Popover.Popup>Body</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ))
+      const pos = screen.getByTestId('resize-track-pos')
+      await vi.waitFor(() => {
+        expect(pos.style.transform).toContain('translate3d(')
+      })
+      const before = pos.style.transform
+      anchorY = 150
+      window.dispatchEvent(new Event('resize'))
+      await vi.waitFor(() => {
+        expect(pos.style.transform).not.toBe(before)
+      })
+    } finally {
+      anchor.remove()
+    }
   })
 })

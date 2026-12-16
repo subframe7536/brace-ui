@@ -1,4 +1,4 @@
-import type { Coords, Padding, ReferenceElement } from '@floating-ui/dom'
+import type { Coords, ReferenceElement } from '@floating-ui/dom'
 import { Portal } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
@@ -11,14 +11,15 @@ import type {
   Align,
   BaseUIComponentProps,
   CollisionAvoidance,
+  CollisionPadding,
   PositionMethod,
+  PositionerOffset,
   Side,
 } from '../types'
 
 import { resolvePortalMount } from './dom'
 import { getFloatingArrowStyles, useFloatingPosition } from './floating'
 import type { FloatingArrowData } from './floating'
-import { parseFloatingPlacement, resolveFloatingPlacement } from './placement'
 
 /**
  * Floating positioner state (`side`, `align`, arrow registration) each overlay's
@@ -87,9 +88,9 @@ export interface UseOverlayPositionerOptions {
   side: Accessor<Side | undefined>
   defaultSide?: Side
   align: Accessor<Align | undefined>
-  sideOffset?: Accessor<number | undefined>
-  alignOffset?: Accessor<number | undefined>
-  collisionPadding?: Accessor<Padding | undefined>
+  sideOffset?: Accessor<PositionerOffset | undefined>
+  alignOffset?: Accessor<PositionerOffset | undefined>
+  collisionPadding?: Accessor<CollisionPadding | undefined>
   arrowPadding?: Accessor<number | undefined>
   positionMethod?: Accessor<PositionMethod | undefined>
   collisionBoundary?: Accessor<
@@ -198,10 +199,11 @@ export function useOverlayPositioner(
       }
       return options.fallbackReferenceElement?.()
     },
-    placement: () => resolveFloatingPlacement(requestedSide(), requestedAlign()),
+    side: requestedSide,
+    align: requestedAlign,
     gutter: () => options.sideOffset?.() ?? 0,
     shift: () => options.alignOffset?.() ?? 0,
-    overflowPadding: () => options.collisionPadding?.() ?? 5,
+    overflowPadding: () => options.collisionPadding?.(),
     positionMethod: () => options.positionMethod?.(),
     collisionBoundary: () => options.collisionBoundary?.(),
     collisionAvoidance: () => options.collisionAvoidance?.(),
@@ -217,10 +219,9 @@ export function useOverlayPositioner(
     positionVersion: options.positionVersion,
     onAnchorHiddenChange: setAnchorHidden,
     onArrowPositionChange: setArrowData,
-    onPlacementChange(actualPlacement) {
-      const parsed = parseFloatingPlacement(actualPlacement)
-      setActualSide(parsed.side)
-      setActualAlign(parsed.align)
+    onPlacementChange(nextSide, nextAlign) {
+      setActualSide(nextSide)
+      setActualAlign(nextAlign)
     },
     onPositionedChange(isPositioned) {
       if (isPositioned && options.syncPositionerSizeVars) {

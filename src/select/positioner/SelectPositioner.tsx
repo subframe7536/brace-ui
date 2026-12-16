@@ -9,7 +9,6 @@ import { createChangeEventDetails } from '../../internals/event-details'
 import { attachEventListener } from '../../internals/event-listener'
 import { useFloatingPosition } from '../../internals/overlay/floating'
 import { InternalBackdrop } from '../../internals/overlay/internal-backdrop'
-import { parseFloatingPlacement, resolveFloatingPlacement } from '../../internals/overlay/placement'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
@@ -20,6 +19,7 @@ import type {
   CollisionBoundary,
   CollisionPadding,
   PositionMethod,
+  PositionerOffset,
   Side,
 } from '../../internals/types'
 import { clamp } from '../../internals/utils'
@@ -58,12 +58,12 @@ export interface SelectPositionerProps extends BaseUIComponentProps<'div', Selec
    * Distance between the anchor and the popup in pixels.
    * @default 0
    */
-  sideOffset?: number | undefined
+  sideOffset?: PositionerOffset | undefined
   /**
    * Additional offset along the alignment axis in pixels.
    * @default 0
    */
-  alignOffset?: number | undefined
+  alignOffset?: PositionerOffset | undefined
   /**
    * An element or a rectangle that delimits the area that the popup is confined to.
    * @default 'clipping-ancestors'
@@ -201,17 +201,6 @@ export function SelectPositioner(props: SelectPositionerProps): JSX.Element {
     ctx.setAlignItemWithTriggerActive(active)
   })
 
-  const resolvedCollisionPadding = createMemo(() => {
-    const pad = props.collisionPadding
-    if (typeof pad === 'number') {
-      return pad
-    }
-    if (pad && typeof pad === 'object') {
-      return pad.top ?? pad.right ?? pad.bottom ?? pad.left ?? 5
-    }
-    return 5
-  })
-
   createEffect(
     () => ({ s: requestedSide(), a: requestedAlign() }),
     ({ s, a }) => {
@@ -230,11 +219,12 @@ export function SelectPositioner(props: SelectPositionerProps): JSX.Element {
       }
       return props.anchor ?? ctx.triggerElement()
     },
-    placement: () => resolveFloatingPlacement(requestedSide(), requestedAlign()),
+    side: requestedSide,
+    align: requestedAlign,
     positionMethod: () => (alignItemWithTriggerActive() ? 'fixed' : props.positionMethod),
     gutter: () => props.sideOffset ?? 0,
     shift: () => props.alignOffset ?? 0,
-    overflowPadding: resolvedCollisionPadding,
+    overflowPadding: () => props.collisionPadding,
     collisionBoundary: () => props.collisionBoundary,
     collisionAvoidance: () => props.collisionAvoidance,
     disableAnchorTracking: () =>
@@ -244,10 +234,9 @@ export function SelectPositioner(props: SelectPositionerProps): JSX.Element {
     flip: () => true,
     slide: () => true,
     sameWidth: () => false,
-    onPlacementChange(actualPlacement) {
-      const parsed = parseFloatingPlacement(actualPlacement)
-      ctx.setSide(parsed.side)
-      ctx.setAlign(parsed.align)
+    onPlacementChange(nextSide, nextAlign) {
+      ctx.setSide(nextSide)
+      ctx.setAlign(nextAlign)
     },
     onPositionedChange(nextPositioned) {
       setPositioned(nextPositioned)
