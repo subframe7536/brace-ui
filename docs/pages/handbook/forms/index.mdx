@@ -1,11 +1,11 @@
 ---
 title: Forms
-description: A guide to building accessible forms with @subf/ui using Field, Fieldset, Form, constraint validation, custom validators, and server-side errors.
+description: A guide to building accessible forms with brace-ui using Field, Fieldset, Form, constraint validation, custom validators, and server-side errors.
 section: Handbook
 baseUi: https://base-ui.com/react/handbook/forms
 ---
 
-`@subf/ui` form controls extend the native [constraint validation API](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#the-constraint-validation-api) so you can build accessible forms for collecting user input with built-in labeling, error reporting, and validation.
+`brace-ui` form controls extend the native [constraint validation API](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#the-constraint-validation-api) so you can build accessible forms for collecting user input with built-in labeling, error reporting, and validation.
 
 ## Naming form controls
 
@@ -28,8 +28,8 @@ Use `<Field.Label>` or a native `<label>` to label the following controls:
 You can implicitly label `<Checkbox>`, `<Radio>`, and `<Switch>` by enclosing them with `<Field.Label>`:
 
 ```tsx title="Implicitly labeling a switch"
-import { Field } from '@subf/ui/field'
-import { Switch } from '@subf/ui/switch'
+import { Field } from 'brace-ui/field'
+import { Switch } from 'brace-ui/switch'
 
 export default function DeveloperModeField() {
   return (
@@ -60,10 +60,10 @@ If no visible label is rendered, provide `aria-label` directly on the form contr
 `<Field.Description>` automatically associates an accessible description with its control:
 
 ```tsx title="Labeling select and slider"
-import { Field } from '@subf/ui/field'
-import { Form } from '@subf/ui/form'
-import { Select } from '@subf/ui/select'
-import { Slider } from '@subf/ui/slider'
+import { Field } from 'brace-ui/field'
+import { Form } from 'brace-ui/form'
+import { Select } from 'brace-ui/select'
+import { Slider } from 'brace-ui/slider'
 
 export default function PreferencesForm() {
   return (
@@ -99,12 +99,12 @@ export default function PreferencesForm() {
 Compose `<Fieldset>` when labeling a group of controls, such as a multi-thumb range slider or a group of radios/checkboxes. Keep the group label in `<Fieldset.Legend>` and wrap each checkbox or radio option in `<Field.Item>` so every control gets its own label and description:
 
 ```tsx title="Composing range slider and radio group with fieldset"
-import { Field } from '@subf/ui/field'
-import { Fieldset } from '@subf/ui/fieldset'
-import { Form } from '@subf/ui/form'
-import { Radio } from '@subf/ui/radio'
-import { RadioGroup } from '@subf/ui/radio-group'
-import { Slider } from '@subf/ui/slider'
+import { Field } from 'brace-ui/field'
+import { Fieldset } from 'brace-ui/fieldset'
+import { Form } from 'brace-ui/form'
+import { Radio } from 'brace-ui/radio'
+import { RadioGroup } from 'brace-ui/radio-group'
+import { Slider } from 'brace-ui/slider'
 
 export default function GroupedControlsForm() {
   return (
@@ -144,10 +144,10 @@ export default function GroupedControlsForm() {
 ```
 
 ```tsx title="Explicitly labeling checkboxes in a checkbox group"
-import { Checkbox } from '@subf/ui/checkbox'
-import { CheckboxGroup } from '@subf/ui/checkbox-group'
-import { Field } from '@subf/ui/field'
-import { Fieldset } from '@subf/ui/fieldset'
+import { Checkbox } from 'brace-ui/checkbox'
+import { CheckboxGroup } from 'brace-ui/checkbox-group'
+import { Field } from 'brace-ui/field'
+import { Fieldset } from 'brace-ui/fieldset'
 
 export default function BackupScheduleField() {
   return (
@@ -175,8 +175,8 @@ export default function BackupScheduleField() {
 Pass the `name` prop on `<Field.Root>` (or directly on a control) to include its value when a parent `<Form>` is submitted. `<Field.Root>` automatically links `<Field.Label>`, `<Field.Description>`, and `<Field.Error>` and propagates field state (`disabled`, `invalid`, `dirty`, `touched`, `filled`, `focused`) as `data-*` attributes:
 
 ```tsx title="Assigning a field name"
-import { Field } from '@subf/ui/field'
-import { Form } from '@subf/ui/form'
+import { Field } from 'brace-ui/field'
+import { Form } from 'brace-ui/form'
 
 export default function ProfileForm() {
   return (
@@ -197,8 +197,8 @@ export default function ProfileForm() {
 Handle submission with either native `onSubmit` (using `FormData`) or `onFormSubmit` (which receives form values as a plain JavaScript object along with `eventDetails` and automatically calls `event.preventDefault()`):
 
 ```tsx title="Submission using onFormSubmit"
-import { Field } from '@subf/ui/field'
-import { Form } from '@subf/ui/form'
+import { Field } from 'brace-ui/field'
+import { Form } from 'brace-ui/form'
 
 export default function OrderForm() {
   return (
@@ -223,7 +223,7 @@ export default function OrderForm() {
 
 ## Constraint validation
 
-`@subf/ui` form components support native HTML validation attributes:
+`brace-ui` form components support native HTML validation attributes:
 
 - `required` specifies a required field.
 - `minlength` and `maxlength` specify valid text lengths.
@@ -233,8 +233,8 @@ export default function OrderForm() {
 Custom controls use a hidden input to participate in native form submission and validation. To anchor the hidden input near a trigger-based control so native validation tooltips point to the right place, give the field a `name` and wrap the trigger in a `relative` container:
 
 ```tsx title="Positioning hidden inputs"
-import { Field } from '@subf/ui/field'
-import { Select } from '@subf/ui/select'
+import { Field } from 'brace-ui/field'
+import { Select } from 'brace-ui/select'
 
 export default function AnchoredSelectField() {
   return (
@@ -265,7 +265,7 @@ Configure when validation runs via `validationMode` on `<Form>` or `<Field.Root>
 Use `validationDebounceTime` to debounce asynchronous or `onChange` validators:
 
 ```tsx title="Custom asynchronous validation"
-import { Field } from '@subf/ui/field'
+import { Field } from 'brace-ui/field'
 
 export default function UsernameField() {
   return (
@@ -293,8 +293,8 @@ export default function UsernameField() {
 Pass an `errors` object (`Record<string, string | string[]>`) to `<Form>` to merge post-submission server errors into client-side field state. Once a field's value changes, its server error clears via `onClearErrors`:
 
 ```tsx title="Server-side errors"
-import { Field } from '@subf/ui/field'
-import { Form } from '@subf/ui/form'
+import { Field } from 'brace-ui/field'
+import { Form } from 'brace-ui/form'
 import { createSignal } from 'solid-js'
 
 export default function ServerValidatedForm() {
@@ -326,7 +326,7 @@ export default function ServerValidatedForm() {
 Render `<Field.Error />` without `children` to automatically display the field's native or custom error message when invalid. Use the `match` prop to customize messages for specific validity states or localization:
 
 ```tsx title="Customizing error messages"
-import { Field } from '@subf/ui/field'
+import { Field } from 'brace-ui/field'
 
 export default function CustomErrorMessageField() {
   return (
@@ -341,4 +341,4 @@ export default function CustomErrorMessageField() {
 
 ## Native form reset
 
-Calling `form.reset()` or clicking `<button type="reset">` resets uncontrolled `@subf/ui` form controls back to their `defaultValue` / `defaultChecked` values, clears `data-dirty`, and clears form errors.
+Calling `form.reset()` or clicking `<button type="reset">` resets uncontrolled `brace-ui` form controls back to their `defaultValue` / `defaultChecked` values, clears `data-dirty`, and clears form errors.

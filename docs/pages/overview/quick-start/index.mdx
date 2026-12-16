@@ -1,25 +1,25 @@
 ---
 title: Quick Start
-description: A quick guide to getting started with @subf/ui in SolidJS 2.0.
+description: A quick guide to getting started with brace-ui in SolidJS 2.0.
 section: Overview
 baseUi: https://base-ui.com/react/overview/quick-start
 ---
 
 ## Install the library
 
-Install `@subf/ui` alongside SolidJS 2.0 using your package manager:
+Install `brace-ui` alongside SolidJS 2.0 using your package manager:
 
 ```bash title="pnpm"
-pnpm add @subf/ui solid-js @solidjs/web
+pnpm add brace-ui solid-js @solidjs/web
 ```
 
-All components are included in a single package with tree-shakeable ESM and Solid JSX entrypoints (`@subf/ui`, `@subf/ui/dialog`, `@subf/ui/select`, and `@subf/ui/types`), so your app bundle only contains the components you actually use.
+All components are included in a single package with tree-shakeable ESM and Solid JSX entrypoints (`brace-ui`, `brace-ui/dialog`, `brace-ui/select`, and `brace-ui/types`), so your app bundle only contains the components you actually use.
 
 ## Set up
 
 ### Portals
 
-`@subf/ui` uses portals for components that render popups, such as [Dialog](/components/dialog) and [Popover](/components/popover). To make portaled components always appear on top of the entire page, add `isolation: isolate` to your application layout root:
+`brace-ui` uses portals for components that render popups, such as [Dialog](/components/dialog) and [Popover](/components/popover). To make portaled components always appear on top of the entire page, add `isolation: isolate` to your application layout root:
 
 ```tsx title="layout.tsx"
 import type { JSX } from '@solidjs/web'
@@ -53,7 +53,7 @@ body {
 
 ### Styling
 
-`@subf/ui` is completely unstyled and ships zero CSS files. Style components using **UnoCSS**, **Tailwind CSS**, **CSS Modules**, or plain CSS via standard `class`, `style`, and `data-*` attributes.
+`brace-ui` is completely unstyled and ships zero CSS files. Style components using **UnoCSS**, **Tailwind CSS**, **CSS Modules**, or plain CSS via standard `class`, `style`, and `data-*` attributes.
 
 If you use UnoCSS with `presetWind4`, you can target component states directly with `data-[...]` variants:
 
@@ -68,10 +68,10 @@ export default defineConfig({
 
 ## Assemble a component
 
-Import any component namespace from its subpath entry (recommended for optimal tree-shaking) or from `@subf/ui`, assemble its parts, and apply styles:
+Import any component namespace from its subpath entry (recommended for optimal tree-shaking) or from `brace-ui`, assemble its parts, and apply styles:
 
 ```tsx title="Example.tsx"
-import { Dialog } from '@subf/ui/dialog'
+import { Dialog } from 'brace-ui/dialog'
 
 export default function NotificationDialog() {
   return (
@@ -101,10 +101,10 @@ export default function NotificationDialog() {
 
 ## Working with LLMs
 
-For those of you working with LLMs, each docs page has a "View as Markdown" link at the top, which can be shared with AI chat assistants to help them understand `@subf/ui` concepts and component APIs.
+For those of you working with LLMs, each docs page has a "View as Markdown" link at the top, which can be shared with AI chat assistants to help them understand `brace-ui` concepts and component APIs.
 
 Additionally, there is an [`llms.txt`](/llms.txt) link in the "Handbook" section of the navigation sidebar (as well as [`llms-full.txt`](/llms-full.txt) with all pages inlined), which you can feed to AI chat assistants to help them navigate the docs.
 
 ## Next steps
 
-This walkthrough outlines the basics of putting together an `@subf/ui` component. Continue to the [Handbook](/handbook/styling) section for broader guidance on styling, animation, composition, customization, and forms, or explore the [components](/components/accordion).
+This walkthrough outlines the basics of putting together a `brace-ui` component. Continue to the [Handbook](/handbook/styling) section for broader guidance on styling, animation, composition, customization, and forms, or explore the [components](/components/accordion).

@@ -6,7 +6,7 @@ import { withBase } from '../src/base'
 import { BrandLogo, GridNode } from '../src/components/DocsLayout'
 import { ShowcaseGrid } from '../src/components/landing/ShowcaseGrid'
 
-const LANDING_TITLE = '@subf/ui — Unstyled UI Components for SolidJS 2.0'
+const LANDING_TITLE = 'brace-ui — Unstyled UI Components for SolidJS 2.0'
 const LANDING_DESCRIPTION =
   'Accessible, unstyled UI components built natively for SolidJS 2.0. Keep full control over your styles while keyboard navigation, focus management, and ARIA semantics work out of the box.'
 
@@ -27,7 +27,7 @@ export const route = defineRoute({
   },
 })
 
-const INSTALL_CMD = 'pnpm add @subf/ui solid-js @solidjs/web'
+const INSTALL_CMD = 'pnpm add brace-ui solid-js @solidjs/web'
 
 export default function LandingPage(): JSX.Element {
   const [copied, setCopied] = createSignal(false)
@@ -85,7 +85,7 @@ export default function LandingPage(): JSX.Element {
             >
               integration
             </a>
-            , <span class="font-semibold text-(--color-foreground)">@subf/ui</span> is an open
+            , <span class="font-semibold text-(--color-foreground)">brace-ui</span> is an open
             source library of unstyled components for design systems and web apps, leaving{' '}
             <a
               href={withBase('/handbook/styling')}
@@ -218,7 +218,7 @@ export default function LandingPage(): JSX.Element {
             GitHub
           </a>
           <a
-            href="https://www.npmjs.com/package/@subf/ui"
+            href="https://www.npmjs.com/package/brace-ui"
             target="_blank"
             rel="noopener noreferrer"
             class="transition-colors hover:(underline underline-offset-4 decoration-1) hover:text-(--color-foreground)"

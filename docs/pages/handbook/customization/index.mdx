@@ -1,13 +1,13 @@
 ---
 title: Customization
-description: A guide to customizing the behavior of @subf/ui components using change event details, preventBaseUIHandler(), and controlled state.
+description: A guide to customizing the behavior of brace-ui components using change event details, preventBaseUIHandler(), and controlled state.
 section: Handbook
 baseUi: https://base-ui.com/react/handbook/customization
 ---
 
 ## Base UI events
 
-Change events such as `onOpenChange`, `onValueChange`, and `onPressedChange` are custom to `@subf/ui`. They can be emitted by various different DOM events, effects, or programmatic actions:
+Change events such as `onOpenChange`, `onValueChange`, and `onPressedChange` are custom to `brace-ui`. They can be emitted by various different DOM events, effects, or programmatic actions:
 
 ```ts title="Event signatures"
 onOpenChange: (open, eventDetails) => void
@@ -31,7 +31,7 @@ interface BaseUIChangeEventDetails {
 - `reason`: Identifies why the change event occurred (for example `'trigger-press'`, `'escape-key'`, `'outside-press'`, `'item-press'`, `'keyboard'`, `'imperative-action'`, or `'none'`). Most IDEs autocomplete possible values after typing `reason === '`.
 - `event`: The underlying native DOM event that caused the change.
 - `cancel()`: Stops the component from changing its internal state.
-- `allowPropagation()`: Allows the DOM event to propagate in cases where `@subf/ui` stops propagation by default.
+- `allowPropagation()`: Allows the DOM event to propagate in cases where `brace-ui` stops propagation by default.
 - `isCanceled`: Indicates whether the change event has been canceled.
 - `isPropagationAllowed`: Indicates whether the DOM event is allowed to propagate.
 
@@ -40,7 +40,7 @@ interface BaseUIChangeEventDetails {
 An event can be canceled with the `cancel()` method on `eventDetails`:
 
 ```tsx title="Prevent a tooltip from closing when pressing the trigger"
-import { Tooltip } from '@subf/ui/tooltip'
+import { Tooltip } from 'brace-ui/tooltip'
 
 export default function PersistentTriggerTooltip() {
   return (
@@ -69,7 +69,7 @@ This lets you leave the component uncontrolled while selectively preventing inte
 In most components, pressing <kbd>Esc</kbd> stops event propagation so parent popups do not close simultaneously. You can opt out of this behavior with `allowPropagation()`:
 
 ```tsx title="Allowing propagation of the event"
-import { Tooltip } from '@subf/ui/tooltip'
+import { Tooltip } from 'brace-ui/tooltip'
 
 export default function PropagatingEscapeTooltip() {
   return (
@@ -93,10 +93,10 @@ export default function PropagatingEscapeTooltip() {
 
 ## Preventing Base UI from handling a DOM event
 
-To prevent `@subf/ui` from handling a DOM event such as `onClick` or `onPaste`, call `event.preventBaseUIHandler()` inside your handler:
+To prevent `brace-ui` from handling a DOM event such as `onClick` or `onPaste`, call `event.preventBaseUIHandler()` inside your handler:
 
 ```tsx title="Prevent default component behavior"
-import { NumberField } from '@subf/ui/number-field'
+import { NumberField } from 'brace-ui/number-field'
 
 export default function CustomPasteNumberField() {
   return (
@@ -124,7 +124,7 @@ Components are uncontrolled by default, meaning they manage their own state inte
 To control a component externally, pass a reactive signal value to props such as `open`, `value`, or `checked` and update it in the corresponding change handler (`onOpenChange`, `onValueChange`, `onCheckedChange`). For example, you can open a [Dialog](/components/dialog) after a timeout without a trigger:
 
 ```tsx title="Controlled dialog"
-import { Dialog } from '@subf/ui/dialog'
+import { Dialog } from 'brace-ui/dialog'
 import { createSignal, onCleanup, onMount } from 'solid-js'
 
 export default function DelayedDialog() {

@@ -3,7 +3,7 @@ import { defineRoute } from 'solid-file-router'
 
 import { DocsLayout } from '../src/components/DocsLayout'
 
-const SITE_TITLE = '@subf/ui — Unstyled SolidJS 2.0 UI Primitives'
+const SITE_TITLE = 'brace-ui — Unstyled SolidJS 2.0 UI Primitives'
 const SITE_DESCRIPTION =
   'Unstyled, accessible SolidJS 2.0 UI components aligned with Base UI semantics, built for fine-grained reactivity.'
 const SITE_URL = 'https://ui.subf.dev/'

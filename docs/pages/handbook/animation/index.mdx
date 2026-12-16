@@ -1,11 +1,11 @@
 ---
 title: Animation
-description: A guide to animating @subf/ui components with CSS transitions, CSS animations, and manual unmounting.
+description: A guide to animating brace-ui components with CSS transitions, CSS animations, and manual unmounting.
 section: Handbook
 baseUi: https://base-ui.com/react/handbook/animation
 ---
 
-`@subf/ui` components can be animated using CSS transitions, CSS animations, or JavaScript animation libraries. Closing elements stay mounted until their animations finish, and each component exposes data attributes specifically for enter and exit transitions.
+`brace-ui` components can be animated using CSS transitions, CSS animations, or JavaScript animation libraries. Closing elements stay mounted until their animations finish, and each component exposes data attributes specifically for enter and exit transitions.
 
 ## CSS transitions
 
@@ -37,7 +37,7 @@ Transitions are recommended over CSS animations because a transition can be smoo
 With UnoCSS or Tailwind CSS:
 
 ```tsx title="popover.tsx"
-import { Popover } from '@subf/ui/popover'
+import { Popover } from 'brace-ui/popover'
 
 export default function AnimatedPopover() {
   return (
@@ -93,23 +93,23 @@ Use `[data-open]` and `[data-closed]` (or `[data-ending-style]`) to trigger `@ke
 
 ## JavaScript animations
 
-JavaScript animation libraries need the popup to stay rendered while its exit animation plays, and `@subf/ui` needs to know when that animation is over.
+JavaScript animation libraries need the popup to stay rendered while its exit animation plays, and `brace-ui` needs to know when that animation is over.
 
-When a popup closes, `open` becomes `false` right away, while the popup stays rendered in a closing phase until its closing animation finishes. `@subf/ui` automatically detects CSS transitions, CSS animations, and Web Animations API animations on the popup element. Once the animation ends, the popup is removed from the DOM (or hidden if the `<Portal>` has `keepMounted`), and `onOpenChangeComplete(false)` fires.
+When a popup closes, `open` becomes `false` right away, while the popup stays rendered in a closing phase until its closing animation finishes. `brace-ui` automatically detects CSS transitions, CSS animations, and Web Animations API animations on the popup element. Once the animation ends, the popup is removed from the DOM (or hidden if the `<Portal>` has `keepMounted`), and `onOpenChangeComplete(false)` fires.
 
 - Pass `keepMounted` on portals or panels (`Dialog.Portal`, `Popover.Portal`, `Collapsible.Panel`, `Accordion.Panel`, `Tabs.Panel`) to keep elements mounted in the DOM while closed.
 - Use `onOpenChangeComplete={(open) => ...}` on overlay roots (`Dialog.Root`, `Popover.Root`, `Select.Root`, `Menu.Root`, `Drawer.Root`, etc.) to run side effects only after exit animations complete.
 
 ### Manual unmounting
 
-Use manual unmounting when `@subf/ui` cannot detect your closing animation (for example, a custom JS animation loop that does not use CSS or Web Animations), or when the popup should stay in its closing phase until an external operation completes.
+Use manual unmounting when `brace-ui` cannot detect your closing animation (for example, a custom JS animation loop that does not use CSS or Web Animations), or when the popup should stay in its closing phase until an external operation completes.
 
 Call `eventDetails.preventUnmountOnClose()` inside `onOpenChange` when the component closes, then call `actionsRef.unmount()` once the animation finishes. This ends the closing phase and fires `onOpenChangeComplete(false)`. Whether the popup leaves the DOM is still decided by `keepMounted`.
 
 If you need to `await` an async operation before closing, control `open` and keep it `true` while you wait. After the `await`, call `eventDetails.preventUnmountOnClose()` and then set `open` to `false`. Do not call `preventUnmountOnClose()` before the `await`, because an open request arriving while you wait clears it, and only call it once you have decided to close (since `cancel()` has no effect after an `await`). Note that [Navigation Menu](/components/navigation-menu) only accepts `preventUnmountOnClose()` synchronously in `onValueChange`.
 
 ```tsx title="manual-unmount.tsx"
-import { Popover } from '@subf/ui/popover'
+import { Popover } from 'brace-ui/popover'
 import { createSignal } from 'solid-js'
 
 export default function ManualUnmountPopover() {

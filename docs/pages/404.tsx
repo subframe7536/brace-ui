@@ -5,7 +5,7 @@ import { withBase } from '../src/base'
 
 export const route = defineRoute({
   metadata: {
-    title: 'Page Not Found — @subf/ui',
+    title: 'Page Not Found — brace-ui',
   },
 })
 

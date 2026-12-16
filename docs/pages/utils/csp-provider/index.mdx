@@ -2,27 +2,27 @@
 title: CSPProvider
 description: Provides Content Security Policy (CSP) nonce and inline style element configuration for components that inject styles.
 section: Utils
-package: '@subf/ui/csp-provider'
+package: 'brace-ui/csp-provider'
 baseUi: https://base-ui.com/react/utils/csp-provider
 ---
 
-`CSPProvider` configures Content Security Policy behavior for `@subf/ui` components that render inline `<style>` or `<script>` elements (such as `ScrollArea`, `Slider`, and `PasswordField`).
+`CSPProvider` configures Content Security Policy behavior for `brace-ui` components that render inline `<style>` or `<script>` elements (such as `ScrollArea`, `Slider`, and `PasswordField`).
 
 ## Anatomy
 
 Import the component and wrap it around your app:
 
 ```tsx title="Anatomy"
-import { CSPProvider } from '@subf/ui/csp-provider'
+import { CSPProvider } from 'brace-ui/csp-provider'
 
 export default () => (
   <CSPProvider nonce="...">{/* Your app or a group of components */}</CSPProvider>
 )
 ```
 
-Some @subf/ui components render inline `<style>` or `<script>` tags for functionality such as removing scrollbars or pre-hydration behavior. Under a strict Content Security Policy (CSP), these tags may be blocked unless they include a matching [nonce](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/nonce) attribute.
+Some brace-ui components render inline `<style>` or `<script>` tags for functionality such as removing scrollbars or pre-hydration behavior. Under a strict Content Security Policy (CSP), these tags may be blocked unless they include a matching [nonce](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/nonce) attribute.
 
-`CSPProvider` allows configuring this behavior globally for all @subf/ui components within its tree.
+`CSPProvider` allows configuring this behavior globally for all brace-ui components within its tree.
 
 ## Supplying a nonce
 
@@ -46,14 +46,14 @@ const csp = [
 Then:
 
 ```tsx title="Providing the nonce"
-import { CSPProvider } from '@subf/ui/csp-provider'
+import { CSPProvider } from 'brace-ui/csp-provider'
 
 function App({ nonce }) {
   return <CSPProvider nonce={nonce}>{/* ... */}</CSPProvider>
 }
 ```
 
-This will ensure that all inline `<style>` and `<script>` tags rendered by @subf/ui components include the correct nonce attribute, allowing them to function under your CSP.
+This will ensure that all inline `<style>` and `<script>` tags rendered by brace-ui components include the correct nonce attribute, allowing them to function under your CSP.
 
 ## Disable inline style elements
 
@@ -103,7 +103,7 @@ If your CSP blocks inline style _attributes_ in addition to _elements_, you have
 
 1. Relax your CSP by adding `'unsafe-inline'` to the `style-src-attr` directive (or using only `style-src-elem` instead of `style-src`). Style attributes specifically pose a less severe security risk than style elements, but this approach may not be acceptable in high-security environments.
 2. Render the affected components only on the client, so that no inline styles are present in the initial HTML.
-3. Manually unset inline styles and specify them in your CSS instead. Any component can have its inline styles unset, such as `<ScrollArea.Viewport style={{ overflow: undefined  }}>`. Note that you'll need to ensure you vet upgrades for any new inline styles added by @subf/ui components.
+3. Manually unset inline styles and specify them in your CSS instead. Any component can have its inline styles unset, such as `<ScrollArea.Viewport style={{ overflow: undefined  }}>`. Note that you'll need to ensure you vet upgrades for any new inline styles added by brace-ui components.
 
 ## API reference
 
