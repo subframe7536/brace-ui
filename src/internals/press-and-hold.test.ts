@@ -143,4 +143,59 @@ describe('createPressAndHold', () => {
       outside.remove()
     }
   })
+
+  it.each(['open', 'closed'] as const)(
+    'scopes contextmenu suppression directly on contextMenuTarget inside a %s ShadowRoot',
+    (mode) => {
+      const onStep = vi.fn<(...args: Array<any>) => any>()
+      const host = document.createElement('div')
+      const outside = document.createElement('div')
+      document.body.append(host, outside)
+      const shadowRoot = host.attachShadow({ mode })
+
+      const button = document.createElement('button')
+      const icon = document.createElement('span')
+      const shadowSibling = document.createElement('div')
+      button.append(icon)
+      shadowRoot.append(button, shadowSibling)
+
+      try {
+        const dispatchContextMenu = (target: EventTarget): Event => {
+          const event = new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          })
+          target.dispatchEvent(event)
+          return event
+        }
+
+        const controller = createPressAndHold({
+          onStep,
+          manageGlobalRelease: false,
+          contextMenuTarget: () => button,
+        })
+
+        controller.start()
+        expect(dispatchContextMenu(button).defaultPrevented).toBe(true)
+        expect(dispatchContextMenu(icon).defaultPrevented).toBe(true)
+        expect(dispatchContextMenu(shadowSibling).defaultPrevented).toBe(false)
+        expect(dispatchContextMenu(outside).defaultPrevented).toBe(false)
+
+        controller.pause()
+        expect(dispatchContextMenu(icon).defaultPrevented).toBe(false)
+
+        controller.resume()
+        expect(dispatchContextMenu(icon).defaultPrevented).toBe(true)
+        expect(dispatchContextMenu(shadowSibling).defaultPrevented).toBe(false)
+
+        controller.stop()
+        expect(dispatchContextMenu(button).defaultPrevented).toBe(false)
+        expect(dispatchContextMenu(icon).defaultPrevented).toBe(false)
+      } finally {
+        host.remove()
+        outside.remove()
+      }
+    },
+  )
 })

@@ -1328,6 +1328,190 @@ describe('useNumberFieldStepperButton', () => {
           fireEvent.click(button, { detail: 1 })
           expect(input.value).toBe(steps[2])
         })
+
+        it.each(['open', 'closed'] as const)(
+          'deduplicates mouse hold click, scopes contextmenu, and preserves outside release inside a %s ShadowRoot',
+          (mode) => {
+            vi.useFakeTimers()
+            const onValueCommitted = vi.fn<(...args: Array<any>) => any>()
+            const host = document.createElement('div')
+            const outside = document.createElement('div')
+            document.body.append(host, outside)
+            const shadowRoot = host.attachShadow({ mode })
+            const mountPoint = document.createElement('div')
+            shadowRoot.append(mountPoint)
+
+            try {
+              const { unmount } = render(
+                () => (
+                  <div>
+                    <NumberField.Root
+                      defaultValue={0}
+                      repeat={{ pointerTypes: 'all' }}
+                      onValueCommitted={onValueCommitted}
+                    >
+                      <Stepper data-testid="shadow-stepper">
+                        <span data-testid="shadow-child">{isIncrement ? '+' : '-'}</span>
+                      </Stepper>
+                      <NumberField.Input />
+                    </NumberField.Root>
+                    <div data-testid="shadow-outside">Shadow Outside</div>
+                  </div>
+                ),
+                { container: mountPoint },
+              )
+
+              try {
+                const button = mountPoint.querySelector(
+                  '[data-testid="shadow-stepper"]',
+                ) as HTMLButtonElement
+                const child = mountPoint.querySelector(
+                  '[data-testid="shadow-child"]',
+                ) as HTMLSpanElement
+                const shadowOutside = mountPoint.querySelector(
+                  '[data-testid="shadow-outside"]',
+                ) as HTMLDivElement
+                const input = mountPoint.querySelector('input') as HTMLInputElement
+
+                const dispatchComposedPointer = (
+                  target: EventTarget,
+                  type: string,
+                  init: PointerEventInit,
+                ) => {
+                  const event = new PointerEvent(type, {
+                    bubbles: true,
+                    cancelable: true,
+                    composed: true,
+                    ...init,
+                  })
+                  target.dispatchEvent(event)
+                  flush()
+                  return event
+                }
+
+                const dispatchComposedClick = (
+                  target: EventTarget,
+                  init: { detail?: number; pointerId?: number; pointerType?: string } = {},
+                ) => {
+                  const event = new MouseEvent('click', {
+                    bubbles: true,
+                    cancelable: true,
+                    composed: true,
+                    detail: init.detail ?? 1,
+                  })
+                  if (init.pointerId !== undefined) {
+                    Object.defineProperty(event, 'pointerId', { value: init.pointerId })
+                  }
+                  if (init.pointerType !== undefined) {
+                    Object.defineProperty(event, 'pointerType', { value: init.pointerType })
+                  }
+                  target.dispatchEvent(event)
+                  flush()
+                  return event
+                }
+
+                const dispatchComposedContextMenu = (target: EventTarget): Event => {
+                  const event = new MouseEvent('contextmenu', {
+                    bubbles: true,
+                    cancelable: true,
+                    composed: true,
+                  })
+                  target.dispatchEvent(event)
+                  return event
+                }
+
+                // 1) Mouse hold on descendant: contextmenu suppressed on child, not on shadow/light outside
+                dispatchComposedPointer(child, 'pointerdown', {
+                  button: 0,
+                  pointerId: 1,
+                  pointerType: 'mouse',
+                })
+                expect(input.value).toBe(steps[1])
+                expect(dispatchComposedContextMenu(child).defaultPrevented).toBe(true)
+                expect(dispatchComposedContextMenu(button).defaultPrevented).toBe(true)
+                expect(dispatchComposedContextMenu(shadowOutside).defaultPrevented).toBe(false)
+                expect(dispatchComposedContextMenu(outside).defaultPrevented).toBe(false)
+
+                // Release on child + trailing composed click must step and commit only once
+                dispatchComposedPointer(child, 'pointerup', {
+                  button: 0,
+                  pointerId: 1,
+                  pointerType: 'mouse',
+                })
+                expect(onValueCommitted).toHaveBeenCalledTimes(1)
+                expect(dispatchComposedContextMenu(child).defaultPrevented).toBe(false)
+
+                dispatchComposedClick(child, { detail: 1, pointerId: 1, pointerType: 'mouse' })
+                expect(input.value).toBe(steps[1])
+                expect(onValueCommitted).toHaveBeenCalledTimes(1)
+
+                // 2) True outside release on a sibling inside the SAME ShadowRoot must NOT arm a stale token
+                dispatchComposedPointer(child, 'pointerdown', {
+                  button: 0,
+                  pointerId: 2,
+                  pointerType: 'touch',
+                })
+                vi.advanceTimersByTime(50)
+                flush()
+                expect(input.value).toBe(steps[2])
+
+                dispatchComposedPointer(shadowOutside, 'pointerup', {
+                  button: 0,
+                  pointerId: 2,
+                  pointerType: 'touch',
+                })
+                expect(onValueCommitted).toHaveBeenCalledTimes(2)
+
+                // Subsequent legacy metadata-less click must NOT be suppressed (2 -> 3)
+                dispatchComposedClick(child, { detail: 1 })
+                expect(Number(input.value)).toBe(Number(steps[1]) * 3)
+                expect(onValueCommitted).toHaveBeenCalledTimes(3)
+              } finally {
+                unmount()
+              }
+            } finally {
+              host.remove()
+              outside.remove()
+            }
+          },
+        )
+
+        it('deduplicates mouse hold click on a descendant and skips token on true outside release in ordinary DOM', () => {
+          vi.useFakeTimers()
+          const onValueCommitted = vi.fn<(...args: Array<any>) => any>()
+          render(() => (
+            <div>
+              <NumberField.Root defaultValue={0} onValueCommitted={onValueCommitted}>
+                <Stepper data-testid="light-stepper">
+                  <span data-testid="light-child">{isIncrement ? '+' : '-'}</span>
+                </Stepper>
+                <NumberField.Input />
+              </NumberField.Root>
+              <div data-testid="light-outside">Outside</div>
+            </div>
+          ))
+
+          const child = screen.getByTestId('light-child')
+          const outside = screen.getByTestId('light-outside')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          fireEvent.pointerDown(child, { button: 0, pointerId: 1, pointerType: 'mouse' })
+          expect(input.value).toBe(steps[1])
+          fireEvent.pointerUp(child, { button: 0, pointerId: 1, pointerType: 'mouse' })
+          fireEvent.click(child, { detail: 1 })
+          expect(input.value).toBe(steps[1])
+          expect(onValueCommitted).toHaveBeenCalledTimes(1)
+
+          // Release on true outside element does not arm a stale suppression token
+          fireEvent.pointerDown(child, { button: 0, pointerId: 2, pointerType: 'mouse' })
+          expect(input.value).toBe(steps[2])
+          fireEvent.pointerUp(outside, { button: 0, pointerId: 2, pointerType: 'mouse' })
+          expect(onValueCommitted).toHaveBeenCalledTimes(2)
+
+          fireEvent.click(child, { detail: 1 })
+          expect(Number(input.value)).toBe(Number(steps[1]) * 3)
+          expect(onValueCommitted).toHaveBeenCalledTimes(3)
+        })
       })
     },
   )

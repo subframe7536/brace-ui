@@ -61,19 +61,8 @@ type PressAndHoldState =
 
 const IDLE_STATE: PressAndHoldState = { status: 'idle' }
 
-function isContainedTarget(container: Element, target: EventTarget | null): boolean {
-  if (!target) {
-    return false
-  }
-  if (target === container) {
-    return true
-  }
-  const nodeCtor =
-    container.ownerDocument?.defaultView?.Node ?? (typeof Node !== 'undefined' ? Node : undefined)
-  if (nodeCtor && target instanceof nodeCtor) {
-    return container.contains(target)
-  }
-  return false
+function handleContextMenu(event: Event): void {
+  event.preventDefault()
 }
 
 /**
@@ -98,40 +87,34 @@ export function createPressAndHold(options: CreatePressAndHoldOptions): PressAnd
     stop()
   }
 
-  const handleContextMenu = (event: Event): void => {
-    if (options.contextMenuTarget === undefined) {
-      event.preventDefault()
-      return
-    }
-    const targetElement =
-      typeof options.contextMenuTarget === 'function'
-        ? options.contextMenuTarget()
-        : options.contextMenuTarget
-    if (targetElement && isContainedTarget(targetElement, event.target)) {
-      event.preventDefault()
-    }
-  }
-
   function attachGlobalListeners(win: Window | undefined): () => void {
-    if (!win) {
-      return () => {}
-    }
     const manageGlobalRelease = options.manageGlobalRelease ?? true
-    if (manageGlobalRelease) {
+    const contextMenuTarget =
+      options.contextMenuTarget === undefined
+        ? win
+        : typeof options.contextMenuTarget === 'function'
+          ? options.contextMenuTarget()
+          : options.contextMenuTarget
+
+    if (win && manageGlobalRelease) {
       win.addEventListener('pointerup', handleGlobalRelease, true)
       win.addEventListener('pointercancel', handleGlobalRelease, true)
       win.addEventListener('mouseup', handleGlobalRelease, true)
       win.addEventListener('blur', handleGlobalRelease)
     }
-    win.addEventListener('contextmenu', handleContextMenu, true)
+    if (contextMenuTarget) {
+      contextMenuTarget.addEventListener('contextmenu', handleContextMenu, true)
+    }
     return () => {
-      if (manageGlobalRelease) {
+      if (win && manageGlobalRelease) {
         win.removeEventListener('pointerup', handleGlobalRelease, true)
         win.removeEventListener('pointercancel', handleGlobalRelease, true)
         win.removeEventListener('mouseup', handleGlobalRelease, true)
         win.removeEventListener('blur', handleGlobalRelease)
       }
-      win.removeEventListener('contextmenu', handleContextMenu, true)
+      if (contextMenuTarget) {
+        contextMenuTarget.removeEventListener('contextmenu', handleContextMenu, true)
+      }
     }
   }
 

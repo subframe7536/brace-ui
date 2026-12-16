@@ -94,23 +94,31 @@ function matchesSuppressedClick(event: MouseEvent, token: SuppressedClick): bool
   return true
 }
 
-function shouldSuppressClickForRelease(
-  nativeEvent: PointerEvent,
-  buttonElement: HTMLElement | null,
-  wasPaused: boolean,
-): boolean {
-  if (nativeEvent.type !== 'pointerup' || wasPaused) {
+function isDomNode(target: EventTarget | null, buttonElement: HTMLElement): target is Node {
+  const win = buttonElement.ownerDocument?.defaultView
+  const nodeCtor = win?.Node ?? (typeof Node !== 'undefined' ? Node : undefined)
+  return Boolean(nodeCtor && target instanceof nodeCtor)
+}
+
+function isShadowRootNode(node: Node): node is ShadowRoot {
+  const win = node.ownerDocument?.defaultView
+  const shadowRootCtor =
+    win?.ShadowRoot ?? (typeof ShadowRoot !== 'undefined' ? ShadowRoot : undefined)
+  return Boolean(shadowRootCtor && node instanceof shadowRootCtor)
+}
+
+function isShadowHostTarget(buttonElement: HTMLElement, target: EventTarget | null): boolean {
+  if (!target) {
     return false
   }
-  if (
-    buttonElement !== null &&
-    typeof Node !== 'undefined' &&
-    nativeEvent.target instanceof Node &&
-    !buttonElement.contains(nativeEvent.target)
-  ) {
-    return false
+  let root: Node = buttonElement.getRootNode()
+  while (isShadowRootNode(root)) {
+    if (root.host === target) {
+      return true
+    }
+    root = root.host.getRootNode()
   }
-  return true
+  return false
 }
 
 export interface StepperButtonState extends NumberFieldRootState {
@@ -160,7 +168,15 @@ export function useNumberFieldStepperButton(
   let lastTriggerEvent: PointerEvent | MouseEvent | undefined
   let pendingRawValue: number | null = null
   const suppressedClicks: Array<SuppressedClick> = []
+  let pendingShadowReleaseCleanup: (() => void) | undefined
   let attachedReleaseWindow: Window | undefined
+
+  const clearPendingShadowRelease = (): void => {
+    if (pendingShadowReleaseCleanup) {
+      pendingShadowReleaseCleanup()
+      pendingShadowReleaseCleanup = undefined
+    }
+  }
   const [active, setActive] = createSignal(false)
   let isHolding = false
   let isPaused = false
@@ -344,8 +360,30 @@ export function useNumberFieldStepperButton(
     if (!wasHolding) {
       return
     }
-    if (shouldSuppressClickForRelease(nativeEvent, releasedButtonElement, wasPaused)) {
-      recordSuppressedClick(releasedPointerId, releasedPointerType)
+    if (nativeEvent.type === 'pointerup' && !wasPaused) {
+      if (
+        releasedButtonElement === null ||
+        !isDomNode(nativeEvent.target, releasedButtonElement) ||
+        releasedButtonElement.contains(nativeEvent.target) ||
+        (typeof nativeEvent.composedPath === 'function' &&
+          nativeEvent.composedPath().includes(releasedButtonElement))
+      ) {
+        recordSuppressedClick(releasedPointerId, releasedPointerType)
+      } else if (isShadowHostTarget(releasedButtonElement, nativeEvent.target)) {
+        clearPendingShadowRelease()
+        const onButtonPointerUp = (buttonEvent: Event): void => {
+          if (buttonEvent !== nativeEvent) {
+            return
+          }
+          clearPendingShadowRelease()
+          recordSuppressedClick(releasedPointerId, releasedPointerType)
+        }
+        releasedButtonElement.addEventListener('pointerup', onButtonPointerUp, true)
+        pendingShadowReleaseCleanup = () => {
+          releasedButtonElement.removeEventListener('pointerup', onButtonPointerUp, true)
+        }
+        queueMicrotask(clearPendingShadowRelease)
+      }
     }
     const committed = root.getLastChangedValue() ?? untrack(() => root.state.value)
     root.onValueCommitted(committed, createGenericEventDetails(pressReason, nativeEvent as never))
@@ -392,6 +430,7 @@ export function useNumberFieldStepperButton(
 
   onCleanup(() => {
     stopHold()
+    clearPendingShadowRelease()
     clearAllSuppressedClicks()
   })
 
@@ -422,6 +461,7 @@ export function useNumberFieldStepperButton(
       cancelHold()
     }
 
+    clearPendingShadowRelease()
     invalidateSuppressedClicksOnPointerDown(event.pointerId ?? null, event.pointerType)
 
     const isTouchLike = isTouchLikePointerType(event.pointerType)
