@@ -94,7 +94,7 @@ export interface PaginationRootProps extends BaseUIComponentProps<'nav', Paginat
    * at disabled boundaries without calling `getHref` for invalid or disabled targets).
    * Returning `undefined` for an enabled valid page falls back to a `<button>` element.
    */
-  getHref?: ((page: number) => string | undefined) | undefined
+  getHref?: ((page: number) => undefined | string) | undefined
   /**
    * Number of always-visible sibling pages on each side of the current page.
    * @default 1
@@ -112,6 +112,8 @@ export interface PaginationRootProps extends BaseUIComponentProps<'nav', Paginat
   disabled?: boolean | undefined
   /**
    * A ref to imperative actions for navigating pages programmatically.
+   * Relative actions use the last committed controlled page and page count.
+   * For a multi-step controlled update, compute and submit the final page from the owner.
    */
   actionsRef?: ((actions: PaginationRootActions) => void) | undefined
 }

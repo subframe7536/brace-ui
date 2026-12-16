@@ -64,6 +64,7 @@ export function PaginationNext(props: PaginationNextProps): JSX.Element {
     'focusableWhenDisabled',
     'type',
     'tabindex',
+    'ref',
     'onClick',
     'onKeyDown',
     'onKeyUp',
@@ -81,6 +82,7 @@ export function PaginationNext(props: PaginationNextProps): JSX.Element {
       tabindex={trigger.tabIndex()}
       {...(trigger.href() !== undefined ? { href: trigger.href() } : {})}
       {...rest}
+      ref={[props.ref, trigger.ref]}
       onClick={trigger.handleClick}
       onKeyDown={trigger.handleKeyDown}
       onKeyUp={trigger.handleKeyUp}

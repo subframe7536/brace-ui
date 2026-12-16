@@ -4,6 +4,7 @@ import type { Accessor } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { ensureBaseUIEvent, invokeHandlers } from '../../internals/events'
+import { getActiveElement } from '../../internals/overlay/dom'
 import { REASONS } from '../../internals/reasons'
 import type { BaseUIEvent } from '../../internals/types'
 import { callHandler } from '../../internals/utils'
@@ -39,6 +40,7 @@ export interface PaginationTrigger {
   readonly isLink: Accessor<boolean>
   readonly href: Accessor<string | undefined>
   readonly defaultTag: Accessor<'button'>
+  ref: (element: HTMLElement) => void
   readonly type: Accessor<'button' | 'submit' | 'reset' | undefined>
   readonly role: Accessor<'button' | 'link' | undefined>
   readonly disabledAttr: Accessor<boolean | undefined>
@@ -89,7 +91,8 @@ export function createPaginationTrigger(options: PaginationTriggerOptions): Pagi
   const link = createMemo(() => {
     const held = heldLink()
     if (held) {
-      return held
+      // A disabled or invalidated page has no URL even while its anchor is held.
+      return isExplicitlyDisabled() || !isPageValid(held.page) ? undefined : held
     }
     const getHref = options.root.getHref()
     if (!getHref || isDisabled()) {
@@ -103,8 +106,48 @@ export function createPaginationTrigger(options: PaginationTriggerOptions): Pagi
   // Keep link mode stable at disabled boundaries whenever `getHref` is provided without invoking
   // `getHref` for invalid or disabled targets. When enabled with a valid target, returning
   // `undefined` from `getHref` falls back to button mode for mixed button/link pagination.
-  const isLink = (): boolean => link() !== undefined || (hasGetHref() && isDisabled())
+  const isLink = (): boolean =>
+    heldLink() !== undefined || link() !== undefined || (hasGetHref() && isDisabled())
   const href = (): string | undefined => link()?.href
+
+  let currentElement: HTMLElement | undefined
+  let focusedBeforeReplacement: HTMLElement | undefined
+  let previousTag: 'a' | 'button' | undefined
+
+  const defaultTag = (): 'button' => {
+    const tag = isLink() ? 'a' : 'button'
+    if (previousTag !== tag) {
+      previousTag = tag
+      focusedBeforeReplacement =
+        currentElement && getActiveElement(currentElement.ownerDocument) === currentElement
+          ? currentElement
+          : undefined
+    }
+    return tag as 'button'
+  }
+
+  const ref = (element: HTMLElement): void => {
+    currentElement = element
+    const previous = focusedBeforeReplacement
+    focusedBeforeReplacement = undefined
+    if (!previous || previous === element) {
+      return
+    }
+    // The ref runs before insertion, so let Render finish swapping the element.
+    queueMicrotask(() => {
+      const doc = element.ownerDocument
+      const activeElement = getActiveElement(doc)
+      if (
+        currentElement === element &&
+        element.isConnected &&
+        !previous.isConnected &&
+        (!activeElement || activeElement === doc.body) &&
+        (!isDisabled() || options.focusableWhenDisabled())
+      ) {
+        element.focus({ preventScroll: true })
+      }
+    })
+  }
 
   const behavior = createButtonBehavior({
     disabled: isDisabled,
@@ -128,7 +171,8 @@ export function createPaginationTrigger(options: PaginationTriggerOptions): Pagi
     isDisabled,
     isLink,
     href,
-    defaultTag: () => (isLink() ? 'a' : 'button') as 'button',
+    defaultTag,
+    ref,
     type: () => (isLink() ? undefined : behavior.type()),
     role: () => (isLink() ? (isDisabled() ? 'link' : undefined) : behavior.role()),
     disabledAttr: () => (isLink() ? undefined : behavior.disabled()),
@@ -136,13 +180,13 @@ export function createPaginationTrigger(options: PaginationTriggerOptions): Pagi
     dataDisabled: () => behavior.dataDisabled(),
     tabIndex: () => (isLink() ? linkTabIndex() : behavior.tabIndex()),
     handleClick(event) {
-      if (isDisabled()) {
+      const active = link()
+      if (isDisabled() || (heldLink() && !active)) {
         event.preventDefault()
         return
       }
       // Snapshot before user code can change the page or getHref and flush synchronously.
       // Even a fixed Item can lose its anchor if a reactive URL becomes undefined.
-      const active = link()
       const userClick = options.onClick()
       const modified = active !== undefined && isModifiedClick(event)
       const hold =

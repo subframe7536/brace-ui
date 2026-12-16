@@ -231,6 +231,38 @@ describe('<Pagination.Root />', () => {
     expect(screen.getByRole('button', { name: '5' }).getAttribute('aria-current')).toBe('page')
   })
 
+  it('uses committed controlled props for actions until the owner updates them', () => {
+    const [page, setPage] = createSignal(2)
+    const [count, setCount] = createSignal(5)
+    const requested: Array<number> = []
+    let actions!: PaginationRootActions
+    render(() => (
+      <Pagination.Root
+        page={page()}
+        pageCount={count()}
+        class={(state) => `page-${state.page}-of-${state.pageCount}`}
+        onPageChange={(value) => {
+          requested.push(value)
+          setPage(value)
+        }}
+        actionsRef={(value) => {
+          actions = value
+        }}
+      />
+    ))
+    actions.next()
+    actions.next()
+    expect(requested).toEqual([3, 3])
+    flush()
+    expect(screen.getByRole('navigation').className).toBe('page-3-of-5')
+
+    setCount(2)
+    flush()
+    actions.goToPage(5)
+    expect(requested).toEqual([3, 3])
+    expect(screen.getByRole('navigation').className).toBe('page-2-of-2')
+  })
+
   it('handles consecutive synchronous actions alongside dynamic pageCount changes', () => {
     let actions: PaginationRootActions | undefined
     const [pageCount, setPageCount] = createSignal(10)
@@ -383,6 +415,76 @@ describe('<Pagination.Root />', () => {
     expect(document.activeElement).toBe(prev)
   })
 
+  it.each([
+    ['Next', 2, 3, 3],
+    ['Previous', 2, 3, 1],
+  ] as const)(
+    'preserves %s focus when a fallback button becomes a disabled link at the boundary',
+    (name, page, count, destination) => {
+      render(() => (
+        <Pagination.Root
+          defaultPage={page}
+          pageCount={count}
+          getHref={(p) => (p === destination ? undefined : `#page-${p}`)}
+        >
+          <Pagination.Previous>Previous</Pagination.Previous>
+          <Pagination.Next>Next</Pagination.Next>
+        </Pagination.Root>
+      ))
+      const original = screen.getByRole('button', { name })
+      original.focus()
+      fireEvent.click(original)
+      const replacement = screen.getByRole('link', { name })
+      expect(replacement.getAttribute('aria-disabled')).toBe('true')
+      return Promise.resolve().then(() => {
+        expect(document.activeElement).toBe(replacement)
+      })
+    },
+  )
+
+  it.each(['retain', 'external', 'opt-out'] as const)(
+    'transfers focus only when the replacement should receive it (%s)',
+    async (mode) => {
+      render(() => (
+        <>
+          <button type="button">Outside</button>
+          <Pagination.Root
+            defaultPage={2}
+            pageCount={mode === 'opt-out' ? 3 : 5}
+            getHref={(p) => (p === 4 || (mode === 'opt-out' && p === 3) ? undefined : `#page-${p}`)}
+            onPageChange={() => {
+              if (mode === 'external') {
+                screen.getByRole('button', { name: 'Outside' }).focus()
+              }
+            }}
+          >
+            <Pagination.Next focusableWhenDisabled={mode === 'opt-out' ? false : undefined}>
+              Next
+            </Pagination.Next>
+          </Pagination.Root>
+        </>
+      ))
+      const startRole = mode === 'opt-out' ? 'button' : 'link'
+      const original = screen.getByRole(startRole, { name: 'Next' })
+      original.focus()
+      fireEvent.click(original)
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 10)
+      })
+      flush()
+      await Promise.resolve()
+      const replacement = screen.getByRole(mode === 'opt-out' ? 'link' : 'button', { name: 'Next' })
+      expect(replacement).not.toBe(original)
+      const expected =
+        mode === 'retain'
+          ? replacement
+          : mode === 'external'
+            ? screen.getByRole('button', { name: 'Outside' })
+            : document.body
+      expect(document.activeElement).toBe(expected)
+    },
+  )
+
   it('renders stable anchor elements in link mode and never calls getHref for invalid or disabled targets', () => {
     const onPageChange = vi.fn<OnPageChange>()
     const getHref = vi.fn<(page: number) => string>((page) => `#page-${page}`)
@@ -502,6 +604,40 @@ describe('<Pagination.Root />', () => {
     expect(onPageChange).not.toHaveBeenCalled()
     expect(next.getAttribute('href')).toBeNull()
   })
+
+  it.each(['disabled', 'page-count'] as const)(
+    'removes the held href once an uncommitted change invalidates it (%s)',
+    (invalidated) => {
+      const [disabled, setDisabled] = createSignal(false)
+      const [pageCount, setPageCount] = createSignal(5)
+      const onPageChange = vi.fn<OnPageChange>()
+      render(() => (
+        <Pagination.Root
+          disabled={disabled()}
+          pageCount={pageCount()}
+          getHref={(p) => `#page-${p}`}
+          onPageChange={onPageChange}
+        >
+          <Pagination.Next
+            onClick={() => {
+              if (invalidated === 'disabled') {
+                setDisabled(true)
+              } else {
+                setPageCount(1)
+              }
+            }}
+          >
+            Next
+          </Pagination.Next>
+        </Pagination.Root>
+      ))
+      const next = screen.getByRole('link', { name: 'Next' })
+      fireEvent.click(next)
+      expect(onPageChange.mock.calls.map(([page]) => page)).toEqual([2])
+      expect(screen.getByRole('link', { name: 'Next' })).toBe(next)
+      expect(next.getAttribute('href')).toBeNull()
+    },
+  )
 
   it('allows the captured link when the user click handler already reached the last page', () => {
     let actions!: PaginationRootActions
