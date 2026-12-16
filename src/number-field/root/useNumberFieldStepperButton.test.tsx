@@ -1169,6 +1169,165 @@ describe('useNumberFieldStepperButton', () => {
           dispatchPointerClick(1, 'touch')
           expect(input.value).toBe(steps[2])
         })
+
+        it.each(['touch', 'pen'] as const)(
+          'does not suppress a later reused-ID short %s tap after a hold releases without emitting click',
+          (pointerType) => {
+            vi.useFakeTimers()
+            render(() => (
+              <div>
+                <TestNumberField repeat={{ pointerTypes: pointerType }} />
+                <div data-testid="outside">Outside</div>
+              </div>
+            ))
+
+            const button = screen.getByRole('button')
+            const outside = screen.getByTestId('outside')
+            const input = screen.getByRole('textbox') as HTMLInputElement
+
+            const dispatchPointerClick = (pointerId: number, type: string) => {
+              const clickEvent = new MouseEvent('click', {
+                bubbles: true,
+                cancelable: true,
+                detail: 1,
+              })
+              Object.defineProperty(clickEvent, 'pointerId', { value: pointerId })
+              Object.defineProperty(clickEvent, 'pointerType', { value: type })
+              fireEvent(button, clickEvent)
+            }
+
+            // 1) Hold past settle (0 -> 1) and release on an outside DOM element with no click
+            fireEvent.pointerDown(button, { button: 0, pointerId: 7, pointerType })
+            vi.advanceTimersByTime(50)
+            flush()
+            expect(input.value).toBe(steps[1])
+            fireEvent.pointerUp(outside, { button: 0, pointerId: 7, pointerType })
+
+            // Later short press (< 50ms) reusing pointerId 7 must step via its honest click (1 -> 2)
+            fireEvent.pointerDown(button, { button: 0, pointerId: 7, pointerType })
+            vi.advanceTimersByTime(20)
+            fireEvent.pointerUp(button, { button: 0, pointerId: 7, pointerType })
+            dispatchPointerClick(7, pointerType)
+            expect(input.value).toBe(steps[2])
+
+            // 2) Hold past settle (2 -> 3) and release on window with no emitted click
+            fireEvent.pointerDown(button, { button: 0, pointerId: 7, pointerType })
+            vi.advanceTimersByTime(50)
+            flush()
+            expect(Number(input.value)).toBe(Number(steps[1]) * 3)
+            fireEvent.pointerUp(window, { button: 0, pointerId: 7, pointerType })
+
+            // Immediate short press (< 50ms) reusing pointerId 7 invalidates the stale token on pointerdown (3 -> 4)
+            fireEvent.pointerDown(button, { button: 0, pointerId: 7, pointerType })
+            vi.advanceTimersByTime(20)
+            fireEvent.pointerUp(button, { button: 0, pointerId: 7, pointerType })
+            dispatchPointerClick(7, pointerType)
+            expect(input.value).toBe(steps[4])
+          },
+        )
+
+        it('does not let a different-ID short tap or legacy metadata-less click consume an unrelated stale token', () => {
+          vi.useFakeTimers()
+          render(() => <TestNumberField repeat={{ pointerTypes: 'all' }} />)
+
+          const button = screen.getByRole('button')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          const dispatchPointerClick = (pointerId: number, pointerType: string) => {
+            const clickEvent = new MouseEvent('click', {
+              bubbles: true,
+              cancelable: true,
+              detail: 1,
+            })
+            Object.defineProperty(clickEvent, 'pointerId', { value: pointerId })
+            Object.defineProperty(clickEvent, 'pointerType', { value: pointerType })
+            fireEvent(button, clickEvent)
+          }
+
+          // Touch pointerId 10 holds past settle (0 -> 1) and releases on window with no click yet
+          fireEvent.pointerDown(button, { button: 0, pointerId: 10, pointerType: 'touch' })
+          vi.advanceTimersByTime(50)
+          flush()
+          expect(input.value).toBe(steps[1])
+          fireEvent.pointerUp(window, { button: 0, pointerId: 10, pointerType: 'touch' })
+
+          // A different pointer (pointerId 11) performs a short tap (< 50ms) and emits a legacy metadata-less click
+          fireEvent.pointerDown(button, { button: 0, pointerId: 11, pointerType: 'touch' })
+          vi.advanceTimersByTime(20)
+          fireEvent.pointerUp(button, { button: 0, pointerId: 11, pointerType: 'touch' })
+          fireEvent.click(button, { detail: 1 })
+          expect(input.value).toBe(steps[2])
+
+          // A delayed click with pointerId 10 still matches its own token within TTL (stays at 2)
+          dispatchPointerClick(10, 'touch')
+          expect(input.value).toBe(steps[2])
+        })
+
+        it('expires unmatched suppression tokens and bounds accumulation across unique pointer IDs', () => {
+          vi.useFakeTimers()
+          render(() => <TestNumberField repeat={{ pointerTypes: 'touch' }} />)
+
+          const button = screen.getByRole('button')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          const dispatchPointerClick = (pointerId: number, pointerType: string) => {
+            const clickEvent = new MouseEvent('click', {
+              bubbles: true,
+              cancelable: true,
+              detail: 1,
+            })
+            Object.defineProperty(clickEvent, 'pointerId', { value: pointerId })
+            Object.defineProperty(clickEvent, 'pointerType', { value: pointerType })
+            fireEvent(button, clickEvent)
+          }
+
+          // Hold and release without click, then let TTL expire (400ms)
+          fireEvent.pointerDown(button, { button: 0, pointerId: 20, pointerType: 'touch' })
+          vi.advanceTimersByTime(50)
+          flush()
+          expect(input.value).toBe(steps[1])
+          fireEvent.pointerUp(window, { button: 0, pointerId: 20, pointerType: 'touch' })
+
+          vi.advanceTimersByTime(450)
+          fireEvent.click(button, { detail: 1 })
+          expect(input.value).toBe(steps[2])
+
+          // Repeated unique-ID holds releasing without clicks at t=0 (strictly within TTL) are capped
+          let expectedSteps = 2
+          for (let id = 100; id < 112; id += 1) {
+            fireEvent.pointerDown(button, { button: 0, pointerId: id, pointerType: 'mouse' })
+            expectedSteps += 1
+            fireEvent.pointerUp(window, { button: 0, pointerId: id, pointerType: 'mouse' })
+          }
+          expect(Number(input.value)).toBe(Number(steps[1]) * expectedSteps)
+
+          // Oldest ID (100) was evicted by the cap even before TTL, so a click with ID 100 is not suppressed
+          dispatchPointerClick(100, 'mouse')
+          expectedSteps += 1
+          expect(Number(input.value)).toBe(Number(steps[1]) * expectedSteps)
+
+          // Most recent ID (111) is still suppressed until TTL expires
+          dispatchPointerClick(111, 'mouse')
+          expect(Number(input.value)).toBe(Number(steps[1]) * expectedSteps)
+        })
+
+        it('does not arm click suppression when a mouse hold is paused outside and released', () => {
+          vi.useFakeTimers()
+          render(() => <TestNumberField />)
+
+          const button = screen.getByRole('button')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          fireEvent.pointerDown(button, { button: 0, pointerId: 30, pointerType: 'mouse' })
+          expect(input.value).toBe(steps[1])
+
+          fireEvent.mouseLeave(button)
+          fireEvent.pointerUp(window, { button: 0, pointerId: 30, pointerType: 'mouse' })
+
+          // No stale token should remain for a subsequent click
+          fireEvent.click(button, { detail: 1 })
+          expect(input.value).toBe(steps[2])
+        })
       })
     },
   )
