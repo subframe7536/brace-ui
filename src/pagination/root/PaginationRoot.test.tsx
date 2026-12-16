@@ -456,6 +456,70 @@ describe('<Pagination.Root />', () => {
     expect(page3.getAttribute('href')).toBe('?filter=open&page=3')
   })
 
+  it('keeps the original mixed-mode anchor and page through flush and repeated clicks', async () => {
+    let actions!: PaginationRootActions
+    const pages: Array<number> = []
+    render(() => (
+      <Pagination.Root
+        defaultPage={2}
+        pageCount={5}
+        actionsRef={(value) => {
+          actions = value
+        }}
+        getHref={(page) => (page === 4 ? undefined : `#page-${page}`)}
+        onPageChange={(page) => pages.push(page)}
+      >
+        <Pagination.Next
+          onClick={() => {
+            actions.next()
+            flush()
+          }}
+        >
+          Next
+        </Pagination.Next>
+      </Pagination.Root>
+    ))
+    const next = screen.getByRole('link')
+    fireEvent.click(next)
+    expect(pages).toEqual([3])
+    expect(next.isConnected).toBe(true)
+    expect(next.getAttribute('href')).toBe('#page-3')
+    fireEvent.click(next)
+    expect(pages).toEqual([3, 4, 3])
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 10)
+    })
+    flush()
+    expect(screen.getByRole('button').textContent).toBe('Next')
+    fireEvent.click(screen.getByRole('button'))
+    expect(pages).toEqual([3, 4, 3, 4, 5])
+  })
+
+  it('keeps a fixed Item anchor when onPageChange removes getHref synchronously', async () => {
+    const [links, setLinks] = createSignal(true)
+    render(() => (
+      <Pagination.Root
+        pageCount={5}
+        getHref={links() ? (page) => `#page-${page}` : undefined}
+        onPageChange={() => {
+          setLinks(false)
+          flush()
+        }}
+      >
+        <Pagination.Item page={3}>Three</Pagination.Item>
+      </Pagination.Root>
+    ))
+    const item = screen.getByRole('link')
+    fireEvent.click(item)
+    expect(item.isConnected).toBe(true)
+    expect(item.getAttribute('href')).toBe('#page-3')
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 10)
+    })
+    flush()
+    expect(screen.getByRole('button').textContent).toBe('Three')
+  })
+
   it('holds activated href on Next across synchronous click dispatch until next task', async () => {
     const observedHrefs: Array<string | null> = []
     const onDocClick = (event: MouseEvent) => {

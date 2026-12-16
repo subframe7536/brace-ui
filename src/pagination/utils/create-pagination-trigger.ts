@@ -4,6 +4,7 @@ import type { Accessor } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { invokeHandlers } from '../../internals/events'
+import { REASONS } from '../../internals/reasons'
 import type { BaseUIEvent } from '../../internals/types'
 import type { PaginationRootContextValue } from '../root/PaginationRootContext'
 
@@ -16,7 +17,7 @@ function isModifiedClick(event: MouseEvent): boolean {
 export interface PaginationTriggerOptions {
   root: PaginationRootContextValue
   targetPage: Accessor<number>
-  onSelect: (event: MouseEvent, trigger: Element | undefined) => void
+  step?: 1 | -1
   disabled: Accessor<boolean>
   focusableWhenDisabled: Accessor<boolean>
   nativeButton: Accessor<boolean>
@@ -57,15 +58,17 @@ export interface PaginationTrigger {
  * target-page validity, stable link mode, disabled semantics, modified clicks, and keyboard handling.
  */
 export function createPaginationTrigger(options: PaginationTriggerOptions): PaginationTrigger {
-  const [heldHref, setHeldHref] = createSignal<string | undefined>(undefined)
+  const [heldLink, setHeldLink] = createSignal<{ page: number; href: string } | undefined>(
+    undefined,
+  )
   let clearHoldTimer: ReturnType<typeof setTimeout> | undefined
 
-  const clearHeldHref = (): void => {
+  const clearHeldLink = (): void => {
     if (clearHoldTimer !== undefined) {
       clearTimeout(clearHoldTimer)
       clearHoldTimer = undefined
     }
-    setHeldHref(undefined)
+    setHeldLink(undefined)
   }
 
   onSettled(() => () => {
@@ -81,28 +84,25 @@ export function createPaginationTrigger(options: PaginationTriggerOptions): Pagi
 
   const hasGetHref = (): boolean => options.root.getHref() !== undefined
 
-  const rawHref = createMemo((): string | undefined => {
+  const link = createMemo(() => {
+    const held = heldLink()
+    if (held) {
+      return held
+    }
     const getHref = options.root.getHref()
     if (!getHref || isDisabled()) {
       return undefined
     }
-    return getHref(options.targetPage())
+    const page = options.targetPage()
+    const href = getHref(page)
+    return href === undefined ? undefined : { page, href }
   })
 
   // Keep link mode stable at disabled boundaries whenever `getHref` is provided without invoking
   // `getHref` for invalid or disabled targets. When enabled with a valid target, returning
   // `undefined` from `getHref` falls back to button mode for mixed button/link pagination.
-  const isLink = (): boolean => {
-    if (!hasGetHref()) {
-      return false
-    }
-    if (isDisabled()) {
-      return true
-    }
-    return rawHref() !== undefined
-  }
-
-  const href = (): string | undefined => heldHref() ?? (isDisabled() ? undefined : rawHref())
+  const isLink = (): boolean => link() !== undefined || (hasGetHref() && isDisabled())
+  const href = (): string | undefined => link()?.href
 
   const behavior = createButtonBehavior({
     disabled: isDisabled,
@@ -119,36 +119,6 @@ export function createPaginationTrigger(options: PaginationTriggerOptions): Pagi
       return explicit
     }
     return options.focusableWhenDisabled() ? (explicit ?? 0) : undefined
-  }
-
-  const handleInternalClick = (event: MouseEvent): void => {
-    // oxlint-disable-next-line subf/solid-reactivity -- callback runs inside an event handler, not during render
-    behavior.handleClick(event, (ev) => {
-      if (isLink() && isModifiedClick(ev)) {
-        return
-      }
-
-      // Hold the activated href through the click event's microtask checkpoints and browser
-      // default anchor activation so Previous/Next navigate to the target that was clicked
-      // even when state updates flush before bubbling listeners or default activation run.
-      const activeHref = isLink() ? rawHref() : undefined
-      if (activeHref !== undefined) {
-        if (clearHoldTimer !== undefined) {
-          clearTimeout(clearHoldTimer)
-        }
-        setHeldHref(activeHref)
-        clearHoldTimer = setTimeout(() => {
-          clearHoldTimer = undefined
-          setHeldHref(undefined)
-        }, 0)
-      }
-
-      options.onSelect(ev, ev.currentTarget instanceof Element ? ev.currentTarget : undefined)
-
-      if (activeHref !== undefined && ev.defaultPrevented) {
-        clearHeldHref()
-      }
-    })
   }
 
   return {
@@ -168,7 +138,47 @@ export function createPaginationTrigger(options: PaginationTriggerOptions): Pagi
         event.preventDefault()
         return
       }
-      invokeHandlers(event, options.onClick(), handleInternalClick)
+      // Snapshot before user code can change the page or getHref and flush synchronously.
+      // Even a fixed Item can lose its anchor if a reactive URL becomes undefined.
+      const active = link()
+      const userClick = options.onClick()
+      const modified = active !== undefined && isModifiedClick(event)
+      const hold =
+        active &&
+        !modified &&
+        !event.defaultPrevented &&
+        (userClick || active.page !== options.root.page()) &&
+        clearHoldTimer === undefined
+      if (hold) {
+        setHeldLink(active)
+        // Browser default activation can run after microtask checkpoints during bubbling.
+        clearHoldTimer = setTimeout(clearHeldLink, 0)
+      }
+
+      invokeHandlers(event, userClick, (ev) => {
+        const { root, step } = options
+        if (active) {
+          if (!modified) {
+            root.selectPage(
+              active.page,
+              step ? REASONS.triggerPress : REASONS.itemPress,
+              ev,
+              ev.currentTarget,
+            )
+          }
+          return
+        }
+        behavior.handleClick(ev, () => {
+          if (step) {
+            root.stepPage(step, REASONS.triggerPress, ev, ev.currentTarget)
+          } else {
+            root.selectPage(options.targetPage(), REASONS.itemPress, ev, ev.currentTarget)
+          }
+        })
+      })
+      if (hold && event.defaultPrevented) {
+        clearHeldLink()
+      }
     },
     handleKeyDown(event) {
       if (isDisabled()) {

@@ -1,7 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
-import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types'
 import { usePaginationRootContext } from '../root/PaginationRootContext'
@@ -40,9 +39,7 @@ export function PaginationNext(props: PaginationNextProps): JSX.Element {
   const trigger = createPaginationTrigger({
     root,
     targetPage: () => root.page() + 1,
-    onSelect: (ev, triggerEl) => {
-      root.stepPage(1, REASONS.triggerPress, ev, triggerEl)
-    },
+    step: 1,
     disabled: () => Boolean(props.disabled),
     focusableWhenDisabled: () =>
       props.focusableWhenDisabled ?? (!root.disabled() && !props.disabled),
