@@ -18,6 +18,10 @@ export interface ToolbarRootContextValue {
 export const [ToolbarRootContextProvider, useToolbarRootContext] =
   createContextProvider<ToolbarRootContextValue>('ToolbarRoot')
 
+export const [ToolbarItemContextProvider, useToolbarItemContext] = createContextProvider<{
+  registered: true
+}>('ToolbarItem')
+
 export function useToolbarCompositeItem(
   element: Accessor<HTMLElement | null>,
   itemDisabled: Accessor<boolean>,

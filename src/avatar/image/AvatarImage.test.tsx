@@ -731,3 +731,46 @@ describe('<Avatar.Image />', () => {
     })
   })
 })
+
+describe('audit regression B6: cached Avatar.Image skips initial data-starting-style', () => {
+  it('skips data-starting-style on first mount when keepMounted image is already complete', () => {
+    const completeDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete')
+    const naturalWidthDesc = Object.getOwnPropertyDescriptor(
+      HTMLImageElement.prototype,
+      'naturalWidth',
+    )
+    Object.defineProperty(HTMLImageElement.prototype, 'complete', {
+      configurable: true,
+      get: () => true,
+    })
+    Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', {
+      configurable: true,
+      get: () => 40,
+    })
+
+    try {
+      render(() => (
+        <Avatar.Root>
+          <Avatar.Image keepMounted src="https://example.com/cached.png" alt="Cached" />
+          <Avatar.Fallback>FB</Avatar.Fallback>
+        </Avatar.Root>
+      ))
+
+      const img = screen.getByRole('img', { name: 'Cached' })
+      expect(img.hasAttribute('data-starting-style')).toBe(false)
+      expect(img.hasAttribute('data-loading')).toBe(false)
+      expect(img.hasAttribute('data-error')).toBe(false)
+    } finally {
+      if (completeDesc) {
+        Object.defineProperty(HTMLImageElement.prototype, 'complete', completeDesc)
+      } else {
+        delete (HTMLImageElement.prototype as { complete?: boolean }).complete
+      }
+      if (naturalWidthDesc) {
+        Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', naturalWidthDesc)
+      } else {
+        delete (HTMLImageElement.prototype as { naturalWidth?: number }).naturalWidth
+      }
+    }
+  })
+})

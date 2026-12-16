@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { AlertDialog } from '../../alert-dialog'
 import { Dialog } from '../../dialog'
+import { DirectionProvider } from '../../direction-provider'
 import { Menu } from '../../menu'
 import { Popover } from '../../popover'
 import { Select } from '../../select'
@@ -1068,5 +1069,78 @@ describe('<Toolbar.Button />', () => {
         expect(document.activeElement).toBe(three)
       })
     })
+  })
+})
+
+describe('audit regression B2: Toolbar + ToggleGroup single roving tab stop', () => {
+  it('shares one roving tab stop across Toolbar.Button and ToggleGroup in LTR and RTL', () => {
+    const { unmount } = render(() => (
+      <Toolbar.Root>
+        <Toolbar.Button>A</Toolbar.Button>
+        <ToggleGroup>
+          <Toggle value="b">B</Toggle>
+          <Toggle value="c">C</Toggle>
+        </ToggleGroup>
+        <Toolbar.Button>D</Toolbar.Button>
+      </Toolbar.Root>
+    ))
+
+    const a = screen.getByRole('button', { name: 'A' })
+    const b = screen.getByRole('button', { name: 'B' })
+    const c = screen.getByRole('button', { name: 'C' })
+    const d = screen.getByRole('button', { name: 'D' })
+
+    expect([a, b, c, d].map((el) => el.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1'])
+
+    a.focus()
+    fireEvent.keyDown(a, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(b)
+    fireEvent.keyDown(b, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(c)
+    fireEvent.keyDown(c, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(d)
+    fireEvent.keyDown(d, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(a)
+
+    // Selection still works on Toggle inside Toolbar
+    fireEvent.click(b)
+    expect(b.getAttribute('aria-pressed')).toBe('true')
+    unmount()
+
+    render(() => (
+      <DirectionProvider direction="rtl">
+        <Toolbar.Root>
+          <Toolbar.Button>A</Toolbar.Button>
+          <ToggleGroup>
+            <Toggle value="b">B</Toggle>
+            <Toggle value="c">C</Toggle>
+          </ToggleGroup>
+          <Toolbar.Button>D</Toolbar.Button>
+        </Toolbar.Root>
+      </DirectionProvider>
+    ))
+    const aRtl = screen.getByRole('button', { name: 'A' })
+    const bRtl = screen.getByRole('button', { name: 'B' })
+    aRtl.focus()
+    fireEvent.keyDown(aRtl, { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(bRtl)
+  })
+
+  it('does not double-register Toolbar.Button rendered as Toggle', () => {
+    render(() => (
+      <Toolbar.Root>
+        <ToggleGroup>
+          <Toolbar.Button render={(p) => <Toggle {...p} value="bold" />}>Bold</Toolbar.Button>
+          <Toolbar.Button render={(p) => <Toggle {...p} value="italic" />}>Italic</Toolbar.Button>
+        </ToggleGroup>
+      </Toolbar.Root>
+    ))
+    const bold = screen.getByRole('button', { name: 'Bold' })
+    const italic = screen.getByRole('button', { name: 'Italic' })
+    expect(bold.getAttribute('tabindex')).toBe('0')
+    expect(italic.getAttribute('tabindex')).toBe('-1')
+    bold.focus()
+    fireEvent.keyDown(bold, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(italic)
   })
 })

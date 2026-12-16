@@ -170,12 +170,50 @@ function isItemDisabled(item: CompositeItem | undefined): boolean {
   return Boolean(item && untrack(() => item.disabled?.()))
 }
 
+function isNativeDisabledElement(el: HTMLElement): boolean {
+  if ((el as HTMLButtonElement).disabled === true) {
+    return true
+  }
+  try {
+    return el.matches(':disabled')
+  } catch {
+    return false
+  }
+}
+
+export function isElementFocusEligible(el: HTMLElement | undefined): boolean {
+  if (!el || !el.isConnected) {
+    return false
+  }
+  if (el.hidden || el.hasAttribute('hidden') || el.closest('[hidden], [inert]') !== null) {
+    return false
+  }
+  if (isNativeDisabledElement(el)) {
+    return false
+  }
+  if (el.style.display === 'none' || el.style.visibility === 'hidden') {
+    return false
+  }
+  const view = el.ownerDocument?.defaultView
+  if (view && typeof view.getComputedStyle === 'function') {
+    const style = view.getComputedStyle(el)
+    if (style.display === 'none' || style.visibility === 'hidden') {
+      return false
+    }
+  }
+  return true
+}
+
 export function findBoundaryEnabledIndex<T extends CompositeItem>(
   items: ReadonlyArray<T>,
   fromEnd = false,
   skipDisabled = true,
+  isEligible?: (item: T) => boolean,
 ): number {
-  const isSkipped = (item: T | undefined): boolean => skipDisabled && isItemDisabled(item)
+  const isSkipped = (item: T | undefined): boolean =>
+    !item ||
+    (skipDisabled && isItemDisabled(item)) ||
+    (isEligible !== undefined && !isEligible(item))
   if (fromEnd) {
     for (let i = items.length - 1; i >= 0; i -= 1) {
       if (!isSkipped(items[i])) {
@@ -199,8 +237,12 @@ export function findNextEnabledIndex<T extends CompositeItem>(
   step: number,
   loop = true,
   skipDisabled = true,
+  isEligible?: (item: T) => boolean,
 ): number {
-  const isSkipped = (item: T | undefined): boolean => skipDisabled && isItemDisabled(item)
+  const isSkipped = (item: T | undefined): boolean =>
+    !item ||
+    (skipDisabled && isItemDisabled(item)) ||
+    (isEligible !== undefined && !isEligible(item))
   const count = items.length
   if (count === 0 || step === 0) {
     return -1
@@ -211,7 +253,7 @@ export function findNextEnabledIndex<T extends CompositeItem>(
 
   let index = currentIndex
   if (index < 0 || index >= count) {
-    return findBoundaryEnabledIndex(items, direction < 0, skipDisabled)
+    return findBoundaryEnabledIndex(items, direction < 0, skipDisabled, isEligible)
   }
 
   for (let attempt = 0; attempt < count; attempt += 1) {
@@ -221,7 +263,7 @@ export function findNextEnabledIndex<T extends CompositeItem>(
     if (next < 0 || next >= count) {
       if (!loop) {
         if (magnitude > 1 && attempt === 0) {
-          return findBoundaryEnabledIndex(items, direction > 0, skipDisabled)
+          return findBoundaryEnabledIndex(items, direction > 0, skipDisabled, isEligible)
         }
         return -1
       }
@@ -361,14 +403,33 @@ export function createCompositeNavigation<T extends CompositeItem>(
   const collection = options.collection ?? createDomCollection<T>()
   const defaultIndex = createMemo(() => options.defaultActiveIndex?.(collection.items()) ?? -1)
   const [overrideState, setOverrideState] = createSignal<{
+    item: T | undefined
     index: number
     forDefault: number
   } | null>(null)
 
+  const isTabStopEligible = (item: T | undefined, manageFocus: boolean): boolean => {
+    if (!item || item.disabled?.()) {
+      return false
+    }
+    if (!manageFocus) {
+      return true
+    }
+    return isElementFocusEligible(item.element())
+  }
+
   const activeIndex = createMemo(() => {
+    const list = collection.items()
     const def = defaultIndex()
     const override = overrideState()
     if (override !== null && (override.forDefault === def || options.preserveActiveIndex?.())) {
+      if (override.item !== undefined) {
+        const currentPos = list.indexOf(override.item)
+        if (currentPos !== -1) {
+          return currentPos
+        }
+        return def
+      }
       return override.index
     }
     return def
@@ -376,8 +437,9 @@ export function createCompositeNavigation<T extends CompositeItem>(
 
   const firstEnabledIndex = createMemo(() => {
     const list = collection.items()
+    const manageFocus = options.manageFocus?.() ?? true
     for (let i = 0; i < list.length; i += 1) {
-      if (!list[i]?.disabled?.()) {
+      if (isTabStopEligible(list[i], manageFocus)) {
         return i
       }
     }
@@ -398,10 +460,16 @@ export function createCompositeNavigation<T extends CompositeItem>(
 
   const activeTabStopId = createMemo<number | undefined>(() => {
     const list = collection.items()
+    const manageFocus = options.manageFocus?.() ?? true
     const current = activeIndex()
-    if (current >= 0 && current < list.length && !list[current]?.disabled?.()) {
+    if (current >= 0 && current < list.length && isTabStopEligible(list[current], manageFocus)) {
       const activeItem = list[current]
       return activeItem ? getItemId(activeItem) : undefined
+    }
+    const def = defaultIndex()
+    if (def >= 0 && def < list.length && isTabStopEligible(list[def], manageFocus)) {
+      const defItem = list[def]
+      return defItem ? getItemId(defItem) : undefined
     }
     const first = firstEnabledIndex()
     const fallbackItem = first >= 0 ? list[first] : undefined
@@ -421,8 +489,8 @@ export function createCompositeNavigation<T extends CompositeItem>(
   }, {})
 
   const setActiveIndex = (index: number): void => {
-    setOverrideState({ index, forDefault: untrack(defaultIndex) })
     const currentItems = untrack(() => latest(collection.items))
+    setOverrideState({ item: currentItems[index], index, forDefault: untrack(defaultIndex) })
     untrack(() => options.onActiveIndexChange?.(index, currentItems[index]))
   }
 
@@ -490,13 +558,17 @@ export function createCompositeNavigation<T extends CompositeItem>(
       current = findTargetIndex()
     }
 
+    const isEligible = manageFocus
+      ? (item: T) => isElementFocusEligible(untrack(item.element))
+      : undefined
+
     let nextIndex: number
     if (action.type === 'first') {
-      nextIndex = findBoundaryEnabledIndex(list, false, skipDisabled)
+      nextIndex = findBoundaryEnabledIndex(list, false, skipDisabled, isEligible)
     } else if (action.type === 'last') {
-      nextIndex = findBoundaryEnabledIndex(list, true, skipDisabled)
+      nextIndex = findBoundaryEnabledIndex(list, true, skipDisabled, isEligible)
     } else {
-      nextIndex = findNextEnabledIndex(list, current, action.delta, loop, skipDisabled)
+      nextIndex = findNextEnabledIndex(list, current, action.delta, loop, skipDisabled, isEligible)
     }
 
     if (nextIndex === -1 || nextIndex === current) {

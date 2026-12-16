@@ -2,6 +2,7 @@ import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import { omit, untrack } from 'solid-js'
 
+import { wrapBaseUIEventProps } from './events'
 import type {
   BaseUIComponentProps,
   HTMLProps,
@@ -39,7 +40,7 @@ export function Render<
   State extends Record<string, unknown> = Record<string, never>,
   RenderFnProps extends Record<string, unknown> = HTMLProps,
 >(props: RenderProps<Tag, State, RenderFnProps>): JSX.Element {
-  const rest = omit(
+  const omitted = omit(
     props,
     'defaultTag',
     'render',
@@ -48,7 +49,8 @@ export function Render<
     'style',
     'baseClass',
     'baseStyle',
-  ) as Record<string, unknown>
+  )
+  const rest = wrapBaseUIEventProps(omitted as Record<string, unknown>)
 
   const resolvedState = (): State => (props.state ?? EMPTY_STATE) as State
 

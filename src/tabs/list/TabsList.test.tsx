@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { createSignal, flush, Show } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { DirectionProvider } from '../../direction-provider'
@@ -395,5 +395,73 @@ describe('<Tabs.List />', () => {
       flush()
       expect(document.activeElement).toBe(tabD)
     })
+  })
+})
+
+describe('audit regression B3: skip genuinely unavailable targets and removal fallback', () => {
+  it('skips hidden and native-disabled tabs on ArrowRight/Home/End while focusing aria-disabled tabs', () => {
+    render(() => (
+      <Tabs.Root defaultValue="a">
+        <Tabs.List>
+          <Tabs.Tab value="a">A</Tabs.Tab>
+          <Tabs.Tab value="b" hidden>
+            B
+          </Tabs.Tab>
+          <Tabs.Tab value="c" render={(p) => <button {...p} disabled />}>
+            C
+          </Tabs.Tab>
+          <Tabs.Tab value="d" disabled>
+            D
+          </Tabs.Tab>
+          <Tabs.Tab value="e">E</Tabs.Tab>
+        </Tabs.List>
+      </Tabs.Root>
+    ))
+
+    const a = screen.getByRole('tab', { name: 'A' })
+    const d = screen.getByRole('tab', { name: 'D' })
+    const e = screen.getByRole('tab', { name: 'E' })
+
+    a.focus()
+    // Skips hidden B and native-disabled C, lands on aria-disabled focusable D
+    fireEvent.keyDown(a, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(d)
+    fireEvent.keyDown(d, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(e)
+    fireEvent.keyDown(e, { key: 'Home' })
+    expect(document.activeElement).toBe(a)
+    fireEvent.keyDown(a, { key: 'End' })
+    expect(document.activeElement).toBe(e)
+  })
+
+  it('restores valid roving tab stop when highlighted tab is removed next to a hidden tab', () => {
+    const [showB, setShowB] = createSignal(true)
+    render(() => (
+      <Tabs.Root defaultValue="a">
+        <Tabs.List>
+          <Tabs.Tab value="a">A</Tabs.Tab>
+          <Show when={showB()}>
+            <Tabs.Tab value="b">B</Tabs.Tab>
+          </Show>
+          <Tabs.Tab value="c" hidden data-testid="tab-c">
+            C
+          </Tabs.Tab>
+          <Tabs.Tab value="d">D</Tabs.Tab>
+        </Tabs.List>
+      </Tabs.Root>
+    ))
+
+    const a = screen.getByRole('tab', { name: 'A' })
+    const b = screen.getByRole('tab', { name: 'B' })
+    const c = screen.getByTestId('tab-c')
+    const d = screen.getByRole('tab', { name: 'D' })
+
+    a.focus()
+    fireEvent.keyDown(a, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(b)
+
+    setShowB(false)
+    flush()
+    expect([a, c, d].map((el) => el.getAttribute('tabindex'))).toEqual(['0', '-1', '-1'])
   })
 })

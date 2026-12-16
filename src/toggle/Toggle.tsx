@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createSignal, omit } from 'solid-js'
+import { createEffect, createSignal, omit } from 'solid-js'
 
 import { createButtonBehavior } from '../internals/button-behavior'
 import { createControllableValue } from '../internals/controllable-value'
@@ -11,6 +11,8 @@ import { Render } from '../internals/render'
 import { useOptionalToggleGroupContext } from '../internals/toggle-group-context'
 import type { BaseUIComponentProps, NativeButtonProps } from '../internals/types'
 import { callHandler, createId } from '../internals/utils'
+import { useToolbarItemContext, useToolbarRootContext } from '../toolbar/root/ToolbarRootContext'
+import type { ToolbarCompositeItem } from '../toolbar/root/ToolbarRootContext'
 
 export interface ToggleState extends Record<string, unknown> {
   /**
@@ -66,6 +68,9 @@ export function Toggle<Value extends string = string>(props: ToggleProps<Value>)
   // `|| undefined` handles cases where value is falsy (i.e. "")
   const value = createId(() => props.value || undefined)
   const groupContext = useOptionalToggleGroupContext()
+  const toolbarRoot = useToolbarRootContext(true)
+  const isInsideToolbarItem = Boolean(useToolbarItemContext(true))
+  const toolbarManaged = Boolean(groupContext && toolbarRoot && !isInsideToolbarItem)
 
   const disabled = () => Boolean(props.disabled || groupContext?.disabled())
   const isNativeButton = () => props.nativeButton ?? true
@@ -91,6 +96,18 @@ export function Toggle<Value extends string = string>(props: ToggleProps<Value>)
 
   const [el, setEl] = createSignal<HTMLElement | null>(null)
 
+  const toolbarCompositeItem: ToolbarCompositeItem = {
+    element: () => el() ?? undefined,
+    disabled,
+  }
+
+  createEffect(el, (node) => {
+    if (!node || !toolbarManaged || !toolbarRoot) {
+      return
+    }
+    return toolbarRoot.registerItem(toolbarCompositeItem)
+  })
+
   const behavior = createButtonBehavior({
     disabled,
     composite: () => Boolean(groupContext),
@@ -98,6 +115,9 @@ export function Toggle<Value extends string = string>(props: ToggleProps<Value>)
     tabIndex: () => {
       if (typeof props.tabindex === 'number' || typeof props.tabindex === 'string') {
         return props.tabindex
+      }
+      if (toolbarManaged && toolbarRoot) {
+        return toolbarRoot.getItemTabIndex(toolbarCompositeItem)
       }
       if (groupContext?.activeElement) {
         const active = groupContext.activeElement()

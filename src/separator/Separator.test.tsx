@@ -1,4 +1,4 @@
-import { render, screen } from '@solidjs/testing-library'
+import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
@@ -89,5 +89,39 @@ describe('<Separator />', () => {
       expect(separator.classList.contains('is-vertical')).toBe(true)
       expect(separator.style.width).toBe('1px')
     })
+  })
+})
+
+describe('audit regression B5: pass-through handler contract', () => {
+  it('attaches preventBaseUIHandler on single pass-through handlers and Solid bound tuples', () => {
+    let singleSawGuard = false
+    let tupleSawGuard = false
+    let tupleData = ''
+
+    const onTupleClick = (data: string, event: { preventBaseUIHandler?: () => void }) => {
+      tupleData = data
+      tupleSawGuard = typeof event.preventBaseUIHandler === 'function'
+      event.preventBaseUIHandler?.()
+    }
+
+    render(() => (
+      <>
+        <Separator
+          data-testid="sep-single"
+          onClick={(e) => {
+            singleSawGuard = typeof e.preventBaseUIHandler === 'function'
+            e.preventBaseUIHandler()
+          }}
+        />
+        <Separator data-testid="sep-tuple" onClick={[onTupleClick, 'payload'] as never} />
+      </>
+    ))
+
+    fireEvent.click(screen.getByTestId('sep-single'))
+    fireEvent.click(screen.getByTestId('sep-tuple'))
+
+    expect(singleSawGuard).toBe(true)
+    expect(tupleSawGuard).toBe(true)
+    expect(tupleData).toBe('payload')
   })
 })

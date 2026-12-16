@@ -113,6 +113,7 @@ export function ToggleGroup<Value extends string = string>(
 ): JSX.Element {
   const direction = useDirection()
   const toolbarRoot = useToolbarRootContext(true)
+  const isInToolbar = Boolean(toolbarRoot)
 
   const disabled = (): boolean => Boolean(props.disabled || toolbarRoot?.disabled())
   const multiple = (): boolean => Boolean(props.multiple)
@@ -202,7 +203,7 @@ export function ToggleGroup<Value extends string = string>(
   createEffect(
     () => ({ root: groupElement(), isDisabled: disabled() }),
     ({ root }) => {
-      if (!root) {
+      if (!root || isInToolbar) {
         return
       }
       syncRovingTabIndex(root)
@@ -227,6 +228,9 @@ export function ToggleGroup<Value extends string = string>(
   )
 
   const handleFocusIn = (event: FocusEvent): void => {
+    if (isInToolbar) {
+      return
+    }
     if (event.currentTarget && !event.composedPath().includes(event.currentTarget)) {
       return
     }
@@ -246,6 +250,9 @@ export function ToggleGroup<Value extends string = string>(
   }
 
   const handleKeyDown = (event: KeyboardEvent): void => {
+    if (isInToolbar) {
+      return
+    }
     if (event.currentTarget && !event.composedPath().includes(event.currentTarget)) {
       return
     }
