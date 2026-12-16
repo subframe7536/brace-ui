@@ -464,4 +464,45 @@ describe('audit regression B3: skip genuinely unavailable targets and removal fa
     flush()
     expect([a, c, d].map((el) => el.getAttribute('tabindex'))).toEqual(['0', '-1', '-1'])
   })
+
+  it('skips tabs under a display:none ancestor for both tabIndex=0 and arrow navigation', () => {
+    render(() => (
+      <Tabs.Root defaultValue="hidden">
+        <Tabs.List>
+          <div style={{ display: 'none' }}>
+            <Tabs.Tab value="hidden" data-testid="tab-hidden">
+              Hidden
+            </Tabs.Tab>
+          </div>
+          <Tabs.Tab value="visible-1" data-testid="tab-v1">
+            Visible 1
+          </Tabs.Tab>
+          <Tabs.Tab value="visible-2" data-testid="tab-v2">
+            Visible 2
+          </Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="hidden">Hidden Panel</Tabs.Panel>
+        <Tabs.Panel value="visible-1">Visible 1 Panel</Tabs.Panel>
+        <Tabs.Panel value="visible-2">Visible 2 Panel</Tabs.Panel>
+      </Tabs.Root>
+    ))
+    flush()
+
+    const hiddenTab = screen.getByTestId('tab-hidden')
+    const v1 = screen.getByTestId('tab-v1')
+    const v2 = screen.getByTestId('tab-v2')
+
+    expect(hiddenTab.getAttribute('tabindex')).toBe('-1')
+    expect(v1.getAttribute('tabindex')).toBe('0')
+    expect(v2.getAttribute('tabindex')).toBe('-1')
+
+    v1.focus()
+    fireEvent.keyDown(v1, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(v2)
+
+    fireEvent.keyDown(v2, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(v1)
+  })
 })

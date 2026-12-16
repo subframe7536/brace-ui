@@ -1143,4 +1143,36 @@ describe('audit regression B2: Toolbar + ToggleGroup single roving tab stop', ()
     fireEvent.keyDown(bold, { key: 'ArrowRight' })
     expect(document.activeElement).toBe(italic)
   })
+
+  it('skips toolbar buttons under a display:none ancestor for tabIndex=0 and arrow navigation while preserving disabled-but-focusable', () => {
+    render(() => (
+      <Toolbar.Root>
+        <div style={{ display: 'none' }}>
+          <Toolbar.Button data-testid="tb-hidden">Hidden</Toolbar.Button>
+        </div>
+        <Toolbar.Button disabled data-testid="tb-disabled-focusable">
+          Disabled Focusable
+        </Toolbar.Button>
+        <Toolbar.Button data-testid="tb-visible">Visible</Toolbar.Button>
+      </Toolbar.Root>
+    ))
+    flush()
+
+    const hiddenBtn = screen.getByTestId('tb-hidden')
+    const disabledFocusable = screen.getByTestId('tb-disabled-focusable')
+    const visibleBtn = screen.getByTestId('tb-visible')
+
+    expect(hiddenBtn.getAttribute('tabindex')).toBe('-1')
+    expect(disabledFocusable.getAttribute('tabindex')).toBe('0')
+    expect(visibleBtn.getAttribute('tabindex')).toBe('-1')
+
+    disabledFocusable.focus()
+    fireEvent.keyDown(disabledFocusable, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(visibleBtn)
+
+    fireEvent.keyDown(visibleBtn, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(disabledFocusable)
+  })
 })

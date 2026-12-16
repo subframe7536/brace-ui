@@ -191,14 +191,44 @@ export function isElementFocusEligible(el: HTMLElement | undefined): boolean {
   if (isNativeDisabledElement(el)) {
     return false
   }
-  if (el.style.display === 'none' || el.style.visibility === 'hidden') {
+  if (
+    typeof el.checkVisibility === 'function' &&
+    !el.checkVisibility({ checkVisibilityCSS: true })
+  ) {
     return false
   }
   const view = el.ownerDocument?.defaultView
-  if (view && typeof view.getComputedStyle === 'function') {
-    const style = view.getComputedStyle(el)
-    if (style.display === 'none' || style.visibility === 'hidden') {
+  let current: Element | null = el
+  while (current) {
+    const inlineStyle = (current as HTMLElement).style
+    if (inlineStyle?.display === 'none') {
       return false
+    }
+    if (current === el && inlineStyle?.visibility === 'hidden') {
+      return false
+    }
+    if (view && typeof view.getComputedStyle === 'function') {
+      const style = view.getComputedStyle(current)
+      if (style.display === 'none') {
+        return false
+      }
+      if (current === el && style.visibility === 'hidden') {
+        return false
+      }
+    }
+    const parent: Element | null = current.parentElement
+    if (parent) {
+      current = parent
+    } else {
+      const rootNode: Node | undefined = current.getRootNode?.()
+      const host: unknown =
+        rootNode && typeof rootNode === 'object' && 'host' in rootNode
+          ? (rootNode as { host?: unknown }).host
+          : null
+      current =
+        host && typeof host === 'object' && 'nodeType' in host && (host as Node).nodeType === 1
+          ? (host as Element)
+          : null
     }
   }
   return true
