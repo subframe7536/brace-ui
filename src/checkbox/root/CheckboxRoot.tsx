@@ -376,6 +376,7 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     value: checked,
     name,
     validation,
+    getControlElement: () => inputEl,
     isFilled: (isChecked) => isChecked,
     isDirty: (nextChecked, init) => nextChecked !== Boolean(init),
   })

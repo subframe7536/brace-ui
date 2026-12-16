@@ -17,6 +17,7 @@ export interface NumberFieldRootContextValue {
   incrementValue: (amount: number, params: IncrementValueParameters) => boolean
   inputElement: Accessor<HTMLInputElement | null>
   setInputElement: Setter<HTMLInputElement | null>
+  getHiddenInputElement: () => HTMLInputElement | null
   focusInput: () => void
   getAllowInputSync: () => boolean
   setAllowInputSync: (allow: boolean) => void

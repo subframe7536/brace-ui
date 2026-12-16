@@ -78,12 +78,17 @@ export function Input(props: InputProps): JSX.Element {
   let disposed = false
   onCleanup(() => {
     disposed = true
+    if (pendingResetTimer !== undefined) {
+      clearTimeout(pendingResetTimer)
+      pendingResetTimer = undefined
+    }
   })
   const enterValidationTimeout = createTimeout()
 
   let uncontrolledValue = serializeValue(untrack(() => props.defaultValue)) ?? ''
   let lastEmittedValue = untrack(serializedValue) ?? uncontrolledValue
   let inputMutationSeq = 0
+  let pendingResetTimer: ReturnType<typeof setTimeout> | undefined
 
   const setFocused = useSetFieldFocused(disabled, inputElement)
 
@@ -176,32 +181,32 @@ export function Input(props: InputProps): JSX.Element {
       }
 
       const el = untrack(inputElement)
+      const preResetValue = el?.value ?? uncontrolledValue
       const resetValue = el?.defaultValue ?? ''
-      const expectedMutationSeq = ++inputMutationSeq
+      const expectedMutationSeq = inputMutationSeq
       uncontrolledValue = resetValue
       lastEmittedValue = resetValue
       if (field.hasProvider) {
         field.setFilled(resetValue !== '')
       }
-      const resetSeq = field.validation.cancelPending?.()
-      if (resetSeq === undefined) {
-        form.clearErrors(untrack(name), el)
-        field.validation.change(resetValue, true)
-        return
+
+      const restoreCanceledReset = () => {
+        if (el) {
+          const actualValue = el.value
+          uncontrolledValue = actualValue
+          lastEmittedValue = actualValue
+          if (field.hasProvider) {
+            field.setFilled(actualValue !== '')
+          }
+        }
       }
-      queueMicrotask(() => {
+
+      const finalizeReset = () => {
         if (disposed || inputMutationSeq !== expectedMutationSeq) {
           return
         }
         if (event.defaultPrevented) {
-          if (el) {
-            const actualValue = el.value
-            uncontrolledValue = actualValue
-            lastEmittedValue = actualValue
-            if (field.hasProvider) {
-              field.setFilled(actualValue !== '')
-            }
-          }
+          restoreCanceledReset()
           return
         }
         const actualValue = el?.value ?? resetValue
@@ -209,9 +214,40 @@ export function Input(props: InputProps): JSX.Element {
         lastEmittedValue = actualValue
         if (field.hasProvider) {
           field.setFilled(actualValue !== '')
+          field.setDirty(actualValue !== (untrack(field.validityData).initialValue ?? ''))
         }
+        const resetSeq = field.validation.cancelPending?.()
         form.clearErrors(untrack(name), el)
-        field.validation.syncValidity?.(actualValue, resetSeq)
+        if (resetSeq !== undefined) {
+          field.validation.syncValidity?.(actualValue, resetSeq)
+        } else {
+          field.validation.change(actualValue, true)
+        }
+      }
+
+      queueMicrotask(() => {
+        if (disposed || inputMutationSeq !== expectedMutationSeq) {
+          return
+        }
+        if (event.defaultPrevented) {
+          restoreCanceledReset()
+          return
+        }
+        // If native reset already mutated DOM value (e.g. scripted form.reset()), all reset
+        // listeners have completed and the default action has run, so finalize immediately.
+        // Otherwise (e.g. Chromium trusted reset button where microtasks run before the default
+        // action or before late listeners), wait for the next task to confirm acceptance vs cancel.
+        if (el && preResetValue !== resetValue && el.value !== preResetValue) {
+          finalizeReset()
+          return
+        }
+        if (pendingResetTimer !== undefined) {
+          clearTimeout(pendingResetTimer)
+        }
+        pendingResetTimer = setTimeout(() => {
+          pendingResetTimer = undefined
+          finalizeReset()
+        }, 0)
       })
     },
     () => (typeof props.form === 'string' ? props.form : undefined),

@@ -388,8 +388,15 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
       restoreInputValue(event.currentTarget)
       return
     }
-    root.handleInputChange(event.currentTarget.valueAsNumber, untrack(index), event)
-    restoreInputValue(event.currentTarget)
+    const immediateValue = root.handleInputChange(
+      event.currentTarget.valueAsNumber,
+      untrack(index),
+      event,
+    )
+    const expected = String(immediateValue)
+    if (event.currentTarget.value !== expected) {
+      event.currentTarget.value = expected
+    }
   }
 
   const handleInputFocus = (

@@ -295,7 +295,7 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
       doc.removeEventListener('pointercancel', handlePointerCancel)
       doc.removeEventListener('touchmove', handleTouchMove)
       doc.removeEventListener('touchend', handleTouchEnd)
-      doc.removeEventListener('touchcancel', handleTouchEnd)
+      doc.removeEventListener('touchcancel', handleTouchCancel)
     }
 
     touchId = null
@@ -387,9 +387,15 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
   }
 
   const handlePointerCancel = (nativeEvent: PointerEvent): void => {
+    cancelPendingFocus()
     if (touchId !== null) {
       return
     }
+    handleTouchEnd(nativeEvent)
+  }
+
+  const handleTouchCancel = (nativeEvent: TouchEvent): void => {
+    cancelPendingFocus()
     handleTouchEnd(nativeEvent)
   }
 
@@ -430,7 +436,7 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
     const doc = root.getControlElement()?.ownerDocument ?? document
     doc.addEventListener('touchmove', handleTouchMove, { passive: true })
     doc.addEventListener('touchend', handleTouchEnd, { passive: true })
-    doc.addEventListener('touchcancel', handleTouchEnd, { passive: true })
+    doc.addEventListener('touchcancel', handleTouchCancel, { passive: true })
   }
 
   createEffect(

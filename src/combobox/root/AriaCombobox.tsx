@@ -778,7 +778,10 @@ export function AriaCombobox<
     setSelectedValueInternal(nextValue)
     const fieldName = untrack(name)
     if (fieldName) {
-      formCtx.clearErrors(fieldName)
+      formCtx.clearErrors(
+        fieldName,
+        untrack(hiddenInputElement) ?? untrack(inputElement) ?? untrack(triggerElement),
+      )
     }
     if (fieldCtx.shouldValidateOnChange()) {
       fieldCtx.validation.change(nextValue)

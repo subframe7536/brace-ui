@@ -252,7 +252,7 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     if (!next) {
       if (activeSource === source) {
         activeSource = null
-        validation.change(undefined, true)
+        validation.cancelPending?.()
         deleteReg()
         reg = null
         setRegName(undefined)
@@ -263,7 +263,7 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     }
     const prevId = reg?.id
     if (activeSource && activeSource !== source) {
-      validation.change(undefined, true)
+      validation.cancelPending?.()
     }
     activeSource = source
     reg = next
@@ -276,7 +276,7 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     }
     if (!capturedInit) {
       capturedInit = true
-      const init = getRegValue(next)
+      const init = next.value !== undefined ? next.value : getRegValue(next)
       setValidityData((p) => (p.initialValue === init ? p : { ...p, initialValue: init }))
     }
     syncFormField(propName, untrack(validityData), untrack(invalid))

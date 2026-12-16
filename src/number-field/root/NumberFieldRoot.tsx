@@ -420,8 +420,15 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
 
     lastChangedValue = validatedValue
 
+    const nextValue = untrack(isControlled) ? untrack(value) : validatedValue
+    if (hiddenInputEl) {
+      const expectedHidden = nextValue === null ? '' : String(nextValue)
+      if (hiddenInputEl.value !== expectedHidden) {
+        hiddenInputEl.value = expectedHidden
+      }
+    }
+
     if (allowInputSync) {
-      const nextValue = untrack(isControlled) ? untrack(value) : validatedValue
       setInputValue(formatNumber(nextValue, untrack(locale), untrack(format)))
     }
 
@@ -529,7 +536,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
       )
       field.setDirty(resetValue !== untrack(field.validityData).initialValue)
       field.setFilled(resetValue !== null)
-      formContext.clearErrors(untrack(name))
+      formContext.clearErrors(untrack(name), hiddenInputEl ?? untrack(inputElement))
     },
     form,
   )
@@ -627,6 +634,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
   const contextValue: NumberFieldRootContextValue = {
     inputElement,
     setInputElement,
+    getHiddenInputElement: () => hiddenInputEl,
     focusInput,
     minWithDefault,
     maxWithDefault,
@@ -679,8 +687,9 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     const details = createChangeEventDetails(NUMBER_FIELD_REASONS.none, event)
     const previousValue = untrack(value)
 
+    allowInputSync = true
     const applied = setValue(parsedValue, details)
-    const acceptedValue = untrack(value)
+    const acceptedValue = untrack(isControlled) ? untrack(value) : latestUncontrolledValue
     const expected = acceptedValue === null ? '' : String(acceptedValue)
     if (event.currentTarget.value !== expected) {
       event.currentTarget.value = expected
@@ -688,7 +697,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     if (!applied || details.isCanceled || acceptedValue === previousValue) {
       return
     }
-    formContext.clearErrors(untrack(name))
+    formContext.clearErrors(untrack(name), event.currentTarget)
     field.validation.change(acceptedValue)
   }
 

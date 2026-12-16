@@ -75,6 +75,7 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
     enabled: () => !root.state.disabled,
     id: root.id,
     name: root.nameProp,
+    form: root.form,
     value: () => root.state.value,
     getControlElement: () => untrack(inputElement),
     onCleanup() {
@@ -114,7 +115,10 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
     createEffect(
       () => root.state.value,
       (nextValue) => {
-        formContext.clearErrors(untrack(root.name))
+        formContext.clearErrors(
+          untrack(root.name),
+          root.getHiddenInputElement() ?? untrack(inputElement),
+        )
 
         if (blockRevalidation && !field.shouldValidateOnChange()) {
           blockRevalidation = false

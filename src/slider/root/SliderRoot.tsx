@@ -376,6 +376,7 @@ export function SliderRoot<
     enabled: () => !disabled(),
     id,
     name: nameProp,
+    form,
     value: fieldValue,
     getControlElement: () => field.validation.getInputElement(),
   })
@@ -384,6 +385,8 @@ export function SliderRoot<
     field,
     value: fieldValue,
     name,
+    getControlElement: () =>
+      field.validation.getInputElement() ?? sliderNode?.querySelector('input[type="range"]'),
     equals: areValuesEqual,
     isDirty: (nextValue, rawInitial) => {
       const initialValue = rawInitial as number | ReadonlyArray<number> | undefined
@@ -448,11 +451,24 @@ export function SliderRoot<
     return true
   }
 
+  const getImmediateThumbValue = (thumbIndex: number): number => {
+    const raw = untrack(isControlled)
+      ? (untrack(() => props.value) as number | ReadonlyArray<number>)
+      : untrack(uncontrolledValue)
+    const currentMin = untrack(min)
+    const currentMax = untrack(max)
+    if (!Array.isArray(raw)) {
+      return clamp(raw as number, currentMin, currentMax)
+    }
+    const sorted = raw.map((val) => clamp(val, currentMin, currentMax)).sort(asc)
+    return sorted[thumbIndex] ?? currentMin
+  }
+
   const handleInputChange = (
     valueInput: number,
     index: number,
     event: KeyboardEvent | Event,
-  ): void => {
+  ): number => {
     const newValue = getSliderValue(
       valueInput,
       index,
@@ -476,6 +492,8 @@ export function SliderRoot<
         onValueCommitted(newValue, createGenericEventDetails(reason, event as never))
       }
     }
+
+    return getImmediateThumbValue(index)
   }
 
   // Blur active descendant thumb when slider becomes disabled.

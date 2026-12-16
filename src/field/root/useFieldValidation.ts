@@ -72,6 +72,20 @@ function findRepresentativeInput(inputs: RegisteredInputs, form: HTMLFormElement
   return fallback
 }
 
+function findEnabledInput(inputs: RegisteredInputs) {
+  let fallback: HTMLInputElement | null = null
+  for (const input of inputs.keys()) {
+    if (input.matches(':disabled')) {
+      continue
+    }
+    if (!input.validity.valid) {
+      return input
+    }
+    fallback ??= input
+  }
+  return fallback
+}
+
 const makeState = (customError: boolean): Record<keyof ValidityState, boolean> => ({
   ...DEFAULT_VALIDITY_STATE,
   valid: !customError,
@@ -123,7 +137,7 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
   }
 
   const getInputControl = () => {
-    const el = findRepresentativeInput(registeredInputs, getElement())
+    const el = findEnabledInput(registeredInputs)
     return (el && registeredInputs.get(el)?.getControlElement()) || null
   }
 
@@ -170,11 +184,10 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
   }
 
   const resolveEl = () => {
-    const form = getElement()
     if (registeredInputs.size > 0) {
-      return findRepresentativeInput(registeredInputs, form)
+      return findEnabledInput(registeredInputs)
     }
-    if (inputElement && isEligibleInput(inputElement, form)) {
+    if (inputElement && !inputElement.matches(':disabled')) {
       return inputElement
     }
     return null
@@ -219,11 +232,11 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
       el.required &&
       registeredInputs.size > 0
     ) {
-      const form = getElement()
+      const ownerForm = el.form
       let hasEligibleChecked = false
       for (const [input, reg] of registeredInputs) {
         const isChecked = reg.isChecked ? untrack(reg.isChecked) : input.checked
-        if (isChecked && isEligibleInput(input, form)) {
+        if (isChecked && isEligibleInput(input, ownerForm)) {
           hasEligibleChecked = true
           break
         }

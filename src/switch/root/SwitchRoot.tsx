@@ -207,6 +207,7 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
     enabled: () => !disabled(),
     id: rootId,
     name: propName,
+    form: () => props.form,
     value: checked,
     getControlElement: () => switchEl,
     getValue: () => untrack(checked),
@@ -238,6 +239,7 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
     field,
     value: checked,
     name,
+    getControlElement: () => inputEl,
     isFilled: (isChecked) => isChecked,
     isDirty: (nextChecked, init) => nextChecked !== Boolean(init),
   })

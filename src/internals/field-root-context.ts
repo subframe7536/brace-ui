@@ -632,6 +632,7 @@ export interface CreateFieldValueSyncOptions<T> {
   enabled?: Accessor<boolean> | undefined
   validation?: FieldValidation | undefined
   field?: FieldRootContextValue | undefined
+  getControlElement?: (() => Element | null | undefined) | undefined
   getValidationValue?: (() => unknown) | undefined
   onValueUpdated?: ((nextValue: T) => void) | undefined
 }
@@ -723,7 +724,10 @@ export function createFieldValueSync<T>(options: CreateFieldValueSyncOptions<T>)
     if (options.enabled && !untrack(options.enabled)) {
       return
     }
-    if (!field.isOwnedByForm || untrack(field.isOwnedByForm)) {
+    const controlEl = options.getControlElement?.() ?? field.validation.getInputElement()
+    if (controlEl) {
+      form.clearErrors(untrack(options.name), controlEl)
+    } else if (!field.isOwnedByForm || untrack(field.isOwnedByForm)) {
       form.clearErrors(untrack(options.name))
     }
     if (field.registerValueSync) {

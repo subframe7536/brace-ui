@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { createProjection, createSignal, omit, untrack } from 'solid-js'
+import { createEffect, createProjection, createSignal, omit, onCleanup, untrack } from 'solid-js'
+import type { Accessor } from 'solid-js'
 
 import { isEligibleInput } from '../field/root/useFieldValidation'
 import { useFieldsetRootContext } from '../fieldset/root/FieldsetRootContext'
@@ -212,6 +213,10 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
 
   let groupInputEl: HTMLInputElement | null = null
   let firstEnabledInputEl: HTMLInputElement | null = null
+  const registeredGroupInputs = new Map<HTMLInputElement, Accessor<boolean> | undefined>()
+  const nativeInvalidInputs = new Set<HTMLInputElement>()
+  const [groupInputsVersion, setGroupInputsVersion] = createSignal(0)
+  const NATIVE_RADIO_MISSING_MSG = 'Please select one of these options.'
 
   const setForwardedInput = (hiddenInput: HTMLInputElement | null): void => {
     if (groupInputEl === hiddenInput) {
@@ -221,10 +226,16 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     assignRef(props.inputRef, hiddenInput as HTMLInputElement)
   }
 
-  const registerInputRef = (input: HTMLInputElement | null): void | (() => void) => {
+  const registerInputRef = (
+    input: HTMLInputElement | null,
+    isChecked?: Accessor<boolean>,
+  ): void | (() => void) => {
     if (!input) {
       return
     }
+
+    registeredGroupInputs.set(input, isChecked)
+    setGroupInputsVersion((v) => v + 1)
 
     if (!input.disabled) {
       if (!firstEnabledInputEl) {
@@ -242,6 +253,14 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     }
 
     return () => {
+      registeredGroupInputs.delete(input)
+      if (
+        nativeInvalidInputs.delete(input) &&
+        input.validationMessage === NATIVE_RADIO_MISSING_MSG
+      ) {
+        input.setCustomValidity('')
+      }
+      setGroupInputsVersion((v) => v + 1)
       if (firstEnabledInputEl === input) {
         firstEnabledInputEl = null
       }
@@ -258,6 +277,51 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
         setForwardedInput(fallback)
       }
     }
+  }
+
+  if (!form.hasProvider) {
+    const clearNativeInvalid = () => {
+      for (const el of nativeInvalidInputs) {
+        if (el.validationMessage === NATIVE_RADIO_MISSING_MSG) {
+          el.setCustomValidity('')
+        }
+      }
+      nativeInvalidInputs.clear()
+    }
+    createEffect(
+      () => [checkedValue(), required(), disabled(), groupInputsVersion()] as const,
+      ([currentVal, isRequired, isDisabled]) => {
+        clearNativeInvalid()
+        if (
+          !isRequired ||
+          isDisabled ||
+          currentVal === undefined ||
+          currentVal === null ||
+          registeredGroupInputs.size === 0
+        ) {
+          return
+        }
+        let hasEligibleChecked = false
+        const enabledInputs: Array<HTMLInputElement> = []
+        for (const [el, isChecked] of registeredGroupInputs) {
+          if (!el.matches(':disabled')) {
+            enabledInputs.push(el)
+            if (isChecked ? untrack(isChecked) : el.checked) {
+              hasEligibleChecked = true
+            }
+          }
+        }
+        if (!hasEligibleChecked && enabledInputs.length > 0) {
+          for (const el of enabledInputs) {
+            if (!el.validity.customError) {
+              el.setCustomValidity(NATIVE_RADIO_MISSING_MSG)
+              nativeInvalidInputs.add(el)
+            }
+          }
+        }
+      },
+    )
+    onCleanup(clearNativeInvalid)
   }
 
   const getFormValue = (): Value | null => {
@@ -295,6 +359,8 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     field,
     value: checkedValue,
     name,
+    getControlElement: () =>
+      groupInputEl ?? firstEnabledInputEl ?? field.validation.getInputControl(),
     getValidationValue: getFormValue,
     isFilled: (currentValue) => currentValue !== undefined && currentValue !== null,
     isDirty: (nextValue, init) => !Object.is(nextValue, init),

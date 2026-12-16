@@ -28,7 +28,10 @@ export interface RadioGroupContextValue<Value = any> {
   touched: Accessor<boolean>
   setTouched: Setter<boolean>
   validation: FieldValidation
-  registerInputRef: (element: HTMLInputElement | null) => void | (() => void)
+  registerInputRef: (
+    element: HTMLInputElement | null,
+    isChecked?: Accessor<boolean>,
+  ) => void | (() => void)
   registerItem: (item: RadioCompositeItem) => () => void
   getItemTabIndex: (item: RadioCompositeItem) => 0 | -1
   setActiveItem: (item: RadioCompositeItem) => void

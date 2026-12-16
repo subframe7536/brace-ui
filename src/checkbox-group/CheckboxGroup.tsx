@@ -141,6 +141,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     field,
     value,
     name: field.name,
+    getControlElement: () => field.validation.getInputControl() ?? untrack(groupElement),
     equals: areArraysEqual,
     getValidationValue: getFormValue,
     isFilled: (v) => v.length > 0,
