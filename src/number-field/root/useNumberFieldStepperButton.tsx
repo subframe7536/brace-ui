@@ -371,18 +371,27 @@ export function useNumberFieldStepperButton(
         recordSuppressedClick(releasedPointerId, releasedPointerType)
       } else if (isShadowHostTarget(releasedButtonElement, nativeEvent.target)) {
         clearPendingShadowRelease()
+        let timeoutId: ReturnType<typeof setTimeout> | undefined
         const onButtonPointerUp = (buttonEvent: Event): void => {
           if (buttonEvent !== nativeEvent) {
             return
           }
-          clearPendingShadowRelease()
+          cleanup()
           recordSuppressedClick(releasedPointerId, releasedPointerType)
         }
-        releasedButtonElement.addEventListener('pointerup', onButtonPointerUp, true)
-        pendingShadowReleaseCleanup = () => {
+        const cleanup = (): void => {
           releasedButtonElement.removeEventListener('pointerup', onButtonPointerUp, true)
+          if (timeoutId !== undefined) {
+            clearTimeout(timeoutId)
+            timeoutId = undefined
+          }
+          if (pendingShadowReleaseCleanup === cleanup) {
+            pendingShadowReleaseCleanup = undefined
+          }
         }
-        queueMicrotask(clearPendingShadowRelease)
+        releasedButtonElement.addEventListener('pointerup', onButtonPointerUp, true)
+        pendingShadowReleaseCleanup = cleanup
+        timeoutId = setTimeout(cleanup, 0)
       }
     }
     const committed = root.getLastChangedValue() ?? untrack(() => root.state.value)

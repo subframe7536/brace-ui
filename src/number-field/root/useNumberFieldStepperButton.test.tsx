@@ -1476,6 +1476,143 @@ describe('useNumberFieldStepperButton', () => {
           },
         )
 
+        it.each([
+          ['default repeat', undefined],
+          ['repeat pointerTypes all', { pointerTypes: 'all' as const }],
+          ['repeat disabled', false],
+        ] as const)(
+          'retains closed ShadowRoot pointerup observer across microtask checkpoint before button capture (%s)',
+          async (_label, repeat) => {
+            vi.useFakeTimers()
+            const onValueCommitted = vi.fn<(...args: Array<any>) => any>()
+            const host = document.createElement('div')
+            document.body.append(host)
+            const shadowRoot = host.attachShadow({ mode: 'closed' })
+            const mountPoint = document.createElement('div')
+            shadowRoot.append(mountPoint)
+
+            try {
+              const { unmount } = render(
+                () => (
+                  <NumberField.Root
+                    defaultValue={10}
+                    repeat={repeat}
+                    onValueCommitted={onValueCommitted}
+                  >
+                    <Stepper data-testid="closed-microtask-stepper">
+                      <span data-testid="closed-microtask-child">{isIncrement ? '+' : '-'}</span>
+                    </Stepper>
+                    <NumberField.Input />
+                  </NumberField.Root>
+                ),
+                { container: mountPoint },
+              )
+
+              try {
+                const button = mountPoint.querySelector(
+                  '[data-testid="closed-microtask-stepper"]',
+                ) as HTMLButtonElement
+                const child = mountPoint.querySelector(
+                  '[data-testid="closed-microtask-child"]',
+                ) as HTMLSpanElement
+                const input = mountPoint.querySelector('input') as HTMLInputElement
+                const expectedOneStep = isIncrement ? '11' : '9'
+                const expectedTwoSteps = isIncrement ? '12' : '8'
+
+                const downEvent = new PointerEvent('pointerdown', {
+                  bubbles: true,
+                  cancelable: true,
+                  composed: true,
+                  button: 0,
+                  pointerId: 1,
+                  pointerType: 'mouse',
+                })
+                child.dispatchEvent(downEvent)
+                flush()
+                expect(input.value).toBe(expectedOneStep)
+
+                // Simulate trusted browser dispatch across a closed ShadowRoot:
+                // 1) window capture sees the retargeted host,
+                // 2) browser runs a microtask checkpoint between listeners,
+                // 3) the same PointerEvent reaches the button capture listener.
+                const upEvent = new PointerEvent('pointerup', {
+                  bubbles: true,
+                  cancelable: true,
+                  composed: true,
+                  button: 0,
+                  pointerId: 1,
+                  pointerType: 'mouse',
+                })
+                host.dispatchEvent(upEvent)
+                flush()
+                await Promise.resolve()
+                button.dispatchEvent(upEvent)
+                flush()
+
+                expect(onValueCommitted).toHaveBeenCalledTimes(1)
+
+                const clickEvent = new MouseEvent('click', {
+                  bubbles: true,
+                  cancelable: true,
+                  composed: true,
+                  detail: 1,
+                })
+                Object.defineProperty(clickEvent, 'pointerId', { value: 1 })
+                Object.defineProperty(clickEvent, 'pointerType', { value: 'mouse' })
+                child.dispatchEvent(clickEvent)
+                flush()
+
+                expect(input.value).toBe(expectedOneStep)
+                expect(onValueCommitted).toHaveBeenCalledTimes(1)
+
+                // If pointerup never reaches the button (e.g. released on a shadow sibling),
+                // next-task cleanup removes the observer and leaves no stale suppression token.
+                const secondDown = new PointerEvent('pointerdown', {
+                  bubbles: true,
+                  cancelable: true,
+                  composed: true,
+                  button: 0,
+                  pointerId: 2,
+                  pointerType: 'mouse',
+                })
+                child.dispatchEvent(secondDown)
+                flush()
+                expect(input.value).toBe(expectedTwoSteps)
+
+                const outsideUp = new PointerEvent('pointerup', {
+                  bubbles: true,
+                  cancelable: true,
+                  composed: true,
+                  button: 0,
+                  pointerId: 2,
+                  pointerType: 'mouse',
+                })
+                host.dispatchEvent(outsideUp)
+                flush()
+                vi.advanceTimersByTime(0)
+                button.dispatchEvent(outsideUp)
+                flush()
+
+                const followUpClick = new MouseEvent('click', {
+                  bubbles: true,
+                  cancelable: true,
+                  composed: true,
+                  detail: 1,
+                })
+                child.dispatchEvent(followUpClick)
+                flush()
+
+                expect(input.value).toBe(isIncrement ? '13' : '7')
+                expect(onValueCommitted).toHaveBeenCalledTimes(3)
+              } finally {
+                unmount()
+              }
+            } finally {
+              host.remove()
+            }
+          },
+        )
+
         it('deduplicates mouse hold click on a descendant and skips token on true outside release in ordinary DOM', () => {
           vi.useFakeTimers()
           const onValueCommitted = vi.fn<(...args: Array<any>) => any>()
