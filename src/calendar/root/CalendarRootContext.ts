@@ -149,7 +149,7 @@ export interface CalendarRootContextValue {
     date: CalendarDate,
     options?: { moveDomFocus?: boolean; event?: Event; trigger?: Element },
   ) => void
-  registerCellElement: (view: CalendarView, key: string, element: HTMLElement | null) => void
+  registerCellElement: (view: CalendarView, key: string, element: HTMLElement) => () => void
   handleGridKeyDown: (view: CalendarView, date: CalendarDate, event: KeyboardEvent) => void
   onGridFocusIn: () => void
   onGridFocusOut: (event: FocusEvent) => void

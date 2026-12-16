@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { For, createMemo, omit } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
-import { Render } from '../../internals/render'
+import { Render, isRenderCallback } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { EMPTY_STATE } from '../../internals/utils'
 import { useCalendarGridContext } from '../grid/CalendarGridContext'
@@ -15,10 +15,10 @@ export interface CalendarGridBodyProps extends Omit<
   'children'
 > {
   /**
-   * Render function called for each row in the grid, receiving a reactive 0-based row index accessor.
+   * Render function called for each row in the grid, receiving a reactive 0-based week/row index accessor.
    * Also accepts static `JSX.Element` children for custom layouts.
    */
-  children?: JSX.Element | ((rowIndex: Accessor<number>, index: number) => JSX.Element)
+  children?: JSX.Element | ((weekIndex: Accessor<number>, index: number) => JSX.Element)
 }
 
 /**
@@ -43,14 +43,14 @@ export function CalendarGridBody(props: CalendarGridBodyProps): JSX.Element {
     return root.yearRows().length
   })
 
-  const rowIndices = createMemo(() => Array.from({ length: rowCount() }, (_, i) => i))
+  const weekIndices = createMemo(() => Array.from({ length: rowCount() }, (_, i) => i))
 
   const renderChildren = (): JSX.Element => {
     const child = props.children
-    if (typeof child === 'function') {
-      const renderRow = child as (rowIndex: Accessor<number>, index: number) => JSX.Element
+    if (isRenderCallback(child)) {
+      const renderRow = child as (weekIndex: Accessor<number>, index: number) => JSX.Element
       return (
-        <For each={rowIndices()} keyed={false}>
+        <For each={weekIndices()} keyed={false}>
           {renderRow}
         </For>
       )

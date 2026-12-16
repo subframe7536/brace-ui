@@ -18,11 +18,11 @@ export interface CalendarWeekNumberProps extends BaseUIComponentProps<
   CalendarWeekNumberState
 > {
   /**
-   * 0-based row index within the surrounding `<Calendar.Grid>` used to derive the week number.
+   * 0-based week index within the surrounding `<Calendar.Grid>` used to derive the week number.
    */
-  rowIndex?: number | undefined
+  weekIndex?: number | undefined
   /**
-   * Explicit week number to display (overrides `rowIndex`).
+   * Explicit week number to display (overrides `weekIndex`).
    */
   weekNumber?: number | undefined
 }
@@ -32,7 +32,7 @@ export interface CalendarWeekNumberProps extends BaseUIComponentProps<
  * Renders a `<th scope="row">` element.
  */
 export function CalendarWeekNumber(props: CalendarWeekNumberProps): JSX.Element {
-  const rest = omit(props, 'rowIndex', 'weekNumber', 'children', 'render', 'class', 'style')
+  const rest = omit(props, 'weekIndex', 'weekNumber', 'children', 'render', 'class', 'style')
   const root = useCalendarRootContext()
   const grid = useCalendarGridContext()
 
@@ -40,7 +40,7 @@ export function CalendarWeekNumber(props: CalendarWeekNumberProps): JSX.Element 
     if (props.weekNumber !== undefined) {
       return props.weekNumber
     }
-    return root.months()[grid.monthIndex()]?.weeks[props.rowIndex ?? 0]?.weekNumber ?? 0
+    return root.months()[grid.monthIndex()]?.weeks[props.weekIndex ?? 0]?.weekNumber ?? 0
   }
 
   const state: CalendarWeekNumberState = {

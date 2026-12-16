@@ -51,8 +51,8 @@ export function CalendarMultipleDemo() {
             </Calendar.GridHeadRow>
           </Calendar.GridHead>
           <Calendar.GridBody>
-            {(rowIndex) => (
-              <Calendar.GridRow rowIndex={rowIndex()}>
+            {(weekIndex) => (
+              <Calendar.GridRow weekIndex={weekIndex()}>
                 {(date) => (
                   <Calendar.GridBodyCell date={date()} class="p-0.5 text-center">
                     <Calendar.GridBodyCellTrigger class={CELL_BTN} />

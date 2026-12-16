@@ -31,10 +31,10 @@ function DayGrids(props: { showWeekNumbers?: boolean }) {
             </Calendar.GridHeadRow>
           </Calendar.GridHead>
           <Calendar.GridBody>
-            {(rowIndex) => (
-              <Calendar.GridRow rowIndex={rowIndex()}>
+            {(weekIndex) => (
+              <Calendar.GridRow weekIndex={weekIndex()}>
                 <Show when={props.showWeekNumbers}>
-                  <Calendar.WeekNumber rowIndex={rowIndex()} />
+                  <Calendar.WeekNumber weekIndex={weekIndex()} />
                 </Show>
                 {(date) => (
                   <Calendar.GridBodyCell date={date()}>
@@ -77,8 +77,8 @@ function FullCalendar(
 
       <Calendar.Grid view="month">
         <Calendar.GridBody>
-          {(rowIndex) => (
-            <Calendar.GridRow rowIndex={rowIndex()}>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
               {(date) => (
                 <Calendar.GridBodyCell date={date()}>
                   <Calendar.GridBodyCellTrigger />
@@ -91,8 +91,8 @@ function FullCalendar(
 
       <Calendar.Grid view="year">
         <Calendar.GridBody>
-          {(rowIndex) => (
-            <Calendar.GridRow rowIndex={rowIndex()}>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
               {(date) => (
                 <Calendar.GridBodyCell date={date()}>
                   <Calendar.GridBodyCellTrigger />
@@ -497,6 +497,57 @@ describe('calendar', () => {
       expect(container.textContent).toContain('February 2027 – March 2027')
     })
 
+    it('moves DOM focus with ArrowRight after shifting a fixed two-grid multi-month calendar by 1 month', async () => {
+      const renderGrid = (monthIndex: number) => (
+        <Calendar.Grid monthIndex={monthIndex}>
+          <Calendar.GridHead>
+            <Calendar.GridHeadRow>
+              {(day) => <Calendar.GridHeadCell weekday={day()} />}
+            </Calendar.GridHeadRow>
+          </Calendar.GridHead>
+          <Calendar.GridBody>
+            {(weekIndex) => (
+              <Calendar.GridRow weekIndex={weekIndex()}>
+                {(date) => (
+                  <Calendar.GridBodyCell date={date()}>
+                    <Calendar.GridBodyCellTrigger />
+                  </Calendar.GridBodyCell>
+                )}
+              </Calendar.GridRow>
+            )}
+          </Calendar.GridBody>
+        </Calendar.Grid>
+      )
+
+      const { container, getByText } = render(() => (
+        <Calendar.Root today={TODAY} locale="en-US" numberOfMonths={2}>
+          <Calendar.Header>
+            <Calendar.PrevTrigger>Prev</Calendar.PrevTrigger>
+            <Calendar.Heading />
+            <Calendar.NextTrigger>Next</Calendar.NextTrigger>
+          </Calendar.Header>
+          {renderGrid(0)}
+          {renderGrid(1)}
+        </Calendar.Root>
+      ))
+
+      expect(container.textContent).toContain('December 2026 – January 2027')
+
+      fireEvent.click(getByText('Next'))
+      flush()
+      expect(container.textContent).toContain('January 2027 – February 2027')
+
+      const jan9 = getDayButton(container, 'January 9, 2027')
+      jan9.focus()
+      expect(document.activeElement).toBe(jan9)
+
+      fireEvent.keyDown(jan9, { key: 'ArrowRight' })
+      await Promise.resolve()
+
+      const jan10 = getDayButton(container, 'January 10, 2027')
+      expect(document.activeElement).toBe(jan10)
+    })
+
     it('steps by 1 month by default and by numberOfMonths when pagedNavigation is true', () => {
       const { container: c1, getByText: getByText1 } = render(() => (
         <FullCalendar numberOfMonths={2} pagedNavigation={false} />
@@ -876,8 +927,8 @@ describe('calendar', () => {
         <Calendar.Root today={TODAY} onValueChange={onValueChange}>
           <Calendar.Grid>
             <Calendar.GridBody>
-              {(rowIndex) => (
-                <Calendar.GridRow rowIndex={rowIndex()}>
+              {(weekIndex) => (
+                <Calendar.GridRow weekIndex={weekIndex()}>
                   {(date) => (
                     <Calendar.GridBodyCell date={date()}>
                       <Calendar.GridBodyCellTrigger
@@ -967,7 +1018,7 @@ describe('calendar', () => {
       expect((section as HTMLElement).style.opacity).toBe('0.5')
     })
 
-    it('supports explicit rowIndex on GridRow and implicit/explicit WeekNumber', () => {
+    it('supports explicit weekIndex on GridRow and implicit/explicit WeekNumber', () => {
       const { container } = render(() => (
         <Calendar.Root today={TODAY} weekStartsOn={1} locale="en-US">
           <Calendar.Grid>
@@ -978,9 +1029,9 @@ describe('calendar', () => {
               </Calendar.GridHeadRow>
             </Calendar.GridHead>
             <Calendar.GridBody>
-              {(rowIndex) => (
-                <Calendar.GridRow rowIndex={rowIndex()}>
-                  <Calendar.WeekNumber rowIndex={rowIndex()} />
+              {(weekIndex) => (
+                <Calendar.GridRow weekIndex={weekIndex()}>
+                  <Calendar.WeekNumber weekIndex={weekIndex()} />
                   {(date) => (
                     <Calendar.GridBodyCell date={date()}>
                       <Calendar.GridBodyCellTrigger />
@@ -997,6 +1048,64 @@ describe('calendar', () => {
         container.querySelectorAll<HTMLElement>('th[data-week-number]'),
       ).map((el) => el.textContent?.trim())
       expect(weekNumbers).toEqual(['49', '50', '51', '52', '53'])
+    })
+
+    it('supports zero-argument render callbacks in GridRow and GridHeadRow', () => {
+      const { container } = render(() => (
+        <Calendar.Root today={TODAY} locale="en-US">
+          <Calendar.Grid>
+            <Calendar.GridHead>
+              <Calendar.GridHeadRow>{() => <th>—</th>}</Calendar.GridHeadRow>
+            </Calendar.GridHead>
+            <Calendar.GridBody>
+              {() => <Calendar.GridRow weekIndex={0}>{() => <td>—</td>}</Calendar.GridRow>}
+            </Calendar.GridBody>
+          </Calendar.Grid>
+        </Calendar.Root>
+      ))
+
+      const headCells = Array.from(container.querySelectorAll('thead th'))
+      expect(headCells).toHaveLength(7)
+      expect(headCells.every((cell) => cell.textContent === '—')).toBe(true)
+
+      const firstRowCells = Array.from(container.querySelectorAll('tbody tr:first-child td'))
+      expect(firstRowCells).toHaveLength(7)
+      expect(firstRowCells.every((cell) => cell.textContent === '—')).toBe(true)
+    })
+
+    it('supports mixing static cells with zero-argument render callbacks in GridRow and GridHeadRow', () => {
+      const { container } = render(() => (
+        <Calendar.Root today={TODAY} weekStartsOn={1} locale="en-US">
+          <Calendar.Grid>
+            <Calendar.GridHead>
+              <Calendar.GridHeadRow>
+                <Calendar.GridHeadCell>Wk</Calendar.GridHeadCell>
+                {() => <th>—</th>}
+              </Calendar.GridHeadRow>
+            </Calendar.GridHead>
+            <Calendar.GridBody>
+              {(weekIndex) => (
+                <Calendar.GridRow weekIndex={weekIndex()}>
+                  <Calendar.WeekNumber weekIndex={weekIndex()} />
+                  {() => <td>—</td>}
+                </Calendar.GridRow>
+              )}
+            </Calendar.GridBody>
+          </Calendar.Grid>
+        </Calendar.Root>
+      ))
+
+      const headCells = Array.from(container.querySelectorAll('thead th'))
+      expect(headCells).toHaveLength(8)
+      expect(headCells[0]!.textContent).toBe('Wk')
+      expect(headCells.slice(1).every((cell) => cell.textContent === '—')).toBe(true)
+
+      const firstRow = container.querySelector('tbody tr:first-child')!
+      const weekCell = firstRow.querySelector('th[data-week-number]')
+      expect(weekCell?.textContent?.trim()).toBe('49')
+      const dayCells = Array.from(firstRow.querySelectorAll('td'))
+      expect(dayCells).toHaveLength(7)
+      expect(dayCells.every((cell) => cell.textContent === '—')).toBe(true)
     })
   })
 })

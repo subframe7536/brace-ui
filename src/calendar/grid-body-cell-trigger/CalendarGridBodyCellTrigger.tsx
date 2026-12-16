@@ -144,10 +144,7 @@ export function CalendarGridBodyCellTrigger(props: CalendarGridBodyCellTriggerPr
         return
       }
       const [el, v, key] = entry
-      root.registerCellElement(v, key, el)
-      return () => {
-        root.registerCellElement(v, key, null)
-      }
+      return root.registerCellElement(v, key, el)
     },
   )
 

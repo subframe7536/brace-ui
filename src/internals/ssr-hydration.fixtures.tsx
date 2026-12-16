@@ -279,8 +279,8 @@ export const MODULE_SSR_FIXTURES: Record<string, () => JSX.Element> = {
           </Calendar.GridHeadRow>
         </Calendar.GridHead>
         <Calendar.GridBody>
-          {(rowIndex) => (
-            <Calendar.GridRow rowIndex={rowIndex()}>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
               {(date) => (
                 <Calendar.GridBodyCell date={date()}>
                   <Calendar.GridBodyCellTrigger />

@@ -1,8 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { For, omit } from 'solid-js'
+import { For, Show, omit } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
-import { Render } from '../../internals/render'
+import { Render, isRenderCallback } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { EMPTY_STATE } from '../../internals/utils'
 import { useCalendarRootContext } from '../root/CalendarRootContext'
@@ -26,12 +26,6 @@ export interface CalendarGridHeadRowProps extends Omit<
   children?: CalendarGridHeadRowChild | ReadonlyArray<CalendarGridHeadRowChild>
 }
 
-function isWeekdayRenderCallback(
-  value: unknown,
-): value is (weekday: Accessor<CalendarWeekdayInfo>, index: number) => JSX.Element {
-  return typeof value === 'function' && value.length > 0
-}
-
 /**
  * Row of weekday column headers inside `<Calendar.GridHead>`.
  * Automatically iterates over localized weekdays when given a render-function child.
@@ -43,23 +37,27 @@ export function CalendarGridHeadRow(props: CalendarGridHeadRowProps): JSX.Elemen
 
   const renderChildren = (): JSX.Element => {
     const child = props.children
-    if (isWeekdayRenderCallback(child)) {
+    if (isRenderCallback(child)) {
       return (
         <For each={root.weekdays()} keyed={false}>
-          {child}
+          {child as (weekday: Accessor<CalendarWeekdayInfo>, index: number) => JSX.Element}
         </For>
       )
     }
     if (Array.isArray(child)) {
-      return child.map((entry) =>
-        isWeekdayRenderCallback(entry) ? (
-          <For each={root.weekdays()} keyed={false}>
-            {entry}
-          </For>
-        ) : (
-          (entry as JSX.Element)
-        ),
+      const hasParameterizedCallback = child.some(
+        (entry) => isRenderCallback(entry) && entry.length > 0,
       )
+      return child.map((entry) => (
+        <Show
+          when={isRenderCallback(entry) && (!hasParameterizedCallback || entry.length > 0)}
+          fallback={entry as JSX.Element}
+        >
+          <For each={root.weekdays()} keyed={false}>
+            {entry as (weekday: Accessor<CalendarWeekdayInfo>, index: number) => JSX.Element}
+          </For>
+        </Show>
+      ))
     }
     return child as JSX.Element
   }

@@ -43,8 +43,8 @@ export function CalendarViewsDemo() {
           </Calendar.GridHeadRow>
         </Calendar.GridHead>
         <Calendar.GridBody>
-          {(rowIndex) => (
-            <Calendar.GridRow rowIndex={rowIndex()}>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
               {(date) => (
                 <Calendar.GridBodyCell date={date()} class="p-0.5 text-center">
                   <Calendar.GridBodyCellTrigger class={DAY_BTN} />
@@ -57,8 +57,8 @@ export function CalendarViewsDemo() {
 
       <Calendar.Grid view="month" class="border-collapse">
         <Calendar.GridBody>
-          {(rowIndex) => (
-            <Calendar.GridRow rowIndex={rowIndex()}>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
               {(date) => (
                 <Calendar.GridBodyCell date={date()} class="p-1 text-center">
                   <Calendar.GridBodyCellTrigger class={PERIOD_BTN} />
@@ -71,8 +71,8 @@ export function CalendarViewsDemo() {
 
       <Calendar.Grid view="year" class="border-collapse">
         <Calendar.GridBody>
-          {(rowIndex) => (
-            <Calendar.GridRow rowIndex={rowIndex()}>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
               {(date) => (
                 <Calendar.GridBodyCell date={date()} class="p-1 text-center">
                   <Calendar.GridBodyCellTrigger class={PERIOD_BTN} />

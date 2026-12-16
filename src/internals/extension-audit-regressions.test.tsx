@@ -22,8 +22,8 @@ function MiniCalendarDayGrids() {
       {(_month, idx) => (
         <Calendar.Grid view="day" monthIndex={idx()}>
           <Calendar.GridBody>
-            {(rowIndex) => (
-              <Calendar.GridRow rowIndex={rowIndex()}>
+            {(weekIndex) => (
+              <Calendar.GridRow weekIndex={weekIndex()}>
                 {(day) => (
                   <Calendar.GridBodyCell date={day()}>
                     <Calendar.GridBodyCellTrigger />
@@ -47,8 +47,8 @@ function MiniCalendar(props: Calendar.Root.Props) {
       <MiniCalendarDayGrids />
       <Calendar.Grid view="month">
         <Calendar.GridBody>
-          {(rowIndex) => (
-            <Calendar.GridRow rowIndex={rowIndex()}>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
               {(date) => (
                 <Calendar.GridBodyCell date={date()}>
                   <Calendar.GridBodyCellTrigger />
@@ -60,8 +60,8 @@ function MiniCalendar(props: Calendar.Root.Props) {
       </Calendar.Grid>
       <Calendar.Grid view="year">
         <Calendar.GridBody>
-          {(rowIndex) => (
-            <Calendar.GridRow rowIndex={rowIndex()}>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
               {(date) => (
                 <Calendar.GridBodyCell date={date()}>
                   <Calendar.GridBodyCellTrigger />

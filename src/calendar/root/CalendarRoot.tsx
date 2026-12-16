@@ -1679,17 +1679,18 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
   const registerCellElement = (
     gridView: CalendarView,
     key: string,
-    element: HTMLElement | null,
-  ): void => {
+    element: HTMLElement,
+  ): (() => void) => {
     const compositeKey = `${gridView}:${key}`
-    if (element) {
-      cellElements.set(compositeKey, element)
-      if (pendingFocusKey === compositeKey && element.isConnected) {
-        pendingFocusKey = null
-        element.focus()
+    cellElements.set(compositeKey, element)
+    if (pendingFocusKey === compositeKey && element.isConnected) {
+      pendingFocusKey = null
+      element.focus()
+    }
+    return () => {
+      if (cellElements.get(compositeKey) === element) {
+        cellElements.delete(compositeKey)
       }
-    } else {
-      cellElements.delete(compositeKey)
     }
   }
 

@@ -44,10 +44,10 @@ export function CalendarWeekNumbersDemo() {
           </Calendar.GridHeadRow>
         </Calendar.GridHead>
         <Calendar.GridBody>
-          {(rowIndex) => (
-            <Calendar.GridRow rowIndex={rowIndex()}>
+          {(weekIndex) => (
+            <Calendar.GridRow weekIndex={weekIndex()}>
               <Calendar.WeekNumber
-                rowIndex={rowIndex()}
+                weekIndex={weekIndex()}
                 class="w-8 border-r border-neutral-300 pr-1.5 text-center text-xs font-normal text-neutral-400 dark:border-neutral-700 dark:text-neutral-500"
               />
               {(date) => (
