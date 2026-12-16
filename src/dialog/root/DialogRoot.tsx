@@ -109,7 +109,12 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
   const disablePointerDismissal = createMemo(() => props.disablePointerDismissal ?? false)
   const role = createMemo(() => props.role ?? 'dialog')
 
-  const [unmountPrevented, setUnmountPrevented] = createSignal(false)
+  const [unmountPrevented, setUnmountPreventedSignal] = createSignal(false)
+  let unmountPreventedSync = false
+  function setUnmountPrevented(next: boolean): void {
+    unmountPreventedSync = next
+    setUnmountPreventedSignal(next)
+  }
 
   const [open, setOpenState] = createControllableValue<boolean, DialogRootChangeEventDetails>({
     value: () => props.open,
@@ -149,6 +154,7 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
   )
   const [popupElement, setPopupElement] = createSignal<HTMLElement | undefined>(undefined)
   const [backdropElement, setBackdropElement] = createSignal<HTMLElement | undefined>(undefined)
+  const [viewportElement, setViewportElement] = createSignal<HTMLElement | undefined>(undefined)
   const [nestedOpenDialogCount, setNestedOpenDialogCount] = createSignal(0)
 
   const localTriggers = new Map<string, DialogTriggerRegistration<Payload>>()
@@ -249,15 +255,12 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     })
   }
 
-  createEffect(
-    () => ({ isOpen: open(), popup: popupElement() }),
-    ({ isOpen, popup }) => {
-      if (!isOpen || !popup) {
-        return
-      }
-      return untrack(() => pushOverlayLayer(layerEntry))
-    },
-  )
+  createEffect(open, (isOpen) => {
+    if (!isOpen) {
+      return
+    }
+    return untrack(() => pushOverlayLayer(layerEntry))
+  })
 
   const overlayPolicy = resolveOverlayPolicy({
     modal,
@@ -269,6 +272,7 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     popupElement,
     shouldLockScroll: overlayPolicy.shouldLockScroll,
     shouldAriaHide: overlayPolicy.shouldAriaHide,
+    exemptScrollElement: viewportElement,
   })
 
   function setOpen(nextOpen: boolean, eventDetails: DialogRootChangeEventDetails) {
@@ -315,7 +319,7 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
   }
 
   function unmountImperatively() {
-    const wasPrevented = untrack(unmountPrevented)
+    const wasPrevented = unmountPreventedSync
     if (wasPrevented) {
       setUnmountPrevented(false)
     }
@@ -368,6 +372,8 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     setPopupElement,
     backdropElement,
     setBackdropElement,
+    viewportElement,
+    setViewportElement,
     setOpen,
     registerNestedOpen,
     hasMatchingTrigger,

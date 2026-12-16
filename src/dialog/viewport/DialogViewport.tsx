@@ -1,5 +1,7 @@
 import type { JSX } from '@solidjs/web'
+import { omit } from 'solid-js'
 
+import { createElementSetterRef } from '../../internals/element-ref'
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -34,6 +36,8 @@ export interface DialogViewportProps extends BaseUIComponentProps<'div', DialogV
 export function DialogViewport(props: DialogViewportProps): JSX.Element {
   const ctx = useDialogContext()
   useDialogPortalContext()
+  const viewportRef = createElementSetterRef(ctx.setViewportElement, ctx.viewportElement)
+  const rest = omit(props, 'ref')
 
   const state: DialogViewportState = {
     get open() {
@@ -59,7 +63,8 @@ export function DialogViewport(props: DialogViewportProps): JSX.Element {
       {...ctx.transition.dataAttrs}
       data-nested={ctx.nested()}
       data-nested-dialog-open={ctx.nestedOpenDialogCount() > 0}
-      {...props}
+      {...rest}
+      ref={[props.ref, viewportRef]}
     />
   )
 }

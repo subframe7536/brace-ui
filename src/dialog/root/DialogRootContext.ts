@@ -59,6 +59,8 @@ export interface DialogContextValue<Payload = unknown> {
   setPopupElement: (el: HTMLElement | undefined) => void
   backdropElement: Accessor<HTMLElement | undefined>
   setBackdropElement: (el: HTMLElement | undefined) => void
+  viewportElement: Accessor<HTMLElement | undefined>
+  setViewportElement: (el: HTMLElement | undefined) => void
   setOpen: (nextOpen: boolean, eventDetails: DialogRootChangeEventDetails) => void
   registerNestedOpen: () => () => void
   hasMatchingTrigger: (target: Node) => boolean

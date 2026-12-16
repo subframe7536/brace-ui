@@ -2,8 +2,8 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, omit, onCleanup, untrack } from 'solid-js'
 
 import { useDialogContext } from '../../dialog/root/DialogRootContext'
-import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
+import { createOverlayChangeEventDetails } from '../../internals/overlay/dismissal'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { createId } from '../../internals/utils'
@@ -276,12 +276,12 @@ export function DrawerSwipeArea(props: DrawerSwipeAreaProps): JSX.Element {
   function openDrawer(event?: PointerEvent | TouchEvent) {
     openedBySwipe = true
     drawerCtx.setSwipeAreaActive(true)
-    const details = createChangeEventDetails(DRAWER_SWIPE_REASON, event, untrack(el))
+    const details = createOverlayChangeEventDetails(DRAWER_SWIPE_REASON, event, untrack(el))
     ctx.setOpen(true, details as unknown as Parameters<typeof ctx.setOpen>[1])
   }
 
   function closeDrawer(event?: PointerEvent | TouchEvent) {
-    const details = createChangeEventDetails(DRAWER_SWIPE_REASON, event, untrack(el))
+    const details = createOverlayChangeEventDetails(DRAWER_SWIPE_REASON, event, untrack(el))
     ctx.setOpen(false, details as unknown as Parameters<typeof ctx.setOpen>[1])
   }
 

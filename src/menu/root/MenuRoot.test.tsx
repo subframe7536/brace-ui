@@ -3889,3 +3889,44 @@ describe('<Menu.Root />', () => {
     })
   })
 })
+
+describe('audit regression C4: Menu unmount completion deduplication', () => {
+  it('fires onOpenChangeComplete(false) only once when actions.unmount() is called repeatedly', () => {
+    let actions: Menu.Root.Actions | undefined
+    const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
+    render(() => (
+      <Menu.Root
+        defaultOpen
+        actionsRef={(a) => {
+          actions = a
+        }}
+        onOpenChange={(nextOpen, details) => {
+          if (!nextOpen) {
+            details.preventUnmountOnClose()
+          }
+        }}
+        onOpenChangeComplete={onOpenChangeComplete}
+      >
+        <Menu.Trigger>Open</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup data-testid="c4-menu-popup">
+              <Menu.Item>One</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ))
+    flush()
+
+    actions?.close()
+    flush()
+    expect(screen.getByTestId('c4-menu-popup')).toBeTruthy()
+
+    actions?.unmount()
+    actions?.unmount()
+    flush()
+    expect(screen.queryByTestId('c4-menu-popup')).toBeNull()
+    expect(onOpenChangeComplete).toHaveBeenCalledTimes(1)
+  })
+})

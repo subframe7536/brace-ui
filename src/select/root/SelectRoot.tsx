@@ -660,15 +660,12 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     triggerElement,
   }
 
-  createEffect(
-    () => ({ isOpen: open(), popup: popupElement() }),
-    ({ isOpen, popup }) => {
-      if (!isOpen || !popup) {
-        return
-      }
-      return pushOverlayLayer(layerEntry)
-    },
-  )
+  createEffect(open, (isOpen) => {
+    if (!isOpen) {
+      return
+    }
+    return untrack(() => pushOverlayLayer(layerEntry))
+  })
 
   createEffect(
     () => ({ isOpen: open(), isModal: modal(), popup: popupElement() }),

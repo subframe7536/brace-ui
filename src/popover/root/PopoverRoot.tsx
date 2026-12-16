@@ -247,15 +247,12 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     }
   })
 
-  createEffect(
-    () => ({ isOpen: open(), popup: popupElement() }),
-    ({ isOpen, popup }) => {
-      if (!isOpen || !popup) {
-        return
-      }
-      return pushOverlayLayer(layerEntry)
-    },
-  )
+  createEffect(open, (isOpen) => {
+    if (!isOpen) {
+      return
+    }
+    return untrack(() => pushOverlayLayer(layerEntry))
+  })
 
   const trapsFocus = createMemo(() => {
     if (openReason() === REASONS.triggerHover) {

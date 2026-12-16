@@ -36,14 +36,28 @@ type TransitionDriverState =
 
 const IDLE_DRIVER_STATE: TransitionDriverState = { phase: 'idle' }
 
-function getFiniteAnimations(element: HTMLElement): Array<Animation> {
-  if (typeof element.getAnimations !== 'function') {
+export function isFiniteAnimation(animation: Animation): boolean {
+  const timing = animation.effect?.getComputedTiming()
+  if (!timing) {
+    return true
+  }
+  if (typeof timing.endTime === 'number' && !Number.isFinite(timing.endTime)) {
+    return false
+  }
+  if (typeof timing.iterations === 'number' && !Number.isFinite(timing.iterations)) {
+    return false
+  }
+  if (typeof timing.activeDuration === 'number' && !Number.isFinite(timing.activeDuration)) {
+    return false
+  }
+  return typeof timing.duration === 'number' ? Number.isFinite(timing.duration) : true
+}
+
+export function getFiniteAnimations(element: HTMLElement | null | undefined): Array<Animation> {
+  if (!element || typeof element.getAnimations !== 'function') {
     return []
   }
-  return element.getAnimations().filter((animation) => {
-    const timing = animation.effect?.getComputedTiming()
-    return timing ? Number.isFinite(timing.duration) : true
-  })
+  return element.getAnimations().filter(isFiniteAnimation)
 }
 
 export function createTransitionStatus(

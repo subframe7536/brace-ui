@@ -1173,3 +1173,41 @@ describe('drawer.Root', () => {
     })
   })
 })
+
+describe('audit regression C4: Drawer actions.unmount forwarding', () => {
+  it('unmounts Drawer via actions.unmount() after preventUnmountOnClose()', () => {
+    let actions: Drawer.Root.Actions | undefined
+    const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
+    render(() => (
+      <Drawer.Root
+        defaultOpen
+        actionsRef={(a) => {
+          actions = a
+        }}
+        onOpenChange={(nextOpen, details) => {
+          if (!nextOpen) {
+            details.preventUnmountOnClose()
+          }
+        }}
+        onOpenChangeComplete={onOpenChangeComplete}
+      >
+        <Drawer.Portal>
+          <Drawer.Viewport>
+            <Drawer.Popup data-testid="c4-drawer-popup">Drawer</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ))
+    flush()
+
+    actions?.close()
+    flush()
+    expect(screen.getByTestId('c4-drawer-popup')).toBeTruthy()
+
+    actions?.unmount()
+    flush()
+    expect(screen.queryByTestId('c4-drawer-popup')).toBeNull()
+    expect(onOpenChangeComplete).toHaveBeenCalledTimes(1)
+    expect(onOpenChangeComplete).toHaveBeenCalledWith(false)
+  })
+})

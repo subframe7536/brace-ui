@@ -280,7 +280,12 @@ export function MenuRootInternal<Payload = unknown>(
     },
   })
 
-  const [unmountPrevented, setUnmountPrevented] = createSignal(false)
+  const [unmountPrevented, setUnmountPreventedSignal] = createSignal(false)
+  let unmountPreventedSync = false
+  function setUnmountPrevented(next: boolean): void {
+    unmountPreventedSync = next
+    setUnmountPreventedSignal(next)
+  }
 
   // Keep Menubar's hasSubmenuOpen in sync when menu open is controlled externally.
   // Registered early so hasSubmenuOpen clears before focus-restoration effects run on close.
@@ -897,8 +902,11 @@ export function MenuRootInternal<Payload = unknown>(
   )
 
   function unmount() {
-    setUnmountPrevented(false)
-    if (!untrack(open)) {
+    const wasPrevented = unmountPreventedSync
+    if (wasPrevented) {
+      setUnmountPrevented(false)
+    }
+    if (!untrack(open) && wasPrevented) {
       props.onOpenChangeComplete?.(false)
     }
   }

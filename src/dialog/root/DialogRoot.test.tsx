@@ -1539,3 +1539,208 @@ describe('dialog.Root', () => {
     })
   })
 })
+
+describe('audit regressions C3, C4, C5, C10', () => {
+  it('c3: exempts Dialog.Viewport from scroll lock while still locking page and external scroll ancestors', () => {
+    const externalScroller = document.createElement('div')
+    externalScroller.style.overflowY = 'auto'
+    document.body.append(externalScroller)
+    const [open, setOpen] = createSignal(true)
+
+    try {
+      render(
+        () => (
+          <Dialog.Root open={open()} onOpenChange={setOpen}>
+            <Dialog.Portal container={externalScroller}>
+              <Dialog.Viewport data-testid="dialog-vp" style={{ 'overflow-y': 'auto' }}>
+                <Dialog.Popup>Content</Dialog.Popup>
+              </Dialog.Viewport>
+            </Dialog.Portal>
+          </Dialog.Root>
+        ),
+        { container: externalScroller },
+      )
+      flush()
+
+      const vp = screen.getByTestId('dialog-vp')
+      expect(vp.style.overflow).not.toBe('hidden')
+      expect(vp.style.overflowY).toBe('auto')
+      expect(externalScroller.style.overflow).toBe('hidden')
+
+      setOpen(false)
+      flush()
+      expect(externalScroller.style.overflowY).toBe('auto')
+    } finally {
+      externalScroller.remove()
+    }
+  })
+
+  it('c4: Dialog.Close emits close-press with preventUnmountOnClose and unmounts on actions.unmount()', () => {
+    let actions: Dialog.Root.Actions | undefined
+    const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
+    render(() => (
+      <Dialog.Root
+        defaultOpen
+        actionsRef={(a) => {
+          actions = a
+        }}
+        onOpenChange={(nextOpen, details) => {
+          if (!nextOpen && details.reason === 'close-press') {
+            details.preventUnmountOnClose()
+          }
+        }}
+        onOpenChangeComplete={onOpenChangeComplete}
+      >
+        <Dialog.Portal>
+          <Dialog.Popup data-testid="c4-popup">
+            <Dialog.Close>Close</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    flush()
+    expect(screen.getByTestId('c4-popup')).toBeTruthy()
+    expect(onOpenChangeComplete).not.toHaveBeenCalled()
+
+    actions?.unmount()
+    flush()
+    expect(screen.queryByTestId('c4-popup')).toBeNull()
+    expect(onOpenChangeComplete).toHaveBeenCalledTimes(1)
+    expect(onOpenChangeComplete).toHaveBeenCalledWith(false)
+
+    // Repeated unmount must not duplicate completion
+    actions?.unmount()
+    flush()
+    expect(onOpenChangeComplete).toHaveBeenCalledTimes(1)
+  })
+
+  it('c5: closes modal=false Dialog with focus-out when focus moves outside, preserving external focus and respecting cancellation', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    let cancelClose = true
+    render(() => (
+      <div>
+        <button data-testid="outside-btn" type="button">
+          Outside
+        </button>
+        <Dialog.Root
+          defaultOpen
+          modal={false}
+          onOpenChange={(nextOpen, details) => {
+            onOpenChange(nextOpen, details)
+            if (!nextOpen && details.reason === 'focus-out' && cancelClose) {
+              details.cancel()
+            }
+          }}
+        >
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="nonmodal-popup">
+              <button type="button">Inside</button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </div>
+    ))
+    flush()
+
+    const outside = screen.getByTestId('outside-btn')
+    // Negative control: canceled focus-out keeps dialog open
+    outside.focus()
+    flush()
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'focus-out' }),
+    )
+    expect(screen.getByTestId('nonmodal-popup')).toBeTruthy()
+
+    // Accepted focus-out closes dialog and keeps focus on outside button
+    cancelClose = false
+    screen.getByRole('button', { name: 'Inside' }).focus()
+    flush()
+    outside.focus()
+    flush()
+    expect(screen.queryByTestId('nonmodal-popup')).toBeNull()
+    expect(document.activeElement).toBe(outside)
+  })
+
+  it('c10: ignores infinite animations during exit teardown while waiting for finite exit animation', async () => {
+    const [open, setOpen] = createSignal(true)
+    const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
+    let resolveFinite!: () => void
+    const finiteFinished = new Promise<void>((r) => {
+      resolveFinite = r
+    })
+    const infiniteFinished = new Promise<void>(() => {})
+    const originalGetAnimations = HTMLElement.prototype.getAnimations
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+      configurable: true,
+      writable: true,
+      value(this: HTMLElement) {
+        if (this.dataset.testid === 'c10-popup') {
+          return [
+            {
+              effect: { getComputedTiming: () => ({ duration: 100, iterations: 1, endTime: 100 }) },
+              finished: finiteFinished,
+            },
+            {
+              effect: {
+                getComputedTiming: () => ({
+                  duration: 200,
+                  iterations: Number.POSITIVE_INFINITY,
+                  endTime: Number.POSITIVE_INFINITY,
+                }),
+              },
+              finished: infiniteFinished,
+            },
+          ]
+        }
+        return []
+      },
+    })
+    try {
+      render(() => (
+        <Dialog.Root
+          open={open()}
+          onOpenChange={setOpen}
+          onOpenChangeComplete={onOpenChangeComplete}
+        >
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="c10-popup">Animated</Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ))
+      flush()
+
+      setOpen(false)
+      flush()
+      // Wait for rAF exit frame
+      await new Promise<void>((r) => {
+        setTimeout(r, 40)
+      })
+      // Finite animation not yet resolved -> still mounted
+      expect(screen.getByTestId('c10-popup')).toBeTruthy()
+
+      // Resolve finite animation -> unmounts despite infinite background animation
+      resolveFinite()
+      await Promise.resolve()
+      await new Promise<void>((r) => {
+        setTimeout(r, 20)
+      })
+      flush()
+      expect(screen.queryByTestId('c10-popup')).toBeNull()
+      expect(onOpenChangeComplete).toHaveBeenCalledWith(false)
+    } finally {
+      if (originalGetAnimations === undefined) {
+        delete (HTMLElement.prototype as { getAnimations?: unknown }).getAnimations
+      } else {
+        Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+          configurable: true,
+          writable: true,
+          value: originalGetAnimations,
+        })
+      }
+    }
+  })
+})

@@ -492,8 +492,11 @@ export function createDetachedOverlayRoot<
   }
 
   function unmountImperatively(): void {
-    setUnmountPrevented(false)
-    if (!untrack(open)) {
+    const wasPrevented = unmountPreventedSync
+    if (wasPrevented) {
+      setUnmountPrevented(false)
+    }
+    if (!untrack(open) && wasPrevented) {
       options.onOpenChangeComplete?.(false)
     }
   }

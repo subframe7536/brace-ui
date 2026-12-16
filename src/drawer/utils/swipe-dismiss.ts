@@ -270,6 +270,7 @@ export function createSwipeDismiss(options: CreateSwipeDismissOptions): SwipeDis
   let isFirstPointerMove = false
   let pendingSwipe = false
   let pendingSwipeStartPos: { x: number; y: number } | null = null
+  let pendingSwipeStartTime: number | null = null
   let gesture: TouchGesture | undefined
   let sawPrimaryButtonsOnMove = false
   let elementSize = { width: 0, height: 0 }
@@ -422,6 +423,7 @@ export function createSwipeDismiss(options: CreateSwipeDismissOptions): SwipeDis
     lastMovePos = null
     pendingSwipe = false
     pendingSwipeStartPos = null
+    pendingSwipeStartTime = null
     gesture = undefined
     sawPrimaryButtonsOnMove = false
     elementSize = { width: 0, height: 0 }
@@ -443,6 +445,7 @@ export function createSwipeDismiss(options: CreateSwipeDismissOptions): SwipeDis
   function clearPendingSwipeStartState() {
     pendingSwipe = false
     pendingSwipeStartPos = null
+    pendingSwipeStartTime = null
   }
 
   function resetPendingSwipeState() {
@@ -556,6 +559,7 @@ export function createSwipeDismiss(options: CreateSwipeDismissOptions): SwipeDis
 
     pendingSwipe = true
     pendingSwipeStartPos = startPos
+    pendingSwipeStartTime = Date.now()
     gesture = undefined
     sawPrimaryButtonsOnMove = !('touches' in event)
 
@@ -832,6 +836,7 @@ export function createSwipeDismiss(options: CreateSwipeDismissOptions): SwipeDis
 
       if (allowedToStart) {
         const pendingStartPos = pendingSwipeStartPos
+        const pendingStartTime = pendingSwipeStartTime
         if (startSwipeAtPosition(event, currentPos)) {
           clearPendingSwipeStartState()
           if (pendingStartPos && gesture && (gesture.scrollTarget || !trackDrag)) {
@@ -839,6 +844,9 @@ export function createSwipeDismiss(options: CreateSwipeDismissOptions): SwipeDis
             swipeCancelBaseline = pendingStartPos
             lastMovePos = pendingStartPos
             isFirstPointerMove = false
+            if (!trackDrag && pendingStartTime !== null) {
+              swipeStartTime = pendingStartTime
+            }
           }
         }
       }
@@ -991,6 +999,8 @@ function shouldDismissFromStartEdge(direction: SwipeDirection, axis: ScrollAxis)
   return axis === 'vertical' ? direction === 'down' : direction === 'right'
 }
 
+const SCROLL_EDGE_TOLERANCE = 1
+
 function isAtSwipeStartEdge(
   scrollTarget: HTMLElement,
   axis: ScrollAxis,
@@ -998,7 +1008,30 @@ function isAtSwipeStartEdge(
 ): boolean {
   const dismissFromStartEdge = shouldDismissFromStartEdge(direction, axis)
   const { offset, max } = getScrollMetrics(scrollTarget, axis)
-  return dismissFromStartEdge ? offset <= 0 : offset >= max
+  const style = scrollTarget.ownerDocument.defaultView?.getComputedStyle(scrollTarget)
+  if (axis === 'horizontal') {
+    const isRtl = style?.direction === 'rtl'
+    const isRowReverse = style?.flexDirection === 'row-reverse'
+    const isReversed = isRtl !== isRowReverse
+    if (isReversed) {
+      return dismissFromStartEdge
+        ? offset <= -max + SCROLL_EDGE_TOLERANCE
+        : offset >= -SCROLL_EDGE_TOLERANCE
+    }
+    return dismissFromStartEdge
+      ? offset <= SCROLL_EDGE_TOLERANCE
+      : offset >= max - SCROLL_EDGE_TOLERANCE
+  }
+
+  const isColumnReverse = style?.flexDirection === 'column-reverse'
+  if (isColumnReverse) {
+    return dismissFromStartEdge
+      ? offset <= -max + SCROLL_EDGE_TOLERANCE
+      : offset >= -SCROLL_EDGE_TOLERANCE
+  }
+  return dismissFromStartEdge
+    ? offset <= SCROLL_EDGE_TOLERANCE
+    : offset >= max - SCROLL_EDGE_TOLERANCE
 }
 
 /**

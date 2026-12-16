@@ -97,6 +97,7 @@ export function createDialogPopupBehavior(
   // Focus management: focus target on open and restore trigger / previously focused element on close.
   let previouslyFocused: HTMLElement | undefined
   let dismissedByPointerDownOutside = false
+  let dismissedByFocusOut = false
   let outsidePressFocusTimer: number | undefined
   const clearOutsidePressFocusTimer = (): void => {
     if (outsidePressFocusTimer !== undefined) {
@@ -131,9 +132,11 @@ export function createDialogPopupBehavior(
       return () => {
         clearOutsidePressFocusTimer()
         const wasPointerDownOutside = dismissedByPointerDownOutside
+        const wasFocusOut = dismissedByFocusOut
         dismissedByPointerDownOutside = false
+        dismissedByFocusOut = false
         const finFocus = untrack(options.finalFocus)
-        if (finFocus === false) {
+        if (finFocus === false || wasFocusOut) {
           return
         }
         const schedulePostPointerFocus = (restore: () => void): void => {
@@ -274,6 +277,47 @@ export function createDialogPopupBehavior(
         ? attachEventListener(doc, 'click', outsidePress.click, false)
         : undefined
 
+      const releaseFocusIn = attachEventListener(
+        doc,
+        'focusin',
+        (event) => {
+          if (
+            untrack(ctx.modal) !== false ||
+            untrack(ctx.disablePointerDismissal) ||
+            !untrack(ctx.open) ||
+            dismissedByPointerDownOutside ||
+            untrack(ctx.nestedOpenDialogCount) > 0 ||
+            !isTopOverlay(ctx.layerEntry)
+          ) {
+            return
+          }
+          if (options.isOutsidePressEnabled && !options.isOutsidePressEnabled()) {
+            return
+          }
+          const target = event.target
+          if (!(target instanceof Node)) {
+            return
+          }
+          const isInsideTarget = options.isInside
+            ? options.isInside(target)
+            : isInsideOverlayLayer(ctx.layerEntry, target)
+          if (isInsideTarget) {
+            return
+          }
+          const triggerEl = untrack(ctx.triggerElement)
+          if (triggerEl && triggerEl.contains(target)) {
+            return
+          }
+          dismissedByFocusOut = true
+          const details = createOverlayChangeEventDetails(REASONS.focusOut, event, triggerEl)
+          ctx.setOpen(false, details)
+          if (details.isCanceled) {
+            dismissedByFocusOut = false
+          }
+        },
+        true,
+      )
+
       return () => {
         imeGuard.dispose()
         releaseKeyDown()
@@ -282,6 +326,7 @@ export function createDialogPopupBehavior(
         releasePointerUp()
         releasePointerCancel()
         releaseClick?.()
+        releaseFocusIn()
         outsidePress.dispose()
       }
     },

@@ -77,6 +77,8 @@ export interface CreateOverlayModalEffectsOptions {
   shouldAriaHide: Accessor<boolean>
   /** Optional fallback element for scroll-lock document resolution when popup is not yet mounted. */
   scrollLockTarget?: Accessor<HTMLElement | undefined>
+  /** Optional overlay-owned scroll container (e.g. Dialog/Drawer viewport) exempt from locking. */
+  exemptScrollElement?: Accessor<HTMLElement | undefined>
 }
 
 /**
@@ -89,13 +91,17 @@ export function createOverlayModalEffects(options: CreateOverlayModalEffectsOpti
       if (!options.active() || !options.shouldLockScroll()) {
         return null
       }
-      return options.popupElement() ?? options.scrollLockTarget?.() ?? null
-    },
-    (target) => {
+      const target = options.popupElement() ?? options.scrollLockTarget?.() ?? null
       if (!target) {
+        return null
+      }
+      return { target, exemptElement: options.exemptScrollElement?.() ?? null }
+    },
+    (resolved) => {
+      if (!resolved) {
         return
       }
-      return acquireBodyScrollLock(target)
+      return acquireBodyScrollLock(resolved.target, { exemptElement: resolved.exemptElement })
     },
   )
 

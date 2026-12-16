@@ -9,6 +9,7 @@ import { createOverlayDismissal } from '../../internals/overlay/dismissal'
 import { containsComposed, isElement } from '../../internals/overlay/dom'
 import { isInsideOverlayLayer, isTopOverlay } from '../../internals/overlay/overlay-stack'
 import { Render } from '../../internals/render'
+import { getFiniteAnimations } from '../../internals/transition-status'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { Align, BaseUIComponentProps, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
@@ -121,10 +122,7 @@ function runOnceAnimationsFinish(
     if (signal?.aborted) {
       return
     }
-    const animations = element.getAnimations().filter((a) => {
-      const t = a.effect?.getComputedTiming()
-      return t ? Number.isFinite(t.duration) : true
-    })
+    const animations = getFiniteAnimations(element)
     if (animations.length === 0) {
       onDone()
       return

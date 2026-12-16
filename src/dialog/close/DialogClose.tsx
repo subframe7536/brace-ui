@@ -2,8 +2,8 @@ import type { JSX } from '@solidjs/web'
 import { omit, untrack } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
-import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
+import { createOverlayChangeEventDetails } from '../../internals/overlay/dismissal'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types'
@@ -76,7 +76,7 @@ export function DialogClose(props: DialogCloseProps): JSX.Element {
           }
           ctx.setOpen(
             false,
-            createChangeEventDetails(REASONS.closePress, e, untrack(ctx.triggerElement)),
+            createOverlayChangeEventDetails(REASONS.closePress, e, untrack(ctx.triggerElement)),
           )
         })
       })}

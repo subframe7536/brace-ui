@@ -1063,3 +1063,49 @@ describe('drawer.SwipeArea', () => {
     })
   })
 })
+
+describe('audit regression C11: RTL and row-reverse horizontal scroller edge arbitration', () => {
+  it('blocks right-swipe in middle of RTL horizontal scroller and allows left-swipe at physical right edge (scrollLeft=0)', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Drawer.Root swipeDirection="right" onOpenChange={onOpenChange}>
+        <Drawer.SwipeArea data-testid="rtl-area">
+          <div
+            data-testid="rtl-scroller"
+            style={{ direction: 'rtl', 'overflow-x': 'auto', width: '200px' }}
+          >
+            Wide RTL content
+          </div>
+        </Drawer.SwipeArea>
+        <Drawer.Portal>
+          <Drawer.Viewport>
+            <Drawer.Popup>Drawer</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ))
+    flush()
+
+    const scroller = screen.getByTestId('rtl-scroller')
+    Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 200 })
+    Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 1000 })
+    Object.defineProperty(scroller, 'scrollLeft', {
+      configurable: true,
+      value: -400,
+      writable: true,
+    })
+
+    // Swiping +60px (right) at scrollLeft=-400 (middle of RTL scroller) must NOT open
+    fireEvent.touchStart(scroller, {
+      touches: [{ clientX: 50, clientY: 50, identifier: 1 }],
+    })
+    fireEvent.touchMove(scroller, {
+      touches: [{ clientX: 110, clientY: 50, identifier: 1 }],
+    })
+    fireEvent.touchEnd(scroller, {
+      changedTouches: [{ clientX: 110, clientY: 50, identifier: 1 }],
+    })
+    flush()
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+})
