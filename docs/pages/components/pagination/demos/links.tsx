@@ -1,6 +1,6 @@
 import { useInRouter, useLocation, useSearchParams } from '@solidjs/router'
 import { Pagination } from '@subf/ui/pagination'
-import { createMemo, Show } from 'solid-js'
+import { createMemo } from 'solid-js'
 
 const LINK_CLASS =
   'inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-none border border-neutral-950 bg-white px-1.5 text-xs leading-none font-normal text-neutral-950 no-underline select-none hover:not-data-[disabled]:not-data-[current]:bg-neutral-100 active:not-data-[disabled]:not-data-[current]:bg-neutral-200 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 data-[current]:bg-neutral-950 data-[current]:text-white data-[disabled]:cursor-not-allowed data-[disabled]:border-neutral-500 data-[disabled]:text-neutral-500 sm:h-8 sm:min-w-8 sm:px-2 sm:text-sm dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:not-data-[disabled]:not-data-[current]:bg-neutral-800 dark:active:not-data-[disabled]:not-data-[current]:bg-neutral-700 dark:focus-visible:outline-white dark:data-[current]:bg-white dark:data-[current]:text-neutral-950 dark:data-[disabled]:border-neutral-400 dark:data-[disabled]:text-neutral-400'
@@ -38,33 +38,31 @@ export function PaginationLinksDemo() {
           {(location?.pathname ?? '/components/pagination') + (location?.search ?? '')}
         </code>
       </div>
-      <Pagination.Root total={80} defaultPage={1} page={page()} getHref={getHref}>
+      <Pagination.Root pageCount={8} defaultPage={1} page={page()} getHref={getHref}>
         <Pagination.List class="flex flex-wrap items-center justify-center gap-1">
           <Pagination.Previous class={LINK_CLASS} render={(props) => <a {...props} noscroll />}>
             <ChevronLeftIcon />
             <span class="sr-only sm:not-sr-only">Prev</span>
           </Pagination.Previous>
           <Pagination.Items>
-            {(item) => (
-              <Show
-                when={item.type === 'page' ? item : undefined}
-                fallback={
+            {(item) => {
+              if (typeof item !== 'number') {
+                return (
                   <Pagination.Ellipsis class="inline-flex h-7 w-6 shrink-0 items-center justify-center text-xs text-neutral-500 select-none sm:h-8 sm:w-8 sm:text-sm dark:text-neutral-400">
                     …
                   </Pagination.Ellipsis>
-                }
-              >
-                {(entry) => (
-                  <Pagination.Item
-                    page={entry().page}
-                    class={LINK_CLASS}
-                    render={(props) => <a {...props} noscroll />}
-                  >
-                    {entry().page}
-                  </Pagination.Item>
-                )}
-              </Show>
-            )}
+                )
+              }
+              return (
+                <Pagination.Item
+                  page={item}
+                  class={LINK_CLASS}
+                  render={(props) => <a {...props} noscroll />}
+                >
+                  {item}
+                </Pagination.Item>
+              )
+            }}
           </Pagination.Items>
           <Pagination.Next class={LINK_CLASS} render={(props) => <a {...props} noscroll />}>
             <span class="sr-only sm:not-sr-only">Next</span>
