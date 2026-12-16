@@ -246,9 +246,6 @@ function sortItemsByDomOrder(list: Array<SelectRegisteredItem>): Array<SelectReg
 export function SelectRoot<Value = string, Multiple extends boolean | undefined = false>(
   props: SelectRootProps<Value, Multiple>,
 ): JSX.Element {
-  if (typeof document !== 'undefined') {
-    onCleanup(acquireInteractionTypeTracker(document))
-  }
   const filterProvider = useOptionalSelectFilterProviderContext()?.config ?? null
   const multiple = () => Boolean(props.multiple)
   const field = useFieldRootContext(true)
@@ -668,12 +665,25 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     triggerElement,
   }
 
-  createEffect(open, (isOpen) => {
-    if (!isOpen) {
-      return
-    }
-    return untrack(() => pushOverlayLayer(layerEntry))
-  })
+  createEffect(
+    () =>
+      (popupElement() ?? positionerElement() ?? triggerElement())?.ownerDocument ??
+      (typeof document !== 'undefined' ? document : undefined),
+    (doc) => acquireInteractionTypeTracker(doc),
+  )
+
+  createEffect(
+    () => ({
+      isOpen: open(),
+      ownerDoc: (popupElement() ?? positionerElement() ?? triggerElement())?.ownerDocument,
+    }),
+    ({ isOpen, ownerDoc }) => {
+      if (!isOpen || !ownerDoc) {
+        return
+      }
+      return untrack(() => pushOverlayLayer(layerEntry))
+    },
+  )
 
   const overlayPolicy = resolveOverlayPolicy({
     modal,

@@ -1812,3 +1812,87 @@ describe('interaction-aware initialFocus and finalFocus (C2)', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('First field'))
   })
 })
+
+describe('overlay review follow-ups (Dialog)', () => {
+  it('coalesces nonmodal outside pointer press + focusin so canceling outside-press does not bypass via focus-out', () => {
+    const reasons: Array<string> = []
+    render(() => (
+      <div>
+        <button type="button" data-testid="outside-btn">
+          Outside
+        </button>
+        <Dialog.Root
+          modal={false}
+          defaultOpen
+          onOpenChange={(nextOpen, details) => {
+            if (!nextOpen) {
+              reasons.push(details.reason)
+              if (details.reason === 'outside-press') {
+                details.cancel()
+              }
+            }
+          }}
+        >
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="nonmodal-popup">
+              <button type="button">Inside</button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </div>
+    ))
+
+    const outside = screen.getByTestId('outside-btn')
+    fireEvent.pointerDown(outside, { button: 0, pointerType: 'mouse' })
+    outside.focus()
+    fireEvent.focusIn(outside)
+    fireEvent.pointerUp(outside, { button: 0, pointerType: 'mouse' })
+    fireEvent.click(outside, { button: 0 })
+
+    expect(reasons).toEqual(['outside-press'])
+    expect(screen.queryByTestId('nonmodal-popup')).not.toBeNull()
+
+    // Keyboard Tab outside still fires focus-out
+    fireEvent.keyDown(document, { key: 'Tab' })
+    fireEvent.focusIn(outside)
+    expect(reasons).toEqual(['outside-press', 'focus-out'])
+  })
+
+  it('preserves pen modality across compatibility mousedown, yields empty modality on controlled open after Shift, and applies null=default / undefined=none for interaction callbacks', () => {
+    const types: Array<string> = []
+    render(() => (
+      <Dialog.Root>
+        <Dialog.Trigger>Pen Open</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Popup
+            data-testid="pen-popup"
+            initialFocus={(type) => {
+              types.push(type)
+              return null
+            }}
+            finalFocus={(type) => {
+              types.push(`close:${type}`)
+              return undefined
+            }}
+          >
+            <input aria-label="Pen field" />
+            <Dialog.Close>Done</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Pen Open' })
+    fireEvent.pointerDown(trigger, { pointerType: 'pen' })
+    fireEvent.mouseDown(trigger)
+    fireEvent.click(trigger)
+    expect(types).toEqual(['pen'])
+    // null returned from interaction callback uses default focus (first focusable input)
+    expect(document.activeElement).toBe(screen.getByLabelText('Pen field'))
+
+    // undefined returned from interaction callback suppresses finalFocus move
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(types).toEqual(['pen', 'close:keyboard'])
+    expect(document.activeElement).not.toBe(trigger)
+  })
+})

@@ -342,9 +342,7 @@ export function AriaCombobox<
   Mode extends ComboboxSelectionMode = 'none',
   Item = Value,
 >(props: AriaComboboxProps<Value, Mode, Item>): JSX.Element {
-  if (typeof document !== 'undefined') {
-    onCleanup(acquireInteractionTypeTracker(document))
-  }
+  // Per-document interaction tracker is registered below after element signals.
   const formCtx = useFormContext()
   const fieldCtx = useFieldRootContext()
 
@@ -587,6 +585,13 @@ export function AriaCombobox<
   )
 
   // Overlay layer registration for Escape & outside press
+  createEffect(
+    () =>
+      (popupElement() ?? inputElement() ?? triggerElement())?.ownerDocument ??
+      (typeof document !== 'undefined' ? document : undefined),
+    (doc) => acquireInteractionTypeTracker(doc),
+  )
+
   const layerEntry: OverlayStackEntry = {
     contentElement: popupElement,
     triggerElement: () =>

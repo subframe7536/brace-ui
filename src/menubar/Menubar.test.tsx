@@ -731,6 +731,9 @@ describe('menubar Menu.Trigger press and touch cooldown contracts (C6)', () => {
     const fileBtn = screen.getByRole('menuitem', { name: 'File' })
     fireEvent.mouseDown(fileBtn, { button: 0 })
     expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+    // Paired click after a vetoed mousedown must also be suppressed
+    fireEvent.click(fileBtn, { detail: 1 })
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
 
     blockNext = false
     fireEvent.mouseDown(fileBtn, { button: 0 })

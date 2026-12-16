@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, onCleanup, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
 import { containsComposed } from '../../internals/overlay/dom'
 import { acquireInteractionTypeTracker } from '../../internals/overlay/focus'
@@ -220,9 +220,12 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     triggerElement,
   }
 
-  if (typeof document !== 'undefined') {
-    onCleanup(acquireInteractionTypeTracker(document))
-  }
+  createEffect(
+    () =>
+      (popupElement() ?? positionerElement() ?? triggerElement())?.ownerDocument ??
+      (typeof document !== 'undefined' ? document : undefined),
+    (doc) => acquireInteractionTypeTracker(doc),
+  )
 
   const hover = createHoverController()
   let pendingHoverOpenTriggerId: string | null = null
@@ -255,12 +258,18 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     }
   })
 
-  createEffect(open, (isOpen) => {
-    if (!isOpen) {
-      return
-    }
-    return untrack(() => pushOverlayLayer(layerEntry))
-  })
+  createEffect(
+    () => ({
+      isOpen: open(),
+      ownerDoc: (popupElement() ?? positionerElement() ?? triggerElement())?.ownerDocument,
+    }),
+    ({ isOpen, ownerDoc }) => {
+      if (!isOpen || !ownerDoc) {
+        return
+      }
+      return untrack(() => pushOverlayLayer(layerEntry))
+    },
+  )
 
   const trapsFocus = createMemo(() => {
     if (openReason() === REASONS.triggerHover) {

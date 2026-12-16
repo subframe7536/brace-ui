@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { stopToolbarNavigation } from '../../internals/composite'
 import { composeHandlers } from '../../internals/events'
+import { resolveOverlayFocusTarget } from '../../internals/overlay/focus'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
@@ -103,21 +104,15 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
           ? 'mouse'
           : ''
 
+    const action = resolveOverlayFocusTarget(finalFocus, closeType)
+    if (action.type === 'none') {
+      return
+    }
     let target: HTMLElement | null | undefined
-    if (finalFocus instanceof HTMLElement) {
-      target = finalFocus
-    } else if (typeof finalFocus === 'function') {
-      const result = (
-        finalFocus as (t: MenuFinalFocusInteractionType) => boolean | HTMLElement | null | void
-      )(closeType)
-      if (result === false || result === null) {
-        return
-      }
-      if (result instanceof HTMLElement) {
-        target = result
-      } else {
-        target = untrack(ctx.triggerElement)
-      }
+    if (action.type === 'element') {
+      target = action.element
+    } else if (typeof finalFocus === 'function' || finalFocus === true) {
+      target = untrack(ctx.triggerElement)
     } else {
       // Default: return focus to trigger when closed via Escape or item press
       if (
@@ -131,7 +126,7 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
         target = untrack(ctx.triggerElement)
       }
     }
-    if (target && document.contains(target)) {
+    if (target && target.isConnected && target.ownerDocument?.contains(target)) {
       target.focus({ preventScroll: true })
     }
   }
@@ -143,13 +138,18 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
         wasOpen = true
         const focusTarget =
           (filterCtx ? untrack(filterCtx.focusOwnerElement) : undefined) ?? list ?? node
-        if (focusTarget && document.contains(focusTarget)) {
+        if (
+          focusTarget &&
+          focusTarget.isConnected &&
+          focusTarget.ownerDocument?.contains(focusTarget)
+        ) {
           focusTarget.focus({ preventScroll: true })
         }
       } else if (isOpen && wasOpen && node && list && !filterCtx) {
         // The list holds the `menu` role, so a pointer open lands focus on it rather than on
         // the presentational popup, even when the list registers after the popup.
-        if (document.activeElement === node && document.contains(list)) {
+        const ownerDoc = node.ownerDocument
+        if (ownerDoc?.activeElement === node && list.isConnected && ownerDoc.contains(list)) {
           list.focus({ preventScroll: true })
         }
       }

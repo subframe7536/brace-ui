@@ -31,7 +31,7 @@ import {
 import type { Point } from '../../internals/overlay/safe-polygon'
 import { acquireBodyScrollLock } from '../../internals/overlay/scroll-lock'
 import { REASONS } from '../../internals/reasons'
-import { createTransitionStatus } from '../../internals/transition-status'
+import { createTransitionStatus, getFiniteAnimations } from '../../internals/transition-status'
 import { createTypeahead } from '../../internals/typeahead'
 import type { Align, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
@@ -288,6 +288,7 @@ export function MenuRootInternal<Payload = unknown>(
 
   const [unmountPrevented, setUnmountPreventedSignal] = createSignal(false)
   let unmountPreventedSync = false
+  let exitCompletedWhilePrevented = false
   function setUnmountPrevented(next: boolean): void {
     unmountPreventedSync = next
     setUnmountPreventedSignal(next)
@@ -387,7 +388,10 @@ export function MenuRootInternal<Payload = unknown>(
   const transition = createTransitionStatus({
     open,
     onOpenChangeComplete(nextOpen) {
-      if (!nextOpen && untrack(unmountPrevented)) {
+      if (nextOpen) {
+        exitCompletedWhilePrevented = false
+      } else if (unmountPreventedSync || untrack(unmountPrevented)) {
+        exitCompletedWhilePrevented = true
         return
       }
       if (!nextOpen && hasFilter && untrack(query) !== '') {
@@ -680,10 +684,7 @@ export function MenuRootInternal<Payload = unknown>(
     // Wait a frame so the new position is applied and its transitions have started.
     const waitForAnimations = (): void => {
       const positioner = untrack(positionerElement)
-      const animations =
-        positioner && typeof positioner.getAnimations === 'function'
-          ? positioner.getAnimations()
-          : []
+      const animations = positioner ? getFiniteAnimations(positioner) : []
       if (animations.length === 0) {
         mark()
         return
@@ -919,7 +920,8 @@ export function MenuRootInternal<Payload = unknown>(
     if (wasPrevented) {
       setUnmountPrevented(false)
     }
-    if (!untrack(open) && wasPrevented) {
+    if (!untrack(open) && wasPrevented && exitCompletedWhilePrevented) {
+      exitCompletedWhilePrevented = false
       props.onOpenChangeComplete?.(false)
     }
   }

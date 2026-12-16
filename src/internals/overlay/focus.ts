@@ -26,7 +26,7 @@ export type ResolvedFocusAction =
 
 interface DocumentInteractionState {
   type: InteractionType
-  lastTouchTime: number
+  lastNonMousePointerTime: number
   count: number
   cleanup: () => void
 }
@@ -59,28 +59,29 @@ export function acquireInteractionTypeTracker(doc: Document | null | undefined):
 
   const state: DocumentInteractionState = {
     type: '',
-    lastTouchTime: 0,
+    lastNonMousePointerTime: 0,
     count: 1,
     cleanup: () => {},
   }
 
   const onPointerDown = (event: PointerEvent): void => {
     const pt = event.pointerType
-    if (pt === 'touch') {
-      state.type = 'touch'
-      state.lastTouchTime = Date.now()
-    } else if (pt === 'pen') {
-      state.type = 'pen'
+    if (pt === 'touch' || pt === 'pen') {
+      state.type = pt
+      state.lastNonMousePointerTime = Date.now()
     } else if (pt === 'mouse') {
       state.type = 'mouse'
     }
   }
   const onTouchStart = (): void => {
     state.type = 'touch'
-    state.lastTouchTime = Date.now()
+    state.lastNonMousePointerTime = Date.now()
   }
   const onMouseDown = (): void => {
-    if (state.type === 'touch' && Date.now() - state.lastTouchTime < 500) {
+    if (
+      (state.type === 'touch' || state.type === 'pen') &&
+      Date.now() - state.lastNonMousePointerTime < 500
+    ) {
       return
     }
     state.type = 'mouse'
@@ -119,16 +120,40 @@ export function acquireInteractionTypeTracker(doc: Document | null | undefined):
 
 export function getLastInteractionType(
   doc: Document | null | undefined,
-  reason?: string,
+  reason?: string | null,
+  event?: Event,
 ): InteractionType {
   if (reason === REASONS.escapeKey || reason === REASONS.listNavigation) {
     return 'keyboard'
   }
-  if (reason === REASONS.imperativeAction || reason === REASONS.none) {
+  if (reason === REASONS.imperativeAction || reason === REASONS.none || reason === null) {
     return ''
   }
   if (reason === REASONS.triggerHover) {
     return 'mouse'
+  }
+  if (event) {
+    if (event.type === 'keydown' || event.type === 'keyup' || event.type === 'keypress') {
+      return 'keyboard'
+    }
+    if (event.type === 'click') {
+      const tracked = doc ? documentInteractionStates.get(doc)?.type : undefined
+      if (tracked) {
+        return tracked
+      }
+      if ('detail' in event && (event as MouseEvent).detail === 0) {
+        return 'keyboard'
+      }
+    }
+    if ('pointerType' in event) {
+      const pt = (event as PointerEvent).pointerType
+      if (pt === 'touch' || pt === 'pen' || pt === 'mouse') {
+        return pt
+      }
+    }
+    if (event.type.startsWith('touch')) {
+      return 'touch'
+    }
   }
   if (!doc) {
     return ''
@@ -147,14 +172,21 @@ export function resolveOverlayFocusTarget(
     return { type: 'default' }
   }
   if (typeof target === 'function') {
+    const isZeroArgGetter = target.length === 0
     const result = target(interactionType)
-    if (result === false || result === null) {
+    if (result === false) {
       return { type: 'none' }
+    }
+    if (result === undefined) {
+      return isZeroArgGetter ? { type: 'default' } : { type: 'none' }
+    }
+    if (result === true || result === null) {
+      return { type: 'default' }
     }
     if (isHTMLElement(result)) {
       return { type: 'element', element: result }
     }
-    return { type: 'default' }
+    return { type: 'none' }
   }
   if (isHTMLElement(target)) {
     return { type: 'element', element: target }

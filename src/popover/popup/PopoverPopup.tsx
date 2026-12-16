@@ -146,7 +146,7 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
       const activeEl = getActiveElement(doc)
       previouslyFocused = isHTMLElement(activeEl) ? activeEl : undefined
 
-      const openInteraction = getLastInteractionType(doc, reason)
+      const openInteraction = getLastInteractionType(doc, reason ?? null)
       const initAction = resolveOverlayFocusTarget(props.initialFocus, openInteraction)
       if (initAction.type === 'element') {
         focusWithoutScrolling(initAction.element)
@@ -166,7 +166,7 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
         dismissedToOutsideFocusable = false
         dismissedByOutsidePress = false
         dismissedOutsideTarget = null
-        const closeInteraction = getLastInteractionType(doc, untrack(ctx.openReason))
+        const closeInteraction = getLastInteractionType(doc, untrack(ctx.openReason) ?? null)
         const finalAction = resolveOverlayFocusTarget(props.finalFocus, closeInteraction)
         if (finalAction.type === 'none') {
           return

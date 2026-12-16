@@ -515,3 +515,49 @@ describe('interaction-aware nested input focus (D5)', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Nested search'))
   })
 })
+
+describe('overlay review follow-up D5: canceled outside press then Escape restores trigger', () => {
+  it('restores focus to trigger on Escape after an earlier outside press was canceled', () => {
+    render(() => (
+      <div>
+        <button type="button" data-testid="outside-cb-btn">
+          Outside
+        </button>
+        <Combobox.Root
+          items={['Alpha', 'Beta']}
+          onOpenChange={(nextOpen, details) => {
+            if (!nextOpen && details.reason === 'outside-press') {
+              details.cancel()
+            }
+          }}
+        >
+          <Combobox.Trigger>Open CB</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="cb-popup-d5">
+                <Combobox.Input aria-label="Search D5" />
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </div>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Open CB' })
+    const outside = screen.getByTestId('outside-cb-btn')
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+    fireEvent.click(trigger)
+    expect(document.activeElement).toBe(screen.getByLabelText('Search D5'))
+
+    // Canceled outside press must not poison subsequent Escape focus restoration
+    fireEvent.pointerDown(outside, { button: 0, pointerType: 'mouse' })
+    expect(screen.queryByTestId('cb-popup-d5')).not.toBeNull()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByTestId('cb-popup-d5')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+  })
+})

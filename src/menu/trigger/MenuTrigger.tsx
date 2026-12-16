@@ -291,11 +291,11 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
       if (!untrack(ctx.open) && !untrack(menubarCtx.hasSubmenuOpen)) {
         return
       }
-      ctx.setOpen(true, REASONS.triggerFocus, event, untrack(el), {
+      const accepted = ctx.setOpen(true, REASONS.triggerFocus, event, untrack(el), {
         triggerId: untrack(triggerId),
         payload: props.payload,
       })
-      if (untrack(ctx.open)) {
+      if (accepted) {
         lastFocusOpenTime = Date.now()
       }
     }
@@ -426,6 +426,10 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
           if (untrack(disabled)) {
             return
           }
+          const isMenubarPrimaryPress = isInMenubar && event.button === 0 && !event.ctrlKey
+          if (!isMenubarPrimaryPress) {
+            ignoreNextMouseClick = false
+          }
           invokeHandlers(
             event as MouseEvent & { currentTarget: HTMLButtonElement; target: Element },
             props.onMouseDown,
@@ -434,6 +438,9 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
               handleMouseDown(e)
             },
           )
+          if (isMenubarPrimaryPress) {
+            ignoreNextMouseClick = true
+          }
         }}
         onClick={(event: MouseEvent) => {
           if (untrack(disabled)) {

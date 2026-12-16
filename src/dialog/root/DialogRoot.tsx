@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, flush, onCleanup, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, flush, untrack } from 'solid-js'
 
 import { createControllableValue } from '../../internals/controllable-value'
 import { createOverlayChangeEventDetails } from '../../internals/overlay/dismissal'
@@ -106,19 +106,26 @@ export interface DialogRootProps<Payload = unknown> {
  */
 export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): JSX.Element {
   const parentDialog = useOptionalDialogContext()
-  if (typeof document !== 'undefined') {
-    onCleanup(acquireInteractionTypeTracker(document))
-  }
+  // Interaction tracker is acquired below once element signals are declared.
   const modal = createMemo(() => props.modal ?? true)
   const disablePointerDismissal = createMemo(() => props.disablePointerDismissal ?? false)
   const role = createMemo(() => props.role ?? 'dialog')
 
   const [unmountPrevented, setUnmountPreventedSignal] = createSignal(false)
   let unmountPreventedSync = false
+  let exitCompletedWhilePrevented = false
   function setUnmountPrevented(next: boolean): void {
     unmountPreventedSync = next
     setUnmountPreventedSignal(next)
   }
+
+  const [openReason, setOpenReason] = createSignal<string | undefined>(undefined)
+  const [openEvent, setOpenEvent] = createSignal<Event | undefined>(undefined)
+  let pendingTransitionReason: {
+    target: boolean
+    reason: string
+    event: Event | undefined
+  } | null = null
 
   const [open, setOpenState] = createControllableValue<boolean, DialogRootChangeEventDetails>({
     value: () => props.open,
@@ -126,21 +133,43 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     onChange(nextOpen, eventDetails) {
       if (nextOpen) {
         setUnmountPrevented(false)
+        exitCompletedWhilePrevented = false
         if (parentDialog && eventDetails.event) {
           parentDialog.notifyDescendantOpenEvent(eventDetails.event)
         }
       }
       props.onOpenChange?.(nextOpen, eventDetails)
+      if (!eventDetails.isCanceled) {
+        pendingTransitionReason = {
+          target: nextOpen,
+          reason: eventDetails.reason,
+          event: eventDetails.event,
+        }
+        setOpenReason(eventDetails.reason)
+        setOpenEvent(eventDetails.event)
+      }
       if (!nextOpen && !eventDetails.isCanceled && eventDetails.isUnmountPrevented?.()) {
         setUnmountPrevented(true)
       }
     },
   })
 
+  createEffect(open, (isOpen) => {
+    const pending = pendingTransitionReason
+    pendingTransitionReason = null
+    if (!pending || pending.target !== isOpen) {
+      setOpenReason(REASONS.none)
+      setOpenEvent(undefined)
+    }
+  })
+
   const transition = createTransitionStatus({
     open,
     onOpenChangeComplete(nextOpen) {
-      if (!nextOpen && untrack(unmountPrevented)) {
+      if (nextOpen) {
+        exitCompletedWhilePrevented = false
+      } else if (unmountPreventedSync || untrack(unmountPrevented)) {
+        exitCompletedWhilePrevented = true
         return
       }
       props.onOpenChangeComplete?.(nextOpen)
@@ -259,12 +288,25 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     })
   }
 
-  createEffect(open, (isOpen) => {
-    if (!isOpen) {
-      return
-    }
-    return untrack(() => pushOverlayLayer(layerEntry))
-  })
+  createEffect(
+    () =>
+      (popupElement() ?? viewportElement() ?? triggerElement())?.ownerDocument ??
+      (typeof document !== 'undefined' ? document : undefined),
+    (doc) => acquireInteractionTypeTracker(doc),
+  )
+
+  createEffect(
+    () => ({
+      isOpen: open(),
+      ownerDoc: (popupElement() ?? viewportElement() ?? triggerElement())?.ownerDocument,
+    }),
+    ({ isOpen, ownerDoc }) => {
+      if (!isOpen || !ownerDoc) {
+        return
+      }
+      return untrack(() => pushOverlayLayer(layerEntry))
+    },
+  )
 
   const overlayPolicy = resolveOverlayPolicy({
     modal,
@@ -329,7 +371,8 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     }
     if (untrack(open)) {
       closeImperatively()
-    } else if (wasPrevented) {
+    } else if (wasPrevented && exitCompletedWhilePrevented) {
+      exitCompletedWhilePrevented = false
       props.onOpenChangeComplete?.(false)
     }
   }
@@ -350,6 +393,8 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
 
   const contextValue: DialogContextValue<Payload> = {
     open,
+    openReason,
+    openEvent,
     mounted,
     transitionStatus: transition.transitionStatus,
     transition,

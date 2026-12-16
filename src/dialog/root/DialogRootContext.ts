@@ -33,6 +33,8 @@ export interface DialogTriggerRegistration<Payload = unknown> {
 
 export interface DialogContextValue<Payload = unknown> {
   open: Accessor<boolean>
+  openReason?: Accessor<string | undefined>
+  openEvent?: Accessor<Event | undefined>
   mounted: Accessor<boolean>
   transitionStatus: Accessor<TransitionStatus>
   transition: TransitionStatusController

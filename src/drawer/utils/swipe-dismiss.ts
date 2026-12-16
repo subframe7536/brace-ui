@@ -559,7 +559,7 @@ export function createSwipeDismiss(options: CreateSwipeDismissOptions): SwipeDis
 
     pendingSwipe = true
     pendingSwipeStartPos = startPos
-    pendingSwipeStartTime = Date.now()
+    pendingSwipeStartTime = getValidTimeStamp(event.timeStamp)
     gesture = undefined
     sawPrimaryButtonsOnMove = !('touches' in event)
 
@@ -846,6 +846,11 @@ export function createSwipeDismiss(options: CreateSwipeDismissOptions): SwipeDis
             isFirstPointerMove = false
             if (!trackDrag && pendingStartTime !== null) {
               swipeStartTime = pendingStartTime
+              lastDragSample = {
+                x: initialTransform.x,
+                y: initialTransform.y,
+                time: pendingStartTime,
+              }
             }
           }
         }
@@ -1011,7 +1016,8 @@ function isAtSwipeStartEdge(
   const style = scrollTarget.ownerDocument.defaultView?.getComputedStyle(scrollTarget)
   if (axis === 'horizontal') {
     const isRtl = style?.direction === 'rtl'
-    const isRowReverse = style?.flexDirection === 'row-reverse'
+    const isFlexContainer = style?.display === 'flex' || style?.display === 'inline-flex'
+    const isRowReverse = isFlexContainer && style?.flexDirection === 'row-reverse'
     const isReversed = isRtl !== isRowReverse
     if (isReversed) {
       return dismissFromStartEdge

@@ -13,7 +13,7 @@ import {
 import { createElementSetterRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { createOverlayDismissal } from '../../internals/overlay/dismissal'
-import { getEventTarget } from '../../internals/overlay/dom'
+import { getActiveElement, getEventTarget } from '../../internals/overlay/dom'
 import {
   focusTrigger,
   focusWithoutScrolling,
@@ -117,18 +117,31 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
         if (!isOpen) {
           return
         }
+        const ownerDoc = node.ownerDocument
+        const activeEl = getActiveElement(ownerDoc)
+        const focusIsInsideOrFallback =
+          !activeEl || activeEl === ownerDoc.body || node.contains(activeEl)
         if (pendingNestedInputInteraction !== undefined) {
           const interaction = pendingNestedInputInteraction
           pendingNestedInputInteraction = undefined
           lastNestedInput = inputEl
-          if (interaction === 'touch') {
-            focusWithoutScrolling(node)
-          } else {
-            focusWithoutScrolling(inputEl)
+          if (focusIsInsideOrFallback) {
+            if (interaction === 'touch') {
+              focusWithoutScrolling(node)
+            } else {
+              focusWithoutScrolling(inputEl)
+            }
           }
         } else if (lastNestedInput && lastNestedInput !== inputEl) {
+          const retiringHadFocus =
+            !lastNestedInput.isConnected ||
+            activeEl === lastNestedInput ||
+            activeEl === node ||
+            activeEl === ownerDoc.body
           lastNestedInput = inputEl
-          focusWithoutScrolling(inputEl)
+          if (retiringHadFocus && focusIsInsideOrFallback) {
+            focusWithoutScrolling(inputEl)
+          }
         }
       }
     },
@@ -225,10 +238,15 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
       ),
     onDismiss(reason, event, details) {
       lastDismissReason = reason
-      if (reason === REASONS.outsidePress) {
-        dismissedToOutsideFocusable = Boolean(getClosestFocusableElement(getEventTarget(event)))
-      }
+      dismissedToOutsideFocusable =
+        reason === REASONS.outsidePress
+          ? Boolean(getClosestFocusableElement(getEventTarget(event)))
+          : false
       ctx.setOpen(false, details)
+      if (details.isCanceled) {
+        dismissedToOutsideFocusable = false
+        lastDismissReason = undefined
+      }
     },
   })
 

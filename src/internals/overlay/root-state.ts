@@ -189,6 +189,7 @@ export function createDetachedOverlayRoot<
 
   const [unmountPrevented, setUnmountPreventedSignal] = createSignal(false)
   let unmountPreventedSync = false
+  let exitCompletedWhilePrevented = false
   function setUnmountPrevented(next: boolean): void {
     unmountPreventedSync = next
     setUnmountPreventedSignal(next)
@@ -278,6 +279,7 @@ export function createDetachedOverlayRoot<
     options.onOpenWillCommit?.(nextOpen, details)
     if (nextOpen) {
       setUnmountPrevented(false)
+      exitCompletedWhilePrevented = false
     }
     setLastOpenChangeReason(() => details.reason as Reason)
     if (!nextOpen && details.isUnmountPrevented?.()) {
@@ -339,13 +341,15 @@ export function createDetachedOverlayRoot<
   const transition = createTransitionStatus({
     open,
     onOpenChangeComplete(nextOpen) {
-      if (
-        !nextOpen &&
-        (unmountPreventedSync ||
-          untrack(unmountPrevented) ||
-          (pendingControlledRequest?.target === false &&
-            pendingControlledRequest.details.isUnmountPrevented?.()))
+      if (nextOpen) {
+        exitCompletedWhilePrevented = false
+      } else if (
+        unmountPreventedSync ||
+        untrack(unmountPrevented) ||
+        (pendingControlledRequest?.target === false &&
+          pendingControlledRequest.details.isUnmountPrevented?.())
       ) {
+        exitCompletedWhilePrevented = true
         return
       }
       options.onOpenChangeComplete?.(nextOpen)
@@ -453,12 +457,24 @@ export function createDetachedOverlayRoot<
   function openByTrigger(triggerId: string | null): void {
     options.onBeforeImperativeOpen?.()
     if (triggerId === null) {
-      setActiveTriggerId(null)
-      setTriggerElement(undefined)
-      setOpen(true, createEventDetails(REASONS.imperativeAction as Reason))
+      const details = createEventDetails(REASONS.imperativeAction as Reason)
+      setOpen(true, details)
+      if (!details.isCanceled) {
+        setActiveTriggerId(null)
+        setTriggerElement(undefined)
+      }
       return
     }
     const entry = findTrigger(triggerId)
+    const details = createEventDetails(
+      REASONS.imperativeAction as Reason,
+      undefined,
+      entry ? untrack(entry.element) : undefined,
+    )
+    setOpen(true, details)
+    if (details.isCanceled) {
+      return
+    }
     setActiveTriggerId(triggerId)
     if (entry) {
       setTriggerElement(untrack(entry.element))
@@ -466,14 +482,6 @@ export function createDetachedOverlayRoot<
     } else {
       setTriggerElement(undefined)
     }
-    setOpen(
-      true,
-      createEventDetails(
-        REASONS.imperativeAction as Reason,
-        undefined,
-        entry ? untrack(entry.element) : undefined,
-      ),
-    )
   }
 
   function openWithPayload(nextPayload: Payload): void {
@@ -497,7 +505,8 @@ export function createDetachedOverlayRoot<
     if (wasPrevented) {
       setUnmountPrevented(false)
     }
-    if (!untrack(open) && wasPrevented) {
+    if (!untrack(open) && wasPrevented && exitCompletedWhilePrevented) {
+      exitCompletedWhilePrevented = false
       options.onOpenChangeComplete?.(false)
     }
   }

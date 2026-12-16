@@ -116,7 +116,9 @@ export function createDialogPopupBehavior(
       const activeEl = getActiveElement(doc)
       previouslyFocused = isHTMLElement(activeEl) ? activeEl : undefined
 
-      const openInteraction = getLastInteractionType(doc)
+      const openReason = ctx.openReason ? untrack(ctx.openReason) : undefined
+      const openEvent = ctx.openEvent ? untrack(ctx.openEvent) : undefined
+      const openInteraction = getLastInteractionType(doc, openReason ?? null, openEvent)
       const initAction = resolveOverlayFocusTarget(untrack(options.initialFocus), openInteraction)
       if (initAction.type === 'element') {
         focusWithoutScrolling(initAction.element)
@@ -139,10 +141,13 @@ export function createDialogPopupBehavior(
         if (wasFocusOut) {
           return
         }
-        const closeInteraction = getLastInteractionType(
-          doc,
-          wasEscape ? REASONS.escapeKey : undefined,
-        )
+        const closeReason = wasEscape
+          ? REASONS.escapeKey
+          : ctx.openReason
+            ? untrack(ctx.openReason)
+            : undefined
+        const closeEvent = ctx.openEvent ? untrack(ctx.openEvent) : undefined
+        const closeInteraction = getLastInteractionType(doc, closeReason ?? null, closeEvent)
         const finalAction = resolveOverlayFocusTarget(untrack(options.finalFocus), closeInteraction)
         if (finalAction.type === 'none') {
           return
@@ -266,10 +271,39 @@ export function createDialogPopupBehavior(
         },
       })
 
+      let outsidePointerGestureActive = false
+      let outsidePointerGestureTimer: number | undefined
+      const clearOutsidePointerGesture = () => {
+        outsidePointerGestureActive = false
+        if (outsidePointerGestureTimer !== undefined) {
+          clearTimeout(outsidePointerGestureTimer)
+          outsidePointerGestureTimer = undefined
+        }
+      }
+
       const releasePointerDown = attachEventListener(
         doc,
         'pointerdown',
-        outsidePress.pointerdown,
+        (event) => {
+          const target = event.target
+          const isInsideTarget =
+            target instanceof Node &&
+            (options.isInside
+              ? options.isInside(target)
+              : isInsideOverlayLayer(ctx.layerEntry, target))
+          if (!isInsideTarget) {
+            outsidePointerGestureActive = true
+            if (outsidePointerGestureTimer !== undefined) {
+              clearTimeout(outsidePointerGestureTimer)
+            }
+            const win = doc.defaultView ?? window
+            outsidePointerGestureTimer = win.setTimeout(() => {
+              outsidePointerGestureActive = false
+              outsidePointerGestureTimer = undefined
+            }, 0)
+          }
+          outsidePress.pointerdown(event)
+        },
         true,
       )
       const releasePointerMove = attachEventListener(
@@ -278,11 +312,30 @@ export function createDialogPopupBehavior(
         outsidePress.pointermove,
         true,
       )
-      const releasePointerUp = attachEventListener(doc, 'pointerup', outsidePress.pointerup, true)
+      const releasePointerUp = attachEventListener(
+        doc,
+        'pointerup',
+        (event) => {
+          outsidePress.pointerup(event)
+          clearOutsidePointerGesture()
+        },
+        true,
+      )
       const releasePointerCancel = attachEventListener(
         doc,
         'pointercancel',
-        outsidePress.pointercancel,
+        (event) => {
+          outsidePress.pointercancel(event)
+          clearOutsidePointerGesture()
+        },
+        true,
+      )
+      const releaseGestureKeyDown = attachEventListener(
+        doc,
+        'keydown',
+        () => {
+          clearOutsidePointerGesture()
+        },
         true,
       )
       const releaseClick = options.attachOutsideClickListener
@@ -298,6 +351,7 @@ export function createDialogPopupBehavior(
             untrack(ctx.disablePointerDismissal) ||
             !untrack(ctx.open) ||
             dismissedByPointerDownOutside ||
+            outsidePointerGestureActive ||
             untrack(ctx.nestedOpenDialogCount) > 0 ||
             !isTopOverlay(ctx.layerEntry)
           ) {
@@ -331,8 +385,10 @@ export function createDialogPopupBehavior(
       )
 
       return () => {
+        clearOutsidePointerGesture()
         imeGuard.dispose()
         releaseKeyDown()
+        releaseGestureKeyDown()
         releasePointerDown()
         releasePointerMove()
         releasePointerUp()
