@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { $PROXY } from 'solid-js'
 
 import type { BaseUIEvent, MaybeBaseUIEvent } from './types'
 import { callHandler } from './utils'
@@ -155,7 +156,19 @@ function isEventHandlerProp(prop: string | symbol): boolean {
  */
 export function wrapBaseUIEventProps<T extends Record<string, unknown>>(props: T): T {
   return new Proxy(props, {
+    has(target, prop) {
+      if (prop === $PROXY) {
+        return true
+      }
+      return Reflect.has(target, prop)
+    },
     get(target, prop, receiver) {
+      if (prop === $PROXY) {
+        return receiver
+      }
+      if (typeof prop === 'symbol' && !Reflect.has(target, prop)) {
+        return undefined
+      }
       const value = Reflect.get(target, prop, receiver)
       if (isEventHandlerProp(prop)) {
         return wrapBaseUIHandler(value)
