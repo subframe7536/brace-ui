@@ -83,6 +83,7 @@ export function Input(props: InputProps): JSX.Element {
 
   let uncontrolledValue = serializeValue(untrack(() => props.defaultValue)) ?? ''
   let lastEmittedValue = untrack(serializedValue) ?? uncontrolledValue
+  let inputMutationSeq = 0
 
   const setFocused = useSetFieldFocused(disabled, inputElement)
 
@@ -97,6 +98,7 @@ export function Input(props: InputProps): JSX.Element {
     enabled: () => !disabled(),
     id,
     name: propName,
+    form: () => (typeof props.form === 'string' ? props.form : undefined),
     value: serializedValue,
     getControlElement: () => inputEl,
     getValue: () => inputEl?.value,
@@ -148,11 +150,12 @@ export function Input(props: InputProps): JSX.Element {
       }
 
       previousSerializedValue = nextValue
+      inputMutationSeq += 1
       if (field.hasProvider) {
         field.setFilled(nextValue !== '')
         field.setDirty(nextValue !== (untrack(field.validityData).initialValue ?? ''))
       }
-      form.clearErrors(untrack(name))
+      form.clearErrors(untrack(name), inputEl)
       field.validation.change(nextValue)
     },
     { defer: true },
@@ -174,13 +177,42 @@ export function Input(props: InputProps): JSX.Element {
 
       const el = untrack(inputElement)
       const resetValue = el?.defaultValue ?? ''
+      const expectedMutationSeq = ++inputMutationSeq
       uncontrolledValue = resetValue
       lastEmittedValue = resetValue
       if (field.hasProvider) {
         field.setFilled(resetValue !== '')
       }
-      form.clearErrors(untrack(name))
-      field.validation.change(resetValue, true)
+      const resetSeq = field.validation.cancelPending?.()
+      if (resetSeq === undefined) {
+        form.clearErrors(untrack(name), el)
+        field.validation.change(resetValue, true)
+        return
+      }
+      queueMicrotask(() => {
+        if (disposed || inputMutationSeq !== expectedMutationSeq) {
+          return
+        }
+        if (event.defaultPrevented) {
+          if (el) {
+            const actualValue = el.value
+            uncontrolledValue = actualValue
+            lastEmittedValue = actualValue
+            if (field.hasProvider) {
+              field.setFilled(actualValue !== '')
+            }
+          }
+          return
+        }
+        const actualValue = el?.value ?? resetValue
+        uncontrolledValue = actualValue
+        lastEmittedValue = actualValue
+        if (field.hasProvider) {
+          field.setFilled(actualValue !== '')
+        }
+        form.clearErrors(untrack(name), el)
+        field.validation.syncValidity?.(actualValue, resetSeq)
+      })
     },
     () => (typeof props.form === 'string' ? props.form : undefined),
   )
@@ -226,6 +258,7 @@ export function Input(props: InputProps): JSX.Element {
       return
     }
 
+    inputMutationSeq += 1
     uncontrolledValue = inputValue
     lastEmittedValue = inputValue
 
@@ -233,7 +266,7 @@ export function Input(props: InputProps): JSX.Element {
     field.setFilled(inputValue !== '')
 
     if (!event.defaultPrevented && !details.isCanceled) {
-      form.clearErrors(untrack(name))
+      form.clearErrors(untrack(name), event.currentTarget)
       field.validation.change(inputValue)
     }
   }

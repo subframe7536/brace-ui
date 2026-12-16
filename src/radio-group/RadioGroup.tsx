@@ -262,14 +262,18 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
 
   const getFormValue = (): Value | null => {
     const currentValue = untrack(checkedValue)
+    if (currentValue === undefined || currentValue === null) {
+      return null
+    }
     const formElement = form.getElement()
     if (field.validation.registeredInputs.size === 0) {
-      return currentValue ?? null
+      return currentValue
     }
 
-    for (const input of field.validation.registeredInputs.keys()) {
-      if (input.checked && isEligibleInput(input, formElement)) {
-        return currentValue ?? null
+    for (const [input, reg] of field.validation.registeredInputs) {
+      const matches = reg.isChecked ? untrack(reg.isChecked) : input.checked
+      if (matches && isEligibleInput(input, formElement)) {
+        return currentValue
       }
     }
 
@@ -281,6 +285,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     enabled: () => !disabled(),
     id,
     name: () => props.name,
+    form: formAttr,
     value: () => checkedValue() ?? null,
     getControlElement: () => field.validation.getInputControl(),
     getValue: getFormValue,
@@ -290,6 +295,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     field,
     value: checkedValue,
     name,
+    getValidationValue: getFormValue,
     isFilled: (currentValue) => currentValue !== undefined && currentValue !== null,
     isDirty: (nextValue, init) => !Object.is(nextValue, init),
     onValueUpdated(nextValue) {
@@ -338,7 +344,8 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     }
   }
 
-  let handledFocusOut = false
+  let blurDelivered = false
+  let leaveHandled = false
 
   const commitGroupBlur = (
     event: FocusEvent & { currentTarget: HTMLDivElement; target: Element },
@@ -353,30 +360,6 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
         void field.validation.commit(getFormValue())
       }
     }
-  }
-
-  const handleFocusOut = (
-    event: FocusEvent & { currentTarget: HTMLDivElement; target: Element },
-  ): void => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-      handledFocusOut = true
-      queueMicrotask(() => {
-        handledFocusOut = false
-      })
-      commitGroupBlur(event)
-      if (event.target !== event.currentTarget && props.onBlur) {
-        callHandler(ensureBaseUIEvent(event), props.onBlur as any)
-      }
-    }
-  }
-
-  const handleBlur = (
-    event: FocusEvent & { currentTarget: HTMLDivElement; target: Element },
-  ): void => {
-    if (handledFocusOut) {
-      return
-    }
-    commitGroupBlur(event)
   }
 
   const state: RadioGroupState = mergeGetterState(field.state, {
@@ -458,11 +441,57 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
   }
 
   const onGroupFocusOut: ElementPropsOf<'div'>['onFocusOut'] = (event) => {
-    invokeHandlers(event, props.onFocusOut as any, handleFocusOut)
+    const baseEvent = ensureBaseUIEvent(event)
+    if (props.onFocusOut) {
+      callHandler(baseEvent, props.onFocusOut as any)
+    }
+
+    if (event.currentTarget.contains(event.relatedTarget as Node | null) || leaveHandled) {
+      return
+    }
+
+    leaveHandled = true
+    queueMicrotask(() => {
+      leaveHandled = false
+    })
+
+    if (event.target !== event.currentTarget && props.onBlur && !blurDelivered) {
+      blurDelivered = true
+      queueMicrotask(() => {
+        blurDelivered = false
+      })
+      callHandler(baseEvent, props.onBlur as any)
+    }
+
+    if (!baseEvent.baseUIHandlerPrevented) {
+      commitGroupBlur(baseEvent)
+    }
   }
 
   const onGroupBlur: ElementPropsOf<'div'>['onBlur'] = (event) => {
-    invokeHandlers(event, handledFocusOut ? undefined : (props.onBlur as any), handleBlur)
+    const baseEvent = ensureBaseUIEvent(event)
+    const leavesGroup = !event.currentTarget.contains(event.relatedTarget as Node | null)
+
+    if (props.onBlur && !blurDelivered) {
+      blurDelivered = true
+      queueMicrotask(() => {
+        blurDelivered = false
+      })
+      callHandler(baseEvent, props.onBlur as any)
+    }
+
+    if (!leavesGroup || leaveHandled) {
+      return
+    }
+
+    leaveHandled = true
+    queueMicrotask(() => {
+      leaveHandled = false
+    })
+
+    if (!baseEvent.baseUIHandlerPrevented) {
+      commitGroupBlur(baseEvent)
+    }
   }
 
   const rest = omit(

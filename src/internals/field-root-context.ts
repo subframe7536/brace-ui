@@ -107,6 +107,10 @@ export interface FieldControlRegistration {
    */
   name?: string | undefined
   /**
+   * Optional control-level `form` attribute value tracked for reactive form ownership.
+   */
+  form?: string | undefined
+  /**
    * Optional lazy getter returning the current value for form submission.
    */
   getValue?: (() => unknown) | undefined
@@ -128,6 +132,10 @@ export interface FieldRegisteredInput {
    * String value represented by the input, if applicable.
    */
   value: string | undefined
+  /**
+   * Optional reactive checked-state accessor for radio inputs whose DOM `checked` syncs in effects.
+   */
+  isChecked?: (() => boolean) | undefined
 }
 
 /**
@@ -192,9 +200,22 @@ export interface FieldValidation {
    */
   change: (value: unknown, cancelPending?: boolean) => void
   /**
+   * Cancels pending debounced/async validation and returns a sequence token for post-reset resync.
+   */
+  cancelPending?: () => number
+  /**
+   * Recomputes and publishes native constraint validity from the current DOM control
+   * if no newer validation has occurred since `expectedSeq`.
+   */
+  syncValidity?: (value: unknown, expectedSeq?: number) => void
+  /**
    * Returns whether this field's registered inputs are eligible for the given `<form>` element.
    */
   isEligibleForForm?: (form: HTMLFormElement | null) => boolean
+  /**
+   * Returns whether this field's registered inputs are owned by the given `<form>` element.
+   */
+  isOwnedByForm?: (form: HTMLFormElement | null) => boolean
 }
 
 /**
@@ -260,6 +281,14 @@ export interface FieldRootContextValue {
    * Whether the field is explicitly marked invalid (via the `invalid` prop or external `<Form>` errors).
    */
   invalid: Accessor<boolean | undefined>
+  /**
+   * External `<Form>` error(s) scoped to this field's actual owning form, if any.
+   */
+  formError?: Accessor<string | Array<string> | null> | undefined
+  /**
+   * Whether this field is owned by the surrounding `<Form>` context.
+   */
+  isOwnedByForm?: Accessor<boolean> | undefined
   /**
    * Effective field name used for form submission and `<Form>` error lookup.
    */
@@ -540,6 +569,7 @@ export interface UseRegisterFieldControlOptions {
   enabled: Accessor<boolean>
   id: Accessor<string | undefined>
   name?: Accessor<string | undefined> | undefined
+  form?: Accessor<string | undefined> | undefined
   value: Accessor<unknown>
   getControlElement: () => HTMLElement | null
   getValue?: (() => unknown) | undefined
@@ -565,9 +595,10 @@ export function useRegisterFieldControl(options: UseRegisterFieldControlOptions)
       enabled: options.enabled(),
       id: options.id(),
       name: options.name?.(),
+      form: options.form?.(),
       value: options.value(),
     }),
-    ({ enabled, id, name, value }) => {
+    ({ enabled, id, name, form, value }) => {
       if (!enabled) {
         field.registerFieldControl(controlSource, undefined)
         return
@@ -576,6 +607,7 @@ export function useRegisterFieldControl(options: UseRegisterFieldControlOptions)
         getControlElement: options.getControlElement,
         id,
         name,
+        form,
         getValue: options.getValue,
         value,
       })
@@ -600,6 +632,7 @@ export interface CreateFieldValueSyncOptions<T> {
   enabled?: Accessor<boolean> | undefined
   validation?: FieldValidation | undefined
   field?: FieldRootContextValue | undefined
+  getValidationValue?: (() => unknown) | undefined
   onValueUpdated?: ((nextValue: T) => void) | undefined
 }
 
@@ -690,7 +723,9 @@ export function createFieldValueSync<T>(options: CreateFieldValueSyncOptions<T>)
     if (options.enabled && !untrack(options.enabled)) {
       return
     }
-    form.clearErrors(untrack(options.name))
+    if (!field.isOwnedByForm || untrack(field.isOwnedByForm)) {
+      form.clearErrors(untrack(options.name))
+    }
     if (field.registerValueSync) {
       if (untrack(derivedDirty)) {
         field.markDirty?.()
@@ -698,7 +733,8 @@ export function createFieldValueSync<T>(options: CreateFieldValueSyncOptions<T>)
     } else {
       field.setDirty(options.isDirty(nextValue, untrack(field.validityData).initialValue))
     }
-    ;(options.validation ?? field.validation).change(nextValue)
+    const validationValue = options.getValidationValue ? options.getValidationValue() : nextValue
+    ;(options.validation ?? field.validation).change(validationValue)
   })
 }
 

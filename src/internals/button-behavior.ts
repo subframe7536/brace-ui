@@ -20,32 +20,11 @@ function dispatchClick(target: HTMLElement, event: KeyboardEvent): void {
   target.click()
 }
 
-function isNativelyTabbableElement(el: HTMLElement | null): boolean {
-  if (!el) {
-    return false
-  }
-  const tag = el.tagName
-  if (tag === 'A' || tag === 'AREA') {
-    return el.hasAttribute('href')
-  }
-  if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
-    return true
-  }
-  if (tag === 'SUMMARY') {
-    return true
-  }
-  if ((tag === 'AUDIO' || tag === 'VIDEO') && el.hasAttribute('controls')) {
-    return true
-  }
-  return el.isContentEditable
-}
-
 export interface ButtonBehaviorOptions {
   disabled: Accessor<boolean>
   focusableWhenDisabled?: Accessor<boolean>
   composite?: Accessor<boolean>
   nativeButton: Accessor<boolean>
-  element?: Accessor<HTMLElement | null>
   tabIndex?: Accessor<number | string | JSX.RemoveAttribute>
   type?: Accessor<JSX.ButtonHTMLAttributes<HTMLButtonElement>['type']>
 }
@@ -107,7 +86,7 @@ export function createButtonBehavior(options: ButtonBehaviorOptions): ButtonBeha
       if (options.nativeButton()) {
         return explicit
       }
-      return isNativelyTabbableElement(options.element?.() ?? null) ? -1 : undefined
+      return -1
     }
     if (!options.nativeButton()) {
       return explicit ?? 0

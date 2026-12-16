@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, omit, untrack } from 'solid-js'
 
+import { isElementOwnedByForm } from '../field/root/useFieldValidation'
 import { createGenericEventDetails } from '../internals/event-details'
 import type { BaseUIGenericEventDetails } from '../internals/event-details'
 import { invokeHandlers } from '../internals/events'
@@ -83,6 +84,7 @@ export function Form<FormValues extends Record<string, any> = Record<string, any
   props: FormProps<FormValues>,
 ): JSX.Element {
   const fields = new Map<string, FormFieldRegistration>()
+  const [formElement, setFormElement] = createSignal<HTMLFormElement | null>(null)
   let element: HTMLFormElement | null = null
   let submitted = false
   let submitCount = 0
@@ -154,8 +156,11 @@ export function Form<FormValues extends Record<string, any> = Record<string, any
 
   bindActionsRef(props, actions)
 
-  const clearErrors = (name: string | undefined) => {
+  const clearErrors = (name: string | undefined, control?: Element | null) => {
     if (!name) {
+      return
+    }
+    if (control && !isElementOwnedByForm(control, element)) {
       return
     }
     let updatedErrors: FormErrors | undefined
@@ -175,6 +180,7 @@ export function Form<FormValues extends Record<string, any> = Record<string, any
 
   const contextValue: FormContextValue = {
     getElement: () => element,
+    element: formElement,
     fields,
     validationMode,
     hasProvider: true,
@@ -206,6 +212,7 @@ export function Form<FormValues extends Record<string, any> = Record<string, any
           props.ref,
           (el: HTMLFormElement) => {
             element = el
+            setFormElement(el)
           },
         ]}
         onSubmit={(event) => {

@@ -23,6 +23,31 @@ const validityKeys = Object.keys(DEFAULT_VALIDITY_STATE) as Array<keyof Validity
 export type RegisteredInput = FieldRegisteredInput
 export type RegisteredInputs = FieldRegisteredInputs
 
+export function isElementOwnedByForm(
+  el: Element | null | undefined,
+  form: HTMLFormElement | null,
+): boolean {
+  if (!el || !form) {
+    return true
+  }
+  if ('form' in el) {
+    const ownerForm = (el as FieldValidationElement).form
+    if (ownerForm === form) {
+      return true
+    }
+    return ownerForm === null && !el.hasAttribute('form')
+  }
+  if (el.hasAttribute('form')) {
+    const formId = el.getAttribute('form')
+    if (!formId) {
+      return false
+    }
+    const ownerDoc = el.ownerDocument ?? document
+    return ownerDoc.getElementById(formId) === form
+  }
+  return true
+}
+
 export function isEligibleInput(
   input: FieldValidationElement,
   form: HTMLFormElement | null,
@@ -30,10 +55,7 @@ export function isEligibleInput(
   if (input.matches(':disabled')) {
     return false
   }
-  if (!form || input.form === form) {
-    return true
-  }
-  return input.form === null && !input.hasAttribute('form')
+  return isElementOwnedByForm(input, form)
 }
 
 function findRepresentativeInput(inputs: RegisteredInputs, form: HTMLFormElement | null) {
@@ -56,8 +78,15 @@ const makeState = (customError: boolean): Record<keyof ValidityState, boolean> =
   customError,
 })
 
-const nativeErrors = (el: FieldValidationElement | null) =>
-  el?.validationMessage ? [el.validationMessage] : []
+const nativeErrors = (el: FieldValidationElement | null, state?: FieldValidityData['state']) => {
+  if (el?.validationMessage) {
+    return [el.validationMessage]
+  }
+  if (state?.valueMissing) {
+    return ['Please select one of these options.']
+  }
+  return []
+}
 
 export interface UseFieldValidationParameters {
   setValidityData: FieldStateSetter<FieldValidityData>
@@ -122,6 +151,24 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     return true
   }
 
+  const isOwnedByForm = (form: HTMLFormElement | null): boolean => {
+    if (!form) {
+      return true
+    }
+    if (registeredInputs.size > 0) {
+      for (const input of registeredInputs.keys()) {
+        if (isElementOwnedByForm(input, form)) {
+          return true
+        }
+      }
+      return false
+    }
+    if (inputElement) {
+      return isElementOwnedByForm(inputElement, form)
+    }
+    return true
+  }
+
   const resolveEl = () => {
     const form = getElement()
     if (registeredInputs.size > 0) {
@@ -164,6 +211,27 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     const s = {} as Record<keyof ValidityState, boolean>
     for (const k of validityKeys) {
       s[k] = el.validity[k]
+    }
+    if (
+      !s.valueMissing &&
+      el.tagName === 'INPUT' &&
+      (el as HTMLInputElement).type === 'radio' &&
+      el.required &&
+      registeredInputs.size > 0
+    ) {
+      const form = getElement()
+      let hasEligibleChecked = false
+      for (const [input, reg] of registeredInputs) {
+        const isChecked = reg.isChecked ? untrack(reg.isChecked) : input.checked
+        if (isChecked && isEligibleInput(input, form)) {
+          hasEligibleChecked = true
+          break
+        }
+      }
+      if (!hasEligibleChecked) {
+        s.valueMissing = true
+        s.valid = false
+      }
     }
     let onlyMissing = false
     for (const k of validityKeys) {
@@ -221,7 +289,7 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     timeout.clear()
     clearCustom()
     let nextState: FieldValidityData['state'] = refresh()
-    let errors = nativeErrors(el)
+    let errors = nativeErrors(el, nextState)
 
     if (errors.length === 0 || params.shouldValidateOnChange()) {
       const formEl = getElement()
@@ -256,21 +324,34 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
           setCustom(el, errors.join('\n'))
         }
       } else {
-        errors = nativeErrors(el)
+        errors = nativeErrors(el, nextState)
       }
     }
     publish(nextState, errors)
   }
 
-  const change = (value: unknown, cancelPending = false) => {
+  const syncValidity = (value: unknown, expectedSeq?: number) => {
+    if (expectedSeq !== undefined && commitSeq !== expectedSeq) {
+      return
+    }
+    clearCustom()
+    const el = resolveEl()
+    const nextState = el?.willValidate ? getState(el) : makeState(false)
+    const errors = nativeErrors(el, nextState)
+    publishState(value, nextState, errors, untrack(params.invalid))
+  }
+
+  const cancelPending = () => {
     timeout.clear()
     commitSeq += 1
-    if (cancelPending) {
-      clearCustom()
-      const el = resolveEl()
-      const nextState = el?.willValidate ? getState(el) : makeState(false)
-      const errors = nativeErrors(el)
-      publishState(value, nextState, errors, untrack(params.invalid))
+    return commitSeq
+  }
+
+  const change = (value: unknown, shouldCancelPending = false) => {
+    timeout.clear()
+    commitSeq += 1
+    if (shouldCancelPending) {
+      syncValidity(value)
       return
     }
     const onChange = params.shouldValidateOnChange()
@@ -309,6 +390,9 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
     getInputControl,
     commit,
     change,
+    cancelPending,
+    syncValidity,
     isEligibleForForm,
+    isOwnedByForm,
   }
 }

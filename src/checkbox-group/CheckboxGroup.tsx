@@ -117,18 +117,14 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
       return currentValue
     }
 
-    const successfulValues = new Set<string>()
+    const eligibleValues = new Set<string>()
     for (const [input, registration] of field.validation.registeredInputs) {
-      if (
-        registration.value !== undefined &&
-        input.checked &&
-        isEligibleInput(input, formElement)
-      ) {
-        successfulValues.add(registration.value)
+      if (registration.value !== undefined && isEligibleInput(input, formElement)) {
+        eligibleValues.add(registration.value)
       }
     }
 
-    return currentValue.filter((inputValue) => successfulValues.has(inputValue))
+    return currentValue.filter((inputValue) => eligibleValues.has(inputValue))
   }
 
   useRegisterFieldControl({
@@ -146,6 +142,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     value,
     name: field.name,
     equals: areArraysEqual,
+    getValidationValue: getFormValue,
     isFilled: (v) => v.length > 0,
     isDirty: (nextValue, rawInitial) => {
       const initialValue = Array.isArray(rawInitial)
@@ -168,6 +165,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     parent,
     disabled,
     validation: field.validation,
+    getFormValue,
     registerControlId: labelable.registerControlId,
   }
 

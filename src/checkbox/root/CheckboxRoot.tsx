@@ -305,6 +305,7 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     enabled: () => !groupContext && !disabled(),
     id: rootId,
     name: propName,
+    form: () => props.form,
     value: checked,
     getControlElement: () => controlEl,
     getValue: () => untrack(checked),
@@ -400,7 +401,7 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     field.setTouched(true)
     setFocused(false)
     if (untrack(field.validationMode) === 'onBlur') {
-      void validation.commit(groupContext ? untrack(groupContext.value) : inputEl.checked)
+      void validation.commit(groupContext ? groupContext.getFormValue() : inputEl.checked)
     }
   }
 
