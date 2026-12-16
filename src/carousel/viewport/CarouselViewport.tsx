@@ -277,7 +277,11 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
         ? viewport.scrollWidth - viewport.clientWidth
         : viewport.scrollHeight - viewport.clientHeight
     const currentOffset = orientation === 'horizontal' ? viewport.scrollLeft : viewport.scrollTop
-    if (maxScroll > 0 && Math.abs(currentOffset - offset) <= SCROLL_TOLERANCE_PX) {
+    if (
+      !isProgrammaticScroll &&
+      maxScroll > 0 &&
+      Math.abs(currentOffset - offset) <= SCROLL_TOLERANCE_PX
+    ) {
       isProgrammaticScroll = false
       programmaticTargetOffset = null
       scrollEndTimeout.clear()

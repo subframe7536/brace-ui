@@ -182,4 +182,87 @@ describe('carousel controlled index reconciliation (F6)', () => {
     expect(index()).toBe(2)
     expect(geo.getScrollLeft()).toBe(800)
   })
+
+  it('aborts queued smooth scroll on same-task 0->1->0 controlled round-trip without false onIndexChange', async () => {
+    const [index, setIndex] = createSignal(0)
+    let acceptUpdates = true
+    const onIndexChange = vi.fn<(...args: Array<any>) => void>((next: number) => {
+      if (acceptUpdates) {
+        setIndex(next)
+      }
+    })
+
+    render(() => (
+      <Carousel.Root index={index()} onIndexChange={onIndexChange}>
+        <Carousel.Viewport data-testid="vp">
+          <Carousel.Track>
+            <Carousel.Item data-testid="s0">Slide 0</Carousel.Item>
+            <Carousel.Item data-testid="s1">Slide 1</Carousel.Item>
+            <Carousel.Item data-testid="s2">Slide 2</Carousel.Item>
+          </Carousel.Track>
+        </Carousel.Viewport>
+      </Carousel.Root>
+    ))
+    flush()
+
+    const viewport = screen.getByTestId('vp') as HTMLDivElement
+    const slides = [screen.getByTestId('s0'), screen.getByTestId('s1'), screen.getByTestId('s2')]
+    const geo = mockCarouselGeometry(viewport, slides)
+
+    // Simulate Chromium async smooth scroll: scrollTo queues a target offset rather than moving immediately.
+    let queuedTarget: number | null = null
+    const asyncScrollTo = vi.fn<(...args: Array<any>) => void>(
+      (options?: ScrollToOptions | number) => {
+        const target =
+          typeof options === 'number'
+            ? options
+            : options && typeof options.left === 'number'
+              ? options.left
+              : 0
+        queuedTarget = target
+      },
+    )
+    viewport.scrollTo = asyncScrollTo as unknown as typeof viewport.scrollTo
+
+    // Same-task 0 -> 1 -> 0 while physical scrollLeft is still 0 (parent accepts onIndexChange)
+    setIndex(1)
+    flush()
+    expect(asyncScrollTo).toHaveBeenCalledTimes(1)
+    expect(queuedTarget).toBe(400)
+    expect(geo.getScrollLeft()).toBe(0)
+
+    setIndex(0)
+    flush()
+    // Must not take the early offset shortcut while a programmatic smooth scroll is active
+    expect(asyncScrollTo).toHaveBeenCalledTimes(2)
+    expect(queuedTarget).toBe(0)
+
+    // Settle the latest queued scroll target
+    geo.setScrollLeft(queuedTarget ?? 0)
+    fireEvent(viewport, new Event('scroll'))
+    fireEvent(viewport, new Event('scrollend'))
+    await flushMicrotasks()
+
+    expect(index()).toBe(0)
+    expect(geo.getScrollLeft()).toBe(0)
+    expect(onIndexChange).not.toHaveBeenCalled()
+
+    // Repeat with parent ignoring onIndexChange
+    acceptUpdates = false
+    setIndex(1)
+    flush()
+    expect(queuedTarget).toBe(400)
+    setIndex(0)
+    flush()
+    expect(queuedTarget).toBe(0)
+
+    geo.setScrollLeft(queuedTarget ?? 0)
+    fireEvent(viewport, new Event('scroll'))
+    fireEvent(viewport, new Event('scrollend'))
+    await flushMicrotasks()
+
+    expect(index()).toBe(0)
+    expect(geo.getScrollLeft()).toBe(0)
+    expect(onIndexChange).not.toHaveBeenCalled()
+  })
 })
