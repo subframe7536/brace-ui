@@ -892,16 +892,58 @@ describe('useNumberFieldStepperButton', () => {
           flush()
           expect(input.value).toBe(steps[2])
 
-          // Re-entrant pointerdown before pointerup should replace previous hold cleanly
-          fireEvent.pointerDown(button, { button: 0, pointerId: 2, pointerType: 'mouse' })
+          // Re-entrant pointerdown from the same pointer before pointerup should replace previous hold cleanly
+          fireEvent.pointerDown(button, { button: 0, pointerId: 1, pointerType: 'mouse' })
           expect(Number(input.value)).toBe(Number(steps[1]) * 3)
 
           vi.advanceTimersByTime(START_AUTO_CHANGE_DELAY)
           flush()
           expect(input.value).toBe(steps[4])
 
-          fireEvent.pointerUp(window, { button: 0, pointerId: 2, pointerType: 'mouse' })
+          fireEvent.pointerUp(window, { button: 0, pointerId: 1, pointerType: 'mouse' })
           expect(onValueCommitted).toHaveBeenCalledTimes(1)
+        })
+
+        it('ignores unrelated second pointer and compatibility mouseup while cleaning up on owner release', () => {
+          vi.useFakeTimers()
+          const onValueCommitted = vi.fn<(...args: Array<any>) => any>()
+          render(() => (
+            <TestNumberField
+              repeat={{ pointerTypes: 'touch' }}
+              onValueCommitted={onValueCommitted}
+            />
+          ))
+
+          const button = screen.getByRole('button')
+          const input = screen.getByRole('textbox') as HTMLInputElement
+
+          // Finger 1 starts holding
+          fireEvent.pointerDown(button, { button: 0, pointerId: 1, pointerType: 'touch' })
+          vi.advanceTimersByTime(50)
+          flush()
+          expect(input.value).toBe(steps[1])
+
+          // Finger 2 pointerdown must not steal the owned hold
+          fireEvent.pointerDown(button, { button: 0, pointerId: 2, pointerType: 'touch' })
+          expect(input.value).toBe(steps[1])
+
+          // Finger 2 release/cancel and compatibility mouseup must not stop finger 1
+          fireEvent.pointerUp(window, { button: 0, pointerId: 2, pointerType: 'touch' })
+          fireEvent.pointerCancel(window, { pointerId: 2, pointerType: 'touch' })
+          fireEvent.mouseUp(window, { button: 0 })
+          expect(onValueCommitted).not.toHaveBeenCalled()
+
+          vi.advanceTimersByTime(START_AUTO_CHANGE_DELAY)
+          flush()
+          expect(input.value).toBe(steps[2])
+
+          // Owner finger 1 release stops repeat and commits once
+          fireEvent.pointerUp(window, { button: 0, pointerId: 1, pointerType: 'touch' })
+          expect(onValueCommitted).toHaveBeenCalledTimes(1)
+
+          vi.advanceTimersByTime(CHANGE_VALUE_TICK_DELAY * 3)
+          flush()
+          expect(input.value).toBe(steps[2])
         })
 
         it('cleans up touch settle timer on unmount and when disabled', () => {

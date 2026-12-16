@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
+import { Dialog } from '../../dialog'
 import { REASONS } from '../../internals/reasons'
 import { ContextMenu } from '../index'
 
@@ -531,6 +532,55 @@ describe('<ContextMenu.Root />', () => {
       setPreventScroll(true)
       flush()
       expect(document.body.style.overflow).toBe('hidden')
+    })
+
+    it('keeps Escape closing the top Dialog rather than the underlying ContextMenu when preventScroll toggles', () => {
+      const [preventScroll, setPreventScroll] = createSignal(true)
+      const [dialogOpen, setDialogOpen] = createSignal(false)
+
+      render(() => (
+        <div>
+          <ContextMenu.Root preventScroll={preventScroll()}>
+            <ContextMenu.Trigger>Area</ContextMenu.Trigger>
+            <ContextMenu.Portal>
+              <ContextMenu.Positioner>
+                <ContextMenu.Popup>
+                  <ContextMenu.Item>Item</ContextMenu.Item>
+                </ContextMenu.Popup>
+              </ContextMenu.Positioner>
+            </ContextMenu.Portal>
+          </ContextMenu.Root>
+          <Dialog.Root open={dialogOpen()} onOpenChange={setDialogOpen}>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <Dialog.Title>Top Dialog</Dialog.Title>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </div>
+      ))
+
+      fireEvent.contextMenu(screen.getByText('Area'))
+      expect(screen.getByRole('menu')).toBeTruthy()
+      expect(document.body.style.overflow).toBe('hidden')
+
+      setDialogOpen(true)
+      flush()
+      expect(screen.getByRole('dialog')).toBeTruthy()
+
+      // Toggling preventScroll on the underlying ContextMenu must not re-push its overlay layer;
+      // Dialog still holds its own scroll lock until dismissed.
+      setPreventScroll(false)
+      flush()
+      expect(document.body.style.overflow).toBe('hidden')
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByRole('menu')).toBeTruthy()
+      expect(document.body.style.overflow).toBe('')
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(screen.queryByRole('menu')).toBeNull()
     })
   })
 })

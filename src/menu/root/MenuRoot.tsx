@@ -1039,15 +1039,40 @@ export function MenuRootInternal<Payload = unknown>(
     }
   })
 
-  // Overlay stack, modal scroll lock, aria-hide, Escape, outside press
+  // Body scroll lock kept separate from the overlay-stack effect so toggling
+  // ContextMenu preventScroll does not re-push the layer or re-attach listeners.
+  createEffect(
+    () => {
+      if (!open() || !shouldLockScroll()) {
+        return null
+      }
+      const doc = resolvedOwnerDocument()
+      if (!doc) {
+        return null
+      }
+      const shouldApplyModal = modal() && !untrack(nested) && openReason() !== REASONS.triggerHover
+      return shouldApplyModal ? doc : null
+    },
+    (doc) => {
+      if (!doc) {
+        return
+      }
+      const releaseScrollLock = acquireBodyScrollLock(
+        untrack(popupElement) ?? untrack(triggerElement) ?? doc.body,
+      )
+      return () => {
+        releaseScrollLock()
+      }
+    },
+  )
+
+  // Overlay stack, aria-hide, Escape, outside press
   createEffect(
     () => {
       if (!open()) {
         return null
       }
       return {
-        isModal: modal(),
-        lockScroll: shouldLockScroll(),
         reason: openReason(),
         doc: resolvedOwnerDocument(),
       }
@@ -1057,13 +1082,8 @@ export function MenuRootInternal<Payload = unknown>(
         return
       }
 
-      const { isModal, lockScroll, reason, doc } = active
+      const { doc } = active
       const popLayer = pushOverlayLayer(layerEntry)
-      const shouldApplyModal = isModal && !untrack(nested) && reason !== REASONS.triggerHover
-      const releaseScrollLock =
-        shouldApplyModal && lockScroll
-          ? acquireBodyScrollLock(untrack(popupElement) ?? untrack(triggerElement) ?? doc.body)
-          : undefined
 
       const releaseOutsidePointer = attachEventListener(
         doc,
@@ -1125,7 +1145,6 @@ export function MenuRootInternal<Payload = unknown>(
 
       return () => {
         popLayer()
-        releaseScrollLock?.()
         releaseOutsidePointer()
         imeGuard.dispose()
         releaseKeyDown()

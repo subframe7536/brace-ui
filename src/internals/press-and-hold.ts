@@ -24,6 +24,12 @@ export interface CreatePressAndHoldOptions {
    * Optional predicate checked before starting and before every tick.
    */
   isDisabled?: () => boolean
+  /**
+   * Whether the controller attaches its own global `pointerup`/`pointercancel`/`mouseup`/`blur`
+   * release listeners. Set to `false` when the caller manages pointer release ownership directly.
+   * @default true
+   */
+  manageGlobalRelease?: boolean
 }
 
 export interface PressAndHoldController {
@@ -80,16 +86,21 @@ export function createPressAndHold(options: CreatePressAndHoldOptions): PressAnd
     if (!win) {
       return () => {}
     }
-    win.addEventListener('pointerup', handleGlobalRelease, true)
-    win.addEventListener('pointercancel', handleGlobalRelease, true)
-    win.addEventListener('mouseup', handleGlobalRelease, true)
-    win.addEventListener('blur', handleGlobalRelease)
+    const manageGlobalRelease = options.manageGlobalRelease ?? true
+    if (manageGlobalRelease) {
+      win.addEventListener('pointerup', handleGlobalRelease, true)
+      win.addEventListener('pointercancel', handleGlobalRelease, true)
+      win.addEventListener('mouseup', handleGlobalRelease, true)
+      win.addEventListener('blur', handleGlobalRelease)
+    }
     win.addEventListener('contextmenu', handleContextMenu, true)
     return () => {
-      win.removeEventListener('pointerup', handleGlobalRelease, true)
-      win.removeEventListener('pointercancel', handleGlobalRelease, true)
-      win.removeEventListener('mouseup', handleGlobalRelease, true)
-      win.removeEventListener('blur', handleGlobalRelease)
+      if (manageGlobalRelease) {
+        win.removeEventListener('pointerup', handleGlobalRelease, true)
+        win.removeEventListener('pointercancel', handleGlobalRelease, true)
+        win.removeEventListener('mouseup', handleGlobalRelease, true)
+        win.removeEventListener('blur', handleGlobalRelease)
+      }
       win.removeEventListener('contextmenu', handleContextMenu, true)
     }
   }

@@ -156,6 +156,7 @@ export function useNumberFieldStepperButton(
     repeatIntervalMs: () => untrack(root.repeatInterval),
     throttleMs: () => untrack(root.repeatThrottle),
     isDisabled: () => untrack(disabled) || untrack(readOnly),
+    manageGlobalRelease: false,
     onStep: performStep,
   })
 
@@ -282,6 +283,14 @@ export function useNumberFieldStepperButton(
     }
 
     if (isHolding || touchSettleTimer !== undefined || activePointerId !== null) {
+      // Do not allow a second pointer to steal an already-owned hold.
+      if (
+        activePointerId !== null &&
+        event.pointerId !== undefined &&
+        event.pointerId !== activePointerId
+      ) {
+        return
+      }
       cancelHold()
     }
 
