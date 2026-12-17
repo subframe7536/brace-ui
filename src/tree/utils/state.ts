@@ -61,6 +61,7 @@ export interface TreeItemInstance<T = unknown> {
   readonly loading: boolean
   readonly focused: boolean
   readonly disabled: boolean
+  readonly selectable: boolean
   readonly checkedState: TreeCheckedState
   expand: () => void
   collapse: () => void
@@ -79,6 +80,7 @@ export interface TreeStateOptions<T> {
   getItemChildren?: ((item: T) => ReadonlyArray<T> | undefined) | undefined
   itemToStringLabel?: ((item: T) => string | undefined) | undefined
   isItemDisabled?: ((item: T) => boolean) | undefined
+  isItemSelectable?: ((item: T) => boolean) | undefined
   isItemLeaf?: ((item: T) => boolean) | undefined
   loadChildren?: ((item: T) => Promise<ReadonlyArray<T>>) | undefined
   onLoadChildrenSuccess?: ((details: { item: T; children: ReadonlyArray<T> }) => void) | undefined
@@ -167,6 +169,9 @@ class TreeItemHandle<T> implements TreeItemInstance<T> {
   }
   get disabled(): boolean {
     return this.node.disabled
+  }
+  get selectable(): boolean {
+    return this.node.selectable
   }
   get open(): boolean {
     return this.state.isExpanded(this.value)
@@ -299,6 +304,7 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
         getItemChildren: options.getItemChildren,
         itemToStringLabel: options.itemToStringLabel,
         isItemDisabled: options.isItemDisabled,
+        isItemSelectable: options.isItemSelectable,
         isItemLeaf: options.isItemLeaf,
         loadChildren: options.loadChildren,
         disabled: options.disabled(),
@@ -580,7 +586,7 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
 
   const canSelect = (key: string): boolean => {
     const node = registry().nodes.get(key)
-    return selectionMode() !== 'none' && !!node && !node.disabled
+    return selectionMode() !== 'none' && !!node && !node.disabled && node.selectable
   }
 
   function select(key: string, event?: Event): void {
@@ -641,7 +647,7 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
     }
     const keys: Array<string> = []
     for (const node of registry().nodes.values()) {
-      if (!node.disabled) {
+      if (!node.disabled && node.selectable) {
         keys.push(node.key)
       }
     }
@@ -686,7 +692,7 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
     const next = new Set(nextSnapshot)
     for (let i = min; i <= max; i += 1) {
       const candidate = visible[i]
-      if (candidate !== undefined && !isDisabled(candidate)) {
+      if (candidate !== undefined && canSelect(candidate)) {
         next.add(candidate)
       }
     }

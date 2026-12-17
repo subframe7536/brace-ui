@@ -4,8 +4,12 @@ import { createEffect, createMemo, createSignal, omit, onCleanup, untrack } from
 
 import { useDirection } from '../../internals/direction-context'
 import { composeHandlers, invokeHandlers } from '../../internals/events'
-import { useFieldRootContext, useSetFieldFocused } from '../../internals/field-root-context'
-import { useLabelableId } from '../../internals/labelable-provider'
+import {
+  resolveFieldAriaProps,
+  useFieldRootContext,
+  useSetFieldFocused,
+} from '../../internals/field-root-context'
+import { useLabelableContext, useLabelableId } from '../../internals/labelable-provider'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, BaseUIEvent } from '../../internals/types'
 import { createId, mergeGetterState, VISUALLY_HIDDEN_STYLE } from '../../internals/utils'
@@ -177,8 +181,13 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   createEffect(
     () => ({ el: inputElement(), def: String(thumbValue()) }),
     ({ el, def }) => {
-      if (el && el.defaultValue !== def) {
-        el.defaultValue = def
+      if (el) {
+        if (el.defaultValue !== def) {
+          el.defaultValue = def
+        }
+        if (el.value !== def) {
+          el.value = def
+        }
       }
     },
   )
@@ -362,7 +371,7 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
     root.setPressedThumbCenterOffset((isVertical ? event.clientY : event.clientX) - midpoint)
   }
 
-  const restoreReadOnlyInputValue = (target: HTMLInputElement): void => {
+  const restoreInputValue = (target: HTMLInputElement): void => {
     const expected = String(untrack(thumbValue))
     if (target.value !== expected) {
       target.value = expected
@@ -372,19 +381,27 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   const handleRangeInput = (
     event: Event & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
-    if (untrack(() => root.state.readOnly)) {
-      restoreReadOnlyInputValue(event.currentTarget)
+    if (untrack(disabled) || untrack(() => root.state.readOnly)) {
+      restoreInputValue(event.currentTarget)
     }
   }
 
   const handleRangeChange = (
     event: Event & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
-    if (untrack(() => root.state.readOnly)) {
-      restoreReadOnlyInputValue(event.currentTarget)
+    if (untrack(disabled) || untrack(() => root.state.readOnly)) {
+      restoreInputValue(event.currentTarget)
       return
     }
-    root.handleInputChange(event.currentTarget.valueAsNumber, untrack(index), event)
+    const immediateValue = root.handleInputChange(
+      event.currentTarget.valueAsNumber,
+      untrack(index),
+      event,
+    )
+    const expected = String(immediateValue)
+    if (event.currentTarget.value !== expected) {
+      event.currentTarget.value = expected
+    }
   }
 
   const handleInputFocus = (
@@ -513,8 +530,19 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
     }
   }
 
+  const labelable = useLabelableContext()
+  const { ariaInvalid, ariaDescribedBy } = resolveFieldAriaProps({
+    validation: field.validation,
+    disabled,
+    stateInvalid: () => thumbState.valid === false,
+    externalAriaInvalid: () => props['aria-invalid'],
+    externalAriaDescribedBy: () => props['aria-describedby'],
+    getAriaDescribedBy: labelable.getAriaDescribedBy,
+  })
+
   const inputStyle = createMemo<JSX.CSSProperties>(() => ({
     ...VISUALLY_HIDDEN_STYLE,
+    margin: 0,
     width: '100%',
     height: '100%',
     'writing-mode': vertical() ? (rtl() ? 'vertical-rl' : 'vertical-lr') : undefined,
@@ -525,6 +553,7 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
     'children',
     'ref',
     'aria-describedby',
+    'aria-invalid',
     'aria-label',
     'aria-labelledby',
     'aria-valuetext',
@@ -582,7 +611,7 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
           props['aria-labelledby'] ??
           (ariaLabel() === undefined || ariaLabel() === null ? root.labelId() : undefined)
         }
-        aria-describedby={props['aria-describedby']}
+        aria-describedby={ariaDescribedBy()}
         aria-orientation={root.state.orientation}
         aria-readonly={root.state.readOnly ? 'true' : undefined}
         aria-valuemin={(() => {
@@ -623,7 +652,7 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
         })()}
         aria-valuenow={thumbValue()}
         aria-valuetext={ariaValueText()}
-        aria-invalid={!disabled() && field.invalid() ? 'true' : undefined}
+        aria-invalid={ariaInvalid()}
         style={inputStyle()}
         onInput={handleRangeInput}
         onChange={handleRangeChange}

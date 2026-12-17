@@ -87,6 +87,19 @@ export function isPointInPolygon(point: Point, polygon: ReadonlyArray<Point>): b
  * floating popup so diagonal mouse travel does not prematurely close hover overlays (`Tooltip`,
  * `PreviewCard`, hover `Popover`, and nested `Menu` submenus).
  */
+function normalizePhysicalSide(
+  side: Side,
+  anchorRect: DOMRectReadOnly,
+  floatingRect: DOMRectReadOnly,
+): 'top' | 'bottom' | 'left' | 'right' {
+  if (side === 'inline-start' || side === 'inline-end') {
+    const anchorCenterX = anchorRect.left + anchorRect.width / 2
+    const floatingCenterX = floatingRect.left + floatingRect.width / 2
+    return floatingCenterX >= anchorCenterX ? 'right' : 'left'
+  }
+  return side
+}
+
 export function getSafeAreaPolygon(
   side: Side,
   anchorRect: DOMRectReadOnly,
@@ -97,7 +110,7 @@ export function getSafeAreaPolygon(
   const originX = pointer ? pointer[0] : anchorRect.left + anchorRect.width / 2
   const originY = pointer ? pointer[1] : anchorRect.top + anchorRect.height / 2
 
-  switch (side) {
+  switch (normalizePhysicalSide(side, anchorRect, floatingRect)) {
     case 'top':
       return [
         [anchorRect.left - buffer, Math.max(originY, anchorRect.top)],
@@ -243,12 +256,13 @@ export function createSafePolygonMatcher(origin: Point): SafePolygonMatcher {
         return { inside: false, landed: hasLanded }
       }
 
+      const physicalSide = normalizePhysicalSide(side, anchorRect, floatingRect)
       // Leaving from the opposite side of the floating popup closes immediately.
       if (
-        (side === 'top' && y >= anchorRect.bottom - 1) ||
-        (side === 'bottom' && y <= anchorRect.top + 1) ||
-        (side === 'left' && x >= anchorRect.right - 1) ||
-        (side === 'right' && x <= anchorRect.left + 1)
+        (physicalSide === 'top' && y >= anchorRect.bottom - 1) ||
+        (physicalSide === 'bottom' && y <= anchorRect.top + 1) ||
+        (physicalSide === 'left' && x >= anchorRect.right - 1) ||
+        (physicalSide === 'right' && x <= anchorRect.left + 1)
       ) {
         return { inside: false, landed: hasLanded }
       }
@@ -319,8 +333,8 @@ export function createSafePolygonMatcher(origin: Point): SafePolygonMatcher {
 
       const cursorLeaveFromRight = x > floatingRect.right - floatingRect.width / 2
       const cursorLeaveFromBottom = y > floatingRect.bottom - floatingRect.height / 2
-      const isVertical = side === 'top' || side === 'bottom'
-      const isBefore = side === 'top' || side === 'left'
+      const isVertical = physicalSide === 'top' || physicalSide === 'bottom'
+      const isBefore = physicalSide === 'top' || physicalSide === 'left'
       const isFloatingLarger = isVertical ? isFloatingWider : isFloatingTaller
       const cursorLeaveFromEnd = isVertical ? cursorLeaveFromRight : cursorLeaveFromBottom
       const cursorCross = isVertical ? x : y

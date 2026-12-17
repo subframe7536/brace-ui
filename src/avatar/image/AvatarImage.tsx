@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createSignal, omit } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, omit } from 'solid-js'
 
 import { composeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
@@ -43,8 +43,30 @@ export interface AvatarImageProps extends BaseUIComponentProps<'img', AvatarImag
 export function AvatarImage(props: AvatarImageProps): JSX.Element {
   const { setImageLoadingStatus: setRootImageLoadingStatus } = useAvatarRootContext()
   const [imageEl, setImageEl] = createSignal<HTMLImageElement | undefined>()
+  let hasMountedImage = false
+  const [skipInitialStartingStyle, setSkipInitialStartingStyle] = createSignal(false)
 
   const keepMounted = () => Boolean(props.keepMounted)
+
+  const derivedKeepMountedStatus = createMemo<ImageLoadingStatus>(() => {
+    if (!keepMounted()) {
+      return 'idle'
+    }
+    const image = imageEl()
+    void props.src
+    void props.srcset
+    void props.sizes
+    void props.crossorigin
+    void props.referrerpolicy
+    void props.render
+    if (!image) {
+      return 'idle'
+    }
+    if (!image.complete) {
+      return 'loading'
+    }
+    return image.naturalWidth > 0 ? 'loaded' : 'error'
+  })
 
   // Single writable derivation for loading status across preload and `keepMounted` modes.
   // Async `onload` / `onerror` callbacks override the derived status until source inputs change.
@@ -128,7 +150,15 @@ export function AvatarImage(props: AvatarImageProps): JSX.Element {
 
       // Fast path for cached/decoded images
       if (image.complete) {
-        setImageLoadingStatus(image.naturalWidth > 0 ? 'loaded' : 'error')
+        if (image.naturalWidth > 0) {
+          setSkipInitialStartingStyle(true)
+          setImageLoadingStatus('loaded')
+        } else {
+          setSkipInitialStartingStyle(false)
+          setImageLoadingStatus('error')
+        }
+      } else {
+        setSkipInitialStartingStyle(false)
       }
 
       return () => {
@@ -151,16 +181,56 @@ export function AvatarImage(props: AvatarImageProps): JSX.Element {
     }
   })
 
+  createEffect(imageLoadingStatus, (status) => {
+    if (keepMounted() && (status === 'loading' || status === 'error')) {
+      setSkipInitialStartingStyle(false)
+    }
+  })
+
   const isVisible = () => imageLoadingStatus() === 'loaded'
   const transition = createTransitionStatus({ open: isVisible, element: imageEl })
+
+  let sawStartingWithSkip = false
+
+  createEffect(
+    () => ({
+      status: transition.transitionStatus(),
+      visible: isVisible(),
+      skip: skipInitialStartingStyle(),
+    }),
+    ({ status, visible, skip }) => {
+      if (!skip) {
+        sawStartingWithSkip = false
+        return
+      }
+      if (status === 'starting') {
+        sawStartingWithSkip = true
+        return
+      }
+      if (status === 'idle' && visible && sawStartingWithSkip) {
+        sawStartingWithSkip = false
+        setSkipInitialStartingStyle(false)
+      }
+    },
+  )
+
+  const effectiveTransitionStatus = (): TransitionStatus => {
+    const status = transition.transitionStatus()
+    if (
+      (skipInitialStartingStyle() || (keepMounted() && derivedKeepMountedStatus() === 'loaded')) &&
+      status === 'starting'
+    ) {
+      return 'idle'
+    }
+    return keepMounted() && status === 'ending' ? 'idle' : status
+  }
 
   const state: AvatarImageState = {
     get imageLoadingStatus() {
       return imageLoadingStatus()
     },
     get transitionStatus() {
-      const status = transition.transitionStatus()
-      return keepMounted() && status === 'ending' ? 'idle' : status
+      return effectiveTransitionStatus()
     },
   }
 
@@ -200,10 +270,21 @@ export function AvatarImage(props: AvatarImageProps): JSX.Element {
         state={state}
         {...rest}
         {...sourceProps()}
-        ref={[props.ref, (node) => setImageEl(node)]}
+        ref={[
+          props.ref,
+          (node) => {
+            if (node && !hasMountedImage) {
+              hasMountedImage = true
+              if (keepMounted() && node.complete && node.naturalWidth > 0) {
+                setSkipInitialStartingStyle(true)
+              }
+            }
+            setImageEl(node)
+          },
+        ]}
         data-loading={keepMounted() && imageLoadingStatus() === 'loading'}
         data-error={keepMounted() && imageLoadingStatus() === 'error'}
-        data-starting-style={transition.transitionStatus() === 'starting'}
+        data-starting-style={effectiveTransitionStatus() === 'starting'}
         data-ending-style={!keepMounted() && transition.transitionStatus() === 'ending'}
         aria-hidden={
           props['aria-hidden'] !== undefined

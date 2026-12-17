@@ -15,6 +15,7 @@ import type {
   BaseUIComponentProps,
   CollisionAvoidance,
   ElementPropsOf,
+  PositionerOffset,
   Side,
 } from '../../internals/types'
 import { useNavigationMenuPortalContext } from '../portal/NavigationMenuPortalContext'
@@ -76,7 +77,7 @@ export interface NavigationMenuPositionerProps extends BaseUIComponentProps<
    * Distance between the anchor and the popup in pixels.
    * @default 0
    */
-  sideOffset?: number | undefined
+  sideOffset?: PositionerOffset | undefined
   /**
    * How to align the popup relative to the specified side.
    * @default 'center'
@@ -86,7 +87,7 @@ export interface NavigationMenuPositionerProps extends BaseUIComponentProps<
    * Additional offset along the alignment axis in pixels.
    * @default 0
    */
-  alignOffset?: number | undefined
+  alignOffset?: PositionerOffset | undefined
   /**
    * An element or a rectangle that delimits the area that the popup is confined to.
    * @default 'clipping-ancestors'

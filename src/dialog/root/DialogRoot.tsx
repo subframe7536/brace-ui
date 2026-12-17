@@ -209,7 +209,7 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
   const mounted = createMemo(() => transition.mounted() || unmountPrevented())
 
   const defaultPopupId = createId(undefined, 'dialog-popup')
-  const [popupId, setPopupId] = createSignal(untrack(defaultPopupId))
+  const [popupId, setPopupId] = createSignal<string | undefined>(untrack(defaultPopupId))
   const [titleId, setTitleId] = createSignal<string | undefined>(undefined)
   const [descriptionId, setDescriptionId] = createSignal<string | undefined>(undefined)
   const [activeTriggerId, setActiveTriggerIdState] = createSignal<string | null>(

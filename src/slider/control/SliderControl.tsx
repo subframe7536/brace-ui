@@ -295,19 +295,25 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
       doc.removeEventListener('pointercancel', handlePointerCancel)
       doc.removeEventListener('touchmove', handleTouchMove)
       doc.removeEventListener('touchend', handleTouchEnd)
-      doc.removeEventListener('touchcancel', handleTouchEnd)
+      doc.removeEventListener('touchcancel', handleTouchCancel)
     }
-    if (focusFrameId !== undefined && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(focusFrameId)
-      focusFrameId = undefined
-    }
+
     touchId = null
     pressedValues = null
     currentInteractionValue = null
     pointerGesture = false
   }
 
+  const isMatchingPointerEvent = (nativeEvent: PointerEvent): boolean =>
+    activePointerId === null ||
+    typeof nativeEvent.pointerId !== 'number' ||
+    nativeEvent.pointerId === activePointerId
+
   const handleTouchEnd = (nativeEvent: TouchEvent | PointerEvent): void => {
+    if ('pointerId' in nativeEvent && !isMatchingPointerEvent(nativeEvent)) {
+      return
+    }
+
     if (untrack(() => root.state.disabled || root.state.readOnly)) {
       resetDragState()
       return
@@ -353,6 +359,10 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
   }
 
   const handleTouchMove = (nativeEvent: TouchEvent | PointerEvent): void => {
+    if ('pointerId' in nativeEvent && !isMatchingPointerEvent(nativeEvent)) {
+      return
+    }
+
     if (untrack(() => root.state.disabled || root.state.readOnly)) {
       resetDragState()
       return
@@ -390,9 +400,21 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
   }
 
   const handlePointerCancel = (nativeEvent: PointerEvent): void => {
+    if (!isMatchingPointerEvent(nativeEvent)) {
+      return
+    }
+    cancelPendingFocus()
     if (touchId !== null) {
       return
     }
+    handleTouchEnd(nativeEvent)
+  }
+
+  const handleTouchCancel = (nativeEvent: TouchEvent): void => {
+    if (getFingerCoords(nativeEvent, touchId) === null) {
+      return
+    }
+    cancelPendingFocus()
     handleTouchEnd(nativeEvent)
   }
 
@@ -433,7 +455,7 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
     const doc = root.getControlElement()?.ownerDocument ?? document
     doc.addEventListener('touchmove', handleTouchMove, { passive: true })
     doc.addEventListener('touchend', handleTouchEnd, { passive: true })
-    doc.addEventListener('touchcancel', handleTouchEnd, { passive: true })
+    doc.addEventListener('touchcancel', handleTouchCancel, { passive: true })
   }
 
   createEffect(
@@ -454,7 +476,15 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
     },
   )
 
+  const cancelPendingFocus = (): void => {
+    if (focusFrameId !== undefined && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(focusFrameId)
+      focusFrameId = undefined
+    }
+  }
+
   const resetDragState = (): void => {
+    cancelPendingFocus()
     stopListening()
     root.setPressedThumbIndex(-1)
     root.setPressedThumbCenterOffset(null)
@@ -527,14 +557,13 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
     )
 
     if (pressedOnFocusedThumb) {
+      cancelPendingFocus()
       event.preventDefault()
     } else if (typeof requestAnimationFrame === 'function') {
-      if (focusFrameId !== undefined && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(focusFrameId)
-      }
+      cancelPendingFocus()
       focusFrameId = requestAnimationFrame(() => {
         focusFrameId = undefined
-        if (!untrack(() => root.state.disabled)) {
+        if (!untrack(() => root.state.disabled) && untrack(controlElement)?.isConnected) {
           focusThumb(finger.thumbIndex)
         }
       })
@@ -557,8 +586,8 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
     moveCount = 0
     pointerGesture = isTouchLikePointerType(event.pointerType)
     doc.addEventListener('pointermove', handleTouchMove, { passive: true })
-    doc.addEventListener('pointerup', handleTouchEnd, { once: true })
-    doc.addEventListener('pointercancel', handlePointerCancel, { once: true })
+    doc.addEventListener('pointerup', handleTouchEnd)
+    doc.addEventListener('pointercancel', handlePointerCancel)
   }
 
   const rest = omit(props, 'ref', 'onPointerDown')

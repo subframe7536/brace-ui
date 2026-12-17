@@ -1,7 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, omit, onSettled, untrack } from 'solid-js'
+import { createSignal, omit } from 'solid-js'
 
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { createId } from '../../internals/utils'
 import type { MeterRootState } from '../root/MeterRoot'
@@ -20,37 +21,15 @@ export interface MeterLabelProps extends BaseUIComponentProps<'span', MeterLabel
 export function MeterLabel(props: MeterLabelProps): JSX.Element {
   const ctx = useMeterRootContext()
   const id = createId(() => props.id, 'meter-label')
-  let el: HTMLElement | undefined
-  let registeredId: string | undefined
+  const [el, setEl] = createSignal<HTMLElement>()
 
-  const syncLabelId = () => {
-    const domId = el?.getAttribute('id') || undefined
-    if (registeredId && registeredId !== domId && untrack(ctx.labelId) === registeredId) {
-      ctx.setLabelId(undefined)
-    }
-    registeredId = domId
-    if (domId) {
-      ctx.setLabelId(domId)
-    }
-  }
-
-  onSettled(() => {
-    syncLabelId()
-    return () => {
-      if (registeredId && untrack(ctx.labelId) === registeredId) {
-        ctx.setLabelId(undefined)
-      }
-      registeredId = undefined
-    }
+  registerRenderedId({
+    element: el,
+    fallbackId: id,
+    render: () => props.render,
+    getCurrentId: ctx.labelId,
+    setCurrentId: ctx.setLabelId,
   })
-
-  createEffect(
-    () => [id(), props.render] as const,
-    () => {
-      syncLabelId()
-    },
-    { defer: true },
-  )
 
   const rest = omit(props, 'id', 'ref')
 
@@ -63,7 +42,7 @@ export function MeterLabel(props: MeterLabelProps): JSX.Element {
       ref={[
         props.ref,
         (node) => {
-          el = node
+          setEl(node)
         },
       ]}
     />

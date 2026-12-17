@@ -256,6 +256,13 @@ export function MenuRootInternal<Payload = unknown>(
   const highlightItemOnHover = createMemo(() => props.highlightItemOnHover ?? true)
   const orientation = createMemo<MenuRootOrientation>(() => props.orientation ?? 'vertical')
   const closeParentOnEsc = createMemo(() => Boolean(props.closeParentOnEsc))
+  const shouldLockScroll = createMemo(() => {
+    const p = parent()
+    if (p.type === 'context-menu') {
+      return p.context.preventScroll()
+    }
+    return true
+  })
 
   const ownRootId = createId(undefined, 'menu-root')
   const rootId = createMemo(() => {
@@ -389,7 +396,7 @@ export function MenuRootInternal<Payload = unknown>(
   const mounted = createMemo(() => transition.mounted() || unmountPrevented())
 
   const defaultPopupId = createId(undefined, 'menu-popup')
-  const [popupId, setPopupId] = createSignal(untrack(defaultPopupId))
+  const [popupId, setPopupId] = createSignal<string | undefined>(untrack(defaultPopupId))
   const [listId, setListId] = createSignal<string | undefined>(undefined)
   const [listElement, setListElement] = createSignal<HTMLElement | undefined>(undefined, {
     ownedWrite: true,
@@ -1032,14 +1039,40 @@ export function MenuRootInternal<Payload = unknown>(
     }
   })
 
-  // Overlay stack, modal scroll lock, aria-hide, Escape, outside press
+  // Body scroll lock kept separate from the overlay-stack effect so toggling
+  // ContextMenu preventScroll does not re-push the layer or re-attach listeners.
+  createEffect(
+    () => {
+      if (!open() || !shouldLockScroll()) {
+        return null
+      }
+      const doc = resolvedOwnerDocument()
+      if (!doc) {
+        return null
+      }
+      const shouldApplyModal = modal() && !untrack(nested) && openReason() !== REASONS.triggerHover
+      return shouldApplyModal ? doc : null
+    },
+    (doc) => {
+      if (!doc) {
+        return
+      }
+      const releaseScrollLock = acquireBodyScrollLock(
+        untrack(popupElement) ?? untrack(triggerElement) ?? doc.body,
+      )
+      return () => {
+        releaseScrollLock()
+      }
+    },
+  )
+
+  // Overlay stack, aria-hide, Escape, outside press
   createEffect(
     () => {
       if (!open()) {
         return null
       }
       return {
-        isModal: modal(),
         reason: openReason(),
         doc: resolvedOwnerDocument(),
       }
@@ -1049,12 +1082,8 @@ export function MenuRootInternal<Payload = unknown>(
         return
       }
 
-      const { isModal, reason, doc } = active
+      const { doc } = active
       const popLayer = pushOverlayLayer(layerEntry)
-      const shouldApplyModal = isModal && !untrack(nested) && reason !== REASONS.triggerHover
-      const releaseScrollLock = shouldApplyModal
-        ? acquireBodyScrollLock(untrack(popupElement) ?? untrack(triggerElement) ?? doc.body)
-        : undefined
 
       const releaseOutsidePointer = attachEventListener(
         doc,
@@ -1116,7 +1145,6 @@ export function MenuRootInternal<Payload = unknown>(
 
       return () => {
         popLayer()
-        releaseScrollLock?.()
         releaseOutsidePointer()
         imeGuard.dispose()
         releaseKeyDown()

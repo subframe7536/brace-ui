@@ -1702,4 +1702,326 @@ describe('<RadioGroup />', () => {
       expect(b!.tabIndex).toBe(0)
     })
   })
+
+  describe('audit regressions (E8, E9)', () => {
+    it('e8: treats disabled selected radio as null for required validation and submit', () => {
+      const validate = vi.fn<(val: unknown) => string | null>((val: unknown) =>
+        val ? null : 'Required',
+      )
+      const onFormSubmit = vi.fn<() => void>()
+      const { container } = render(() => (
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="choice" validate={validate}>
+            <RadioGroup defaultValue="a" required>
+              <Radio.Root value="a" disabled aria-label="A" />
+              <Radio.Root value="b" aria-label="B" />
+            </RadioGroup>
+            <Field.Error data-testid="err" />
+          </Field.Root>
+        </Form>
+      ))
+
+      const form = container.querySelector('form') as HTMLFormElement
+      fireEvent.submit(form)
+      flush()
+
+      expect(validate).toHaveBeenCalledWith(null, expect.objectContaining({ choice: null }))
+      expect(screen.getByTestId('err').textContent).toBe('Required')
+      expect(onFormSubmit).not.toHaveBeenCalled()
+    })
+
+    it('e9: clears data-focused and fires onBlur + Field.validate(onBlur) when focusout leaves the group', () => {
+      const validate = vi.fn<() => string>(() => 'Group error')
+      const onBlur = vi.fn<() => void>()
+      render(() => (
+        <div>
+          <Field.Root validationMode="onBlur" validate={validate}>
+            <RadioGroup defaultValue="a" onBlur={onBlur}>
+              <Radio.Root value="a" aria-label="A" />
+              <Radio.Root value="b" aria-label="B" />
+            </RadioGroup>
+            <Field.Error data-testid="err" />
+          </Field.Root>
+          <button type="button">Outside</button>
+        </div>
+      ))
+
+      const group = screen.getByRole('radiogroup')
+      const radioA = screen.getByRole('radio', { name: 'A' })
+      const radioB = screen.getByRole('radio', { name: 'B' })
+      const outside = screen.getByRole('button', { name: 'Outside' })
+
+      fireEvent.focus(radioA)
+      flush()
+      expect(group.hasAttribute('data-focused')).toBe(true)
+
+      // Moving inside group must not trigger blur
+      radioA.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: radioB }))
+      flush()
+      expect(group.hasAttribute('data-focused')).toBe(true)
+      expect(onBlur).not.toHaveBeenCalled()
+      expect(validate).not.toHaveBeenCalled()
+
+      // Moving outside group via focusout must clear data-focused and fire onBlur + validate
+      radioB.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }))
+      flush()
+      expect(group.hasAttribute('data-focused')).toBe(false)
+      expect(onBlur).toHaveBeenCalledTimes(1)
+      expect(validate).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('err').textContent).toBe('Group error')
+    })
+
+    it('e8: blocks submit on required RadioGroup when only a disabled radio (or disabled fieldset radio) is checked', () => {
+      const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
+      const { container } = render(() => (
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="plan">
+            <RadioGroup defaultValue="locked" required>
+              <Radio.Root value="locked" disabled aria-label="Locked" />
+              <Radio.Root value="pro" aria-label="Pro" />
+            </RadioGroup>
+            <Field.Error data-testid="plan-err" />
+          </Field.Root>
+          <Field.Root name="tier">
+            <RadioGroup defaultValue="fs-locked" required>
+              <fieldset disabled>
+                <Radio.Root value="fs-locked" aria-label="FS Locked" />
+              </fieldset>
+              <Radio.Root value="team" aria-label="Team" />
+            </RadioGroup>
+            <Field.Error data-testid="tier-err" />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+
+      const form = container.querySelector('form') as HTMLFormElement
+      expect(new FormData(form).get('plan')).toBeNull()
+      expect(new FormData(form).get('tier')).toBeNull()
+
+      fireEvent.submit(form)
+      flush()
+      expect(onFormSubmit).not.toHaveBeenCalled()
+      expect(screen.getByTestId('plan-err')).toBeTruthy()
+      expect(screen.getByTestId('tier-err')).toBeTruthy()
+
+      // Negative control: selecting normal enabled choices submits valid values and FormData
+      fireEvent.click(screen.getByRole('radio', { name: 'Pro' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'Team' }))
+      flush()
+      fireEvent.submit(form)
+      flush()
+
+      expect(onFormSubmit).toHaveBeenCalledTimes(1)
+      expect(onFormSubmit).toHaveBeenCalledWith({ plan: 'pro', tier: 'team' }, expect.anything())
+      expect(new FormData(form).get('plan')).toBe('pro')
+      expect(new FormData(form).get('tier')).toBe('team')
+    })
+
+    it('e8 negative control: does not block submit when entire required RadioGroup is disabled', () => {
+      const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
+      const { container } = render(() => (
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="plan">
+            <RadioGroup defaultValue="a" required disabled>
+              <Radio.Root value="a" aria-label="A" />
+              <Radio.Root value="b" aria-label="B" />
+            </RadioGroup>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+
+      fireEvent.submit(container.querySelector('form') as HTMLFormElement)
+      flush()
+      expect(onFormSubmit).toHaveBeenCalledTimes(1)
+    })
+
+    it('e8: blocks standalone native form validity when required RadioGroup only has a disabled radio selected', () => {
+      const { container } = render(() => (
+        <form data-testid="native-form">
+          <RadioGroup name="plan" defaultValue="locked" required>
+            <Radio.Root value="locked" disabled aria-label="Locked" />
+            <Radio.Root value="pro" aria-label="Pro" />
+          </RadioGroup>
+          <button type="submit">Submit</button>
+        </form>
+      ))
+      flush()
+
+      const form = container.querySelector('form') as HTMLFormElement
+      expect(new FormData(form).get('plan')).toBeNull()
+      expect(form.checkValidity()).toBe(false)
+
+      // Selecting enabled radio clears custom validity and submits valid FormData
+      fireEvent.click(screen.getByRole('radio', { name: 'Pro' }))
+      flush()
+      expect(form.checkValidity()).toBe(true)
+      expect(new FormData(form).get('plan')).toBe('pro')
+    })
+
+    it('e9: onBlur preventBaseUIHandler prevents validation, and onFocusOut preventBaseUIHandler still delivers onBlur once', () => {
+      const validateBlur = vi.fn<() => string>(() => 'Blur error')
+      const onBlurPrevent = vi.fn<(e: FocusEvent & { preventBaseUIHandler?: () => void }) => void>(
+        (e) => {
+          e.preventBaseUIHandler?.()
+        },
+      )
+
+      const validateFocusOut = vi.fn<() => string>(() => 'FocusOut error')
+      const onFocusOutPrevent = vi.fn<
+        (e: FocusEvent & { preventBaseUIHandler?: () => void }) => void
+      >((e) => {
+        e.preventBaseUIHandler?.()
+      })
+      const onBlurStillDelivered = vi.fn<() => void>()
+
+      render(() => (
+        <div>
+          <Field.Root validationMode="onBlur" validate={validateBlur}>
+            <RadioGroup defaultValue="a" onBlur={onBlurPrevent}>
+              <Radio.Root value="a" aria-label="G1-A" />
+              <Radio.Root value="b" aria-label="G1-B" />
+            </RadioGroup>
+          </Field.Root>
+          <Field.Root validationMode="onBlur" validate={validateFocusOut}>
+            <RadioGroup
+              defaultValue="x"
+              onFocusOut={onFocusOutPrevent}
+              onBlur={onBlurStillDelivered}
+            >
+              <Radio.Root value="x" aria-label="G2-X" />
+              <Radio.Root value="y" aria-label="G2-Y" />
+            </RadioGroup>
+          </Field.Root>
+          <button type="button">Outside</button>
+        </div>
+      ))
+
+      const outside = screen.getByRole('button', { name: 'Outside' })
+
+      // 1) onBlur calling preventBaseUIHandler prevents validation on child focusout leaving group
+      const g1A = screen.getByRole('radio', { name: 'G1-A' })
+      fireEvent.focus(g1A)
+      g1A.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }))
+      flush()
+      expect(onBlurPrevent).toHaveBeenCalledTimes(1)
+      expect(validateBlur).not.toHaveBeenCalled()
+
+      // 2) onFocusOut calling preventBaseUIHandler suppresses validation, NOT user onBlur delivery
+      const g2X = screen.getByRole('radio', { name: 'G2-X' })
+      const g2Y = screen.getByRole('radio', { name: 'G2-Y' })
+      fireEvent.focus(g2X)
+      // Moving inside group still respects boundary: onFocusOut fires, onBlur does NOT
+      g2X.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: g2Y }))
+      flush()
+      expect(onFocusOutPrevent).toHaveBeenCalledTimes(1)
+      expect(onBlurStillDelivered).not.toHaveBeenCalled()
+      expect(validateFocusOut).not.toHaveBeenCalled()
+
+      // Leaving group: onFocusOut prevents validation, yet onBlur is still delivered once
+      g2Y.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }))
+      flush()
+      expect(onFocusOutPrevent).toHaveBeenCalledTimes(2)
+      expect(onBlurStillDelivered).toHaveBeenCalledTimes(1)
+      expect(validateFocusOut).not.toHaveBeenCalled()
+    })
+
+    it('e8: clears sticky custom error on barred fieldset radio when another enabled radio is selected and tracks raw fieldset eligibility without clobbering consumer errors', async () => {
+      const { container } = render(() => (
+        <form data-testid="raw-fieldset-form">
+          <RadioGroup name="r" defaultValue="a" required>
+            <Radio.Root value="a" disabled aria-label="Option A" />
+            <fieldset data-testid="fs-b">
+              <Radio.Root value="b" aria-label="Option B" />
+            </fieldset>
+            <fieldset data-testid="fs-c">
+              <Radio.Root value="c" aria-label="Option C" />
+            </fieldset>
+          </RadioGroup>
+        </form>
+      ))
+      flush()
+
+      const form = container.querySelector('form') as HTMLFormElement
+      const fsB = screen.getByTestId('fs-b') as HTMLFieldSetElement
+      const fsC = screen.getByTestId('fs-c') as HTMLFieldSetElement
+      const radioC = screen.getByRole('radio', { name: 'Option C' })
+
+      // Initially only disabled A is checked -> invalid
+      expect(form.checkValidity()).toBe(false)
+
+      // Disable B's raw fieldset, select C, re-enable B's raw fieldset -> valid with r=c
+      fsB.disabled = true
+      await Promise.resolve()
+      fireEvent.click(radioC)
+      flush()
+      fsB.disabled = false
+      await Promise.resolve()
+      expect(new FormData(form).get('r')).toBe('c')
+      expect(form.checkValidity()).toBe(true)
+
+      // Negative control 1: disabling C's raw fieldset while C is selected (and B is enabled) -> invalid again
+      fsC.disabled = true
+      await Promise.resolve()
+      expect(new FormData(form).get('r')).toBeNull()
+      expect(form.checkValidity()).toBe(false)
+
+      // Negative control 2: re-enabling C's fieldset restores validity, and consumer custom error on B is not clobbered
+      fsC.disabled = false
+      await Promise.resolve()
+      expect(form.checkValidity()).toBe(true)
+      const inputB = fsB.querySelector('input[type="radio"]') as HTMLInputElement
+      inputB.setCustomValidity('Consumer error')
+      fsC.disabled = true
+      await Promise.resolve()
+      fsC.disabled = false
+      await Promise.resolve()
+      expect(inputB.validationMessage).toBe('Consumer error')
+      expect(form.checkValidity()).toBe(false)
+    })
+
+    it('e8: preserves consumer custom error set on B while B fieldset is barred, after selecting C and re-enabling B', async () => {
+      const { container } = render(() => (
+        <form data-testid="barred-consumer-form">
+          <RadioGroup name="r" defaultValue="a" required>
+            <Radio.Root value="a" disabled aria-label="Option A" />
+            <fieldset data-testid="barred-fs-b">
+              <Radio.Root value="b" aria-label="Option B" />
+            </fieldset>
+            <fieldset data-testid="barred-fs-c">
+              <Radio.Root value="c" aria-label="Option C" />
+            </fieldset>
+          </RadioGroup>
+        </form>
+      ))
+      flush()
+
+      const form = container.querySelector('form') as HTMLFormElement
+      const fsB = screen.getByTestId('barred-fs-b') as HTMLFieldSetElement
+      const inputB = fsB.querySelector('input[type="radio"]') as HTMLInputElement
+      const radioC = screen.getByRole('radio', { name: 'Option C' })
+
+      // Initially A (disabled) is checked -> B and C are marked invalid by RadioGroup
+      expect(form.checkValidity()).toBe(false)
+
+      // Disable B's fieldset (bars B and hides validationMessage), consumer replaces B's custom error while barred
+      fsB.disabled = true
+      await Promise.resolve()
+      inputB.setCustomValidity('Consumer barred error')
+      expect(inputB.willValidate).toBe(false)
+      expect(inputB.validationMessage).toBe('')
+
+      // Select C -> RadioGroup clears C, must NOT erase B's consumer custom error while B is barred
+      fireEvent.click(radioC)
+      flush()
+
+      // Re-enable B's fieldset -> B's consumer custom error must still be preserved
+      fsB.disabled = false
+      await Promise.resolve()
+      expect(new FormData(form).get('r')).toBe('c')
+      expect(inputB.validationMessage).toBe('Consumer barred error')
+      expect(form.checkValidity()).toBe(false)
+    })
+  })
 })

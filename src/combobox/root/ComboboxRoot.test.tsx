@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush, omit, Show } from 'solid-js'
+import { createSignal, flush, omit, Show, For } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
+import { DirectionProvider } from '../../direction-provider'
 import { Field } from '../../field'
 import { Form } from '../../form'
 import { Combobox } from '../index'
@@ -1069,7 +1070,7 @@ describe('<Combobox.Root />', () => {
       expect(onOpenChange).not.toHaveBeenCalled()
     })
 
-    it('fires with reason "none" when actionsRef close() is invoked', () => {
+    it('fires with reason "imperative-action" when actionsRef close() is invoked', () => {
       const onOpenChange = vi.fn<(...args: Array<any>) => any>()
       let actions: Combobox.Root.Actions | undefined
       render(() => (
@@ -1085,7 +1086,10 @@ describe('<Combobox.Root />', () => {
 
       actions?.close()
       flush()
-      expect(onOpenChange).toHaveBeenCalledWith(false, expect.objectContaining({ reason: 'none' }))
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: 'imperative-action' }),
+      )
     })
   })
 
@@ -2013,6 +2017,11 @@ describe('<Combobox.Root />', () => {
           multiple
           defaultOpen
           onValueChange={onValueChange}
+          onOpenChange={(_open, details) => {
+            if (details.reason === 'item-press') {
+              details.cancel()
+            }
+          }}
           filter={(item: string, query: string) =>
             item.toLowerCase().startsWith(query.toLowerCase())
           }
@@ -3016,10 +3025,10 @@ describe('<Combobox.Root />', () => {
 
       const input = screen.getByRole('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' }) // A1
-      fireEvent.keyDown(input, { key: 'ArrowDown' }) // A2
+      fireEvent.keyDown(input, { key: 'ArrowDown' }) // B1
       fireEvent.keyDown(input, { key: 'Enter' })
       flush()
-      expect(onValueChange).toHaveBeenCalledWith('A2', expect.any(Object))
+      expect(onValueChange).toHaveBeenCalledWith('B1', expect.any(Object))
     })
 
     it('supports multiple selection in grid mode with aria-multiselectable="true"', () => {
@@ -3076,7 +3085,7 @@ describe('<Combobox.Root />', () => {
 
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
-      expect(screen.getByRole('gridcell', { name: 'A1' }).hasAttribute('data-highlighted')).toBe(
+      expect(screen.getByRole('gridcell', { name: 'A2' }).hasAttribute('data-highlighted')).toBe(
         true,
       )
     })
@@ -3400,11 +3409,12 @@ describe('<Combobox.Root />', () => {
     })
 
     it('does not overwrite input with selected labels on blur in multiple mode', () => {
-      render(() => <TestCombobox multiple defaultValue={['Apple']} defaultOpen />)
+      render(() => (
+        <TestCombobox multiple defaultValue={['Apple']} defaultInputValue="Ban" defaultOpen />
+      ))
       flush()
 
       const input = screen.getByRole('combobox') as HTMLInputElement
-      fireEvent.input(input, { target: { value: 'Ban' } })
       fireEvent.blur(input, { relatedTarget: document.body })
       flush()
 
@@ -4718,7 +4728,7 @@ describe('<Combobox.Root />', () => {
 
       expect(onInputValueChange).toHaveBeenLastCalledWith(
         '',
-        expect.objectContaining({ reason: 'item-press' }),
+        expect.objectContaining({ reason: 'input-clear', isItemPress: true }),
       )
     })
 
@@ -5971,7 +5981,7 @@ describe('<Combobox.Root />', () => {
   describe('query-clear highlight restoration and value replacement reconciliation', () => {
     it('restores the just-toggled non-first item after selection-driven query clearing in multiple mode', () => {
       const items = ['Apple', 'Banana', 'Cherry', 'Date']
-      render(() => <TestCombobox items={items} multiple defaultOpen />)
+      render(() => <TestCombobox items={items} multiple inline defaultOpen />)
       flush()
 
       const input = screen.getByRole('combobox')
@@ -5997,7 +6007,13 @@ describe('<Combobox.Root />', () => {
     it('restores remaining selection anchor or clears highlight when deselecting in filtered multiple mode', () => {
       const items = ['Apple', 'Banana', 'Cherry', 'Date']
       render(() => (
-        <TestCombobox items={items} multiple defaultValue={['Banana', 'Cherry']} defaultOpen />
+        <TestCombobox
+          items={items}
+          multiple
+          inline
+          defaultValue={['Banana', 'Cherry']}
+          defaultOpen
+        />
       ))
       flush()
 
@@ -6464,5 +6480,1412 @@ describe('<Combobox.Root />', () => {
         expect(typeof b).toBe('string')
       }
     })
+  })
+})
+
+describe('audit D3: virtualized disabled remote rows', () => {
+  it('marks disabled remote filteredItems rows aria-disabled and blocks pointer/hover/keyboard selection', () => {
+    type Row = { id: number; name: string; disabled?: boolean }
+    const [windowItems, setWindowItems] = createSignal<Array<Row>>([
+      { id: 1, name: 'Alice', disabled: true },
+      { id: 2, name: 'Bill' },
+    ])
+    const onValueChange = vi.fn<(value: number | null) => void>()
+    const collection = Combobox.createItems<Row, number>([], {
+      getValue: (x) => x.id,
+      getLabel: (x) => x.name,
+    })
+
+    const { getByRole } = render(() => (
+      <Combobox.Root
+        virtualized
+        defaultOpen
+        items={collection}
+        filteredItems={windowItems()}
+        onValueChange={(v) => onValueChange(v)}
+      >
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <For each={windowItems()}>
+                  {(row, index) => (
+                    <Combobox.Item value={row.id} index={index()}>
+                      {row.name}
+                    </Combobox.Item>
+                  )}
+                </For>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const alice = screen.getByText('Alice')
+    expect(alice.getAttribute('aria-disabled')).toBe('true')
+    expect(alice.hasAttribute('data-disabled')).toBe(true)
+
+    // Pointer hover and click must not highlight or commit disabled remote row
+    fireEvent.mouseMove(alice)
+    flush()
+    expect(alice.hasAttribute('data-highlighted')).toBe(false)
+    fireEvent.click(alice)
+    flush()
+    expect(onValueChange).not.toHaveBeenCalled()
+
+    // ArrowDown skips Alice and highlights Bill
+    const input = getByRole('combobox')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByText('Bill').hasAttribute('data-highlighted')).toBe(true)
+
+    // Reactive window replacement enables Alice
+    setWindowItems([
+      { id: 1, name: 'Alice', disabled: false },
+      { id: 2, name: 'Bill' },
+    ])
+    flush()
+    const enabledAlice = screen.getByText('Alice')
+    expect(enabledAlice.getAttribute('aria-disabled')).toBeNull()
+    fireEvent.click(enabledAlice)
+    flush()
+    expect(onValueChange).toHaveBeenCalledWith(1)
+  })
+})
+
+describe('audit regressions D6, D7, D9', () => {
+  it('d6: navigates 2D grid rows/columns, skips disabled cells, mirrors RTL, and uses role="rowgroup"', () => {
+    const onItemHighlighted = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <DirectionProvider direction="rtl">
+        <Combobox.Root grid defaultOpen onItemHighlighted={onItemHighlighted}>
+          <Combobox.Input data-testid="grid-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Group>
+                    <Combobox.Row>
+                      <Combobox.Item value="A1">A1</Combobox.Item>
+                      <Combobox.Item value="A2" disabled>
+                        A2
+                      </Combobox.Item>
+                      <Combobox.Item value="A3">A3</Combobox.Item>
+                    </Combobox.Row>
+                    <Combobox.Row>
+                      <Combobox.Item value="B1">B1</Combobox.Item>
+                      <Combobox.Item value="B2">B2</Combobox.Item>
+                    </Combobox.Row>
+                  </Combobox.Group>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </DirectionProvider>
+    ))
+    flush()
+
+    expect(screen.getByRole('rowgroup')).toBeTruthy()
+    const input = screen.getByTestId('grid-input') as HTMLInputElement
+
+    // Down -> A1, RTL ArrowLeft -> skips disabled A2 -> A3
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'A1' }).hasAttribute('data-highlighted')).toBe(true)
+
+    fireEvent.keyDown(input, { key: 'ArrowLeft' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'A3' }).hasAttribute('data-highlighted')).toBe(true)
+
+    // Down from A3 (col 2) into shorter row [B1, B2] clamps to B2
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(true)
+
+    // Negative control: ArrowLeft moves caret in non-empty input before grid horizontal nav
+    fireEvent.input(input, { target: { value: 'hi' } })
+    flush()
+    fireEvent.mouseMove(screen.getByRole('gridcell', { name: 'B2' }))
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(true)
+    input.setSelectionRange(1, 1)
+    fireEvent.keyDown(input, { key: 'ArrowLeft' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(true)
+  })
+
+  it('d7: external multiple filtering requests cancellable item-press close, clears on accepted close/Escape, and keeps unfiltered toggles open', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    const onInputValueChange = vi.fn<(...args: Array<any>) => any>()
+    let cancelItemPress = true
+    render(() => (
+      <TestCombobox
+        multiple
+        defaultOpen
+        onOpenChange={(nextOpen, details) => {
+          onOpenChange(nextOpen, details)
+          if (!nextOpen && details.reason === 'item-press' && cancelItemPress) {
+            details.cancel()
+          }
+        }}
+        onInputValueChange={onInputValueChange}
+      />
+    ))
+    flush()
+
+    const input = screen.getByRole('combobox') as HTMLInputElement
+
+    // Negative control: unfiltered toggle does NOT request close
+    fireEvent.click(screen.getByRole('option', { name: 'Banana' }))
+    flush()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+
+    // Filter with 'ap' and click Apple while canceling item-press close: query stays 'ap' and popup stays open
+    fireEvent.input(input, { target: { value: 'ap' } })
+    flush()
+    fireEvent.click(screen.getByRole('option', { name: 'Apple' }))
+    flush()
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'item-press' }),
+    )
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    expect(input.value).toBe('ap')
+
+    // Escape closes and clears query with input-clear & isItemPress: false
+    fireEvent.keyDown(input, { key: 'Escape' })
+    flush()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(input.value).toBe('')
+    expect(onInputValueChange).toHaveBeenLastCalledWith(
+      '',
+      expect.objectContaining({ reason: 'input-clear', isItemPress: false }),
+    )
+
+    // Reopen, filter again, accept item-press close -> clears with isItemPress: true
+    cancelItemPress = false
+    fireEvent.input(input, { target: { value: 'ch' } })
+    flush()
+    fireEvent.click(screen.getByRole('option', { name: 'Cherry' }))
+    flush()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(input.value).toBe('')
+    expect(onInputValueChange).toHaveBeenLastCalledWith(
+      '',
+      expect.objectContaining({ reason: 'input-clear', isItemPress: true }),
+    )
+  })
+
+  it('d9: accepts readonly grouped items without required group value', () => {
+    const groups = [
+      { label: 'West', items: ['CA', 'OR'] },
+      { label: 'East', items: ['NY'] },
+    ] as const
+    render(() => (
+      <Combobox.Root items={groups} defaultOpen>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(group: (typeof groups)[number]) => (
+                  <Combobox.Group items={group.items}>
+                    <Combobox.GroupLabel>{group.label}</Combobox.GroupLabel>
+                    <Combobox.Collection>
+                      {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                    </Combobox.Collection>
+                  </Combobox.Group>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['CA', 'OR', 'NY'])
+  })
+
+  it('d6: virtualized=true with all rows mounted uses 2D movement, falls back to nearest enabled cell in destination row, and preserves native Left/Right before highlight', () => {
+    const items = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']
+    render(() => (
+      <Combobox.Root items={items} grid virtualized defaultOpen>
+        <Combobox.Input data-testid="virt-grid-input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Row>
+                  <Combobox.Item value="A1" index={0}>
+                    A1
+                  </Combobox.Item>
+                  <Combobox.Item value="A2" index={1}>
+                    A2
+                  </Combobox.Item>
+                  <Combobox.Item value="A3" index={2}>
+                    A3
+                  </Combobox.Item>
+                </Combobox.Row>
+                <Combobox.Row>
+                  <Combobox.Item value="B1" index={3}>
+                    B1
+                  </Combobox.Item>
+                  <Combobox.Item value="B2" index={4} disabled>
+                    B2
+                  </Combobox.Item>
+                  <Combobox.Item value="B3" index={5}>
+                    B3
+                  </Combobox.Item>
+                </Combobox.Row>
+                <Combobox.Row>
+                  <Combobox.Item value="C1" index={6}>
+                    C1
+                  </Combobox.Item>
+                  <Combobox.Item value="C2" index={7}>
+                    C2
+                  </Combobox.Item>
+                  <Combobox.Item value="C3" index={8}>
+                    C3
+                  </Combobox.Item>
+                </Combobox.Row>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('virt-grid-input') as HTMLInputElement
+
+    // Before any highlight, ArrowRight / ArrowLeft preserve native caret movement (not defaultPrevented, no highlight)
+    const rightBefore = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      bubbles: true,
+      cancelable: true,
+    })
+    input.dispatchEvent(rightBefore)
+    flush()
+    expect(rightBefore.defaultPrevented).toBe(false)
+    expect(screen.getByRole('gridcell', { name: 'A1' }).hasAttribute('data-highlighted')).toBe(
+      false,
+    )
+
+    // ArrowDown highlights A1, ArrowRight moves to A2 (col 1)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'A1' }).hasAttribute('data-highlighted')).toBe(true)
+
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'A2' }).hasAttribute('data-highlighted')).toBe(true)
+
+    // ArrowDown from A2 (col 1): B2 is disabled, so lands on nearest enabled cell in destination row (B1, col 0)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'B1' }).hasAttribute('data-highlighted')).toBe(true)
+
+    // ArrowDown from B1 (col 0) moves 2D to C1 (col 0), not linear next item B3
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'C1' }).hasAttribute('data-highlighted')).toBe(true)
+  })
+
+  it('d7: accepted controlled query typed on first edit clears correctly on Escape', () => {
+    const [query, setQuery] = createSignal('')
+    const onInputValueChange = vi.fn<(val: string, details: any) => void>((val) => {
+      setQuery(val)
+    })
+    render(() => (
+      <TestCombobox
+        multiple
+        defaultOpen
+        inputValue={query()}
+        onInputValueChange={onInputValueChange}
+      />
+    ))
+    flush()
+
+    const input = screen.getByRole('combobox') as HTMLInputElement
+    // First edit while open with controlled inputValue
+    fireEvent.input(input, { target: { value: 'ap' } })
+    flush()
+    expect(input.value).toBe('ap')
+
+    // Escape closes and clears controlled query
+    fireEvent.keyDown(input, { key: 'Escape' })
+    flush()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(query()).toBe('')
+    expect(onInputValueChange).toHaveBeenLastCalledWith(
+      '',
+      expect.objectContaining({ reason: 'input-clear', isItemPress: false }),
+    )
+  })
+
+  it('d9: preserves typed query equal to old selected label when option label updates, while untouched selection refreshes', () => {
+    interface OptionItem {
+      id: string
+      label: string
+    }
+    const makeItems = (appleLabel: string) =>
+      Combobox.createItems<OptionItem, string>(
+        [
+          { id: '1', label: appleLabel },
+          { id: '2', label: 'Banana' },
+        ],
+        { getValue: (x) => x.id, getLabel: (x) => x.label },
+      )
+    const [items, setItems] = createSignal(makeItems('Apple'))
+    render(() => (
+      <>
+        <Combobox.Root items={items()} defaultValue="1">
+          <Combobox.Input data-testid="untouched-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: OptionItem) => (
+                    <Combobox.Item value={item.id}>{item.label}</Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+
+        <Combobox.Root items={items()} defaultValue="1">
+          <Combobox.Input data-testid="typed-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: OptionItem) => (
+                    <Combobox.Item value={item.id}>{item.label}</Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </>
+    ))
+    flush()
+
+    const untouchedInput = screen.getByTestId('untouched-input') as HTMLInputElement
+    const typedInput = screen.getByTestId('typed-input') as HTMLInputElement
+    expect(untouchedInput.value).toBe('Apple')
+    expect(typedInput.value).toBe('Apple')
+
+    // User types a query that happens to equal the old selected label ('Apple')
+    fireEvent.input(typedInput, { target: { value: 'Appl' } })
+    flush()
+    fireEvent.input(typedInput, { target: { value: 'Apple' } })
+    flush()
+    expect(typedInput.value).toBe('Apple')
+
+    // Option label updates from 'Apple' -> 'Green Apple'
+    setItems(makeItems('Green Apple'))
+    flush()
+
+    // Untouched selection refreshes to new label; typed query is NOT overwritten
+    expect(untouchedInput.value).toBe('Green Apple')
+    expect(typedInput.value).toBe('Apple')
+  })
+
+  it('d8: ignores departing nested input native change/blur after ArrowDown+Enter close while preserving real reopen edits', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    const onInputValueChange = vi.fn<(...args: Array<any>) => any>()
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Combobox.Root
+        items={['Apple', 'Banana', 'Cherry']}
+        onOpenChange={onOpenChange}
+        onInputValueChange={onInputValueChange}
+        onValueChange={onValueChange}
+      >
+        <Combobox.Trigger data-testid="nested-single-trigger">
+          <Combobox.Value placeholder="Pick" />
+        </Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.Input data-testid="nested-single-input" />
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('nested-single-trigger')
+    fireEvent.click(trigger)
+    flush()
+
+    const departingInput = screen.getByTestId('nested-single-input') as HTMLInputElement
+    fireEvent.input(departingInput, { target: { value: 'ban' } })
+    flush()
+    fireEvent.keyDown(departingInput, { key: 'ArrowDown' })
+    fireEvent.keyDown(departingInput, { key: 'Enter' })
+    flush()
+
+    expect(onValueChange).toHaveBeenCalledWith(
+      'Banana',
+      expect.objectContaining({ reason: 'item-press' }),
+    )
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(trigger.textContent).toBe('Banana')
+
+    onOpenChange.mockClear()
+    onInputValueChange.mockClear()
+
+    // Simulate Chromium firing native change & blur on the departing input with stale value 'ban'
+    departingInput.value = 'ban'
+    departingInput.dispatchEvent(new Event('change', { bubbles: true }))
+    departingInput.dispatchEvent(new FocusEvent('blur', { bubbles: false }))
+    flush()
+
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(onInputValueChange).not.toHaveBeenCalled()
+
+    // Intentional reopen + real edit still works
+    fireEvent.click(trigger)
+    flush()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    const freshInput = screen.getByTestId('nested-single-input') as HTMLInputElement
+    fireEvent.input(freshInput, { target: { value: 'ap' } })
+    flush()
+    expect(onInputValueChange).toHaveBeenLastCalledWith(
+      'ap',
+      expect.objectContaining({ reason: 'input-change' }),
+    )
+  })
+
+  it('d8: delayed nested input mount does not steal focus when parent moved focus outside while open', () => {
+    const [showInput, setShowInput] = createSignal(false)
+    render(() => (
+      <>
+        <button data-testid="outside-btn">Outside</button>
+        <Combobox.Root items={['Apple', 'Banana']}>
+          <Combobox.Trigger data-testid="delayed-trigger">Pick</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="delayed-popup">
+                <Show when={showInput()}>
+                  <Combobox.Input data-testid="delayed-input" />
+                </Show>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('delayed-trigger')
+    const outsideBtn = screen.getByTestId('outside-btn')
+    fireEvent.click(trigger)
+    flush()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+
+    // Parent moves focus to an external element while popup is open
+    outsideBtn.focus()
+    expect(document.activeElement).toBe(outsideBtn)
+
+    // Delayed nested input mounts later while open -> must NOT steal focus from outsideBtn
+    setShowInput(true)
+    flush()
+    expect(screen.getByTestId('delayed-input')).toBeTruthy()
+    expect(document.activeElement).toBe(outsideBtn)
+  })
+
+  it('d6: partial virtual grid with rows A/B mounted and C unmounted navigates 2D from A2 to B2', () => {
+    const items = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']
+    render(() => (
+      <Combobox.Root items={items} grid virtualized defaultOpen>
+        <Combobox.Input data-testid="partial-virt-input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Row>
+                  <Combobox.Item value="A1" index={0}>
+                    A1
+                  </Combobox.Item>
+                  <Combobox.Item value="A2" index={1}>
+                    A2
+                  </Combobox.Item>
+                  <Combobox.Item value="A3" index={2}>
+                    A3
+                  </Combobox.Item>
+                </Combobox.Row>
+                <Combobox.Row>
+                  <Combobox.Item value="B1" index={3}>
+                    B1
+                  </Combobox.Item>
+                  <Combobox.Item value="B2" index={4}>
+                    B2
+                  </Combobox.Item>
+                  <Combobox.Item value="B3" index={5}>
+                    B3
+                  </Combobox.Item>
+                </Combobox.Row>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('partial-virt-input') as HTMLInputElement
+    fireEvent.keyDown(input, { key: 'ArrowDown' }) // A1
+    fireEvent.keyDown(input, { key: 'ArrowRight' }) // A2
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'A2' }).hasAttribute('data-highlighted')).toBe(true)
+
+    // ArrowDown from A2 must land on mounted B2 (col 1), NOT linear A3
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(true)
+    expect(screen.getByRole('gridcell', { name: 'A3' }).hasAttribute('data-highlighted')).toBe(
+      false,
+    )
+  })
+
+  it('d7/d9: canceled input edit does not take query ownership for label refresh or untouched defaultInputValue', () => {
+    interface OptionItem {
+      id: string
+      label: string
+    }
+    const makeItems = (aliceLabel: string) =>
+      Combobox.createItems<OptionItem, string>(
+        [
+          { id: '1', label: aliceLabel },
+          { id: '2', label: 'Bob' },
+        ],
+        { getValue: (x) => x.id, getLabel: (x) => x.label },
+      )
+    const [items, setItems] = createSignal(makeItems('Alice'))
+    render(() => (
+      <>
+        <Combobox.Root
+          items={items()}
+          defaultValue="1"
+          onInputValueChange={(_, details) => {
+            if (details.reason === 'input-change') {
+              details.cancel()
+            }
+          }}
+        >
+          <Combobox.Input data-testid="canceled-label-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: OptionItem) => (
+                    <Combobox.Item value={item.id}>{item.label}</Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+
+        <Combobox.Root
+          items={['Apple', 'Banana']}
+          defaultInputValue="ap"
+          onInputValueChange={(_, details) => {
+            if (details.reason === 'input-change') {
+              details.cancel()
+            }
+          }}
+        >
+          <Combobox.Trigger data-testid="canceled-default-trigger">Pick</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input data-testid="canceled-default-input" />
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </>
+    ))
+    flush()
+
+    const labelInput = screen.getByTestId('canceled-label-input') as HTMLInputElement
+    expect(labelInput.value).toBe('Alice')
+    // Canceled edit must not claim query ownership
+    fireEvent.input(labelInput, { target: { value: 'Al' } })
+    flush()
+    expect(labelInput.value).toBe('Alice')
+
+    // Late label refresh Alice -> Alicia still updates input
+    setItems(makeItems('Alicia'))
+    flush()
+    expect(labelInput.value).toBe('Alicia')
+
+    // Canceled edit on defaultInputValue="ap" must not clear on close/reopen
+    const trigger = screen.getByTestId('canceled-default-trigger')
+    fireEvent.click(trigger)
+    flush()
+    let defaultInput = screen.getByTestId('canceled-default-input') as HTMLInputElement
+    expect(defaultInput.value).toBe('ap')
+    fireEvent.input(defaultInput, { target: { value: 'ban' } })
+    flush()
+    expect(defaultInput.value).toBe('ap')
+
+    fireEvent.keyDown(defaultInput, { key: 'Escape' })
+    flush()
+    fireEvent.click(trigger)
+    flush()
+    defaultInput = screen.getByTestId('canceled-default-input') as HTMLInputElement
+    expect(defaultInput.value).toBe('ap')
+  })
+
+  it('d7/d9: ignored controlled proposal does not arm Escape clear for later programmatic value, while synchronous transform does', async () => {
+    const [ignoredQuery, setIgnoredQuery] = createSignal('')
+    const [transformedQuery, setTransformedQuery] = createSignal('')
+    const onIgnoredChange = vi.fn<(val: string, details: unknown) => void>()
+    render(() => (
+      <>
+        <Combobox.Root
+          multiple
+          defaultOpen
+          items={FRUITS}
+          inputValue={ignoredQuery()}
+          onInputValueChange={(val, details) => {
+            onIgnoredChange(val, details)
+            // Parent intentionally ignores 'ap'
+          }}
+        >
+          <Combobox.Input data-testid="ignored-ctrl-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+
+        <Combobox.Root
+          multiple
+          defaultOpen
+          items={FRUITS}
+          inputValue={transformedQuery()}
+          onInputValueChange={(val) => {
+            setTransformedQuery(val.toUpperCase())
+          }}
+        >
+          <Combobox.Input data-testid="transform-ctrl-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </>
+    ))
+    flush()
+
+    const ignoredInput = screen.getByTestId('ignored-ctrl-input') as HTMLInputElement
+    // User types 'ap', parent ignores it
+    fireEvent.input(ignoredInput, { target: { value: 'ap' } })
+    flush()
+    expect(ignoredInput.value).toBe('')
+
+    // Microtask expires pending proposal; later parent sets 'banana' programmatically
+    await Promise.resolve()
+    setIgnoredQuery('banana')
+    flush()
+    expect(ignoredInput.value).toBe('banana')
+
+    onIgnoredChange.mockClear()
+    fireEvent.keyDown(ignoredInput, { key: 'Escape' })
+    flush()
+    // Programmatic 'banana' must NOT be cleared on Escape
+    expect(ignoredQuery()).toBe('banana')
+    expect(onIgnoredChange).not.toHaveBeenCalled()
+
+    // Synchronous transform 'ap' -> 'AP' IS an accepted user proposal and clears on Escape
+    const transformInput = screen.getByTestId('transform-ctrl-input') as HTMLInputElement
+    fireEvent.input(transformInput, { target: { value: 'ap' } })
+    flush()
+    expect(transformInput.value).toBe('AP')
+    fireEvent.keyDown(transformInput, { key: 'Escape' })
+    flush()
+    expect(transformedQuery()).toBe('')
+  })
+
+  it('d6: partial virtual grid infers stride across unmounted row C (A2 -> B2 -> C2 -> B2) without overstating ragged rows', () => {
+    const highlighted: Array<{ value: unknown; index: number }> = []
+    const items = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']
+    render(() => (
+      <Combobox.Root
+        items={items}
+        grid
+        virtualized
+        defaultOpen
+        onItemHighlighted={(value, details) => {
+          highlighted.push({ value, index: details.index })
+        }}
+      >
+        <Combobox.Input data-testid="stride-virt-input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Row>
+                  <Combobox.Item value="A1" index={0}>
+                    A1
+                  </Combobox.Item>
+                  <Combobox.Item value="A2" index={1}>
+                    A2
+                  </Combobox.Item>
+                  <Combobox.Item value="A3" index={2}>
+                    A3
+                  </Combobox.Item>
+                </Combobox.Row>
+                <Combobox.Row>
+                  <Combobox.Item value="B1" index={3}>
+                    B1
+                  </Combobox.Item>
+                  <Combobox.Item value="B2" index={4}>
+                    B2
+                  </Combobox.Item>
+                  <Combobox.Item value="B3" index={5}>
+                    B3
+                  </Combobox.Item>
+                </Combobox.Row>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('stride-virt-input') as HTMLInputElement
+    fireEvent.keyDown(input, { key: 'ArrowDown' }) // A1 (0)
+    fireEvent.keyDown(input, { key: 'ArrowRight' }) // A2 (1)
+    fireEvent.keyDown(input, { key: 'ArrowDown' }) // B2 (4)
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(true)
+
+    highlighted.length = 0
+    // Next ArrowDown from B2 (4) must request logical unmounted C2 (7), NOT B3 (5)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(highlighted.at(-1)).toEqual({ value: 'C2', index: 7 })
+
+    // ArrowUp from unmounted C2 (7) returns to mounted B2 (4)
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(true)
+    expect(highlighted.at(-1)).toEqual({ value: 'B2', index: 4 })
+
+    // Ambiguous ragged mounted rows (len 3 and len 2) fall back to linear instead of inventing a stride
+    const raggedHighlighted: Array<{ value: unknown; index: number }> = []
+    const raggedItems = ['R0C0', 'R0C1', 'R0C2', 'R1C0', 'R1C1', 'R2C0', 'R2C1', 'R2C2']
+    render(() => (
+      <Combobox.Root
+        items={raggedItems}
+        grid
+        virtualized
+        defaultOpen
+        onItemHighlighted={(value, details) => {
+          raggedHighlighted.push({ value, index: details.index })
+        }}
+      >
+        <Combobox.Input data-testid="ragged-virt-input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Row>
+                  <Combobox.Item value="R0C0" index={0}>
+                    R0C0
+                  </Combobox.Item>
+                  <Combobox.Item value="R0C1" index={1}>
+                    R0C1
+                  </Combobox.Item>
+                  <Combobox.Item value="R0C2" index={2}>
+                    R0C2
+                  </Combobox.Item>
+                </Combobox.Row>
+                <Combobox.Row>
+                  <Combobox.Item value="R1C0" index={3}>
+                    R1C0
+                  </Combobox.Item>
+                  <Combobox.Item value="R1C1" index={4}>
+                    R1C1
+                  </Combobox.Item>
+                </Combobox.Row>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+    const raggedInput = screen.getByTestId('ragged-virt-input') as HTMLInputElement
+    fireEvent.keyDown(raggedInput, { key: 'ArrowDown' }) // 0
+    fireEvent.keyDown(raggedInput, { key: 'ArrowRight' }) // 1
+    fireEvent.keyDown(raggedInput, { key: 'ArrowDown' }) // 4 (R1C1)
+    flush()
+    raggedHighlighted.length = 0
+    fireEvent.keyDown(raggedInput, { key: 'ArrowDown' }) // linear fallback -> 5 (R2C0)
+    flush()
+    expect(raggedHighlighted.at(-1)).toEqual({ value: 'R2C0', index: 5 })
+  })
+
+  it.each(['open', 'closed'] as const)(
+    'd8: deferred nested input focuses after keyboard Enter in %s ShadowRoot and preserves outside focus',
+    (mode) => {
+      const host = document.createElement('div')
+      document.body.append(host)
+      const shadow = host.attachShadow({ mode })
+      const mount = document.createElement('div')
+      shadow.append(mount)
+
+      const [showInput, setShowInput] = createSignal(false)
+      const [showInput2, setShowInput2] = createSignal(false)
+      const { unmount } = render(
+        () => (
+          <>
+            <button data-testid="shadow-outside">Shadow Outside</button>
+            <Combobox.Root items={['Apple', 'Banana']}>
+              <Combobox.Trigger data-testid="shadow-trigger">Pick</Combobox.Trigger>
+              <Combobox.Portal container={mount}>
+                <Combobox.Positioner>
+                  <Combobox.Popup data-testid="shadow-popup">
+                    <Show when={showInput()}>
+                      <Combobox.Input data-testid="shadow-delayed-input" />
+                    </Show>
+                    <Combobox.List>
+                      {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+
+            <Combobox.Root items={['Apple', 'Banana']}>
+              <Combobox.Trigger data-testid="shadow-trigger-2">Pick 2</Combobox.Trigger>
+              <Combobox.Portal container={mount}>
+                <Combobox.Positioner>
+                  <Combobox.Popup data-testid="shadow-popup-2">
+                    <Show when={showInput2()}>
+                      <Combobox.Input data-testid="shadow-delayed-input-2" />
+                    </Show>
+                    <Combobox.List>
+                      {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          </>
+        ),
+        { container: mount },
+      )
+      flush()
+
+      try {
+        // 1. Keyboard Enter keeps focus on trigger inside ShadowRoot -> deferred input MUST receive focus
+        const trigger = shadow.querySelector('[data-testid="shadow-trigger"]') as HTMLElement
+        trigger.focus()
+        expect(shadow.activeElement).toBe(trigger)
+        fireEvent.keyDown(trigger, { key: 'Enter' })
+        fireEvent.click(trigger, { detail: 0 })
+        flush()
+
+        setShowInput(true)
+        flush()
+        const delayedInput = shadow.querySelector(
+          '[data-testid="shadow-delayed-input"]',
+        ) as HTMLElement
+        expect(delayedInput).toBeTruthy()
+        expect(shadow.activeElement).toBe(delayedInput)
+
+        // 2. Parent intentionally moves focus to another button inside the same ShadowRoot -> must NOT steal focus
+        const trigger2 = shadow.querySelector('[data-testid="shadow-trigger-2"]') as HTMLElement
+        const shadowOutside = shadow.querySelector('[data-testid="shadow-outside"]') as HTMLElement
+        trigger2.focus()
+        fireEvent.click(trigger2, { detail: 0 })
+        flush()
+        shadowOutside.focus()
+        expect(shadow.activeElement).toBe(shadowOutside)
+
+        setShowInput2(true)
+        flush()
+        expect(shadow.querySelector('[data-testid="shadow-delayed-input-2"]')).toBeTruthy()
+        expect(shadow.activeElement).toBe(shadowOutside)
+      } finally {
+        unmount()
+        host.remove()
+      }
+    },
+  )
+
+  it('d7/d9: accepted form reset clears typed ownership even when text is unchanged; canceled reset preserves ownership', () => {
+    interface OptionItem {
+      id: string
+      label: string
+    }
+    const makeItems = (aliceLabel: string) =>
+      Combobox.createItems<OptionItem, string>(
+        [
+          { id: '1', label: aliceLabel },
+          { id: '2', label: 'Bob' },
+        ],
+        { getValue: (x) => x.id, getLabel: (x) => x.label },
+      )
+    const [items, setItems] = createSignal(makeItems('Alice'))
+    const [preventReset, setPreventReset] = createSignal(false)
+    let cancelNestedReset = false
+    render(() => (
+      <>
+        <form
+          data-testid="reset-label-form"
+          onReset={(e) => {
+            if (preventReset()) {
+              e.preventDefault()
+            }
+          }}
+        >
+          <Combobox.Root items={items()} defaultValue="1" name="person">
+            <Combobox.Input data-testid="reset-label-input" />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: OptionItem) => (
+                      <Combobox.Item value={item.id}>{item.label}</Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>
+
+        <form data-testid="reset-nested-form">
+          <Combobox.Root
+            items={['Apple', 'Banana']}
+            defaultInputValue="ap"
+            name="fruit"
+            onInputValueChange={(_, details) => {
+              if (cancelNestedReset && details.reason === 'none') {
+                details.cancel()
+              }
+            }}
+          >
+            <Combobox.Trigger data-testid="reset-nested-trigger">Pick</Combobox.Trigger>
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.Input data-testid="reset-nested-input" />
+                  <Combobox.List>
+                    {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        </form>
+      </>
+    ))
+    flush()
+
+    const labelForm = screen.getByTestId('reset-label-form') as HTMLFormElement
+    const labelInput = screen.getByTestId('reset-label-input') as HTMLInputElement
+    expect(labelInput.value).toBe('Alice')
+
+    // User types 'Al' then 'Alice' (same text as selected label) -> takes typed ownership
+    fireEvent.input(labelInput, { target: { value: 'Al' } })
+    fireEvent.input(labelInput, { target: { value: 'Alice' } })
+    flush()
+
+    // Rejected/prevented form reset preserves ownership
+    setPreventReset(true)
+    flush()
+    labelForm.reset()
+    flush()
+    setItems(makeItems('Alicia'))
+    flush()
+    expect(labelInput.value).toBe('Alice')
+
+    // Accepted form reset clears ownership even though text 'Alice' === 'Alice'
+    setItems(makeItems('Alice'))
+    flush()
+    setPreventReset(false)
+    flush()
+    labelForm.reset()
+    flush()
+    setItems(makeItems('Alicia'))
+    flush()
+    expect(labelInput.value).toBe('Alicia')
+
+    // Nested explicit defaultInputValue="ap": canceled reset via details.cancel() preserves ownership
+    const nestedForm = screen.getByTestId('reset-nested-form') as HTMLFormElement
+    const nestedTrigger = screen.getByTestId('reset-nested-trigger')
+    fireEvent.click(nestedTrigger)
+    flush()
+    let nestedInput = screen.getByTestId('reset-nested-input') as HTMLInputElement
+    expect(nestedInput.value).toBe('ap')
+    fireEvent.input(nestedInput, { target: { value: 'ban' } })
+    flush()
+    cancelNestedReset = true
+    nestedForm.reset()
+    flush()
+    expect(nestedInput.value).toBe('ban')
+
+    // Accepted reset when text equals "ap" clears hasUserEditedInput so "ap" survives untouched close/reopen
+    cancelNestedReset = false
+    fireEvent.input(nestedInput, { target: { value: 'ap' } })
+    flush()
+    nestedForm.reset()
+    flush()
+
+    fireEvent.keyDown(nestedInput, { key: 'Escape' })
+    flush()
+    fireEvent.click(nestedTrigger)
+    flush()
+    nestedInput = screen.getByTestId('reset-nested-input') as HTMLInputElement
+    expect(nestedInput.value).toBe('ap')
+  })
+
+  it('d6: noncontiguous virtual window (pinned A + mounted C, B unmounted) requests B2 before C2 without premature wrap', () => {
+    const highlighted: Array<{ value: unknown; index: number }> = []
+    const items = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']
+    render(() => (
+      <Combobox.Root
+        items={items}
+        grid
+        virtualized
+        loopFocus={false}
+        defaultOpen
+        onItemHighlighted={(value, details) => {
+          highlighted.push({ value, index: details.index })
+        }}
+      >
+        <Combobox.Input data-testid="noncontig-virt-input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Row>
+                  <Combobox.Item value="A1" index={0}>
+                    A1
+                  </Combobox.Item>
+                  <Combobox.Item value="A2" index={1}>
+                    A2
+                  </Combobox.Item>
+                  <Combobox.Item value="A3" index={2}>
+                    A3
+                  </Combobox.Item>
+                </Combobox.Row>
+                <Combobox.Row>
+                  <Combobox.Item value="C1" index={6}>
+                    C1
+                  </Combobox.Item>
+                  <Combobox.Item value="C2" index={7}>
+                    C2
+                  </Combobox.Item>
+                  <Combobox.Item value="C3" index={8}>
+                    C3
+                  </Combobox.Item>
+                </Combobox.Row>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('noncontig-virt-input') as HTMLInputElement
+    fireEvent.keyDown(input, { key: 'ArrowDown' }) // A1 (0)
+    fireEvent.keyDown(input, { key: 'ArrowRight' }) // A2 (1)
+    flush()
+
+    highlighted.length = 0
+    // Down from A2 (1) must request logical unmounted B2 (4), NOT distant mounted C2 (7)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(highlighted.at(-1)).toEqual({ value: 'B2', index: 4 })
+
+    // Next Down moves from B2 (4) to mounted C2 (7)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getByRole('gridcell', { name: 'C2' }).hasAttribute('data-highlighted')).toBe(true)
+    expect(highlighted.at(-1)).toEqual({ value: 'C2', index: 7 })
+
+    // Down at bottom row C2 (7) with loopFocus={false} must not prematurely wrap
+    const countAtBottom = highlighted.length
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(highlighted.length).toBe(countAtBottom)
+    expect(screen.getByRole('gridcell', { name: 'C2' }).hasAttribute('data-highlighted')).toBe(true)
+
+    // Up from C2 (7) returns to logical unmounted B2 (4)
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    flush()
+    expect(highlighted.at(-1)).toEqual({ value: 'B2', index: 4 })
+  })
+
+  it('d7/d9: late window reset listener registered after mount cancels reset and preserves typed ownership without discarding newer edits', async () => {
+    interface OptionItem {
+      id: string
+      label: string
+    }
+    const makeItems = (aliceLabel: string) =>
+      Combobox.createItems<OptionItem, string>(
+        [
+          { id: '1', label: aliceLabel },
+          { id: '2', label: 'Bob' },
+        ],
+        { getValue: (x) => x.id, getLabel: (x) => x.label },
+      )
+    const [items, setItems] = createSignal(makeItems('Alice'))
+    render(() => (
+      <form data-testid="late-reset-form">
+        <Combobox.Root items={items()} defaultValue="1" name="person">
+          <Combobox.Input data-testid="late-reset-input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: OptionItem) => (
+                    <Combobox.Item value={item.id}>{item.label}</Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </form>
+    ))
+    flush()
+
+    const form = screen.getByTestId('late-reset-form') as HTMLFormElement
+    const input = screen.getByTestId('late-reset-input') as HTMLInputElement
+    expect(input.value).toBe('Alice')
+
+    // User types 'Al' then 'Alice' -> takes typed ownership
+    fireEvent.input(input, { target: { value: 'Al' } })
+    fireEvent.input(input, { target: { value: 'Alice' } })
+    flush()
+
+    // Register a LATE window reset listener AFTER mount
+    const cancelOnWindow = (event: Event) => {
+      event.preventDefault()
+    }
+    window.addEventListener('reset', cancelOnWindow)
+    try {
+      form.reset()
+      await Promise.resolve()
+      flush()
+
+      // Typed ownership MUST survive late cancellation, so Alice -> Alicia does NOT overwrite
+      setItems(makeItems('Alicia'))
+      flush()
+      expect(input.value).toBe('Alice')
+
+      // Newer edit immediately after a late-canceled reset must NOT be discarded by rollback
+      setItems(makeItems('Alice'))
+      flush()
+      fireEvent.input(input, { target: { value: 'Al' } })
+      flush()
+      form.reset()
+      fireEvent.input(input, { target: { value: 'NewQuery' } })
+      await Promise.resolve()
+      flush()
+      expect(input.value).toBe('NewQuery')
+    } finally {
+      window.removeEventListener('reset', cancelOnWindow)
+    }
+
+    // Genuine accepted reset clears ownership so Alice -> Alicia refreshes
+    fireEvent.input(input, { target: { value: 'Alice' } })
+    flush()
+    form.reset()
+    await Promise.resolve()
+    flush()
+    setItems(makeItems('Alicia'))
+    flush()
+    expect(input.value).toBe('Alicia')
+  })
+
+  it('honors late window preventDefault() on native reset without emitting callbacks or serializing defaultValue on same-stack requestSubmit', async () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    const onInputValueChange = vi.fn<(...args: Array<any>) => any>()
+    const submitted: Array<FormDataEntryValue | null> = []
+    let formEl!: HTMLFormElement
+
+    render(() => (
+      <form
+        ref={formEl}
+        onSubmit={(e) => {
+          e.preventDefault()
+          submitted.push(new FormData(e.currentTarget).get('fruit'))
+        }}
+      >
+        <Combobox.Root
+          name="fruit"
+          defaultValue="Apple"
+          items={['Apple', 'Banana', 'Cherry']}
+          onValueChange={onValueChange}
+          onInputValueChange={onInputValueChange}
+        >
+          <Combobox.Input data-testid="cb-late-cancel-input" />
+          <Combobox.Trigger data-testid="cb-late-cancel-trigger">Open</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+        <button type="reset" data-testid="cb-late-cancel-reset">
+          Reset
+        </button>
+      </form>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByTestId('cb-late-cancel-trigger'))
+    flush()
+    fireEvent.click(screen.getByText('Banana'))
+    flush()
+
+    const input = screen.getByTestId('cb-late-cancel-input') as HTMLInputElement
+    expect(input.value).toBe('Banana')
+    onValueChange.mockClear()
+    onInputValueChange.mockClear()
+
+    const cancel = (e: Event) => e.preventDefault()
+    window.addEventListener('reset', cancel)
+    try {
+      // Same-stack scripted form.reset() + requestSubmit()
+      formEl.reset()
+      formEl.requestSubmit()
+      expect(submitted).toEqual(['Banana'])
+      expect(input.value).toBe('Banana')
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(onInputValueChange).not.toHaveBeenCalled()
+
+      // Native reset button click
+      fireEvent.click(screen.getByTestId('cb-late-cancel-reset'))
+      await Promise.resolve()
+      flush()
+      expect(input.value).toBe('Banana')
+      expect(new FormData(formEl).get('fruit')).toBe('Banana')
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(onInputValueChange).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('reset', cancel)
+    }
+
+    // Accepted reset still works
+    formEl.reset()
+    formEl.requestSubmit()
+    expect(submitted).toEqual(['Banana', 'Apple'])
+    expect(input.value).toBe('Apple')
+  })
+
+  it('does not let own selected-label effect invalidate rollback or overwrite a newer typed query during scripted late-cancel rollback', async () => {
+    let formEl!: HTMLFormElement
+
+    render(() => (
+      <form ref={formEl}>
+        <Combobox.Root name="fruit" defaultValue="Apple" items={['Apple', 'Banana', 'Cherry']}>
+          <Combobox.Input data-testid="cb-rb-input" />
+          <Combobox.Trigger data-testid="cb-rb-trigger">Open</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </form>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByTestId('cb-rb-trigger'))
+    flush()
+    fireEvent.click(screen.getByText('Banana'))
+    flush()
+    const input = screen.getByTestId('cb-rb-input') as HTMLInputElement
+    expect(input.value).toBe('Banana')
+
+    // Case A: simulate post-onReset late cancel where selected-label effect flushes before cancel
+    let phase1: number = Event.BUBBLING_PHASE
+    const ev1 = new Event('reset', { bubbles: true, cancelable: true })
+    Object.defineProperty(ev1, 'eventPhase', { configurable: true, get: () => phase1 })
+    formEl.dispatchEvent(ev1)
+    flush() // triggers own selected-label effect before late cancel
+
+    ev1.preventDefault()
+    phase1 = Event.NONE
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 15)
+    })
+    flush()
+
+    expect(input.value).toBe('Banana')
+    expect(new FormData(formEl).get('fruit')).toBe('Banana')
+
+    // Case B: newer typed query before late-cancel rollback must not be overwritten by restored selected label
+    let phase2: number = Event.BUBBLING_PHASE
+    const ev2 = new Event('reset', { bubbles: true, cancelable: true })
+    Object.defineProperty(ev2, 'eventPhase', { configurable: true, get: () => phase2 })
+    formEl.dispatchEvent(ev2)
+    flush()
+
+    fireEvent.input(input, { target: { value: 'Ch' } })
+    flush()
+    expect(input.value).toBe('Ch')
+
+    ev2.preventDefault()
+    phase2 = Event.NONE
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 15)
+    })
+    flush()
+
+    expect(new FormData(formEl).get('fruit')).toBe('Banana')
+    expect(input.value).toBe('Ch')
   })
 })

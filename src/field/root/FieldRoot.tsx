@@ -10,6 +10,7 @@ import {
 } from '../../internals/field-root-context'
 import type {
   FieldControlRegistration,
+  FieldValidationElement,
   FieldRootContextValue,
   FieldRootState as BaseFieldRootState,
   FieldValidityData,
@@ -22,7 +23,7 @@ import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { getCombinedFieldValidityData } from '../utils/getCombinedFieldValidityData'
 
-import { useFieldValidation } from './useFieldValidation'
+import { isElementOwnedByForm, isEligibleInput, useFieldValidation } from './useFieldValidation'
 
 export type { FieldValidityData }
 export interface FieldRootState extends BaseFieldRootState, Record<string, unknown> {}
@@ -79,14 +80,26 @@ export interface FieldRootProps extends BaseUIComponentProps<'div', FieldRootSta
   actionsRef?: ((actions: FieldRootActions) => void) | undefined
 }
 
+function getRegValue(r: FieldControlRegistration): unknown {
+  return r.getValue ? r.getValue() : r.value
+}
+
 function FieldRootInner(props: FieldRootProps): JSX.Element {
-  const { errors, fields, validationMode: formMode, getSubmitCount } = useFormContext()
+  const {
+    errors,
+    fields,
+    validationMode: formMode,
+    getSubmitCount,
+    getElement,
+    element: formElement,
+  } = useFormContext()
   const [touchedState, setTouchedState] = createSignal(false)
   const [dirtyState, setDirtyState] = createSignal(false)
   const [filledState, setFilledState] = createSignal(false)
   const [valueSync, setValueSync] = createSignal<FieldValueSyncRegistration | undefined>(undefined)
   const [focused, setFocused] = createSignal(false)
   const [regName, setRegName] = createSignal<string | undefined>(undefined)
+  const [ownershipVersion, setOwnershipVersion] = createSignal(0)
   const [validityData, setValidityData] = createSignal<FieldValidityData>({
     state: DEFAULT_VALIDITY_STATE,
     error: '',
@@ -139,11 +152,29 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     const mode = untrack(validationMode)
     return mode === 'onChange' || (mode === 'onSubmit' && getSubmitCount() > 0)
   }
+  let reg: FieldControlRegistration | null = null
+  const isOwnedByForm = (): boolean => {
+    const formEl = formElement ? formElement() : getElement()
+    ownershipVersion()
+    if (!formEl) {
+      return true
+    }
+    if (validation.registeredInputs.size > 0 || validation.getInputElement()) {
+      return validation.isOwnedByForm ? validation.isOwnedByForm(formEl) : true
+    }
+    const control = reg?.getControlElement()
+    if (control) {
+      return isElementOwnedByForm(control, formEl)
+    }
+    return true
+  }
+  const formError = (): string | Array<string> | null =>
+    isOwnedByForm() ? getFormError(errors(), effectiveName()) : null
   const invalid = () => {
     if (props.invalid === true) {
       return true
     }
-    const e = getFormError(errors(), effectiveName())
+    const e = formError()
     return Boolean(Array.isArray(e) ? e.length : e)
   }
   const valid = (): boolean | null => !invalid() && (disabled() ? null : validityData().state.valid)
@@ -182,14 +213,47 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
   })
 
   let activeSource: symbol | null = null
-  let reg: FieldControlRegistration | null = null
   let capturedInit = false
   const getValueForForm = () => (!reg ? undefined : reg.getValue ? reg.getValue() : reg.value)
-  const getRegValue = (r: FieldControlRegistration) =>
-    r.value === undefined ? getValueForForm() : r.value
   const validateFieldControl = () => {
     markedDirty = true
     void validation.commit(reg ? getRegValue(reg) : untrack(validityData).value)
+  }
+  const validateForForm = () => {
+    markedDirty = true
+    void validation.commit(
+      reg ? getRegValue(reg) : untrack(validityData).value,
+      false,
+      getElement(),
+    )
+  }
+  const getControlElementForForm = () => {
+    const formEl = getElement()
+    if (validation.registeredInputs.size > 0) {
+      return validation.getInputControl(formEl)
+    }
+    const inputEl = validation.getInputElement()
+    if (inputEl) {
+      if (!isElementOwnedByForm(inputEl, formEl)) {
+        return null
+      }
+      return reg?.getControlElement() ?? inputEl
+    }
+    const control = reg?.getControlElement() ?? null
+    if (control && !isElementOwnedByForm(control, formEl)) {
+      return null
+    }
+    return control
+  }
+  const isEligibleForForm = (form: HTMLFormElement | null): boolean => {
+    if (validation.registeredInputs.size > 0 || validation.getInputElement()) {
+      return validation.isEligibleForForm ? validation.isEligibleForForm(form) : true
+    }
+    const control = reg?.getControlElement()
+    if (control && 'form' in control) {
+      return isEligibleInput(control as FieldValidationElement, form)
+    }
+    return true
   }
   const syncFormField = (nameOverride: string | undefined, vd: FieldValidityData, inv: boolean) => {
     if (!reg?.id) {
@@ -198,9 +262,10 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     fields.set(reg.id, {
       getValue: getValueForForm,
       name: nameOverride ?? reg.name,
-      getControlElement: reg.getControlElement,
+      getControlElement: getControlElementForForm,
       validityData: getCombinedFieldValidityData(vd, inv),
-      validate: validateFieldControl,
+      validate: validateForForm,
+      isEligible: isEligibleForForm,
     })
   }
   const deleteReg = (id = reg?.id) => {
@@ -213,29 +278,31 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     if (!next) {
       if (activeSource === source) {
         activeSource = null
-        validation.change(undefined, true)
+        validation.cancelPending?.()
         deleteReg()
         reg = null
         setRegName(undefined)
         registeredFieldId = undefined
+        setOwnershipVersion((v) => v + 1)
       }
       return
     }
     const prevId = reg?.id
     if (activeSource && activeSource !== source) {
-      validation.change(undefined, true)
+      validation.cancelPending?.()
     }
     activeSource = source
     reg = next
     const propName = untrack(() => props.name)
     setRegName(next.name)
     registeredFieldId = next.id
+    setOwnershipVersion((v) => v + 1)
     if (prevId && prevId !== next.id) {
       deleteReg(prevId)
     }
     if (!capturedInit) {
       capturedInit = true
-      const init = getRegValue(next)
+      const init = next.value !== undefined ? next.value : getRegValue(next)
       setValidityData((p) => (p.initialValue === init ? p : { ...p, initialValue: init }))
     }
     syncFormField(propName, untrack(validityData), untrack(invalid))
@@ -256,6 +323,8 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
 
   const contextValue: FieldRootContextValue = {
     invalid,
+    formError,
+    isOwnedByForm,
     name: effectiveName,
     validityData,
     setValidityData,

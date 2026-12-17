@@ -320,12 +320,20 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
       onChange={composeHandlers(
         props.onChange as JSX.EventHandlerUnion<HTMLInputElement, Event> | undefined,
         (event) => {
-          if (isComposing) {
-            setComposingValue(event.currentTarget.value)
+          const input = event.currentTarget
+          if (
+            !input.isConnected ||
+            untrack(ctx.inputElement) !== input ||
+            (untrack(ctx.inputInsidePopup) && !untrack(ctx.open) && !untrack(ctx.inline))
+          ) {
             return
           }
-          if (event.currentTarget.value !== untrack(ctx.inputValue)) {
-            commitInput(event.currentTarget.value, event)
+          if (isComposing) {
+            setComposingValue(input.value)
+            return
+          }
+          if (input.value !== untrack(ctx.inputValue)) {
+            commitInput(input.value, event)
           }
         },
       )}
@@ -381,7 +389,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
               createChangeEventDetails('list-navigation', event, event.currentTarget),
             )
           } else {
-            ctx.navigateList('next', event)
+            ctx.navigateList(untrack(ctx.grid) ? 'down' : 'next', event)
           }
           return
         }
@@ -394,8 +402,57 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
               createChangeEventDetails('list-navigation', event, event.currentTarget),
             )
           } else {
-            ctx.navigateList('prev', event)
+            ctx.navigateList(untrack(ctx.grid) ? 'up' : 'prev', event)
           }
+          return
+        }
+
+        if (
+          untrack(ctx.grid) &&
+          isOpen &&
+          (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+        ) {
+          const inputEl = event.currentTarget
+          const isRtl = direction() === 'rtl'
+          const selStart = inputEl.selectionStart ?? 0
+          const selEnd = inputEl.selectionEnd ?? 0
+          const valLen = inputEl.value.length
+
+          // Keep chip navigation ahead of grid cell navigation at the start of the input.
+          if (chipsCtx && untrack(ctx.multiple) && !untrack(readOnly)) {
+            const [previousChipKey] = getChipNavigationKeys(direction())
+            const atStart = selStart === 0 && selEnd === 0
+            const chips = chipsCtx.getChips()
+            if (event.key === previousChipKey && atStart && chips.length > 0) {
+              event.preventDefault()
+              chips.at(-1)?.focus()
+              return
+            }
+          }
+
+          // Preserve native Left/Right caret movement before any grid cell is highlighted.
+          if (untrack(ctx.activeIndex) === null) {
+            return
+          }
+
+          // Keep text caret movement ahead of grid cell navigation while the caret can move.
+          if (selStart !== selEnd) {
+            return
+          }
+          const isForwardKey = isRtl ? event.key === 'ArrowLeft' : event.key === 'ArrowRight'
+          if (isForwardKey) {
+            if (selEnd < valLen) {
+              return
+            }
+            event.preventDefault()
+            ctx.navigateList('next', event)
+            return
+          }
+          if (selStart > 0) {
+            return
+          }
+          event.preventDefault()
+          ctx.navigateList('prev', event)
           return
         }
 
@@ -551,18 +608,29 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
               triggerEl?.contains(relatedTarget)),
           )
 
+          if (!input.isConnected || untrack(ctx.inputElement) !== input) {
+            return
+          }
+
           if (!insidePopup) {
-            if (untrack(ctx.open) && !untrack(ctx.inline)) {
-              ctx.setOpen(false, createChangeEventDetails('focus-out', event, event.currentTarget))
-            }
-            if (untrack(ctx.selectionMode) === 'single' && untrack(ctx.resetInputOnBlur)) {
-              const sel = untrack(ctx.selectedValue)
-              const expectedLabel =
-                sel !== undefined && sel !== null
-                  ? stringifyAsLabel(sel, untrack(ctx.itemToStringLabel))
-                  : ''
-              if (untrack(ctx.inputValue) !== expectedLabel) {
-                ctx.setInputValue(expectedLabel, createChangeEventDetails('none', event))
+            const closedNested =
+              untrack(ctx.inputInsidePopup) && !untrack(ctx.open) && !untrack(ctx.inline)
+            if (!closedNested) {
+              if (untrack(ctx.open) && !untrack(ctx.inline)) {
+                ctx.setOpen(
+                  false,
+                  createChangeEventDetails('focus-out', event, event.currentTarget),
+                )
+              }
+              if (untrack(ctx.selectionMode) === 'single' && untrack(ctx.resetInputOnBlur)) {
+                const sel = untrack(ctx.selectedValue)
+                const expectedLabel =
+                  sel !== undefined && sel !== null
+                    ? stringifyAsLabel(sel, untrack(ctx.itemToStringLabel))
+                    : ''
+                if (untrack(ctx.inputValue) !== expectedLabel) {
+                  ctx.setInputValue(expectedLabel, createChangeEventDetails('none', event))
+                }
               }
             }
             commitBlurValidation()

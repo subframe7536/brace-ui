@@ -22,7 +22,7 @@ export interface SliderRootContextValue {
    * Options to format the value.
    */
   format: Accessor<Intl.NumberFormatOptions | undefined>
-  handleInputChange: (valueInput: number, index: number, event: KeyboardEvent | Event) => void
+  handleInputChange: (valueInput: number, index: number, event: KeyboardEvent | Event) => number
   indicatorPosition: Accessor<Array<number | undefined>>
   inset: Accessor<boolean>
   /**

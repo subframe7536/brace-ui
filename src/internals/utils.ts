@@ -163,3 +163,28 @@ export function mergeClass(
   }
   return [baseClass, userClass]
 }
+
+export function isExemptFromFieldsetDisabled(el: HTMLElement | null): boolean {
+  if (!el) {
+    return false
+  }
+  let sawDisabledFieldset = false
+  let current: HTMLElement | null = el
+  while (current) {
+    const fieldset: HTMLFieldSetElement | null = current.closest('fieldset')
+    if (!fieldset) {
+      break
+    }
+    if (fieldset.disabled) {
+      sawDisabledFieldset = true
+      const firstLegend = Array.from(fieldset.children).find(
+        (child): child is HTMLLegendElement => child.tagName === 'LEGEND',
+      )
+      if (!firstLegend || !firstLegend.contains(current)) {
+        return false
+      }
+    }
+    current = fieldset.parentElement
+  }
+  return sawDisabledFieldset
+}

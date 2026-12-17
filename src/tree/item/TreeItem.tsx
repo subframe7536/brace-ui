@@ -192,7 +192,7 @@ export function TreeItem<T = unknown>(props: TreeItemProps<T>): JSX.Element {
         aria-setsize={props.item.setSize}
         aria-expanded={props.item.hasChildren ? (props.item.open ? 'true' : 'false') : undefined}
         aria-selected={
-          rootContext.state.selectionMode() === 'none'
+          rootContext.state.selectionMode() === 'none' || !props.item.selectable
             ? undefined
             : props.item.selected
               ? 'true'

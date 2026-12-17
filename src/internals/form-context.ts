@@ -43,6 +43,10 @@ export interface FormFieldRegistration {
    * Returns the field's current value for `onFormSubmit` aggregation.
    */
   getValue: () => unknown
+  /**
+   * Returns whether this field is currently eligible for the given `<form>` element.
+   */
+  isEligible?: ((form: HTMLFormElement | null) => boolean) | undefined
 }
 
 /**
@@ -55,13 +59,17 @@ export interface FormContextValue {
    */
   errors: Accessor<FormErrors>
   /**
-   * Clears external errors for the given field `name` (or all errors when `undefined`).
+   * Clears external errors for the given field `name` when `control` (if provided) is owned by this form.
    */
-  clearErrors: (name: string | undefined) => void
+  clearErrors: (name: string | undefined, control?: Element | null) => void
   /**
-   * Returns the `<form>` DOM element.
+   * Returns the `<form>` DOM element imperatively without reactive tracking.
    */
   getElement: () => HTMLFormElement | null
+  /**
+   * Reactive accessor for the `<form>` DOM element (used in tracking scopes).
+   */
+  element?: Accessor<HTMLFormElement | null> | undefined
   /**
    * Map of registered fields in this form.
    */

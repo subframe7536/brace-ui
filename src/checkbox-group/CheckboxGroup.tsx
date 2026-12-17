@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, omit, untrack } from 'solid-js'
 
-import { isEligibleInput } from '../field/root/useFieldValidation'
+import { isElementOwnedByForm, isEligibleInput } from '../field/root/useFieldValidation'
 import { useFieldsetRootContext } from '../fieldset/root/FieldsetRootContext'
 import { createControllableValue } from '../internals/controllable-value'
 import type { BaseUIChangeEventDetails } from '../internals/event-details'
@@ -80,14 +80,21 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     Boolean(fieldset?.disabled() || field.disabled() || props.disabled)
   const allValues = (): Array<string> | undefined => props.allValues
 
-  const [value, setValue] = createControllableValue<Array<string>, CheckboxGroupChangeEventDetails>(
-    {
-      value: () => props.value,
-      defaultValue: () => props.defaultValue ?? EMPTY_ARRAY,
-      onChange: (next, details) => props.onValueChange?.(next, details),
-      equals: areArraysEqual,
-    },
-  )
+  let lastInitiatingControl: Element | null = null
+  const [value, setControllableValue] = createControllableValue<
+    Array<string>,
+    CheckboxGroupChangeEventDetails
+  >({
+    value: () => props.value,
+    defaultValue: () => props.defaultValue ?? EMPTY_ARRAY,
+    onChange: (next, details) => props.onValueChange?.(next, details),
+    equals: areArraysEqual,
+  })
+  const setValue = (next: Array<string>, details: CheckboxGroupChangeEventDetails): void => {
+    const target = details.event?.currentTarget ?? details.event?.target
+    lastInitiatingControl = target instanceof Element ? target : null
+    setControllableValue(next, details)
+  }
 
   const parent = useCheckboxGroupParent({
     allValues,
@@ -110,30 +117,26 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     },
   )
 
-  const getFormValue = (): Array<string> => {
-    const currentValue = untrack(value)
+  const getFormValueFor = (rawValue: ReadonlyArray<string>): Array<string> => {
     const formElement = form.getElement()
-    if (!formElement) {
-      return currentValue
+    if (field.validation.registeredInputs.size === 0) {
+      return [...rawValue]
     }
 
-    const successfulValues = new Set<string>()
+    const eligibleValues = new Set<string>()
     for (const [input, registration] of field.validation.registeredInputs) {
-      if (
-        registration.value !== undefined &&
-        input.checked &&
-        isEligibleInput(input, formElement)
-      ) {
-        successfulValues.add(registration.value)
+      if (registration.value !== undefined && isEligibleInput(input, formElement)) {
+        eligibleValues.add(registration.value)
       }
     }
 
-    return currentValue.filter((inputValue) => successfulValues.has(inputValue))
+    return rawValue.filter((inputValue) => eligibleValues.has(inputValue))
   }
+  const getFormValue = (): Array<string> => getFormValueFor(untrack(value))
 
   useRegisterFieldControl({
     field,
-    enabled: () => Boolean(field.name()) && !disabled(),
+    enabled: () => !disabled(),
     id,
     name: field.name,
     value,
@@ -141,11 +144,33 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     getValue: getFormValue,
   })
 
+  let pendingClearControl: Element | null = null
   createFieldValueSync({
     field,
     value,
     name: field.name,
+    shouldClearErrors: (nextVal, prevVal) => {
+      const initiating = lastInitiatingControl
+      lastInitiatingControl = null
+      const formEl = form.getElement()
+      const formChanged = !areArraysEqual(getFormValueFor(prevVal), getFormValueFor(nextVal))
+      if (!formChanged) {
+        pendingClearControl = null
+        return false
+      }
+      pendingClearControl =
+        initiating && isElementOwnedByForm(initiating, formEl)
+          ? initiating
+          : (field.validation.getInputControl(formEl) ?? untrack(groupElement))
+      return true
+    },
+    getControlElement: () => {
+      const control = pendingClearControl
+      pendingClearControl = null
+      return control ?? field.validation.getInputControl(form.getElement()) ?? untrack(groupElement)
+    },
     equals: areArraysEqual,
+    getValidationValue: getFormValue,
     isFilled: (v) => v.length > 0,
     isDirty: (nextValue, rawInitial) => {
       const initialValue = Array.isArray(rawInitial)
@@ -168,6 +193,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     parent,
     disabled,
     validation: field.validation,
+    getFormValue,
     registerControlId: labelable.registerControlId,
   }
 

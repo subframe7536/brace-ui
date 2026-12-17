@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
+import { createButtonBehavior } from '../../internals/button-behavior'
 import { composeHandlers } from '../../internals/events'
 import { compareItemEquality } from '../../internals/item-equality'
 import { Render } from '../../internals/render'
@@ -118,6 +119,14 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
     },
   }
 
+  const buttonBehavior = createButtonBehavior({
+    disabled,
+    focusableWhenDisabled: () => true,
+    nativeButton: () => Boolean(props.nativeButton),
+    composite: () => true,
+    type: () => (props as { type?: JSX.ButtonHTMLAttributes<HTMLButtonElement>['type'] }).type,
+  })
+
   const rest = omit(
     props,
     'id',
@@ -127,9 +136,10 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
     'disabled',
     'ref',
     'onClick',
+    'onPointerDown',
     'onMouseDown',
+    'onMouseUp',
     'onMouseMove',
-    'onPointerMove',
   )
 
   return (
@@ -138,18 +148,41 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
         defaultTag="div"
         state={state}
         id={id()}
+        {...(buttonBehavior.type()
+          ? ({ type: buttonBehavior.type() } as Record<string, unknown>)
+          : {})}
         role={isRow ? 'gridcell' : 'option'}
         tabindex={highlighted() ? 0 : -1}
         aria-selected={ctx.selectionMode() !== 'none' ? (selected() ? 'true' : 'false') : undefined}
-        aria-disabled={disabled() ? 'true' : undefined}
+        aria-disabled={buttonBehavior.ariaDisabled()}
         data-selected={ctx.selectionMode() !== 'none' && selected()}
         data-highlighted={highlighted()}
         data-disabled={disabled()}
         {...rest}
         ref={[props.ref, (node) => setEl(node)]}
+        onPointerDown={composeHandlers(props.onPointerDown, (event) => {
+          event.preventDefault()
+        })}
         onMouseDown={composeHandlers(props.onMouseDown, (event) => {
           // Keep focus on the input when clicking items
           event.preventDefault()
+        })}
+        onMouseUp={composeHandlers(props.onMouseUp, (event) => {
+          if (
+            !ctx.isTriggerDragActive() ||
+            untrack(disabled) ||
+            untrack(ctx.readOnly) ||
+            event.button !== 0 ||
+            !untrack(highlighted)
+          ) {
+            return
+          }
+          ctx.setTriggerDragActive(false)
+          ctx.handleSelection(
+            untrack(() => ctx.resolveItemValue(itemValue())),
+            event,
+            'item-press',
+          )
         })}
         onMouseMove={composeHandlers(props.onMouseMove, (event) => {
           if (untrack(disabled) || !untrack(ctx.highlightItemOnHover) || untrack(highlighted)) {
@@ -170,6 +203,7 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
         })}
         onClick={composeHandlers(props.onClick, (event) => {
           if (untrack(disabled) || untrack(ctx.readOnly)) {
+            event.preventDefault()
             return
           }
           const originatingEvent = ctx.getSelectionEvent() ?? event

@@ -22,9 +22,11 @@ import type { OverlayFocusTarget } from '../../internals/overlay/focus'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { TransitionStatus } from '../../internals/transition-status'
 import { createTypeahead } from '../../internals/typeahead'
 import type { Align, BaseUIComponentProps, Side } from '../../internals/types'
+import { createId } from '../../internals/utils'
 import { useSelectContext } from '../root/SelectRootContext'
 
 export interface SelectPopupState extends Record<string, unknown> {
@@ -58,14 +60,19 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
   const filterCtx = ctx.filter
   const [el, setEl] = createSignal<HTMLElement>()
 
-  createEffect(
-    () => ({ id: props.id, hasExplicitList: ctx.hasExplicitList() }),
-    ({ id, hasExplicitList }) => {
-      if (typeof id === 'string' && id && !hasExplicitList) {
-        ctx.setListId(id)
-      }
-    },
-  )
+  const generatedId = createId(undefined, 'select-list')
+  const defaultListId = untrack(ctx.listId) ?? untrack(generatedId)
+  const fallbackId = () =>
+    filterCtx || ctx.hasExplicitList() ? props.id : (props.id ?? defaultListId)
+
+  registerRenderedId({
+    element: el,
+    fallbackId,
+    render: () => props.render,
+    getCurrentId: ctx.listId,
+    setCurrentId: ctx.setListId,
+    active: () => !filterCtx && !ctx.hasExplicitList(),
+  })
 
   const transitionRef = ctx.transition.createElementRef()
   const popupRef = createElementSetterRef(ctx.setPopupElement)
@@ -403,13 +410,13 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
     }
   }
 
-  const rest = omit(props, 'finalFocus', 'ref', 'onKeyDown')
+  const rest = omit(props, 'id', 'finalFocus', 'ref', 'onKeyDown')
 
   return (
     <Render
       defaultTag="div"
       state={state}
-      id={filterCtx || ctx.hasExplicitList() ? props.id : (props.id ?? ctx.listId())}
+      id={fallbackId()}
       role={filterCtx ? 'dialog' : ctx.hasExplicitList() ? 'presentation' : 'listbox'}
       aria-multiselectable={
         !filterCtx && !ctx.hasExplicitList() && ctx.multiple() ? 'true' : undefined

@@ -84,7 +84,7 @@ describe('<Collapsible.Trigger />', () => {
     expect(screen.getByText('Content')).not.toBeNull()
 
     const disabledCustom = screen.getByRole('button', { name: 'Disabled Custom' })
-    expect(disabledCustom.getAttribute('tabindex')).toBeNull()
+    expect(disabledCustom.getAttribute('tabindex')).toBe('-1')
     expect(disabledCustom.getAttribute('aria-disabled')).toBe('true')
   })
 

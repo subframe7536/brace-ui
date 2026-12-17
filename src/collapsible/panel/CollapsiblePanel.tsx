@@ -22,6 +22,7 @@ export interface CollapsiblePanelDimensions {
 export interface CreateCollapsiblePanelOptions {
   context: CollapsibleRootContextValue
   id: Accessor<string | JSX.RemoveAttribute>
+  render?: Accessor<unknown> | undefined
   hiddenUntilFound: Accessor<boolean>
   keepMounted: Accessor<boolean>
   /**
@@ -129,6 +130,7 @@ export function createCollapsiblePanel(
   const {
     context,
     id: idProp,
+    render: renderProp,
     hiddenUntilFound,
     keepMounted,
     heightVar,
@@ -154,10 +156,16 @@ export function createCollapsiblePanel(
     },
   )
 
-  const panelId = useManagedIdRegistration(idProp, context.defaultPanelId, context.setPanelId)
-
   const shouldRender = (): boolean =>
     Boolean(keepMounted() || hiddenUntilFound() || context.mounted() || context.open())
+
+  const panelId = useManagedIdRegistration(
+    idProp,
+    context.defaultPanelId,
+    context.setPanelId,
+    () => (shouldRender() ? panelEl() : null),
+    renderProp,
+  )
 
   createEffect(shouldRender, (rendered) => {
     context.setPanelMounted(rendered)
@@ -390,6 +398,7 @@ export function CollapsiblePanel(props: CollapsiblePanelProps): JSX.Element {
   const panel = createCollapsiblePanel({
     context,
     id: () => props.id,
+    render: () => props.render,
     hiddenUntilFound,
     keepMounted,
     heightVar: CollapsiblePanelCssVars.collapsiblePanelHeight,

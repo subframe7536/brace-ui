@@ -442,7 +442,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
       const shrank = nextValue.length < prevValueLength
       prevValueLength = nextValue.length
 
-      formContext.clearErrors(untrack(name))
+      formContext.clearErrors(untrack(name), untrack(hiddenInputElement))
       if (field.hasProvider) {
         field.setDirty(nextValue !== (untrack(field.validityData).initialValue ?? ''))
       }
@@ -660,7 +660,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     handleInputFocus,
     inputMode,
     inputAriaLabelledBy,
-    invalid: field.invalid,
+    invalid: () => Boolean(field.invalid() || state.valid === false),
     length,
     mask,
     pattern,

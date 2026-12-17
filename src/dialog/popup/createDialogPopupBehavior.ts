@@ -33,6 +33,8 @@ import {
   pushOverlayLayer,
 } from '../../internals/overlay/overlay-stack'
 import { REASONS } from '../../internals/reasons'
+import { registerRenderedId } from '../../internals/rendered-id'
+import { createId } from '../../internals/utils'
 import { useMenuPositionerContext } from '../../menu/positioner/MenuPositionerContext'
 import type { DialogContextValue } from '../root/DialogRootContext'
 
@@ -41,6 +43,7 @@ import type { FocusTarget } from './DialogPopup'
 export interface CreateDialogPopupBehaviorOptions {
   ctx: DialogContextValue<any>
   id: Accessor<string | JSX.RemoveAttribute>
+  render?: Accessor<unknown>
   initialFocus: Accessor<FocusTarget>
   finalFocus: Accessor<FocusTarget>
   /**
@@ -73,6 +76,7 @@ export interface CreateDialogPopupBehaviorOptions {
 export interface DialogPopupBehavior {
   el: Accessor<HTMLElement | undefined>
   setEl: (node: HTMLElement | undefined) => void
+  fallbackId: Accessor<string | undefined>
   handleKeyDown: (event: KeyboardEvent) => void
 }
 
@@ -108,10 +112,19 @@ export function createDialogPopupBehavior(
     ctx.portalDocument?.() ??
     node.ownerDocument
 
-  createEffect(options.id, (id) => {
-    if (typeof id === 'string' && id) {
-      ctx.setPopupId(id)
-    }
+  const generatedId = createId(undefined, 'dialog-popup')
+  const defaultPopupId = untrack(ctx.popupId) ?? untrack(generatedId)
+  const fallbackId = () => {
+    const id = options.id()
+    return typeof id === 'string' ? id : defaultPopupId
+  }
+
+  registerRenderedId({
+    element: el,
+    fallbackId,
+    render: options.render,
+    getCurrentId: ctx.popupId,
+    setCurrentId: ctx.setPopupId,
   })
 
   // Register overlay layer before focus management so opening a nested or sibling dialog
@@ -533,6 +546,7 @@ export function createDialogPopupBehavior(
   return {
     el,
     setEl,
+    fallbackId,
     handleKeyDown,
   }
 }

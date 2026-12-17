@@ -7,7 +7,11 @@ import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types'
 import { callHandler } from '../../internals/utils'
 import type { ToolbarRootState } from '../root/ToolbarRoot'
-import { useToolbarCompositeItem, useToolbarRootContext } from '../root/ToolbarRootContext'
+import {
+  ToolbarItemContextProvider,
+  useToolbarCompositeItem,
+  useToolbarRootContext,
+} from '../root/ToolbarRootContext'
 
 export interface ToolbarButtonState extends ToolbarRootState {
   /**
@@ -96,76 +100,78 @@ export function ToolbarButton(props: ToolbarButtonProps): JSX.Element {
   )
 
   return (
-    <Render
-      defaultTag="button"
-      state={state}
-      type={behavior.type()}
-      role={behavior.role()}
-      disabled={behavior.disabled()}
-      aria-disabled={behavior.ariaDisabled()}
-      data-disabled={behavior.dataDisabled()}
-      data-orientation={orientation()}
-      data-focusable={focusableWhenDisabled()}
-      tabindex={behavior.tabIndex()}
-      {...rest}
-      ref={[props.ref, (el) => setButtonElement(el as HTMLElement)]}
-      onClick={(event) => {
-        if (untrack(disabled)) {
-          event.preventDefault()
-          ensureBaseUIEvent(event).preventBaseUIHandler()
-          return
-        }
-        // oxlint-disable-next-line subf/solid-reactivity -- callback runs inside an event handler, not during render
-        behavior.handleClick(event, (ev) => {
-          if (props.onClick) {
-            callHandler(ensureBaseUIEvent(ev), props.onClick)
-          }
-        })
-      }}
-      onMouseDown={(event) => {
-        if (untrack(disabled)) {
-          ensureBaseUIEvent(event).preventBaseUIHandler()
-          return
-        }
-        if (props.onMouseDown) {
-          callHandler(ensureBaseUIEvent(event), props.onMouseDown)
-        }
-      }}
-      onPointerDown={(event) => {
-        if (untrack(disabled)) {
-          event.preventDefault()
-          ensureBaseUIEvent(event).preventBaseUIHandler()
-          return
-        }
-        if (props.onPointerDown) {
-          callHandler(ensureBaseUIEvent(event), props.onPointerDown)
-        }
-      }}
-      onKeyDown={(event) => {
-        if (untrack(disabled)) {
-          behavior.handleKeyDown(event)
-          const orient = untrack(rootContext.orientation)
-          const isToolbarNavKey =
-            event.key === 'Home' ||
-            event.key === 'End' ||
-            (orient === 'horizontal'
-              ? event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-              : event.key === 'ArrowUp' || event.key === 'ArrowDown')
-          if (!isToolbarNavKey) {
+    <ToolbarItemContextProvider value={{ registered: true }}>
+      <Render
+        defaultTag="button"
+        state={state}
+        type={behavior.type()}
+        role={behavior.role()}
+        disabled={behavior.disabled()}
+        aria-disabled={behavior.ariaDisabled()}
+        data-disabled={behavior.dataDisabled()}
+        data-orientation={orientation()}
+        data-focusable={focusableWhenDisabled()}
+        tabindex={behavior.tabIndex()}
+        {...rest}
+        ref={[props.ref, (el) => setButtonElement(el as HTMLElement)]}
+        onClick={(event) => {
+          if (untrack(disabled)) {
+            event.preventDefault()
             ensureBaseUIEvent(event).preventBaseUIHandler()
+            return
           }
-          return
-        }
-        invokeHandlers(event, props.onKeyDown, behavior.handleKeyDown)
-      }}
-      onKeyUp={(event) => {
-        if (untrack(disabled)) {
-          ensureBaseUIEvent(event).preventBaseUIHandler()
-          return
-        }
-        invokeHandlers(event, props.onKeyUp, behavior.handleKeyUp)
-      }}
-    />
+          // oxlint-disable-next-line subf/solid-reactivity -- callback runs inside an event handler, not during render
+          behavior.handleClick(event, (ev) => {
+            if (props.onClick) {
+              callHandler(ensureBaseUIEvent(ev), props.onClick)
+            }
+          })
+        }}
+        onMouseDown={(event) => {
+          if (untrack(disabled)) {
+            ensureBaseUIEvent(event).preventBaseUIHandler()
+            return
+          }
+          if (props.onMouseDown) {
+            callHandler(ensureBaseUIEvent(event), props.onMouseDown)
+          }
+        }}
+        onPointerDown={(event) => {
+          if (untrack(disabled)) {
+            event.preventDefault()
+            ensureBaseUIEvent(event).preventBaseUIHandler()
+            return
+          }
+          if (props.onPointerDown) {
+            callHandler(ensureBaseUIEvent(event), props.onPointerDown)
+          }
+        }}
+        onKeyDown={(event) => {
+          if (untrack(disabled)) {
+            behavior.handleKeyDown(event)
+            const orient = untrack(rootContext.orientation)
+            const isToolbarNavKey =
+              event.key === 'Home' ||
+              event.key === 'End' ||
+              (orient === 'horizontal'
+                ? event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+                : event.key === 'ArrowUp' || event.key === 'ArrowDown')
+            if (!isToolbarNavKey) {
+              ensureBaseUIEvent(event).preventBaseUIHandler()
+            }
+            return
+          }
+          invokeHandlers(event, props.onKeyDown, behavior.handleKeyDown)
+        }}
+        onKeyUp={(event) => {
+          if (untrack(disabled)) {
+            ensureBaseUIEvent(event).preventBaseUIHandler()
+            return
+          }
+          invokeHandlers(event, props.onKeyUp, behavior.handleKeyUp)
+        }}
+      />
+    </ToolbarItemContextProvider>
   )
 }
 

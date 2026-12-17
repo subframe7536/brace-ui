@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, omit, untrack } from 'solid-js'
+import { createMemo, createSignal, flush, omit, onCleanup, untrack } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { createElementSetterRef } from '../../internals/element-ref'
@@ -7,13 +7,31 @@ import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
 import { useFieldRootContext, useSetFieldFocused } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
+import { compareItemEquality } from '../../internals/item-equality'
 import { useLabelableContext, useLabelableId } from '../../internals/labelable-provider'
 import { containsComposed, isNode } from '../../internals/overlay/dom'
 import { Render } from '../../internals/render'
+import { createTypeahead } from '../../internals/typeahead'
 import type { BaseUIComponentProps, NativeButtonProps, Side } from '../../internals/types'
 import { mergeGetterState } from '../../internals/utils'
 import { useComboboxRootContext } from '../root/ComboboxRootContext'
 import { useListEmpty, usePopupSide } from '../utils/parts'
+
+function isPointOnTrigger(mouseEvent: MouseEvent, triggerEl: HTMLElement): boolean {
+  const target = mouseEvent.target
+  if (isNode(target) && containsComposed(triggerEl, target)) {
+    return true
+  }
+  const rect = triggerEl.getBoundingClientRect()
+  return (
+    rect.width > 0 &&
+    rect.height > 0 &&
+    mouseEvent.clientX >= rect.left &&
+    mouseEvent.clientX <= rect.right &&
+    mouseEvent.clientY >= rect.top &&
+    mouseEvent.clientY <= rect.bottom
+  )
+}
 
 export interface ComboboxTriggerState extends FieldRootState, Record<string, unknown> {
   /**
@@ -60,14 +78,52 @@ export interface ComboboxTriggerProps
 export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
   const ctx = useComboboxRootContext()
   const labelable = useLabelableContext()
-  // With the input inside the popup, the trigger takes the root id and the label association.
+  // With the input inside the popup (or no external input), the trigger takes the root id and label association.
+  const triggerOwnsControl = createMemo(() => ctx.inputInsidePopup() || !ctx.inputElement())
   const triggerId = (): string | JSX.RemoveAttribute =>
-    ctx.inputInsidePopup() ? (props.id ?? ctx.id()) : props.id
-  useLabelableId({ id: triggerId, enabled: ctx.inputInsidePopup })
+    triggerOwnsControl() ? (props.id ?? ctx.id()) : props.id
+  useLabelableId({ id: triggerId, enabled: triggerOwnsControl })
   const fieldCtx = useFieldRootContext()
 
   const [el, setEl] = createSignal<HTMLElement>()
   const [pressed, setPressed] = createSignal(false)
+  let currentPointerType = ''
+  let activePointerId: number | null = null
+  let dedupeClickForGesture = false
+  let gestureToken = 0
+  let cleanupGestureListeners: (() => void) | undefined
+  let clearDedupeTimer: ReturnType<typeof setTimeout> | undefined
+
+  const clearDedupeResetTimer = () => {
+    if (clearDedupeTimer !== undefined) {
+      clearTimeout(clearDedupeTimer)
+      clearDedupeTimer = undefined
+    }
+  }
+
+  const clearGestureListeners = () => {
+    cleanupGestureListeners?.()
+    cleanupGestureListeners = undefined
+  }
+
+  const endPointerGesture = (clearClickDedupe: boolean) => {
+    clearGestureListeners()
+    clearDedupeResetTimer()
+    activePointerId = null
+    setPressed(false)
+    ctx.setTriggerDragActive(false)
+    if (clearClickDedupe) {
+      dedupeClickForGesture = false
+    }
+  }
+
+  onCleanup(() => {
+    clearGestureListeners()
+    clearDedupeResetTimer()
+    activePointerId = null
+    dedupeClickForGesture = false
+    ctx.setTriggerDragActive(false)
+  })
 
   const disabled = createMemo(() => ctx.disabled() || Boolean(props.disabled))
   const popupSide = createMemo(() => usePopupSide(ctx))
@@ -89,6 +145,46 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
       props.type === 'submit' || props.type === 'reset' || props.type === 'button'
         ? props.type
         : undefined,
+  })
+
+  interface TypeaheadEntry {
+    value: any
+    label: string
+    disabled: boolean
+  }
+
+  const typeaheadEntries = (): Array<TypeaheadEntry> => {
+    const sourceItems = untrack(ctx.flatItems)
+    if (sourceItems.length > 0) {
+      return sourceItems.map((item) => ({
+        value: ctx.resolveSourceItemValue(item),
+        label: ctx.stringifyValueLabel(item),
+        disabled: ctx.isSourceItemDisabled(item),
+      }))
+    }
+    return untrack(ctx.items).map((item) => {
+      const val = ctx.resolveItemValue(item.value)
+      return {
+        value: val,
+        label: item.element()?.textContent?.trim() || ctx.stringifyValueLabel(val),
+        disabled: untrack(item.disabled),
+      }
+    })
+  }
+
+  const typeahead = createTypeahead<TypeaheadEntry>({
+    items: typeaheadEntries,
+    getText: (item) => item.label,
+    isDisabled: (item) => item.disabled,
+    getActiveIndex: () => {
+      const entries = typeaheadEntries()
+      const current = untrack(ctx.selectedValue)
+      const eq = untrack(ctx.isItemEqualToValue)
+      return entries.findIndex((entry) => compareItemEquality(entry.value, current, eq))
+    },
+    onMatch(item) {
+      ctx.setSelectedValue(item.value, createChangeEventDetails('none'))
+    },
   })
 
   const state: ComboboxTriggerState = mergeGetterState(fieldCtx.state, {
@@ -119,6 +215,8 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
     'disabled',
     'ref',
     'onClick',
+    'onPointerDown',
+    'onPointerEnter',
     'onMouseDown',
     'onMouseUp',
     'onKeyDown',
@@ -135,7 +233,7 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
       type={buttonBehavior.type()}
       disabled={buttonBehavior.disabled()}
       aria-disabled={buttonBehavior.ariaDisabled()}
-      role={buttonBehavior.role()}
+      role={ctx.inputInsidePopup() ? 'combobox' : buttonBehavior.role()}
       tabindex={buttonBehavior.tabIndex()}
       aria-haspopup={ctx.inputInsidePopup() ? 'dialog' : ctx.grid() ? 'grid' : 'listbox'}
       aria-expanded={ctx.open() ? 'true' : 'false'}
@@ -143,6 +241,7 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
         ctx.open() ? (ctx.inputInsidePopup() ? ctx.popupId() : ctx.listId()) : undefined
       }
       aria-labelledby={labelable.labelId() ?? ctx.labelId()}
+      aria-required={ctx.inputInsidePopup() && ctx.required() ? 'true' : undefined}
       aria-readonly={ctx.readOnly() ? 'true' : undefined}
       data-popup-open={ctx.open()}
       data-pressed={pressed()}
@@ -160,16 +259,148 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
       data-placeholder={ctx.selectionMode() !== 'none' && placeholder()}
       {...rest}
       ref={[props.ref, triggerRef, (node) => setEl(node)]}
+      onPointerDown={composeHandlers(props.onPointerDown, (event) => {
+        if (!event.isPrimary) {
+          return
+        }
+        currentPointerType = event.pointerType
+        activePointerId = event.pointerId
+      })}
+      onPointerEnter={composeHandlers(props.onPointerEnter, (event) => {
+        if (!event.isPrimary) {
+          return
+        }
+        currentPointerType = event.pointerType
+      })}
       onMouseDown={composeHandlers(props.onMouseDown, (event) => {
+        if (untrack(disabled)) {
+          return
+        }
+        if (event.button !== 0) {
+          return
+        }
+        const owningPointerId = activePointerId
+        endPointerGesture(true)
         setPressed(true)
-        if (!untrack(ctx.inputInsidePopup)) {
-          event.preventDefault()
+        const doc = event.currentTarget.ownerDocument
+        const token = ++gestureToken
+
+        if (currentPointerType !== 'touch') {
+          const externalInput = !untrack(ctx.inputInsidePopup)
+            ? untrack(ctx.inputElement)
+            : undefined
+          if (externalInput) {
+            externalInput.focus()
+            event.preventDefault()
+          }
+        }
+
+        // Defer open/close to onClick when a user onClick handler is attached so
+        // event.preventBaseUIHandler() on onClick cannot be bypassed by mousedown opening.
+        const deferToClick = props.onClick !== undefined
+        let openedForDrag = false
+
+        if (!untrack(ctx.readOnly) && !deferToClick) {
+          const wasOpen = untrack(ctx.open)
+          dedupeClickForGesture = true
+          const details = createChangeEventDetails('trigger-press', event, event.currentTarget)
+          ctx.setOpen(!wasOpen, details)
+
+          if (!wasOpen && !details.isCanceled) {
+            flush()
+            if (untrack(ctx.open)) {
+              openedForDrag = true
+              ctx.setTriggerDragActive(true)
+              const popupEl = untrack(ctx.popupElement)
+              const popupRoot = popupEl?.getRootNode()
+              const popupActive =
+                popupRoot instanceof Document || popupRoot instanceof ShadowRoot
+                  ? popupRoot.activeElement
+                  : doc.activeElement
+              if (
+                currentPointerType !== 'touch' &&
+                (untrack(ctx.inputInsidePopup) ||
+                  Boolean(popupActive && popupEl?.contains(popupActive)))
+              ) {
+                // Prevent native mousedown focus from pulling focus back from the nested input to trigger.
+                event.preventDefault()
+              }
+            }
+          }
+        }
+
+        const handleMouseUp = (mouseEvent: MouseEvent) => {
+          if (mouseEvent.button !== 0 || gestureToken !== token) {
+            return
+          }
+          const currentTrigger = untrack(ctx.triggerElement)
+          const releasedOnTrigger = currentTrigger
+            ? isPointOnTrigger(mouseEvent, currentTrigger)
+            : false
+          endPointerGesture(!releasedOnTrigger)
+
+          if (releasedOnTrigger && dedupeClickForGesture) {
+            clearDedupeResetTimer()
+            clearDedupeTimer = setTimeout(() => {
+              clearDedupeTimer = undefined
+              if (gestureToken === token) {
+                dedupeClickForGesture = false
+              }
+            }, 0)
+          }
+
+          if (!openedForDrag || !currentTrigger || !untrack(ctx.open)) {
+            return
+          }
+          const target = mouseEvent.target
+          const positioner = untrack(ctx.positionerElement)
+          const list = untrack(ctx.listElement)
+          if (
+            releasedOnTrigger ||
+            (isNode(target) &&
+              ((positioner && containsComposed(positioner, target)) ||
+                (list && containsComposed(list, target))))
+          ) {
+            return
+          }
+          ctx.setOpen(false, createChangeEventDetails('cancel-open', mouseEvent))
+        }
+
+        const handlePointerCancel = (pointerEvent: PointerEvent) => {
+          if (gestureToken !== token) {
+            return
+          }
+          if (owningPointerId !== null && pointerEvent.pointerId !== owningPointerId) {
+            return
+          }
+          endPointerGesture(true)
+        }
+
+        const handleWindowBlur = () => {
+          if (gestureToken !== token) {
+            return
+          }
+          endPointerGesture(true)
+        }
+
+        const win = doc.defaultView
+        doc.addEventListener('mouseup', handleMouseUp)
+        doc.addEventListener('pointercancel', handlePointerCancel)
+        win?.addEventListener('blur', handleWindowBlur)
+        cleanupGestureListeners = () => {
+          doc.removeEventListener('mouseup', handleMouseUp)
+          doc.removeEventListener('pointercancel', handlePointerCancel)
+          win?.removeEventListener('blur', handleWindowBlur)
         }
       })}
       onMouseUp={composeHandlers(props.onMouseUp, () => {
         setPressed(false)
       })}
       onClick={composeHandlers(props.onClick, (event) => {
+        if (dedupeClickForGesture && event.detail > 0) {
+          dedupeClickForGesture = false
+          return
+        }
         buttonBehavior.handleClick(event, (ev) => {
           if (untrack(disabled) || untrack(ctx.readOnly)) {
             return
@@ -192,6 +423,7 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
         })
       })}
       onKeyDown={composeHandlers(props.onKeyDown, (event) => {
+        dedupeClickForGesture = false
         buttonBehavior.handleKeyDown(event)
         if (untrack(disabled) || untrack(ctx.readOnly)) {
           return
@@ -199,6 +431,12 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
           event.preventDefault()
           ctx.setOpen(true, createChangeEventDetails('list-navigation', event, event.currentTarget))
+          return
+        }
+        if (!untrack(ctx.open) && untrack(ctx.selectionMode) === 'single') {
+          if (typeahead.handleKeyDown(event)) {
+            event.preventDefault()
+          }
         }
       })}
       onKeyUp={composeHandlers(props.onKeyUp, (event) => {

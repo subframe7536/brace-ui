@@ -1,9 +1,18 @@
+import type { Placement } from '@floating-ui/dom'
 import type { JSX } from '@solidjs/web'
 
 export type Orientation = 'horizontal' | 'vertical'
 
-export type Side = 'top' | 'bottom' | 'left' | 'right'
+export type PhysicalSide = 'top' | 'bottom' | 'left' | 'right'
+export type Side = PhysicalSide | 'inline-start' | 'inline-end'
 export type Align = 'start' | 'center' | 'end'
+export interface OffsetFunctionData {
+  side: Side
+  align: Align
+  anchor: { width: number; height: number }
+  positioner: { width: number; height: number }
+}
+export type PositionerOffset = number | ((data: OffsetFunctionData) => number)
 export type PositionMethod = 'absolute' | 'fixed'
 export type CollisionBoundary =
   | 'clipping-ancestors'
@@ -18,11 +27,21 @@ export type CollisionAvoidance =
       side?: 'flip' | 'shift' | 'none' | undefined
       align?: 'flip' | 'shift' | 'none' | undefined
       fallbackAxisSide?: 'start' | 'end' | 'none' | undefined
+      /**
+       * Ordered list of placements (`side` or `side-align`) to try sequentially when the preferred placement overflows.
+       * Pass `[]` to keep the preferred placement without flipping to opposite sides.
+       */
+      fallbackPlacements?: ReadonlyArray<Placement> | undefined
     }
   | {
       side?: 'none' | undefined
       align?: 'shift' | 'none' | undefined
       fallbackAxisSide?: 'start' | 'end' | 'none' | undefined
+      /**
+       * Ordered list of placements (`side` or `side-align`) to try sequentially when the preferred placement overflows.
+       * Pass `[]` to keep the preferred placement without flipping to opposite sides.
+       */
+      fallbackPlacements?: ReadonlyArray<Placement> | undefined
     }
 
 export type MaybeAccessor<T> = T | (() => T)

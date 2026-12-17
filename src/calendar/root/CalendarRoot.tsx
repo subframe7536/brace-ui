@@ -137,7 +137,11 @@ function normalizeCalendarValueForMode(
   return isCalendarDateRangeLike(value) ? value : null
 }
 
-function serializeCalendarValue(mode: CalendarSelectionMode, value: CalendarValue): string {
+function serializeCalendarValue(
+  mode: CalendarSelectionMode,
+  value: CalendarValue,
+  required = false,
+): string {
   const normalized = normalizeCalendarValueForMode(mode, value)
   if (mode === 'single') {
     const d = normalized as CalendarDate | null
@@ -151,9 +155,10 @@ function serializeCalendarValue(mode: CalendarSelectionMode, value: CalendarValu
   if (!range) {
     return ''
   }
-  return range.end
-    ? `${formatCalendarDate(range.start)}/${formatCalendarDate(range.end)}`
-    : formatCalendarDate(range.start)
+  if (!range.end) {
+    return required ? '' : formatCalendarDate(range.start)
+  }
+  return `${formatCalendarDate(range.start)}/${formatCalendarDate(range.end)}`
 }
 
 function isCalendarValueFilled(mode: CalendarSelectionMode, value: CalendarValue): boolean {
@@ -1741,10 +1746,11 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
       const resetForm = getResetFormFromEvent(event)
       const currentMode = untrack(mode)
       const currentVal = untrack(value)
+      const isRequired = untrack(() => Boolean(props.required))
       if (untrack(() => props.value !== undefined)) {
         preserveNativeControlOnReset(
           untrack(hiddenInputElement),
-          serializeCalendarValue(currentMode, currentVal),
+          serializeCalendarValue(currentMode, currentVal, isRequired),
           resetForm,
         )
         return
@@ -1753,7 +1759,7 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
       if (isCalendarValueEqual(currentVal, nextDefault)) {
         preserveNativeControlOnReset(
           untrack(hiddenInputElement),
-          serializeCalendarValue(currentMode, currentVal),
+          serializeCalendarValue(currentMode, currentVal, isRequired),
           resetForm,
         )
         return
@@ -1763,14 +1769,14 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
       if (details.isCanceled) {
         preserveNativeControlOnReset(
           untrack(hiddenInputElement),
-          serializeCalendarValue(currentMode, currentVal),
+          serializeCalendarValue(currentMode, currentVal, isRequired),
           resetForm,
         )
         return
       }
       preserveNativeControlOnReset(
         untrack(hiddenInputElement),
-        serializeCalendarValue(currentMode, nextDefault),
+        serializeCalendarValue(currentMode, nextDefault, isRequired),
         resetForm,
       )
       setHoveredDate(null)
@@ -1970,7 +1976,7 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
             required={props.required}
             disabled={disabled()}
             readonly={readOnly()}
-            value={serializeCalendarValue(mode(), value())}
+            value={serializeCalendarValue(mode(), value(), Boolean(props.required))}
             tabindex={-1}
             aria-hidden="true"
             onFocus={() => {

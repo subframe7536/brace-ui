@@ -15,9 +15,11 @@ import { createChangeEventDetails } from '../../internals/event-details'
 import { createOverlayDismissal } from '../../internals/overlay/dismissal'
 import { isInsideOverlayLayer } from '../../internals/overlay/overlay-stack'
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { Align, BaseUIComponentProps, Side } from '../../internals/types'
 import { useComboboxRootContext } from '../root/ComboboxRootContext'
+import { getComboboxPopupId } from '../root/utils'
 import { ComboboxInternalDismissButton } from '../utils/ComboboxInternalDismissButton'
 import { useListEmpty } from '../utils/parts'
 
@@ -91,14 +93,21 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
   const [el, setEl] = createSignal<HTMLElement>()
   const empty = createMemo(() => useListEmpty())
 
-  createEffect(
-    () => props.id,
-    (id) => {
-      if (typeof id === 'string' && id) {
-        ctx.setPopupId(id)
-      }
-    },
-  )
+  const fallbackId = () => {
+    if (props.id !== undefined) {
+      return props.id
+    }
+    const rootId = ctx.id()
+    return getComboboxPopupId(rootId) ?? `${rootId}-popup`
+  }
+
+  registerRenderedId({
+    element: el,
+    fallbackId,
+    render: () => props.render,
+    getCurrentId: ctx.popupId,
+    setCurrentId: ctx.setPopupId,
+  })
 
   createEffect(
     () => ({ node: el(), inputEl: ctx.inputElement() }),
@@ -112,29 +121,69 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
   const transitionRef = ctx.transition.createElementRef()
   const popupRef = createElementSetterRef(ctx.setPopupElement, ctx.popupElement)
 
+  let canAutoFocusNestedInput = false
+  let pendingNestedInputFocus = false
+  let lastNestedInput: HTMLInputElement | undefined
+
+  const getNestedInput = (node: HTMLElement): HTMLElement | null => {
+    const inputEl = untrack(ctx.inputElement)
+    if (inputEl && node.contains(inputEl)) {
+      return inputEl
+    }
+    return node.querySelector<HTMLElement>('[role="combobox"]')
+  }
+
   // Focus input/initialFocus when opened and restore finalFocus when closed
   createEffect(
-    () => ({ isOpen: ctx.open(), node: el(), inside: ctx.inputInsidePopup() }),
-    ({ isOpen, node, inside }) => {
+    () => ({ isOpen: ctx.open(), node: el() }),
+    ({ isOpen, node }) => {
       if (!isOpen || !node) {
+        canAutoFocusNestedInput = false
+        pendingNestedInputFocus = false
+        lastNestedInput = undefined
         return
       }
+      canAutoFocusNestedInput = false
+      pendingNestedInputFocus = false
+      lastNestedInput = undefined
+
       const initialFocus = props.initialFocus
       if (initialFocus !== false) {
         if (typeof initialFocus === 'function') {
           const target = initialFocus('pointer')
           if (target instanceof HTMLElement) {
             target.focus({ preventScroll: true })
-          } else if (target === true && inside) {
-            untrack(ctx.inputElement)?.focus({ preventScroll: true })
+          } else if (target === true) {
+            canAutoFocusNestedInput = true
+            const nested = getNestedInput(node)
+            if (nested) {
+              nested.focus({ preventScroll: true })
+              if (nested instanceof HTMLInputElement) {
+                lastNestedInput = nested
+              }
+            } else {
+              pendingNestedInputFocus = true
+            }
           }
         } else if (initialFocus instanceof HTMLElement) {
           initialFocus.focus({ preventScroll: true })
-        } else if (inside) {
-          untrack(ctx.inputElement)?.focus({ preventScroll: true })
+        } else {
+          canAutoFocusNestedInput = true
+          const nested = getNestedInput(node)
+          if (nested) {
+            nested.focus({ preventScroll: true })
+            if (nested instanceof HTMLInputElement) {
+              lastNestedInput = nested
+            }
+          } else {
+            pendingNestedInputFocus = true
+          }
         }
       }
       return () => {
+        canAutoFocusNestedInput = false
+        pendingNestedInputFocus = false
+        lastNestedInput = undefined
         const finalFocus = props.finalFocus
         if (finalFocus === false) {
           return
@@ -148,6 +197,49 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
           finalFocus.focus({ preventScroll: true })
         }
       }
+    },
+  )
+
+  // Focus nested input when it mounts deferred after open or remounts while open
+  createEffect(
+    () => ({ isOpen: ctx.open(), node: el(), inputEl: ctx.inputElement() }),
+    ({ isOpen, node, inputEl }) => {
+      if (!isOpen || !node || !inputEl || !node.contains(inputEl)) {
+        return
+      }
+      const doc = node.ownerDocument
+      const docActive = doc?.activeElement
+      const triggerEl = untrack(ctx.triggerElement)
+      const isFocusedInRoot = (target: HTMLElement | null | undefined): boolean => {
+        if (!target) {
+          return false
+        }
+        const root = target.getRootNode()
+        const localActive =
+          root instanceof Document || root instanceof ShadowRoot ? root.activeElement : docActive
+        return localActive === target
+      }
+      const canStealFocus =
+        !docActive ||
+        docActive === doc.body ||
+        docActive === doc.documentElement ||
+        isFocusedInRoot(node) ||
+        isFocusedInRoot(triggerEl)
+
+      if (pendingNestedInputFocus) {
+        pendingNestedInputFocus = false
+        lastNestedInput = inputEl
+        if (canStealFocus) {
+          inputEl.focus({ preventScroll: true })
+        }
+        return
+      }
+      if (canAutoFocusNestedInput && lastNestedInput && lastNestedInput !== inputEl) {
+        if (canStealFocus) {
+          inputEl.focus({ preventScroll: true })
+        }
+      }
+      lastNestedInput = inputEl
     },
   )
 
@@ -205,7 +297,7 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
       <Render
         defaultTag="div"
         state={state}
-        id={props.id ?? ctx.popupId()}
+        id={fallbackId()}
         role={ctx.inputInsidePopup() ? 'dialog' : undefined}
         tabindex={props.tabindex ?? -1}
         {...ctx.transition.dataAttrs}

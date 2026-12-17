@@ -1,8 +1,9 @@
 import type { JSX } from '@solidjs/web'
-import { omit, onSettled, untrack } from 'solid-js'
+import { createSignal, omit } from 'solid-js'
 
 import { composeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
 import type { SliderRoot } from '../root/SliderRoot'
 import { useSliderRootContext } from '../root/SliderRootContext'
@@ -30,13 +31,16 @@ const handleMouseDown = (
  * Documentation: [Base UI Slider](https://base-ui.com/react/components/slider)
  */
 export function SliderLabel(props: SliderLabelProps): JSX.Element {
-  const { state, setLabelId, getControlElement, rootLabelId } = useSliderRootContext()
+  const { state, labelId, setLabelId, getControlElement, rootLabelId } = useSliderRootContext()
+  const [el, setEl] = createSignal<HTMLElement | null>(null)
+  const resolvedId = rootLabelId
 
-  onSettled(() => {
-    setLabelId(untrack(rootLabelId))
-    return () => {
-      setLabelId(undefined)
-    }
+  registerRenderedId({
+    element: el,
+    fallbackId: resolvedId,
+    render: () => props.render,
+    getCurrentId: labelId,
+    setCurrentId: setLabelId,
   })
 
   const handleClick = (): void => {
@@ -47,13 +51,13 @@ export function SliderLabel(props: SliderLabelProps): JSX.Element {
     }
   }
 
-  const rest = omit(props, 'onClick', 'onMouseDown', 'id' as never)
+  const rest = omit(props, 'onClick', 'onMouseDown', 'ref')
 
   return (
     <Render
       defaultTag="div"
       state={state}
-      id={rootLabelId()}
+      id={resolvedId()}
       data-dragging={state.dragging}
       data-orientation={state.orientation}
       data-disabled={state.disabled}
@@ -63,6 +67,7 @@ export function SliderLabel(props: SliderLabelProps): JSX.Element {
       data-dirty={state.dirty}
       data-focused={state.focused}
       {...rest}
+      ref={[props.ref, (node) => setEl(node as HTMLElement)]}
       onMouseDown={composeHandlers(props.onMouseDown, handleMouseDown)}
       onClick={composeHandlers(props.onClick, handleClick)}
     />

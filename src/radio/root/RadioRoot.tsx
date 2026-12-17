@@ -155,6 +155,7 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
     const unregister = validation.registerInput(el, {
       getControlElement: () => radioEl,
       value: undefined,
+      isChecked: checked,
     })
     return () => {
       unregister?.()
@@ -180,7 +181,7 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
         groupContext.registerInputRef(null)
         return
       }
-      const unregister = groupContext.registerInputRef(el)
+      const unregister = groupContext.registerInputRef(el, checked)
       return () => {
         unregister?.()
       }

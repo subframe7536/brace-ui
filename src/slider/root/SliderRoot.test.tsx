@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { action, createSignal, flush, isPending } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { DirectionProvider } from '../../direction-provider'
@@ -1977,6 +1977,597 @@ describe('<Slider.Root />', () => {
       setMaxVal(60)
       flush()
       expect(input.value).toBe('60')
+    })
+  })
+  describe('native edit rejection (E6)', () => {
+    it('restores accepted native range value when change is canceled, controlled-ignored, or violates minStepsBetweenValues', () => {
+      render(() => (
+        <form data-testid="form">
+          <Slider.Root
+            name="canceled"
+            defaultValue={30}
+            onValueChange={(_val, details) => details.cancel()}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root name="controlled" value={30}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root name="ranged" defaultValue={[20, 30]} minStepsBetweenValues={10}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb index={0} />
+                <Slider.Thumb index={1} />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </form>
+      ))
+
+      const form = screen.getByTestId('form') as HTMLFormElement
+      const sliders = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [canceledInput, controlledInput, rangeLowInput] = sliders
+
+      canceledInput!.value = '75'
+      fireEvent.change(canceledInput!)
+      expect(canceledInput!.value).toBe('30')
+      expect(canceledInput!.getAttribute('aria-valuenow')).toBe('30')
+
+      controlledInput!.value = '75'
+      fireEvent.change(controlledInput!)
+      expect(controlledInput!.value).toBe('30')
+
+      rangeLowInput!.value = '25'
+      fireEvent.change(rangeLowInput!)
+      expect(rangeLowInput!.value).toBe('20')
+
+      const formData = new FormData(form)
+      expect(formData.get('canceled')).toBe('30')
+      expect(formData.get('controlled')).toBe('30')
+      expect(formData.getAll('ranged')).toEqual(['20', '30'])
+    })
+
+    it('preserves same-task accepted FormData on 60 -> 82 native change for uncontrolled and controlled sliders (E6)', () => {
+      const onUncontrolledChange = vi.fn<(val: number) => void>()
+      const onUncontrolledCommit = vi.fn<(val: number) => void>()
+      const [controlledVal, setControlledVal] = createSignal(60)
+      const onControlledChange = vi.fn<(val: number) => void>((next) => setControlledVal(next))
+
+      render(() => (
+        <form data-testid="slider-same-task-form">
+          <Slider.Root
+            name="vol"
+            defaultValue={60}
+            onValueChange={onUncontrolledChange}
+            onValueCommitted={onUncontrolledCommit}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root name="ctrlVol" value={controlledVal()} onValueChange={onControlledChange}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </form>
+      ))
+
+      const form = screen.getByTestId('slider-same-task-form') as HTMLFormElement
+      const [uncontrolledInput, controlledInput] = screen.getAllByRole(
+        'slider',
+      ) as Array<HTMLInputElement>
+
+      // Same task (before flush!): FormData must reflect accepted 82, not stale 60
+      uncontrolledInput!.value = '82'
+      fireEvent.change(uncontrolledInput!)
+      expect(uncontrolledInput!.value).toBe('82')
+      expect(new FormData(form).get('vol')).toBe('82')
+      expect(onUncontrolledChange).toHaveBeenCalledTimes(1)
+      expect(onUncontrolledCommit).toHaveBeenCalledTimes(1)
+
+      controlledInput!.value = '82'
+      fireEvent.change(controlledInput!)
+      expect(controlledInput!.value).toBe('82')
+      expect(new FormData(form).get('ctrlVol')).toBe('82')
+      expect(onControlledChange).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('audit regressions (E10)', () => {
+    it('preserves scheduled rAF thumb focus on quick pointer release, and resets thumb input margin', () => {
+      let rafCb: FrameRequestCallback | undefined
+      const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        rafCb = cb
+        return 42
+      })
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+
+      try {
+        const { container } = render(() => (
+          <Slider.Root defaultValue={30}>
+            <Slider.Control data-testid="control">
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        ))
+
+        const control = screen.getByTestId('control')
+        mockRect(control, { left: 0, right: 100, width: 100 })
+        const input = container.querySelector('input[type="range"]') as HTMLInputElement
+        expect(input.style.margin).toBe('0px')
+
+        fireEvent.pointerDown(control, { clientX: 50, clientY: 10, button: 0, pointerId: 1 })
+        document.dispatchEvent(
+          new PointerEvent('pointerup', { clientX: 50, clientY: 10, pointerId: 1 }),
+        )
+        expect(cancelSpy).not.toHaveBeenCalled()
+        expect(rafCb).toBeDefined()
+
+        rafCb!(16)
+        expect(document.activeElement).toBe(input)
+        // Arrow key right after focus advances slider
+        fireEvent.keyDown(input, { key: 'ArrowRight' })
+        flush()
+        expect(Number(input.value)).toBeGreaterThan(50)
+      } finally {
+        rafSpy.mockRestore()
+        cancelSpy.mockRestore()
+      }
+    })
+
+    it('cancels queued rAF thumb focus on pointercancel and touchcancel before rAF fires (E10)', () => {
+      let rafCb: FrameRequestCallback | undefined
+      let canceledId: number | undefined
+      const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        rafCb = cb
+        return 77
+      })
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+        canceledId = id
+        rafCb = undefined
+      })
+
+      try {
+        const { container } = render(() => (
+          <div>
+            <button type="button" data-testid="other">
+              Other
+            </button>
+            <Slider.Root defaultValue={30}>
+              <Slider.Control data-testid="control">
+                <Slider.Track>
+                  <Slider.Thumb />
+                </Slider.Track>
+              </Slider.Control>
+            </Slider.Root>
+          </div>
+        ))
+
+        const other = screen.getByTestId('other') as HTMLButtonElement
+        const control = screen.getByTestId('control')
+        mockRect(control, { left: 0, right: 100, width: 100 })
+        const input = container.querySelector('input[type="range"]') as HTMLInputElement
+
+        // 1) pointercancel before rAF cancels queued focus
+        other.focus()
+        fireEvent.pointerDown(control, { clientX: 50, clientY: 10, button: 0, pointerId: 2 })
+        expect(rafCb).toBeDefined()
+        document.dispatchEvent(
+          new PointerEvent('pointercancel', { clientX: 50, clientY: 10, pointerId: 2 }),
+        )
+        expect(cancelSpy).toHaveBeenCalledWith(77)
+        expect(canceledId).toBe(77)
+        expect(document.activeElement).toBe(other)
+        expect(document.activeElement).not.toBe(input)
+
+        // 2) touchcancel before rAF cancels queued focus
+        cancelSpy.mockClear()
+        other.focus()
+        fireEvent.pointerDown(control, {
+          clientX: 40,
+          clientY: 10,
+          button: 0,
+          pointerId: 3,
+          pointerType: 'touch',
+        })
+        const touchStart = new Event('touchstart', { bubbles: true })
+        Object.defineProperty(touchStart, 'changedTouches', {
+          value: [{ identifier: 1, clientX: 40, clientY: 10 }],
+        })
+        control.dispatchEvent(touchStart)
+        const touchCancel = new Event('touchcancel', { bubbles: true })
+        Object.defineProperty(touchCancel, 'changedTouches', {
+          value: [{ identifier: 1, clientX: 40, clientY: 10 }],
+        })
+        document.dispatchEvent(touchCancel)
+        // Also test pointercancel while touchId is active
+        fireEvent.pointerDown(control, {
+          clientX: 40,
+          clientY: 10,
+          button: 0,
+          pointerId: 4,
+          pointerType: 'touch',
+        })
+        document.dispatchEvent(
+          new PointerEvent('pointercancel', { clientX: 40, clientY: 10, pointerId: 4 }),
+        )
+        expect(cancelSpy).toHaveBeenCalled()
+        expect(document.activeElement).toBe(other)
+      } finally {
+        rafSpy.mockRestore()
+        cancelSpy.mockRestore()
+      }
+    })
+
+    it('forwards Field aria-invalid and Field.Description/Error aria-describedby to range input', () => {
+      const { container } = render(() => (
+        <Field.Root invalid>
+          <Field.Description id="slider-desc">Pick volume</Field.Description>
+          <Slider.Root defaultValue={20}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb aria-describedby="custom-desc" />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Field.Error id="slider-err" match>
+            Invalid value
+          </Field.Error>
+        </Field.Root>
+      ))
+      flush()
+
+      const input = container.querySelector('input[type="range"]') as HTMLInputElement
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+      const describedBy = input.getAttribute('aria-describedby') ?? ''
+      expect(describedBy).toContain('custom-desc')
+      expect(describedBy).toContain('slider-desc')
+      expect(describedBy).toContain('slider-err')
+    })
+  })
+
+  describe('raw dispatchEvent immediate FormData and pointerId gating (E6/E10)', () => {
+    it('preserves immediate FormData before flush on raw dispatchEvent for single/range uncontrolled and controlled sliders while restoring on cancel/ignore/minDistance/readOnly (E6)', () => {
+      const [ctrlSingle, setCtrlSingle] = createSignal(60)
+      const [normSingle, setNormSingle] = createSignal(60)
+      const [ctrlRange, setCtrlRange] = createSignal<Array<number>>([20, 60])
+
+      render(() => (
+        <form data-testid="raw-slider-form">
+          <Slider.Root name="uSingle" defaultValue={60}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root
+            name="cSingle"
+            value={ctrlSingle()}
+            onValueChange={(next) => setCtrlSingle(next)}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root name="uRange" defaultValue={[20, 60]} minStepsBetweenValues={10}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb index={0} />
+                <Slider.Thumb index={1} />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root
+            name="cRange"
+            value={ctrlRange()}
+            onValueChange={(next) => setCtrlRange(next as Array<number>)}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb index={0} />
+                <Slider.Thumb index={1} />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root name="roSingle" defaultValue={60} readOnly>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root
+            name="cancelSingle"
+            value={60}
+            onValueChange={(_, details) => details.cancel()}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root name="ignoreSingle" value={60} onValueChange={() => {}}>
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <Slider.Root
+            name="normSingle"
+            value={normSingle()}
+            onValueChange={(next) => setNormSingle(next === 82 ? 80 : next)}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </form>
+      ))
+      flush()
+
+      const form = screen.getByTestId('raw-slider-form') as HTMLFormElement
+      const byName = (name: string) =>
+        Array.from(form.querySelectorAll<HTMLInputElement>(`input[type="range"][name="${name}"]`))
+
+      // Raw dispatchEvent BEFORE any flush: accepted single & range (uncontrolled + controlled)
+      const uSingle = byName('uSingle')[0]!
+      uSingle.value = '82'
+      uSingle.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(new FormData(form).get('uSingle')).toBe('82')
+
+      const cSingle = byName('cSingle')[0]!
+      cSingle.value = '82'
+      cSingle.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(new FormData(form).get('cSingle')).toBe('82')
+
+      const uRangeThumbs = byName('uRange')
+      uRangeThumbs[1]!.value = '82'
+      uRangeThumbs[1]!.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(new FormData(form).getAll('uRange')).toEqual(['20', '82'])
+
+      // Min distance violation on uRange restores immediately before flush
+      uRangeThumbs[0]!.value = '78'
+      uRangeThumbs[0]!.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(new FormData(form).getAll('uRange')).toEqual(['20', '82'])
+
+      const cRangeThumbs = byName('cRange')
+      cRangeThumbs[1]!.value = '82'
+      cRangeThumbs[1]!.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(new FormData(form).getAll('cRange')).toEqual(['20', '82'])
+
+      // ReadOnly and canceled restore immediately before flush
+      const roSingle = byName('roSingle')[0]!
+      roSingle.value = '82'
+      roSingle.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(new FormData(form).get('roSingle')).toBe('60')
+
+      const cancelSingle = byName('cancelSingle')[0]!
+      cancelSingle.value = '82'
+      cancelSingle.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(new FormData(form).get('cancelSingle')).toBe('60')
+
+      // Ignored controlled restores immediately BEFORE any flush (no optimistic proposal)
+      const ignoreSingle = byName('ignoreSingle')[0]!
+      ignoreSingle.value = '82'
+      ignoreSingle.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(ignoreSingle.value).toBe('60')
+      expect(new FormData(form).get('ignoreSingle')).toBe('60')
+
+      // Sync normalized controlled (82 -> 80) reflects 80 immediately BEFORE any flush
+      const normSlider = byName('normSingle')[0]!
+      normSlider.value = '82'
+      normSlider.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(normSlider.value).toBe('80')
+      expect(new FormData(form).get('normSingle')).toBe('80')
+
+      flush()
+      expect(new FormData(form).get('ignoreSingle')).toBe('60')
+      expect(new FormData(form).get('normSingle')).toBe('80')
+      expect(new FormData(form).get('uSingle')).toBe('82')
+      expect(new FormData(form).get('cSingle')).toBe('82')
+      expect(new FormData(form).getAll('uRange')).toEqual(['20', '82'])
+      expect(new FormData(form).getAll('cRange')).toEqual(['20', '82'])
+    })
+
+    it('ignores unrelated pointercancel/pointerup pointerId without aborting active Slider focus or consuming listeners (E10)', () => {
+      let rafCb: FrameRequestCallback | undefined
+      const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        rafCb = cb
+        return 91
+      })
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {
+        rafCb = undefined
+      })
+
+      try {
+        const { container } = render(() => (
+          <div>
+            <button type="button" data-testid="other-btn">
+              Other
+            </button>
+            <Slider.Root defaultValue={30}>
+              <Slider.Control data-testid="gated-control">
+                <Slider.Track>
+                  <Slider.Thumb />
+                </Slider.Track>
+              </Slider.Control>
+            </Slider.Root>
+          </div>
+        ))
+
+        const other = screen.getByTestId('other-btn') as HTMLButtonElement
+        const control = screen.getByTestId('gated-control')
+        mockRect(control, { left: 0, right: 100, width: 100 })
+        const input = container.querySelector('input[type="range"]') as HTMLInputElement
+
+        // Start active gesture with pointerId: 1
+        other.focus()
+        fireEvent.pointerDown(control, { clientX: 50, clientY: 10, button: 0, pointerId: 1 })
+        expect(rafCb).toBeDefined()
+
+        // Unrelated pointerId: 17 pointercancel and pointerup must NOT abort id1 focus or consume listeners
+        document.dispatchEvent(
+          new PointerEvent('pointercancel', { clientX: 50, clientY: 10, pointerId: 17 }),
+        )
+        document.dispatchEvent(
+          new PointerEvent('pointerup', { clientX: 50, clientY: 10, pointerId: 17 }),
+        )
+        expect(cancelSpy).not.toHaveBeenCalled()
+        expect(rafCb).toBeDefined()
+
+        // Subsequent real pointerId: 1 pointercancel STILL cancels focus (listener was NOT consumed!)
+        document.dispatchEvent(
+          new PointerEvent('pointercancel', { clientX: 50, clientY: 10, pointerId: 1 }),
+        )
+        expect(cancelSpy).toHaveBeenCalledWith(91)
+        expect(document.activeElement).toBe(other)
+
+        // Negative control: unrelated id17 pointercancel followed by rAF still focuses id1 thumb and id1 pointerup ends drag
+        cancelSpy.mockClear()
+        fireEvent.pointerDown(control, { clientX: 60, clientY: 10, button: 0, pointerId: 1 })
+        document.dispatchEvent(
+          new PointerEvent('pointercancel', { clientX: 60, clientY: 10, pointerId: 17 }),
+        )
+        expect(cancelSpy).not.toHaveBeenCalled()
+        rafCb!(16)
+        expect(document.activeElement).toBe(input)
+        document.dispatchEvent(
+          new PointerEvent('pointerup', { clientX: 60, clientY: 10, pointerId: 1 }),
+        )
+        flush()
+        expect(control.hasAttribute('data-dragging')).toBe(false)
+      } finally {
+        rafSpy.mockRestore()
+        cancelSpy.mockRestore()
+      }
+    })
+
+    it('finalizes normalized controlled native value before onValueCommitted requestSubmit without changing proposal argument', () => {
+      const [val, setVal] = createSignal(60)
+      const committedArgs: Array<number> = []
+      const submittedValues: Array<FormDataEntryValue | null> = []
+      let formEl!: HTMLFormElement
+
+      render(() => (
+        <form
+          ref={formEl}
+          onSubmit={(e) => {
+            e.preventDefault()
+            submittedValues.push(new FormData(e.currentTarget).get('norm'))
+          }}
+        >
+          <Slider.Root
+            name="norm"
+            value={val()}
+            onValueChange={(next) => setVal(next === 82 ? 81 : next)}
+            onValueCommitted={(proposed) => {
+              committedArgs.push(proposed)
+              formEl.requestSubmit()
+            }}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </form>
+      ))
+      flush()
+
+      const input = formEl.querySelector('input[type="range"]') as HTMLInputElement
+      input.value = '82'
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+
+      expect(committedArgs).toEqual([82])
+      expect(submittedValues).toEqual(['81'])
+      expect(input.value).toBe('81')
+    })
+
+    it('does not throw FLUSH_IN_ACTION when a Solid generator action dispatches a controlled Slider native change and preserves action pending semantics', async () => {
+      const [val, setVal] = createSignal(60)
+      let releaseAction!: () => void
+      const gate = new Promise<void>((resolve) => {
+        releaseAction = resolve
+      })
+      let inputEl!: HTMLInputElement
+      let actionError: unknown
+
+      const triggerSliderAction = action(function* () {
+        inputEl.value = '82'
+        inputEl.dispatchEvent(new Event('change', { bubbles: true }))
+        yield gate
+      })
+
+      render(() => (
+        <div>
+          <span data-testid="slider-pending">{String(isPending(() => val()))}</span>
+          <span data-testid="slider-val">{val()}</span>
+          <button
+            type="button"
+            data-testid="slider-action-btn"
+            onClick={() => {
+              void triggerSliderAction().catch((error) => {
+                actionError = error
+              })
+            }}
+          >
+            Run
+          </button>
+          <Slider.Root
+            name="actSlider"
+            value={val()}
+            onValueChange={(next) => setVal(next === 82 ? 81 : next)}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb inputRef={(el) => (inputEl = el)} />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </div>
+      ))
+      flush()
+
+      fireEvent.click(screen.getByTestId('slider-action-btn'))
+      await Promise.resolve()
+      flush()
+
+      expect(actionError).toBeUndefined()
+      expect(screen.getByTestId('slider-pending').textContent).toBe('true')
+      expect(screen.getByTestId('slider-val').textContent).toBe('60')
+
+      releaseAction()
+      await gate
+      await Promise.resolve()
+      flush()
+
+      expect(actionError).toBeUndefined()
+      expect(screen.getByTestId('slider-pending').textContent).toBe('false')
+      expect(screen.getByTestId('slider-val').textContent).toBe('81')
+      expect(inputEl.value).toBe('81')
     })
   })
 })

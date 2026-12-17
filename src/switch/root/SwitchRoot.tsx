@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, omit, untrack, Show } from 'solid-js'
 
+import { useFieldsetRootContext } from '../../fieldset/root/FieldsetRootContext'
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails } from '../../internals/event-details'
@@ -23,7 +24,7 @@ import {
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, ElementPropsOf } from '../../internals/types'
-import { createId, mergeGetterState } from '../../internals/utils'
+import { createId, isExemptFromFieldsetDisabled, mergeGetterState } from '../../internals/utils'
 
 import { SwitchRootProvider } from './SwitchRootContext'
 
@@ -133,9 +134,12 @@ export interface SwitchRootProps extends Omit<
  */
 export function SwitchRoot(props: SwitchRootProps): JSX.Element {
   const field = useFieldRootContext(true)
+  const fieldset = useFieldsetRootContext(true)
   const labelable = useLabelableContext()
+  const [fieldsetLegendExempt, setFieldsetLegendExempt] = createSignal(false)
+  const fieldsetDisabled = (): boolean => Boolean(fieldset?.disabled()) && !fieldsetLegendExempt()
 
-  const disabled = (): boolean => Boolean(field.disabled() || props.disabled)
+  const disabled = (): boolean => Boolean(fieldsetDisabled() || field.disabled() || props.disabled)
   const readOnly = (): boolean => Boolean(props.readOnly)
   const required = (): boolean => Boolean(props.required)
   const isNativeButton = (): boolean => props.nativeButton ?? false
@@ -156,6 +160,12 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
   )
 
   const [switchElement, setSwitchElement] = createSignal<HTMLElement | null>(null)
+  createEffect(
+    () => [fieldset?.disabled(), switchElement()] as const,
+    ([isFieldsetDisabled, el]) => {
+      setFieldsetLegendExempt(Boolean(isFieldsetDisabled) && isExemptFromFieldsetDisabled(el))
+    },
+  )
   const [inputElement, setInputElement] = createSignal<HTMLInputElement | null>(null)
   let switchEl: HTMLElement | null = null
   let inputEl: HTMLInputElement | null = null
@@ -197,6 +207,7 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
     enabled: () => !disabled(),
     id: rootId,
     name: propName,
+    form: () => props.form,
     value: checked,
     getControlElement: () => switchEl,
     getValue: () => untrack(checked),
@@ -228,6 +239,7 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
     field,
     value: checked,
     name,
+    getControlElement: () => inputEl,
     isFilled: (isChecked) => isChecked,
     isDirty: (nextChecked, init) => nextChecked !== Boolean(init),
   })

@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createSignal, omit } from 'solid-js'
 
 import { Render } from '../../internals/render'
+import { createRenderedId } from '../../internals/rendered-id'
 import { createTransitionStatus } from '../../internals/transition-status'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -72,9 +73,15 @@ export function TabsPanel(props: TabsPanelProps): JSX.Element {
     },
   )
 
+  const renderedId = createRenderedId({
+    element: () => (shouldRender() ? panelElement() : null),
+    fallbackId: id,
+    render: () => props.render,
+  })
+
   createEffect(
     () => ({
-      panelId: id(),
+      panelId: renderedId(),
       panelValue: props.value,
       shouldRegister: !hidden() || keepMounted(),
     }),
@@ -112,7 +119,7 @@ export function TabsPanel(props: TabsPanelProps): JSX.Element {
         state={state}
         role="tabpanel"
         id={id()}
-        aria-labelledby={root.getTabIdByPanelValue(props.value)}
+        aria-labelledby={root.getTabIdByPanelValue(props.value) || undefined}
         hidden={hidden()}
         tabindex={props.tabindex ?? (open() ? 0 : -1)}
         inert={!open() ? true : undefined}

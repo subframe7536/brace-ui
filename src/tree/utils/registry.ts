@@ -8,6 +8,7 @@ export interface TreeRegistryOptions<T> {
   getItemChildren?: ((item: T) => ReadonlyArray<T> | undefined) | undefined
   itemToStringLabel?: ((item: T) => string | undefined) | undefined
   isItemDisabled?: ((item: T) => boolean) | undefined
+  isItemSelectable?: ((item: T) => boolean) | undefined
   isItemLeaf?: ((item: T) => boolean) | undefined
   loadChildren?: ((item: T) => Promise<ReadonlyArray<T>>) | undefined
   disabled?: boolean | undefined
@@ -29,6 +30,7 @@ export interface TreeNode<T> {
   /** True when the node is a lazy branch whose children have not been loaded. */
   needsLoad: boolean
   disabled: boolean
+  selectable: boolean
   label: string
 }
 
@@ -124,6 +126,7 @@ export function buildRegistry<T>(
       const disabled =
         rootDisabled ||
         (options.isItemDisabled ? Boolean(options.isItemDisabled(raw)) : defaultIsItemDisabled(raw))
+      const selectable = options.isItemSelectable ? Boolean(options.isItemSelectable(raw)) : true
       const label = options.itemToStringLabel
         ? (options.itemToStringLabel(raw) ?? key)
         : defaultItemToStringLabel(raw, key)
@@ -138,6 +141,7 @@ export function buildRegistry<T>(
         hasChildren: children ? children.length > 0 : needsLoad,
         needsLoad,
         disabled,
+        selectable,
         label,
       }
       nodes.set(key, node)

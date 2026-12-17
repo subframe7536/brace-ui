@@ -1,6 +1,6 @@
 import type { ReferenceElement } from '@floating-ui/dom'
 import type { JSX } from '@solidjs/web'
-import { createSignal } from 'solid-js'
+import { createSignal, omit } from 'solid-js'
 
 import { createId } from '../../internals/utils'
 import { MenuRoot } from '../../menu/root/MenuRoot'
@@ -49,6 +49,13 @@ export interface ContextMenuRootProps extends Omit<
    * @deprecated This prop has no effect on Context Menu.
    */
   closeParentOnEsc?: MenuRootProps['closeParentOnEsc'] | undefined
+  /**
+   * Whether opening the context menu locks body scrolling.
+   * Set to `false` to keep page scrolling unlocked without disabling modal dismissal,
+   * focus handling, ARIA behavior, or the internal backdrop.
+   * @default true
+   */
+  preventScroll?: boolean | undefined
   children?: JSX.Element
 }
 
@@ -77,12 +84,15 @@ export function ContextMenuRoot(props: ContextMenuRootProps): JSX.Element {
       internalBackdropEl = el
     },
     rootId,
+    preventScroll: () => props.preventScroll ?? true,
   }
+
+  const menuProps = omit(props, 'preventScroll')
 
   return (
     <ContextMenuRootProvider value={contextValue}>
       <MenuRootProvider value={undefined as never}>
-        <MenuRoot {...props} />
+        <MenuRoot {...menuProps} />
       </MenuRootProvider>
     </ContextMenuRootProvider>
   )

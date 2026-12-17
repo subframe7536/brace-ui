@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { action, createSignal, flush, isPending } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Field } from '../../field'
@@ -2639,4 +2639,373 @@ describe('grouped clipboard amounts', () => {
       )
     },
   )
+  describe('audit regressions (E3, E4, E6)', () => {
+    it('submits correct magnitude for 1,234.56 in de-DE with useGrouping: false (E3)', () => {
+      const committedSpy = vi.fn<(value: number | null) => void>()
+
+      render(() => (
+        <form data-testid="form">
+          <NumberField.Root
+            name="amount"
+            locale="de-DE"
+            format={{ useGrouping: false }}
+            onValueCommitted={(val) => committedSpy(val)}
+          >
+            <NumberField.Input />
+          </NumberField.Root>
+        </form>
+      ))
+
+      const input = screen.getByRole('textbox') as HTMLInputElement
+      fireEvent.input(input, { target: { value: '1,234.56' } })
+      fireEvent.blur(input)
+
+      expect(committedSpy).toHaveBeenCalledWith(1234.56)
+      const formData = new FormData(screen.getByTestId('form') as HTMLFormElement)
+      expect(formData.get('amount')).toBe('1234.56')
+    })
+
+    it('rebinds form reset listener when form prop changes (E4)', () => {
+      const [formId, setFormId] = createSignal('form-a')
+
+      render(() => (
+        <>
+          <form id="form-a" data-testid="form-a" />
+          <form id="form-b" data-testid="form-b" />
+          <NumberField.Root name="qty" defaultValue={5} form={formId()}>
+            <NumberField.Input />
+            <NumberField.Increment>+</NumberField.Increment>
+          </NumberField.Root>
+        </>
+      ))
+
+      const increment = screen.getByRole('button', { name: 'Increase' })
+      const input = screen.getByRole('textbox') as HTMLInputElement
+
+      fireEvent.click(increment)
+      expect(input.value).toBe('6')
+
+      setFormId('form-b')
+      flush()
+
+      ;(screen.getByTestId('form-a') as HTMLFormElement).reset()
+      flush()
+      expect(input.value).toBe('6')
+
+      ;(screen.getByTestId('form-b') as HTMLFormElement).reset()
+      flush()
+      expect(input.value).toBe('5')
+      expect(new FormData(screen.getByTestId('form-b') as HTMLFormElement).get('qty')).toBe('5')
+
+      fireEvent.click(increment)
+      expect(input.value).toBe('6')
+    })
+
+    it('restores accepted native value and skips error clearing when hidden input change is canceled or ignored (E6)', () => {
+      const clearErrorsSpy = vi.fn<() => void>()
+
+      render(() => (
+        <Form errors={{ qty: 'Server error' }} onClearErrors={clearErrorsSpy} data-testid="form">
+          <Field.Root name="qty">
+            <NumberField.Root
+              defaultValue={12}
+              onValueChange={(_val, details) => {
+                details.cancel()
+              }}
+            >
+              <NumberField.Input />
+            </NumberField.Root>
+          </Field.Root>
+        </Form>
+      ))
+
+      const form = screen.getByTestId('form') as HTMLFormElement
+      const hidden = form.querySelector('input[type="number"]') as HTMLInputElement
+      hidden.value = '45'
+      fireEvent.change(hidden)
+
+      expect(hidden.value).toBe('12')
+      expect(new FormData(form).get('qty')).toBe('12')
+      expect(clearErrorsSpy).not.toHaveBeenCalled()
+    })
+
+    it('restores controlled and clamped native hidden input values on autofill change (E6)', () => {
+      render(() => (
+        <form data-testid="form-controlled">
+          <NumberField.Root name="controlled" value={12}>
+            <NumberField.Input />
+          </NumberField.Root>
+          <NumberField.Root name="clamped" defaultValue={12} max={100}>
+            <NumberField.Input />
+          </NumberField.Root>
+        </form>
+      ))
+
+      const form = screen.getByTestId('form-controlled') as HTMLFormElement
+      const [controlledHidden, clampedHidden] = Array.from(
+        form.querySelectorAll('input[type="number"]'),
+      ) as Array<HTMLInputElement>
+
+      controlledHidden!.value = '45'
+      fireEvent.change(controlledHidden!)
+      expect(controlledHidden!.value).toBe('12')
+      expect(new FormData(form).get('controlled')).toBe('12')
+
+      clampedHidden!.value = '200'
+      fireEvent.change(clampedHidden!)
+      expect(clampedHidden!.value).toBe('100')
+      expect(new FormData(form).get('clamped')).toBe('100')
+    })
+
+    it('preserves same-task accepted FormData on 12 -> 19 native edit while retaining clamping and callback counts (E6)', () => {
+      const onChange = vi.fn<(val: number | null) => void>()
+      const onReadOnlyChange = vi.fn<(val: number | null) => void>()
+
+      render(() => (
+        <form data-testid="same-task-form">
+          <NumberField.Root name="qty" defaultValue={12} max={50} onValueChange={onChange}>
+            <NumberField.Input data-testid="qty-visible" />
+          </NumberField.Root>
+          <NumberField.Root name="ro" defaultValue={12} readOnly onValueChange={onReadOnlyChange}>
+            <NumberField.Input />
+          </NumberField.Root>
+        </form>
+      ))
+
+      const form = screen.getByTestId('same-task-form') as HTMLFormElement
+      const visible = screen.getByTestId('qty-visible') as HTMLInputElement
+      const [qtyHidden, roHidden] = Array.from(
+        form.querySelectorAll('input[type="number"]'),
+      ) as Array<HTMLInputElement>
+
+      // Visible input edit 12 -> 19 updates FormData in the SAME task (before flush)
+      fireEvent.input(visible, { target: { value: '19' } })
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange).toHaveBeenLastCalledWith(19, expect.anything())
+      expect(new FormData(form).get('qty')).toBe('19')
+
+      // Native hidden input change 19 -> 25 preserves '25' in the SAME task
+      qtyHidden!.value = '25'
+      fireEvent.change(qtyHidden!)
+      expect(onChange).toHaveBeenCalledTimes(2)
+      expect(onChange).toHaveBeenLastCalledWith(25, expect.anything())
+      expect(qtyHidden!.value).toBe('25')
+      expect(new FormData(form).get('qty')).toBe('25')
+
+      // Unchanged native change does not fire extra callbacks
+      qtyHidden!.value = '25'
+      fireEvent.change(qtyHidden!)
+      expect(onChange).toHaveBeenCalledTimes(2)
+
+      // ReadOnly restores immediately and fires 0 callbacks
+      roHidden!.value = '19'
+      fireEvent.change(roHidden!)
+      expect(roHidden!.value).toBe('12')
+      expect(new FormData(form).get('ro')).toBe('12')
+      expect(onReadOnlyChange).not.toHaveBeenCalled()
+    })
+
+    it('preserves immediate FormData before flush for accepted/normalized controlled NumberField, never submits optimistic ignored proposals, and preserves server errors/validation (E6)', () => {
+      const [acceptedVal, setAcceptedVal] = createSignal<number | null>(12)
+      const [normalizedVal, setNormalizedVal] = createSignal<number | null>(12)
+      const [ignoredErrors, setIgnoredErrors] = createSignal<Record<string, string>>({
+        qty: 'Server error',
+      })
+      const [acceptedErrors, setAcceptedErrors] = createSignal<Record<string, string>>({
+        qty: 'Server error',
+      })
+      const [acceptedFormVal, setAcceptedFormVal] = createSignal<number | null>(12)
+      const onIgnoredClear = vi.fn<() => void>()
+      const onIgnoredValidate = vi.fn<(val: unknown) => string | null>(() => null)
+      const onIgnoredSubmit = vi.fn<() => void>()
+      const onAcceptedValidate = vi.fn<(val: unknown) => string | null>(() => null)
+      const onAcceptedSubmit = vi.fn<(vals: Record<string, unknown>) => void>()
+
+      render(() => (
+        <>
+          <form data-testid="raw-nf-form">
+            <NumberField.Root
+              name="accepted"
+              value={acceptedVal()}
+              onValueChange={(next) => setAcceptedVal(next)}
+            >
+              <NumberField.Input />
+            </NumberField.Root>
+            <NumberField.Root
+              name="normalized"
+              value={normalizedVal()}
+              onValueChange={(next) => setNormalizedVal(next === 19 ? 18 : next)}
+            >
+              <NumberField.Input />
+            </NumberField.Root>
+            <NumberField.Root
+              name="canceled"
+              value={12}
+              onValueChange={(_, details) => details.cancel()}
+            >
+              <NumberField.Input />
+            </NumberField.Root>
+            <NumberField.Root name="ignored" value={12} onValueChange={() => {}}>
+              <NumberField.Input />
+            </NumberField.Root>
+          </form>
+          <Form
+            data-testid="ignored-err-form"
+            errors={ignoredErrors()}
+            onClearErrors={(next) => {
+              onIgnoredClear()
+              setIgnoredErrors(next as Record<string, string>)
+            }}
+            onFormSubmit={onIgnoredSubmit}
+          >
+            <Field.Root name="qty" validationMode="onChange" validate={onIgnoredValidate}>
+              <NumberField.Root value={12} onValueChange={() => {}}>
+                <NumberField.Input />
+              </NumberField.Root>
+              <Field.Error data-testid="ignored-nf-err" />
+            </Field.Root>
+          </Form>
+          <Form
+            data-testid="accepted-err-form"
+            errors={acceptedErrors()}
+            onClearErrors={(next) => setAcceptedErrors(next as Record<string, string>)}
+            onFormSubmit={onAcceptedSubmit}
+          >
+            <Field.Root name="qty" validationMode="onChange" validate={onAcceptedValidate}>
+              <NumberField.Root
+                value={acceptedFormVal()}
+                onValueChange={(next) => setAcceptedFormVal(next)}
+              >
+                <NumberField.Input />
+              </NumberField.Root>
+              <Field.Error data-testid="accepted-nf-err" />
+            </Field.Root>
+          </Form>
+        </>
+      ))
+      flush()
+
+      const form = screen.getByTestId('raw-nf-form') as HTMLFormElement
+      const [acceptedInput, normalizedInput, canceledInput, ignoredInput] = Array.from(
+        form.querySelectorAll('input[type="number"]'),
+      ) as Array<HTMLInputElement>
+
+      // Raw dispatchEvent BEFORE any flush: accepted controlled value is preserved immediately
+      acceptedInput!.value = '19'
+      acceptedInput!.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(acceptedInput!.value).toBe('19')
+      expect(new FormData(form).get('accepted')).toBe('19')
+
+      // Sync normalized parent (19 -> 18) submits 18 immediately before flush, not 19
+      normalizedInput!.value = '19'
+      normalizedInput!.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(normalizedInput!.value).toBe('18')
+      expect(new FormData(form).get('normalized')).toBe('18')
+
+      // Canceled restores immediately before flush
+      canceledInput!.value = '19'
+      canceledInput!.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(canceledInput!.value).toBe('12')
+      expect(new FormData(form).get('canceled')).toBe('12')
+
+      // Ignored controlled restores immediately BEFORE any flush (no optimistic proposal)
+      ignoredInput!.value = '19'
+      ignoredInput!.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(ignoredInput!.value).toBe('12')
+      expect(new FormData(form).get('ignored')).toBe('12')
+
+      // Ignored proposal inside Form must NOT clear server error, validate 19, or allow submit
+      const ignoredErrForm = screen.getByTestId('ignored-err-form') as HTMLFormElement
+      const ignoredHidden = ignoredErrForm.querySelector('input[type="number"]') as HTMLInputElement
+      ignoredHidden.value = '19'
+      ignoredHidden.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(ignoredHidden.value).toBe('12')
+      expect(new FormData(ignoredErrForm).get('qty')).toBe('12')
+      expect(onIgnoredClear).not.toHaveBeenCalled()
+      expect(onIgnoredValidate).not.toHaveBeenCalled()
+      expect(screen.getByTestId('ignored-nf-err').textContent).toBe('Server error')
+      fireEvent.submit(ignoredErrForm)
+      flush()
+      expect(onIgnoredSubmit).not.toHaveBeenCalled()
+
+      // Negative control: truly accepted controlled change clears server error, validates once with 19, and submits
+      const acceptedErrForm = screen.getByTestId('accepted-err-form') as HTMLFormElement
+      const acceptedHidden = acceptedErrForm.querySelector(
+        'input[type="number"]',
+      ) as HTMLInputElement
+      acceptedHidden.value = '19'
+      acceptedHidden.dispatchEvent(new Event('change', { bubbles: true }))
+      expect(acceptedHidden.value).toBe('19')
+      expect(new FormData(acceptedErrForm).get('qty')).toBe('19')
+      expect(onAcceptedValidate).toHaveBeenCalledTimes(1)
+      expect(onAcceptedValidate).toHaveBeenCalledWith(19, expect.anything())
+      expect(screen.queryByTestId('accepted-nf-err')).toBeNull()
+      fireEvent.submit(acceptedErrForm)
+      flush()
+      expect(onAcceptedSubmit).toHaveBeenCalledWith({ qty: 19 }, expect.anything())
+    })
+
+    it('does not throw FLUSH_IN_ACTION when a Solid generator action dispatches a controlled NumberField native change and preserves action pending semantics', async () => {
+      const [val, setVal] = createSignal<number | null>(12)
+      let releaseAction!: () => void
+      const gate = new Promise<void>((resolve) => {
+        releaseAction = resolve
+      })
+      let formEl!: HTMLFormElement
+      let actionError: unknown
+
+      const triggerNumberAction = action(function* () {
+        const hidden = formEl.querySelector('input[type="number"]') as HTMLInputElement
+        hidden.value = '19'
+        hidden.dispatchEvent(new Event('change', { bubbles: true }))
+        yield gate
+      })
+
+      render(() => (
+        <div>
+          <span data-testid="nf-pending">{String(isPending(() => val()))}</span>
+          <span data-testid="nf-val">{String(val())}</span>
+          <button
+            type="button"
+            data-testid="nf-action-btn"
+            onClick={() => {
+              void triggerNumberAction().catch((error) => {
+                actionError = error
+              })
+            }}
+          >
+            Run
+          </button>
+          <form ref={formEl}>
+            <NumberField.Root
+              name="actNf"
+              value={val()}
+              onValueChange={(next) => setVal(next === 19 ? 18 : next)}
+            >
+              <NumberField.Input />
+            </NumberField.Root>
+          </form>
+        </div>
+      ))
+      flush()
+
+      fireEvent.click(screen.getByTestId('nf-action-btn'))
+      await Promise.resolve()
+      flush()
+
+      expect(actionError).toBeUndefined()
+      expect(screen.getByTestId('nf-pending').textContent).toBe('true')
+      expect(screen.getByTestId('nf-val').textContent).toBe('12')
+
+      releaseAction()
+      await gate
+      await Promise.resolve()
+      flush()
+
+      expect(actionError).toBeUndefined()
+      expect(screen.getByTestId('nf-pending').textContent).toBe('false')
+      expect(screen.getByTestId('nf-val').textContent).toBe('18')
+      expect((formEl.querySelector('input[type="number"]') as HTMLInputElement).value).toBe('18')
+    })
+  })
 })

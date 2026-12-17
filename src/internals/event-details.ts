@@ -24,6 +24,20 @@ interface ReasonToEventMap {
   [REASONS.disabled]: Event
   [REASONS.imperativeAction]: Event
   [REASONS.windowResize]: UIEvent
+  'input-paste': ClipboardEvent
+  wheel: WheelEvent
+  scrub: PointerEvent
+  'increment-press': PointerEvent | MouseEvent | KeyboardEvent
+  'decrement-press': PointerEvent | MouseEvent | KeyboardEvent
+  'track-press': PointerEvent | TouchEvent | MouseEvent
+  drag: PointerEvent | TouchEvent | MouseEvent
+  'input-press': MouseEvent | PointerEvent | TouchEvent
+  swipe: PointerEvent | TouchEvent | MouseEvent
+  'chip-remove-press': MouseEvent | PointerEvent | KeyboardEvent
+  'form-submit': SubmitEvent
+  'form-reset': Event
+  drop: DragEvent
+  paste: ClipboardEvent
 }
 
 export type ReasonToEvent<Reason extends string> = Reason extends keyof ReasonToEventMap

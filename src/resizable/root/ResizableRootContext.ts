@@ -10,6 +10,12 @@ import type { Orientation } from '../../internals/types'
  */
 export type ResizableLayout = Record<string, number>
 
+/**
+ * Redistribution strategy for imperative panel resize, collapse, and expand operations.
+ * @default 'following'
+ */
+export type ResizablePanelResizeStrategy = 'following' | 'preceding' | 'both'
+
 export type ResizableRootChangeEventReason =
   | typeof REASONS.pointer
   | typeof REASONS.keyboard
@@ -94,9 +100,9 @@ export interface ResizableRootContextValue {
   dragHandle: (precedingIndex: number, deltaPx: number, altKey: boolean, event: Event) => void
   endHandleDrag: (event: Event) => void
   handleKeyDown: (precedingIndex: number, event: KeyboardEvent) => void
-  collapsePanel: (id: string) => void
-  expandPanel: (id: string) => void
-  resizePanel: (id: string, size: number) => void
+  collapsePanel: (id: string, strategy?: ResizablePanelResizeStrategy) => void
+  expandPanel: (id: string, strategy?: ResizablePanelResizeStrategy) => void
+  resizePanel: (id: string, size: number, strategy?: ResizablePanelResizeStrategy) => void
 }
 
 export const [ResizableRootProvider, useResizableRootContext] =

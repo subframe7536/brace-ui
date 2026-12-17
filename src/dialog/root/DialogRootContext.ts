@@ -48,8 +48,8 @@ export interface DialogContextValue<Payload = unknown> {
   role: Accessor<'dialog' | 'alertdialog'>
   nested: Accessor<boolean>
   nestedOpenDialogCount: Accessor<number>
-  popupId: Accessor<string>
-  setPopupId: (id: string) => void
+  popupId: Accessor<string | undefined>
+  setPopupId: (id: string | undefined) => void
   titleId: Accessor<string | undefined>
   setTitleId: (id: string | undefined) => void
   descriptionId: Accessor<string | undefined>

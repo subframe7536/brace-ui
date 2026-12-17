@@ -210,6 +210,77 @@ describe('createFormResetListener', () => {
     expect(onReset).toHaveBeenCalledTimes(1)
   })
 
+  it('honors preventDefault() from a window bubble reset listener registered after mount without invoking onReset', async () => {
+    const onReset = vi.fn<(...args: Array<any>) => any>()
+    const onLateCancel = vi.fn<(...args: Array<any>) => any>()
+
+    function Sample() {
+      const [el, setEl] = createSignal<HTMLInputElement | null>(null)
+      createFormResetListener(el, onReset, undefined, { onLateCancel })
+      return (
+        <form data-testid="form">
+          <input ref={setEl} />
+        </form>
+      )
+    }
+
+    render(() => <Sample />)
+    const cancel = (event: Event) => {
+      event.preventDefault()
+    }
+    window.addEventListener('reset', cancel)
+    try {
+      const resetEvent = new Event('reset', { bubbles: true, cancelable: true })
+      screen.getByTestId('form').dispatchEvent(resetEvent)
+      expect(resetEvent.defaultPrevented).toBe(true)
+      expect(onReset).not.toHaveBeenCalled()
+      await Promise.resolve()
+      expect(onLateCancel).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('reset', cancel)
+    }
+  })
+
+  it('defers onLateCancel to a macrotask when eventPhase is still active during microtask checkpoint', async () => {
+    const onReset = vi.fn<(...args: Array<any>) => any>()
+    const onLateCancel = vi.fn<(...args: Array<any>) => any>()
+
+    function Sample() {
+      const [el, setEl] = createSignal<HTMLInputElement | null>(null)
+      createFormResetListener(el, onReset, undefined, { onLateCancel })
+      return (
+        <form data-testid="form">
+          <input ref={setEl} />
+        </form>
+      )
+    }
+
+    render(() => <Sample />)
+    const form = screen.getByTestId('form')
+    let simulatedPhase: number = Event.BUBBLING_PHASE
+    const resetEvent = new Event('reset', { bubbles: true, cancelable: true })
+    Object.defineProperty(resetEvent, 'eventPhase', {
+      configurable: true,
+      get: () => simulatedPhase,
+    })
+
+    form.dispatchEvent(resetEvent)
+    expect(onReset).toHaveBeenCalledTimes(1)
+
+    // Inter-listener microtask runs while eventPhase is still active and before late preventDefault
+    await Promise.resolve()
+    expect(onLateCancel).not.toHaveBeenCalled()
+
+    // Late window listener cancels and browser finishes dispatch (eventPhase -> 0)
+    resetEvent.preventDefault()
+    simulatedPhase = Event.NONE
+
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 10)
+    })
+    expect(onLateCancel).toHaveBeenCalledTimes(1)
+  })
+
   it('resets uncontrolled controls synchronously for immediate submission while preserving controlled values', () => {
     const [controlled, setControlled] = createSignal('controlled-value')
     const submitted: Array<Record<string, FormDataEntryValue>> = []

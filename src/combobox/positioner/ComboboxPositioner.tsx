@@ -6,13 +6,14 @@ import { createElementSetterRef } from '../../internals/element-ref'
 import { useFloatingPosition } from '../../internals/overlay/floating'
 import type { FloatingArrowData } from '../../internals/overlay/floating'
 import { InternalBackdrop } from '../../internals/overlay/internal-backdrop'
-import { parseFloatingPlacement, resolveFloatingPlacement } from '../../internals/overlay/placement'
 import { Render } from '../../internals/render'
 import type {
   Align,
   BaseUIComponentProps,
   CollisionAvoidance,
   CollisionBoundary,
+  CollisionPadding,
+  PositionerOffset,
   Side,
 } from '../../internals/types'
 import { useComboboxRootContext } from '../root/ComboboxRootContext'
@@ -65,17 +66,17 @@ export interface ComboboxPositionerProps extends BaseUIComponentProps<
    * Distance between the anchor and the popup in pixels.
    * @default 0
    */
-  sideOffset?: number | undefined
+  sideOffset?: PositionerOffset | undefined
   /**
    * Additional offset along the alignment axis in pixels.
    * @default 0
    */
-  alignOffset?: number | undefined
+  alignOffset?: PositionerOffset | undefined
   /**
    * Additional space to maintain from the edge of the collision boundary.
    * @default 5
    */
-  collisionPadding?: number | undefined
+  collisionPadding?: CollisionPadding | undefined
   /**
    * An element to position the popup against.
    */
@@ -157,10 +158,11 @@ export function ComboboxPositioner(props: ComboboxPositionerProps): JSX.Element 
     floatingElement: el,
     contentElement: ctx.popupElement,
     getReferenceElement: resolveAnchor,
-    placement: () => resolveFloatingPlacement(requestedSide(), requestedAlign()),
+    side: requestedSide,
+    align: requestedAlign,
     gutter: () => props.sideOffset ?? 0,
     shift: () => props.alignOffset ?? 0,
-    overflowPadding: () => props.collisionPadding ?? 5,
+    overflowPadding: () => props.collisionPadding,
     positionMethod: () => props.positionMethod,
     collisionBoundary: () => props.collisionBoundary,
     collisionAvoidance: () => props.collisionAvoidance,
@@ -169,10 +171,9 @@ export function ComboboxPositioner(props: ComboboxPositionerProps): JSX.Element 
     flip: () => true,
     slide: () => true,
     sameWidth: () => false,
-    onPlacementChange(actualPlacement) {
-      const parsed = parseFloatingPlacement(actualPlacement)
-      ctx.setSide(parsed.side)
-      ctx.setAlign(parsed.align)
+    onPlacementChange(nextSide, nextAlign) {
+      ctx.setSide(nextSide)
+      ctx.setAlign(nextAlign)
     },
     arrowElement: arrowEl,
     arrowPadding: () => props.arrowPadding ?? 5,

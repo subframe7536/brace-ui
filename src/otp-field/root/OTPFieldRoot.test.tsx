@@ -1864,4 +1864,30 @@ describe('<OTPField.Root />', () => {
       }
     })
   })
+
+  describe('audit regressions (E12)', () => {
+    it('sets aria-invalid on OTP slots when required Form submit fails and preserves explicit overrides', () => {
+      const { container } = render(() => (
+        <Form>
+          <Field.Root name="code">
+            <OTPField.Root length={2} required>
+              <OTPField.Input aria-label="Digit 1" />
+              <OTPField.Input aria-label="Digit 2" />
+            </OTPField.Root>
+            <Field.Error data-testid="err" />
+          </Field.Root>
+        </Form>
+      ))
+
+      const form = container.querySelector('form') as HTMLFormElement
+      fireEvent.submit(form)
+      flush()
+
+      const slot1 = screen.getByRole('textbox', { name: 'Digit 1' })
+      const slot2 = screen.getByRole('textbox', { name: 'Digit 2' })
+      expect(slot1.hasAttribute('data-invalid')).toBe(true)
+      expect(slot1.getAttribute('aria-invalid')).toBe('true')
+      expect(slot2.getAttribute('aria-invalid')).toBe('true')
+    })
+  })
 })

@@ -6,6 +6,7 @@ import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
+import { createRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps, ElementPropsOf, NativeButtonProps } from '../../internals/types'
 import { createId } from '../../internals/utils'
 import { useTabsListContext } from '../list/TabsListContext'
@@ -88,11 +89,16 @@ export function TabsTab(props: TabsTabProps): JSX.Element {
 
   const id = createId(() => props.id, 'tab')
   const [tabElement, setTabElement] = createSignal<HTMLElement | null>(null)
+  const renderedId = createRenderedId({
+    element: tabElement,
+    fallbackId: id,
+    render: () => props.render,
+  })
 
   const tabItem: TabsTabRegistration = {
     element: () => tabElement() ?? undefined,
     disabled,
-    id,
+    id: () => renderedId() ?? '',
     value: () => props.value,
   }
 

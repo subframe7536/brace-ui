@@ -4,9 +4,15 @@ import { createMemo, createSignal, omit } from 'solid-js'
 import { isElement } from '../../internals/overlay/dom'
 import { getFloatingArrowStyles, useFloatingPosition } from '../../internals/overlay/floating'
 import type { FloatingArrowData } from '../../internals/overlay/floating'
-import { parseFloatingPlacement, resolveFloatingPlacement } from '../../internals/overlay/placement'
 import { Render } from '../../internals/render'
-import type { Align, BaseUIComponentProps, CollisionAvoidance, Side } from '../../internals/types'
+import type {
+  Align,
+  BaseUIComponentProps,
+  CollisionAvoidance,
+  CollisionPadding,
+  PositionerOffset,
+  Side,
+} from '../../internals/types'
 import { useToastProviderContext } from '../provider/ToastProviderContext'
 import * as ToastRootCssVars from '../root/ToastRootCssVars'
 import type { ToastObject } from '../useToastManager'
@@ -54,7 +60,7 @@ export interface ToastPositionerProps extends BaseUIComponentProps<'div', ToastP
    * Distance between the anchor and the toast in pixels.
    * @default 0
    */
-  sideOffset?: number | undefined
+  sideOffset?: PositionerOffset | undefined
   /**
    * How to align the toast relative to the specified side.
    * @default 'center'
@@ -64,7 +70,7 @@ export interface ToastPositionerProps extends BaseUIComponentProps<'div', ToastP
    * Additional offset along the alignment axis in pixels.
    * @default 0
    */
-  alignOffset?: number | undefined
+  alignOffset?: PositionerOffset | undefined
   /**
    * An element or a rectangle that delimits the area that the toast is confined to.
    * @default 'clipping-ancestors'
@@ -74,10 +80,7 @@ export interface ToastPositionerProps extends BaseUIComponentProps<'div', ToastP
    * Additional space to maintain from the edge of the collision boundary.
    * @default 5
    */
-  collisionPadding?:
-    | number
-    | { top?: number; right?: number; bottom?: number; left?: number }
-    | undefined
+  collisionPadding?: CollisionPadding | undefined
   /**
    * Minimum distance to maintain between the arrow and the edges of the toast.
    * @default 5
@@ -127,17 +130,6 @@ export function ToastPositioner(props: ToastPositionerProps): JSX.Element {
   const [side, setSide] = createSignal<Side>(() => requestedSide())
   const [align, setAlign] = createSignal<Align>(() => requestedAlign())
 
-  const resolvedCollisionPadding = createMemo(() => {
-    const pad = props.collisionPadding ?? positionerProps()?.collisionPadding
-    if (typeof pad === 'number') {
-      return pad
-    }
-    if (pad && typeof pad === 'object') {
-      return pad.top ?? pad.right ?? pad.bottom ?? pad.left ?? 5
-    }
-    return 5
-  })
-
   useFloatingPosition({
     open: () => true,
     floatingElement: el,
@@ -147,13 +139,14 @@ export function ToastPositioner(props: ToastPositionerProps): JSX.Element {
       const candidate = props.anchor ?? positionerProps()?.anchor
       return isElement(candidate) ? candidate : undefined
     },
-    placement: () => resolveFloatingPlacement(requestedSide(), requestedAlign()),
+    side: requestedSide,
+    align: requestedAlign,
     gutter: () => props.sideOffset ?? positionerProps()?.sideOffset ?? 0,
     shift: () => props.alignOffset ?? positionerProps()?.alignOffset ?? 0,
-    overflowPadding: resolvedCollisionPadding,
+    overflowPadding: () => props.collisionPadding ?? positionerProps()?.collisionPadding,
     positionMethod: () => props.positionMethod ?? positionerProps()?.positionMethod,
     collisionBoundary: () => props.collisionBoundary ?? positionerProps()?.collisionBoundary,
-    collisionAvoidance: () => props.collisionAvoidance,
+    collisionAvoidance: () => props.collisionAvoidance ?? positionerProps()?.collisionAvoidance,
     disableAnchorTracking: () =>
       Boolean(props.disableAnchorTracking ?? positionerProps()?.disableAnchorTracking),
     flip: () => true,
@@ -162,10 +155,9 @@ export function ToastPositioner(props: ToastPositionerProps): JSX.Element {
     sameWidth: () => false,
     onArrowPositionChange: setArrowData,
     onAnchorHiddenChange: setAnchorHidden,
-    onPlacementChange(actualPlacement) {
-      const parsed = parseFloatingPlacement(actualPlacement)
-      setSide(parsed.side)
-      setAlign(parsed.align)
+    onPlacementChange(nextSide, nextAlign) {
+      setSide(nextSide)
+      setAlign(nextAlign)
     },
     onPositionedChange() {},
   })

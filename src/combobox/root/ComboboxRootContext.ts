@@ -24,6 +24,9 @@ export type ComboboxChangeEventReason =
   | 'trigger-press'
   | 'outside-press'
   | 'item-press'
+  | 'close-press'
+  | 'cancel-open'
+  | 'imperative-action'
   | 'escape-key'
   | 'list-navigation'
   | 'focus-out'
@@ -35,7 +38,10 @@ export type ComboboxChangeEventReason =
   | 'focus'
   | 'none'
 
-export type ComboboxChangeEventDetails = BaseUIChangeEventDetails<ComboboxChangeEventReason>
+export type ComboboxChangeEventDetails = BaseUIChangeEventDetails<
+  ComboboxChangeEventReason,
+  { isItemPress?: boolean }
+>
 
 export type ComboboxOpenChangeEventDetails = ComboboxChangeEventDetails & {
   /** Prevents the popup from unmounting until the `unmount` action is called. */
@@ -60,10 +66,10 @@ export interface ComboboxRegisteredItem {
 
 export interface ComboboxRootContextValue {
   id: Accessor<string>
-  listId: Accessor<string>
-  setListId: (id: string) => void
-  popupId: Accessor<string>
-  setPopupId: (id: string) => void
+  listId: Accessor<string | undefined>
+  setListId: (id: string | undefined) => void
+  popupId: Accessor<string | undefined>
+  setPopupId: (id: string | undefined) => void
   labelId: Accessor<string | undefined>
   setLabelId: (id: string | undefined) => void
   selectionMode: Accessor<ComboboxSelectionMode>
@@ -171,15 +177,24 @@ export interface ComboboxRootContextValue {
   setInputFocused: (focused: boolean) => void
   // Store items (for ComboboxValue label resolution when items are not projected)
   storeItems: Accessor<ReadonlyArray<any> | ReadonlyArray<Group<any>> | undefined>
+  flatItems: Accessor<ReadonlyArray<any>>
   filteredItems: Accessor<ReadonlyArray<any> | ReadonlyArray<Group<any>>>
   flatFilteredItems: Accessor<ReadonlyArray<any>>
+  stringifyValueLabel: (item: any) => string
+  isSourceItemDisabled: (item: any) => boolean
   // Selection event ref for keyboard Enter -> item.click() attribution
   getSelectionEvent: () => MouseEvent | PointerEvent | KeyboardEvent | null
   setSelectionEvent: (event: MouseEvent | PointerEvent | KeyboardEvent | null) => void
+  // Trigger primary-pointer drag-to-select state (D11)
+  isTriggerDragActive: () => boolean
+  setTriggerDragActive: (active: boolean) => void
   // Clear selection / input helper
   handleClear: (event: MouseEvent | KeyboardEvent) => void
   // Navigation helpers
-  navigateList: (direction: 'next' | 'prev' | 'first' | 'last', event: KeyboardEvent) => void
+  navigateList: (
+    direction: 'next' | 'prev' | 'first' | 'last' | 'up' | 'down',
+    event: KeyboardEvent,
+  ) => void
 }
 
 export const [ComboboxRootContextProvider, useComboboxRootContext] =

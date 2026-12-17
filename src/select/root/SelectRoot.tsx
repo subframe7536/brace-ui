@@ -11,6 +11,8 @@ import {
 } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
+import { flattenLeafItems } from '../../combobox/root/utils/resolveValueLabel'
+import type { Group } from '../../combobox/root/utils/resolveValueLabel'
 import { createControllableValue } from '../../internals/controllable-value'
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
 import {
@@ -31,6 +33,8 @@ import {
   createHighlightProjection,
   createSelectionProjection,
 } from '../../internals/highlight-projection'
+import { compareItemEquality } from '../../internals/item-equality'
+import type { ItemEqualityComparer } from '../../internals/item-equality'
 import { acquireAriaHideOutside } from '../../internals/overlay/aria-hide'
 import { compareDomPosition } from '../../internals/overlay/dom'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
@@ -85,6 +89,7 @@ export interface SelectRootActions {
 export type SelectItemsInput<Value> =
   | Record<string, JSX.Element>
   | ReadonlyArray<{ label: JSX.Element; value: Value }>
+  | ReadonlyArray<Group<{ label: JSX.Element; value: Value }>>
 
 export type SelectRootValue<Value, Multiple extends boolean | undefined> = Multiple extends true
   ? Array<Value>
@@ -253,12 +258,8 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const highlightItemOnHover = () => props.highlightItemOnHover ?? true
   const rootId = () => props.id
 
-  const itemEquals = (a: unknown, b: unknown): boolean => {
-    if (props.isItemEqualToValue) {
-      return props.isItemEqualToValue(a as Value, b as Value)
-    }
-    return Object.is(a, b)
-  }
+  const itemEquals = (a: unknown, b: unknown): boolean =>
+    compareItemEquality(a, b, props.isItemEqualToValue as ItemEqualityComparer | undefined)
 
   const [value, setValueState] = createControllableValue<unknown, SelectRootChangeEventDetails>({
     value: () => props.value,
@@ -300,7 +301,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   )
 
   const defaultListId = createId(() => (props.id ? `${props.id}-list` : undefined), 'select-list')
-  const [listId, setListId] = createSignal(() => defaultListId())
+  const [listId, setListId] = createSignal<string | undefined>(() => defaultListId())
   const [labelId, setLabelId] = createSignal<string | undefined>(undefined)
   const [hasExplicitList, setHasExplicitList] = createSignal(false)
   const highlightProjection = createHighlightProjection<string>()
@@ -599,7 +600,8 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
       return undefined
     }
     if (Array.isArray(input)) {
-      const match = input.find((entry) => itemEquals(entry.value, itemValue))
+      const flat = flattenLeafItems(input)
+      const match = flat.find((entry) => itemEquals(entry.value, itemValue))
       if (match && match.label !== undefined && match.label !== null) {
         return match.label
       }
@@ -803,7 +805,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     if (matched === undefined && props.items) {
       const propItems = props.items
       if (Array.isArray(propItems)) {
-        for (const entry of propItems) {
+        for (const entry of flattenLeafItems(propItems)) {
           const candidate =
             entry && typeof entry === 'object' && 'value' in entry && 'label' in entry
               ? (entry as { value: Value; label: unknown }).value
@@ -903,6 +905,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     enabled: () => !disabled(),
     id: () => rootId() || triggerElement()?.id || 'select-control',
     name: effectiveName,
+    form: () => props.form,
     value,
     getControlElement: () => untrack(triggerElement) ?? null,
     getValue: () => untrack(value),
@@ -912,6 +915,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     field,
     value,
     name: effectiveName,
+    getControlElement: () => untrack(hiddenInputElement),
     isFilled: () => untrack(hasValue),
     isDirty: (nextVal, init) => !Object.is(nextVal, init),
   })
@@ -962,7 +966,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
           : stringifySelectValue(defaultVal)
       preserveNativeControlOnReset(untrack(hiddenInputElement), expectedAfterReset, resetForm)
       field.setDirty(false)
-      form.clearErrors(untrack(effectiveName))
+      form.clearErrors(untrack(effectiveName), untrack(hiddenInputElement))
     },
     () => props.form,
   )

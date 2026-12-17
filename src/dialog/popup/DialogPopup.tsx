@@ -58,9 +58,10 @@ export interface DialogPopupProps extends BaseUIComponentProps<'div', DialogPopu
 export function DialogPopup(props: DialogPopupProps): JSX.Element {
   const ctx = useDialogContext()
 
-  const { el, setEl, handleKeyDown } = createDialogPopupBehavior({
+  const { el, setEl, fallbackId, handleKeyDown } = createDialogPopupBehavior({
     ctx,
     id: () => props.id,
+    render: () => props.render,
     initialFocus: () => props.initialFocus,
     finalFocus: () => props.finalFocus,
     defaultInitialFocus: 'content',
@@ -114,7 +115,7 @@ export function DialogPopup(props: DialogPopupProps): JSX.Element {
     <Render
       defaultTag="div"
       state={state}
-      id={props.id ?? ctx.popupId()}
+      id={fallbackId()}
       role={ctx.role()}
       hidden={!ctx.mounted() ? true : undefined}
       aria-modal={ctx.modal() === true ? 'true' : undefined}

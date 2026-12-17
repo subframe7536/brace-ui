@@ -57,7 +57,7 @@ describe('dialog.Trigger', () => {
       expect(trigger.hasAttribute('disabled')).toBe(false)
       expect(trigger.hasAttribute('data-disabled')).toBe(true)
       expect(trigger.getAttribute('aria-disabled')).toBe('true')
-      expect(trigger.hasAttribute('tabindex')).toBe(false)
+      expect(trigger.getAttribute('tabindex')).toBe('-1')
 
       fireEvent.click(trigger)
       expect(screen.queryByText('title text')).toBeNull()

@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { createProjection, createSignal, omit, untrack } from 'solid-js'
+import { createEffect, createProjection, createSignal, omit, onCleanup, untrack } from 'solid-js'
+import type { Accessor } from 'solid-js'
 
 import { isEligibleInput } from '../field/root/useFieldValidation'
 import { useFieldsetRootContext } from '../fieldset/root/FieldsetRootContext'
@@ -7,7 +8,7 @@ import { createCompositeNavigation } from '../internals/composite'
 import { createControllableValue } from '../internals/controllable-value'
 import { useDirection } from '../internals/direction-context'
 import type { BaseUIChangeEventDetails } from '../internals/event-details'
-import { invokeHandlers } from '../internals/events'
+import { ensureBaseUIEvent, invokeHandlers } from '../internals/events'
 import {
   createFieldValueSync,
   resolveFieldAriaProps,
@@ -20,7 +21,7 @@ import { useLabelableContext, useLabelableId } from '../internals/labelable-prov
 import type { REASONS } from '../internals/reasons'
 import { Render } from '../internals/render'
 import type { BaseUIComponentProps, ElementPropsOf } from '../internals/types'
-import { createId, mergeGetterState } from '../internals/utils'
+import { callHandler, createId, mergeGetterState } from '../internals/utils'
 
 import { RadioGroupContextProvider } from './RadioGroupContext'
 import type { RadioCompositeItem, RadioGroupContextValue } from './RadioGroupContext'
@@ -212,6 +213,10 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
 
   let groupInputEl: HTMLInputElement | null = null
   let firstEnabledInputEl: HTMLInputElement | null = null
+  const registeredGroupInputs = new Map<HTMLInputElement, Accessor<boolean> | undefined>()
+  const nativeInvalidInputs = new Set<HTMLInputElement>()
+  const [groupInputsVersion, setGroupInputsVersion] = createSignal(0)
+  const NATIVE_RADIO_MISSING_MSG = 'Please select one of these options.'
 
   const setForwardedInput = (hiddenInput: HTMLInputElement | null): void => {
     if (groupInputEl === hiddenInput) {
@@ -221,10 +226,16 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     assignRef(props.inputRef, hiddenInput as HTMLInputElement)
   }
 
-  const registerInputRef = (input: HTMLInputElement | null): void | (() => void) => {
+  const registerInputRef = (
+    input: HTMLInputElement | null,
+    isChecked?: Accessor<boolean>,
+  ): void | (() => void) => {
     if (!input) {
       return
     }
+
+    registeredGroupInputs.set(input, isChecked)
+    setGroupInputsVersion((v) => v + 1)
 
     if (!input.disabled) {
       if (!firstEnabledInputEl) {
@@ -242,6 +253,15 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     }
 
     return () => {
+      registeredGroupInputs.delete(input)
+      if (
+        nativeInvalidInputs.delete(input) &&
+        input.willValidate &&
+        input.validationMessage === NATIVE_RADIO_MISSING_MSG
+      ) {
+        input.setCustomValidity('')
+      }
+      setGroupInputsVersion((v) => v + 1)
       if (firstEnabledInputEl === input) {
         firstEnabledInputEl = null
       }
@@ -260,16 +280,157 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     }
   }
 
-  const getFormValue = (): Value | null => {
-    const currentValue = untrack(checkedValue)
-    const formElement = form.getElement()
-    if (!formElement) {
-      return currentValue ?? null
+  if (!form.hasProvider) {
+    let eligibilityObserver: MutationObserver | null = null
+    let observedNodes = new Set<Element>()
+
+    const disconnectEligibilityObserver = () => {
+      eligibilityObserver?.disconnect()
+      observedNodes.clear()
     }
 
-    for (const input of field.validation.registeredInputs.keys()) {
-      if (input.checked && isEligibleInput(input, formElement)) {
-        return currentValue ?? null
+    const clearNativeInvalid = (forceClearSet = false) => {
+      for (const el of nativeInvalidInputs) {
+        if (!el.willValidate) {
+          // Barred controls hide validationMessage even if a consumer replaced setCustomValidity;
+          // retain tracking so we inspect & clear only if our message remains once unbarred.
+          if (forceClearSet) {
+            nativeInvalidInputs.delete(el)
+          }
+          continue
+        }
+        if (el.validationMessage === NATIVE_RADIO_MISSING_MSG) {
+          el.setCustomValidity('')
+        }
+        nativeInvalidInputs.delete(el)
+      }
+    }
+
+    const collectObservedNodes = (): Set<Element> => {
+      const nextObserved = new Set<Element>()
+      const activeGuard = untrack(required) && !untrack(disabled)
+      const targets = activeGuard ? registeredGroupInputs.keys() : nativeInvalidInputs.keys()
+      for (const el of targets) {
+        nextObserved.add(el)
+        let parent: Element | null = el.parentElement
+        while (parent) {
+          if (parent.tagName === 'FIELDSET') {
+            nextObserved.add(parent)
+          }
+          parent = parent.parentElement
+        }
+      }
+      return nextObserved
+    }
+
+    const syncEligibilityObserver = () => {
+      if (typeof MutationObserver === 'undefined') {
+        return
+      }
+      const needObserver =
+        nativeInvalidInputs.size > 0 ||
+        (untrack(required) && !untrack(disabled) && registeredGroupInputs.size > 0)
+      if (!needObserver) {
+        disconnectEligibilityObserver()
+        return
+      }
+      const nextObserved = collectObservedNodes()
+      if (nextObserved.size === 0) {
+        disconnectEligibilityObserver()
+        return
+      }
+      if (
+        nextObserved.size === observedNodes.size &&
+        [...nextObserved].every((node) => observedNodes.has(node))
+      ) {
+        return
+      }
+      if (!eligibilityObserver) {
+        eligibilityObserver = new MutationObserver(() => {
+          syncNativeInvalid()
+          syncEligibilityObserver()
+        })
+      } else {
+        eligibilityObserver.disconnect()
+      }
+      observedNodes = nextObserved
+      for (const node of nextObserved) {
+        eligibilityObserver.observe(node, {
+          attributes: true,
+          attributeFilter: node.tagName === 'FIELDSET' ? ['disabled'] : ['disabled', 'form'],
+        })
+      }
+    }
+
+    const syncNativeInvalid = () => {
+      clearNativeInvalid()
+      const currentVal = untrack(checkedValue)
+      if (
+        !untrack(required) ||
+        untrack(disabled) ||
+        currentVal === undefined ||
+        currentVal === null ||
+        registeredGroupInputs.size === 0
+      ) {
+        return
+      }
+      const byForm = new Map<
+        HTMLFormElement | null,
+        { hasEligibleChecked: boolean; enabledInputs: Array<HTMLInputElement> }
+      >()
+      for (const [el, isChecked] of registeredGroupInputs) {
+        const ownerForm = el.form
+        let bucket = byForm.get(ownerForm)
+        if (!bucket) {
+          bucket = { hasEligibleChecked: false, enabledInputs: [] }
+          byForm.set(ownerForm, bucket)
+        }
+        if (isEligibleInput(el, ownerForm)) {
+          bucket.enabledInputs.push(el)
+          if (isChecked ? untrack(isChecked) : el.checked) {
+            bucket.hasEligibleChecked = true
+          }
+        }
+      }
+      for (const bucket of byForm.values()) {
+        if (!bucket.hasEligibleChecked && bucket.enabledInputs.length > 0) {
+          for (const el of bucket.enabledInputs) {
+            if (!el.validity.customError) {
+              el.setCustomValidity(NATIVE_RADIO_MISSING_MSG)
+              nativeInvalidInputs.add(el)
+            }
+          }
+        }
+      }
+    }
+
+    createEffect(
+      () => [checkedValue(), required(), disabled(), groupInputsVersion()] as const,
+      () => {
+        syncNativeInvalid()
+        syncEligibilityObserver()
+      },
+    )
+    onCleanup(() => {
+      disconnectEligibilityObserver()
+      clearNativeInvalid(true)
+    })
+  }
+
+  const getFormValue = (): Value | null => {
+    const currentValue = untrack(checkedValue)
+    if (currentValue === undefined || currentValue === null) {
+      return null
+    }
+    const formElement = form.getElement()
+    if (field.validation.registeredInputs.size === 0) {
+      return currentValue
+    }
+
+    for (const [input, reg] of field.validation.registeredInputs) {
+      const matches = reg.isChecked ? untrack(reg.isChecked) : input.checked
+      if (matches && isEligibleInput(input, formElement)) {
+        return currentValue
       }
     }
 
@@ -281,6 +442,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     enabled: () => !disabled(),
     id,
     name: () => props.name,
+    form: formAttr,
     value: () => checkedValue() ?? null,
     getControlElement: () => field.validation.getInputControl(),
     getValue: getFormValue,
@@ -290,6 +452,9 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     field,
     value: checkedValue,
     name,
+    getControlElement: () =>
+      groupInputEl ?? firstEnabledInputEl ?? field.validation.getInputControl(),
+    getValidationValue: getFormValue,
     isFilled: (currentValue) => currentValue !== undefined && currentValue !== null,
     isDirty: (nextValue, init) => !Object.is(nextValue, init),
     onValueUpdated(nextValue) {
@@ -338,7 +503,10 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     }
   }
 
-  const handleBlur = (
+  let blurDelivered = false
+  let leaveHandled = false
+
+  const commitGroupBlur = (
     event: FocusEvent & { currentTarget: HTMLDivElement; target: Element },
   ): void => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
@@ -348,7 +516,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
       field.setFocused(false)
 
       if (untrack(field.validationMode) === 'onBlur') {
-        void field.validation.commit(untrack(checkedValue))
+        void field.validation.commit(getFormValue())
       }
     }
   }
@@ -431,8 +599,58 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     invokeHandlers(event, props.onKeyDown as any, handleKeyDown)
   }
 
+  const onGroupFocusOut: ElementPropsOf<'div'>['onFocusOut'] = (event) => {
+    const baseEvent = ensureBaseUIEvent(event)
+    if (props.onFocusOut) {
+      callHandler(baseEvent, props.onFocusOut as any)
+    }
+
+    if (event.currentTarget.contains(event.relatedTarget as Node | null) || leaveHandled) {
+      return
+    }
+
+    leaveHandled = true
+    queueMicrotask(() => {
+      leaveHandled = false
+    })
+
+    if (event.target !== event.currentTarget && props.onBlur && !blurDelivered) {
+      blurDelivered = true
+      queueMicrotask(() => {
+        blurDelivered = false
+      })
+      callHandler(baseEvent, props.onBlur as any)
+    }
+
+    if (!baseEvent.baseUIHandlerPrevented) {
+      commitGroupBlur(baseEvent)
+    }
+  }
+
   const onGroupBlur: ElementPropsOf<'div'>['onBlur'] = (event) => {
-    invokeHandlers(event, props.onBlur as any, handleBlur)
+    const baseEvent = ensureBaseUIEvent(event)
+    const leavesGroup = !event.currentTarget.contains(event.relatedTarget as Node | null)
+
+    if (props.onBlur && !blurDelivered) {
+      blurDelivered = true
+      queueMicrotask(() => {
+        blurDelivered = false
+      })
+      callHandler(baseEvent, props.onBlur as any)
+    }
+
+    if (!leavesGroup || leaveHandled) {
+      return
+    }
+
+    leaveHandled = true
+    queueMicrotask(() => {
+      leaveHandled = false
+    })
+
+    if (!baseEvent.baseUIHandlerPrevented) {
+      commitGroupBlur(baseEvent)
+    }
   }
 
   const rest = omit(
@@ -454,6 +672,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     'aria-describedby',
     'aria-invalid',
     'onBlur',
+    'onFocusOut',
     'onKeyDown',
   )
 
@@ -491,6 +710,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
         {...rest}
         ref={assignGroupRef}
         onKeyDown={onGroupKeyDown}
+        onFocusOut={onGroupFocusOut}
         onBlur={onGroupBlur}
       />
     </RadioGroupContextProvider>
