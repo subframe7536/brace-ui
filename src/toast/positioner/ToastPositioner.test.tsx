@@ -213,3 +213,38 @@ describe('<Toast.Positioner />', () => {
     expect(() => render(() => <Toast.Arrow />)).toThrow(/ToastPositionerContext is missing/)
   })
 })
+
+describe('audit regression A3 on Toast.Positioner', () => {
+  it('respects toast.positionerProps.collisionAvoidance and per-edge collisionPadding', async () => {
+    const anchor = document.createElement('button')
+    anchor.getBoundingClientRect = () => new DOMRect(100, 422, 60, 30)
+    document.body.append(anchor)
+    try {
+      const toastObj = {
+        id: 't-a3',
+        title: 'Anchored',
+        positionerProps: {
+          anchor,
+          side: 'bottom' as const,
+          collisionAvoidance: { side: 'none' as const, align: 'none' as const },
+          collisionPadding: { top: 0, bottom: 80 },
+        },
+      }
+      render(() => (
+        <Toast.Provider>
+          <Toast.Positioner data-testid="toast-a3-pos" toast={toastObj}>
+            <Toast.Root toast={toastObj}>
+              <Toast.Title />
+            </Toast.Root>
+          </Toast.Positioner>
+        </Toast.Provider>
+      ))
+      const pos = screen.getByTestId('toast-a3-pos')
+      await vi.waitFor(() => {
+        expect(pos.getAttribute('data-side')).toBe('bottom')
+      })
+    } finally {
+      anchor.remove()
+    }
+  })
+})

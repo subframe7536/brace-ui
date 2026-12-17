@@ -3,8 +3,16 @@ import type { JSX } from '@solidjs/web'
 
 export type Orientation = 'horizontal' | 'vertical'
 
-export type Side = 'top' | 'bottom' | 'left' | 'right'
+export type PhysicalSide = 'top' | 'bottom' | 'left' | 'right'
+export type Side = PhysicalSide | 'inline-start' | 'inline-end'
 export type Align = 'start' | 'center' | 'end'
+export interface OffsetFunctionData {
+  side: Side
+  align: Align
+  anchor: { width: number; height: number }
+  positioner: { width: number; height: number }
+}
+export type PositionerOffset = number | ((data: OffsetFunctionData) => number)
 export type PositionMethod = 'absolute' | 'fixed'
 export type CollisionBoundary =
   | 'clipping-ancestors'

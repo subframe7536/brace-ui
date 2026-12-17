@@ -10,7 +10,7 @@ import {
   shift,
   size,
 } from '@floating-ui/dom'
-import type { Coords, Middleware, Padding, Placement, ReferenceElement } from '@floating-ui/dom'
+import type { Coords, Middleware, Placement, ReferenceElement } from '@floating-ui/dom'
 import {
   createEffect,
   createRoot,
@@ -24,7 +24,21 @@ import type { Accessor } from 'solid-js'
 
 import { useOptionalDirectionContext } from '../direction-context'
 import type { TextDirection } from '../direction-context'
-import type { CollisionAvoidance, CollisionBoundary, PositionMethod } from '../types'
+import type {
+  Align,
+  CollisionAvoidance,
+  CollisionBoundary,
+  CollisionPadding,
+  PositionMethod,
+  PositionerOffset,
+  Side,
+} from '../types'
+
+import {
+  parseFloatingPlacement,
+  resolveCollisionPadding,
+  resolveFloatingPlacement,
+} from './placement'
 
 function resolveDirection(element?: Element, explicit?: TextDirection): TextDirection {
   const ownDirection = element?.getAttribute?.('dir')
@@ -129,21 +143,23 @@ export interface FloatingPositionOptions {
   floatingElement: Accessor<HTMLElement | undefined>
   flip?: Accessor<boolean | Array<Placement>>
   getReferenceElement: () => ReferenceElement | undefined
-  gutter: Accessor<number>
+  align?: Accessor<Align>
+  gutter: Accessor<PositionerOffset>
   hideWhenDetached?: Accessor<boolean>
   inline?: Accessor<Coords | undefined>
   onAnchorHiddenChange?: (hidden: boolean) => void
   onArrowPositionChange?: (data: FloatingArrowData | undefined) => void
-  onPlacementChange: (placement: Placement) => void
+  onPlacementChange: (side: Side, align: Align) => void
   onPositionedChange: (positioned: boolean) => void
   positionVersion?: Accessor<unknown>
   open: Accessor<boolean>
   overlap?: Accessor<boolean>
-  overflowPadding: Accessor<Padding>
-  placement: Accessor<Placement>
+  overflowPadding: Accessor<CollisionPadding | undefined>
+  placement?: Accessor<Placement>
   positionMethod?: Accessor<PositionMethod | undefined>
   sameWidth?: Accessor<boolean>
-  shift?: Accessor<number>
+  shift?: Accessor<PositionerOffset>
+  side?: Accessor<Side>
   skipTransform?: Accessor<boolean>
   useOffsetPosition?: Accessor<boolean>
   slide?: Accessor<boolean>
@@ -188,6 +204,7 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
           let active = true
           let requestVersion = 0
           let cleanupAutoUpdate: (() => void) | undefined
+          let lastTrackingDisabled: boolean | undefined
           let updatePosition: () => Promise<void>
           const ownedStyles = new Map<
             string,
@@ -260,12 +277,14 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                 options.gutter(),
                 options.hideWhenDetached?.(),
                 options.inline?.(),
-                options.overflowPadding(),
+                resolveCollisionPadding(options.overflowPadding()),
                 options.overlap?.(),
-                options.placement(),
+                options.placement?.(),
                 options.positionMethod?.(),
                 options.sameWidth?.(),
                 options.shift?.(),
+                options.side?.(),
+                options.align?.(),
                 options.skipTransform?.(),
                 options.useOffsetPosition?.(),
                 options.slide?.(),
@@ -282,12 +301,14 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
               gutter,
               hideWhenDetached,
               inlineCoords,
-              overflowPadding,
+              resolvedPadding,
               overlapValue,
-              placement,
+              explicitPlacement,
               positionMethod,
               sameWidth,
               shiftValue,
+              requestedSide,
+              requestedAlign,
               skipTransform,
               useOffsetPosition,
               slideValue,
@@ -322,6 +343,9 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                   : undefined
               const styleElement = contentElement ?? floating
               const textDirection = resolveDirection(floating, direction)
+              const placement: Placement = requestedSide
+                ? resolveFloatingPlacement(requestedSide, requestedAlign ?? 'center', textDirection)
+                : (explicitPlacement ?? 'bottom')
               const referenceContext =
                 'contextElement' in reference ? reference.contextElement : undefined
               const dpr = floating.ownerDocument.defaultView?.devicePixelRatio || 1
@@ -334,16 +358,62 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                 (!('isConnected' in reference) || reference.isConnected) &&
                 (!referenceContext || referenceContext.isConnected)
 
-              const middleware: Array<Middleware> = [
-                offset({
-                  mainAxis: gutter,
-                  crossAxis: crossAxisOffset,
-                  alignmentAxis: crossAxisOffset,
-                }),
-              ]
+              let resolvedGutter = typeof gutter === 'number' ? gutter : 0
+              const evalOffset = (
+                value: PositionerOffset,
+                state: {
+                  placement: Placement
+                  rects: {
+                    reference: { width: number; height: number }
+                    floating: { width: number; height: number }
+                  }
+                },
+              ): number => {
+                if (typeof value === 'number') {
+                  return value
+                }
+                const parsed = parseFloatingPlacement(state.placement, requestedSide, textDirection)
+                return value({
+                  side: parsed.side,
+                  align: parsed.align,
+                  anchor: {
+                    width: state.rects.reference.width,
+                    height: state.rects.reference.height,
+                  },
+                  positioner: {
+                    width: state.rects.floating.width,
+                    height: state.rects.floating.height,
+                  },
+                })
+              }
+
+              const middleware: Array<Middleware> = []
 
               if (inlineCoords) {
                 middleware.push(inline({ x: inlineCoords.x, y: inlineCoords.y }))
+              }
+
+              if (typeof gutter === 'number' && typeof crossAxisOffset === 'number') {
+                middleware.push(
+                  offset({
+                    mainAxis: gutter,
+                    crossAxis: crossAxisOffset,
+                    alignmentAxis: crossAxisOffset,
+                  }),
+                )
+              } else {
+                middleware.push(
+                  offset((state) => {
+                    const mainAxis = evalOffset(gutter, state)
+                    const crossAxis = evalOffset(crossAxisOffset, state)
+                    resolvedGutter = mainAxis
+                    return {
+                      mainAxis,
+                      crossAxis,
+                      alignmentAxis: crossAxis,
+                    }
+                  }),
+                )
               }
 
               if (flipOption !== false) {
@@ -359,7 +429,7 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                           ? 'none'
                           : undefined,
                     fallbackPlacements,
-                    padding: overflowPadding,
+                    padding: resolvedPadding,
                   }),
                 )
               }
@@ -370,14 +440,14 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                     boundary,
                     crossAxis: overlap,
                     mainAxis: slide,
-                    padding: overflowPadding,
+                    padding: resolvedPadding,
                   }),
                 )
               }
 
               middleware.push(
                 size({
-                  padding: overflowPadding,
+                  padding: resolvedPadding,
                   apply({ availableHeight, availableWidth, rects }) {
                     if (!isVersionCurrent(activeVersion)) {
                       return
@@ -424,7 +494,7 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                   return {
                     data: {
                       value: getTransformOrigin(state.placement, textDirection, {
-                        gutter,
+                        gutter: resolvedGutter,
                         overlap,
                         reference: state.rects.reference,
                         shift: state.middlewareData.shift,
@@ -478,7 +548,12 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                   hideWhenDetached && position.middlewareData.hide?.referenceHidden,
                 )
                 flush(() => {
-                  options.onPlacementChange(position.placement)
+                  const parsedPlacement = parseFloatingPlacement(
+                    position.placement,
+                    requestedSide,
+                    textDirection,
+                  )
+                  options.onPlacementChange(parsedPlacement.side, parsedPlacement.align)
                   options.onAnchorHiddenChange?.(isAnchorHidden)
                   if (options.onArrowPositionChange) {
                     const arrowData = position.middlewareData.arrow
@@ -542,10 +617,13 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                 }
               }
 
+              const trackingDisabled = Boolean(disableAnchorTracking)
               const startAutoUpdate = () => {
-                if (!active || cleanupAutoUpdate) {
+                if (!active) {
                   return
                 }
+                cleanupAutoUpdate?.()
+                cleanupAutoUpdate = undefined
                 if (
                   floating.isConnected &&
                   (!('isConnected' in reference) || reference.isConnected)
@@ -556,16 +634,18 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                     () => {
                       void updatePosition()
                     },
-                    { elementResize: typeof ResizeObserver === 'function' },
+                    {
+                      ancestorScroll: !trackingDisabled,
+                      ancestorResize: true,
+                      elementResize: !trackingDisabled && typeof ResizeObserver === 'function',
+                      layoutShift: !trackingDisabled && typeof IntersectionObserver === 'function',
+                    },
                   )
+                  lastTrackingDisabled = trackingDisabled
                 }
               }
 
-              if (disableAnchorTracking) {
-                cleanupAutoUpdate?.()
-                cleanupAutoUpdate = undefined
-                void updatePosition()
-              } else if (cleanupAutoUpdate) {
+              if (cleanupAutoUpdate && lastTrackingDisabled === trackingDisabled) {
                 void updatePosition()
               } else if (
                 floating.isConnected &&

@@ -8,7 +8,13 @@ import { useOverlayPositioner } from '../../internals/overlay/positioner'
 import { createTriggerSwitchTransition } from '../../internals/overlay/trigger-switch-transition'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
-import type { Align, BaseUIComponentProps, CollisionAvoidance, Side } from '../../internals/types'
+import type {
+  Align,
+  BaseUIComponentProps,
+  CollisionAvoidance,
+  PositionerOffset,
+  Side,
+} from '../../internals/types'
 import { usePopoverPortalContext } from '../portal/PopoverPortalContext'
 import { usePopoverContext } from '../root/PopoverRootContext'
 import type { PopoverInstantType } from '../root/PopoverRootContext'
@@ -68,7 +74,7 @@ export interface PopoverPositionerProps extends BaseUIComponentProps<
    * Distance between the anchor and the popup in pixels.
    * @default 0
    */
-  sideOffset?: number | undefined
+  sideOffset?: PositionerOffset | undefined
   /**
    * How to align the popup relative to the specified side.
    * @default 'center'
@@ -78,7 +84,7 @@ export interface PopoverPositionerProps extends BaseUIComponentProps<
    * Additional offset along the alignment axis in pixels.
    * @default 0
    */
-  alignOffset?: number | undefined
+  alignOffset?: PositionerOffset | undefined
   /**
    * An element or a rectangle that delimits the area that the popup is confined to.
    * @default 'clipping-ancestors'

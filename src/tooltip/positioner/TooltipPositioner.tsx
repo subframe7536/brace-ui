@@ -9,7 +9,10 @@ import type {
   Align,
   BaseUIComponentProps,
   CollisionAvoidance,
+  CollisionBoundary,
+  CollisionPadding,
   PositionMethod,
+  PositionerOffset,
   Side,
 } from '../../internals/types'
 import { useTooltipPortalContext } from '../portal/TooltipPortalContext'
@@ -59,22 +62,22 @@ export interface TooltipPositionerProps extends BaseUIComponentProps<
    * Distance between the anchor and the popup in pixels.
    * @default 0
    */
-  sideOffset?: number | undefined
+  sideOffset?: PositionerOffset | undefined
   /**
    * Additional offset along the alignment axis in pixels.
    * @default 0
    */
-  alignOffset?: number | undefined
+  alignOffset?: PositionerOffset | undefined
   /**
    * Additional space to maintain from the edge of the collision boundary.
    * @default 5
    */
-  collisionPadding?: number | undefined
+  collisionPadding?: CollisionPadding | undefined
   /**
    * An element or a rectangle that delimits the area that the popup is confined to.
    * @default 'clipping-ancestors'
    */
-  collisionBoundary?: 'clipping-ancestors' | Element | Array<Element> | undefined
+  collisionBoundary?: CollisionBoundary | undefined
   /**
    * Whether to maintain the popup in the viewport after the anchor element was scrolled out of view.
    * @default false

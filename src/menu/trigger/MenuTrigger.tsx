@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
+import { useOptionalDirectionContext } from '../../internals/direction-context'
 import { composeHandlers, invokeHandlers } from '../../internals/events'
 import { FocusGuard, createTriggerFocusGuards } from '../../internals/overlay/focus-guards'
 import { REASONS } from '../../internals/reasons'
@@ -77,6 +78,7 @@ export interface MenuTriggerProps<Payload = unknown> extends BaseUIComponentProp
 export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>): JSX.Element {
   const localCtx = useOptionalMenuRootContext() as MenuRootContextValue<Payload> | undefined
   const menubarCtx = useOptionalMenubarContext()
+  const directionCtx = useOptionalDirectionContext()
 
   const getCtx = (): MenuRootContextValue<Payload> | undefined => {
     if (props.handle) {
@@ -291,19 +293,32 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
     const isVerticalMenubar = Boolean(
       isInMenubar && menubarCtx && untrack(menubarCtx.orientation) === 'vertical',
     )
+    const node = untrack(el)
+    const ownDir = node?.getAttribute?.('dir')
+    const providerDir = directionCtx ? untrack(directionCtx.direction) : undefined
+    const effectiveDir =
+      ownDir === 'rtl' || ownDir === 'ltr'
+        ? ownDir
+        : providerDir === 'rtl' || providerDir === 'ltr'
+          ? providerDir
+          : (node?.ownerDocument?.dir || node?.ownerDocument?.documentElement?.dir) === 'rtl'
+            ? 'rtl'
+            : 'ltr'
     const orient = untrack(ctx.orientation)
     const openFirstKey = isVerticalMenubar
-      ? 'ArrowRight'
+      ? effectiveDir === 'rtl'
+        ? 'ArrowLeft'
+        : 'ArrowRight'
       : orient === 'vertical'
         ? 'ArrowDown'
         : 'ArrowRight'
     const openLastKey = isVerticalMenubar
-      ? 'ArrowRight'
+      ? undefined
       : orient === 'vertical'
         ? 'ArrowUp'
         : 'ArrowLeft'
 
-    if (event.key === openFirstKey || event.key === openLastKey) {
+    if (event.key === openFirstKey || (openLastKey !== undefined && event.key === openLastKey)) {
       event.preventDefault()
       if (!untrack(isOpenedByThisTrigger)) {
         ctx.setOpen(true, REASONS.listNavigation, event, untrack(el), {
@@ -316,10 +331,9 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
         if (items.length === 0) {
           return
         }
-        const targetIdx = event.key === openLastKey ? items.length - 1 : 0
-        if (targetIdx >= 0) {
-          ctx.setHighlightedIndex(targetIdx, REASONS.keyboard, event, true)
-        }
+        const targetIdx =
+          openLastKey !== undefined && event.key === openLastKey ? items.length - 1 : 0
+        ctx.setHighlightedIndex(targetIdx, REASONS.keyboard, event, true)
       })
     }
   }
