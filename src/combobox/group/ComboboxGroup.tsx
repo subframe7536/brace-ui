@@ -3,6 +3,7 @@ import { createSignal, omit } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
+import { useComboboxRootContext } from '../root/ComboboxRootContext'
 
 import { ComboboxGroupContextProvider } from './ComboboxGroupContext'
 
@@ -22,13 +23,19 @@ export interface ComboboxGroupProps extends BaseUIComponentProps<'div', Combobox
  * Documentation: [Base UI Combobox](https://base-ui.com/react/components/combobox)
  */
 export function ComboboxGroup(props: ComboboxGroupProps): JSX.Element {
+  const rootCtx = useComboboxRootContext(true)
   const [labelId, setLabelId] = createSignal<string | undefined>(undefined)
 
   const rest = omit(props, 'items')
 
   return (
     <ComboboxGroupContextProvider value={{ labelId, setLabelId, items: () => props.items }}>
-      <Render defaultTag="div" role="group" aria-labelledby={labelId()} {...rest} />
+      <Render
+        defaultTag="div"
+        role={rootCtx?.grid() ? 'rowgroup' : 'group'}
+        aria-labelledby={labelId()}
+        {...rest}
+      />
     </ComboboxGroupContextProvider>
   )
 }

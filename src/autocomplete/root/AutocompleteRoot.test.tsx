@@ -1274,7 +1274,10 @@ describe('<Autocomplete.Root />', () => {
       actions?.close()
       flush()
       expect(screen.queryByRole('listbox')).toBeNull()
-      expect(onOpenChange).toHaveBeenCalledWith(false, expect.objectContaining({ reason: 'none' }))
+      expect(onOpenChange).toHaveBeenCalledWith(
+        false,
+        expect.objectContaining({ reason: 'imperative-action' }),
+      )
     })
 
     it('does not call onOpenChange when actionsRef close() is called while closed', () => {
@@ -2800,5 +2803,106 @@ describe('<Autocomplete.Root />', () => {
 
       expect(input.getAttribute('aria-activedescendant')).toBeNull()
     })
+  })
+})
+
+describe('audit D1: submitOnItemClick commits selection before submit', () => {
+  it('submits the committed item text via FormData on mouse click and ArrowDown+Enter', () => {
+    const submitted: Array<string> = []
+    const { getByRole } = render(() => (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          submitted.push(String(new FormData(e.currentTarget).get('query')))
+        }}
+      >
+        <Autocomplete.Root
+          name="query"
+          items={['apple', 'apricot']}
+          defaultValue="ap"
+          defaultOpen
+          submitOnItemClick
+        >
+          <Autocomplete.Input />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => <Autocomplete.Item value={item}>{item}</Autocomplete.Item>}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      </form>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByText('apple'))
+    flush()
+    expect(submitted).toEqual(['apple'])
+    expect((getByRole('combobox') as HTMLInputElement).value).toBe('apple')
+
+    // Reopen and select via ArrowDown + Enter
+    const input = getByRole('combobox') as HTMLInputElement
+    fireEvent.input(input, { target: { value: 'ap' } })
+    flush()
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    flush()
+    expect(submitted).toEqual(['apple', 'apricot'])
+  })
+
+  it('supports external form association and respects onValueChange cancellation', () => {
+    const submitted: Array<string> = []
+    let cancelNext = true
+    render(() => (
+      <div>
+        <form
+          id="ext-ac-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            submitted.push(String(new FormData(e.currentTarget).get('query')))
+          }}
+        />
+        <Autocomplete.Root
+          form="ext-ac-form"
+          name="query"
+          items={['apple']}
+          defaultValue="ap"
+          defaultOpen
+          submitOnItemClick
+          onValueChange={(_val, details) => {
+            if (cancelNext) {
+              details.cancel()
+            }
+          }}
+        >
+          <Autocomplete.Input />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => <Autocomplete.Item value={item}>{item}</Autocomplete.Item>}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      </div>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByText('apple'))
+    flush()
+    expect(submitted).toEqual([])
+
+    cancelNext = false
+    fireEvent.click(screen.getByText('apple'))
+    flush()
+    expect(submitted).toEqual(['apple'])
   })
 })

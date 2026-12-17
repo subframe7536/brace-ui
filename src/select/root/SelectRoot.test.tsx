@@ -3472,3 +3472,80 @@ describe('select selection projection regressions & lifecycle', () => {
     multiRender.unmount()
   })
 })
+
+describe('audit D2: isItemEqualToValue nullish safety', () => {
+  it('does not throw during render with empty selection and non-nullish custom comparator', () => {
+    const items = [
+      { value: { id: 'a' }, label: 'Alice' },
+      { value: { id: 'b' }, label: 'Bob' },
+    ]
+    const { getByRole } = render(() => (
+      <Select.Root items={items} isItemEqualToValue={(a, b) => a.id === b.id} defaultOpen>
+        <Select.Trigger>
+          <Select.Value placeholder="Choose" />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup>
+              <Select.List>
+                <For each={items}>
+                  {(item) => <Select.Item value={item.value}>{item.label}</Select.Item>}
+                </For>
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ))
+    flush()
+    expect(getByRole('combobox', { hidden: true }).textContent).toContain('Choose')
+
+    fireEvent.click(screen.getByText('Alice'))
+    flush()
+    expect(getByRole('combobox', { hidden: true }).textContent).toContain('Alice')
+  })
+
+  it('preserves explicit null item labels with custom comparator', () => {
+    const items = [
+      { value: null as { id: string } | null, label: 'None' },
+      { value: { id: 'a' } as { id: string } | null, label: 'Alice' },
+    ]
+    const { getByRole } = render(() => (
+      <Select.Root items={items} isItemEqualToValue={(a, b) => a!.id === b!.id}>
+        <Select.Trigger>
+          <Select.Value placeholder="Choose" />
+        </Select.Trigger>
+      </Select.Root>
+    ))
+    flush()
+    expect(getByRole('combobox', { hidden: true }).textContent).toContain('None')
+  })
+})
+
+describe('audit regression D9: readonly grouped items in Select', () => {
+  it('resolves defaultValue label from readonly grouped items before popup mounts', () => {
+    const groups = [
+      {
+        label: 'North America',
+        items: [
+          { value: 'ca', label: 'Canada' },
+          { value: 'us', label: 'United States' },
+        ],
+      },
+      {
+        label: 'Europe',
+        items: [{ value: 'de', label: 'Germany' }],
+      },
+    ] as const
+
+    const { getByRole } = render(() => (
+      <Select.Root items={groups} defaultValue="ca">
+        <Select.Trigger>
+          <Select.Value placeholder="Country" />
+        </Select.Trigger>
+      </Select.Root>
+    ))
+    flush()
+    expect(getByRole('combobox', { hidden: true }).textContent).toContain('Canada')
+  })
+})
