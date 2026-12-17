@@ -1030,4 +1030,12 @@ describe('numberField parse', () => {
       }
     })
   })
+  describe('ungrouped de-DE mixed-locale decimal and trailing period (E3)', () => {
+    it('parses 1,234.56, 100,000.00, 100,000. and retains 12,50. in de-DE with useGrouping: false', () => {
+      expect(parseNumber('1,234.56', 'de-DE', { useGrouping: false })).toBe(1234.56)
+      expect(parseNumber('100,000.00', 'de-DE', { useGrouping: false })).toBe(100_000)
+      expect(parseNumber('100,000.', 'de-DE', { useGrouping: false })).toBe(100_000)
+      expect(parseNumber('12,50.', 'de-DE', { useGrouping: false })).toBe(12.5)
+    })
+  })
 })

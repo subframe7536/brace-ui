@@ -1,13 +1,18 @@
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
+import { Portal } from '@solidjs/web'
 import { For, Show, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Checkbox } from '../checkbox'
+import { CheckboxGroup } from '../checkbox-group'
 import { Field } from '../field'
 import { Fieldset } from '../fieldset'
+import { Input } from '../input'
 import { useFormContext } from '../internals/form-context'
 import { REASONS } from '../internals/reasons'
 import { NumberField } from '../number-field'
+import { OTPField } from '../otp-field'
+import { Slider } from '../slider'
 import { Switch } from '../switch'
 
 import { Form } from './index'
@@ -1055,6 +1060,536 @@ describe('<Form />', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Replace' }))
       fireEvent.click(screen.getByRole('button', { name: 'Validate current' }))
       expect(replacementValidate).toHaveBeenCalledTimes(1)
+    })
+  })
+  describe('form ownership (E1)', () => {
+    it('excludes foreign-owned controls from Form A values, validation, and focus across controls', () => {
+      const submitSpy = vi.fn<(values: Record<string, unknown>) => void>()
+
+      render(() => (
+        <>
+          <Form id="form-a" onFormSubmit={submitSpy}>
+            <Field.Root name="owned">
+              <Input defaultValue="ok" />
+            </Field.Root>
+            <Field.Root name="foreignInput">
+              <Input form="form-b" defaultValue="x" required />
+            </Field.Root>
+            <Field.Root name="foreignCheckbox">
+              <Checkbox.Root form="form-b" defaultChecked required />
+            </Field.Root>
+            <Field.Root name="foreignSwitch">
+              <Switch.Root form="form-b" defaultChecked required />
+            </Field.Root>
+            <Field.Root name="foreignNumber">
+              <NumberField.Root form="form-b" defaultValue={12} required>
+                <NumberField.Input />
+              </NumberField.Root>
+            </Field.Root>
+            <Field.Root name="foreignOtp">
+              <OTPField.Root form="form-b" defaultValue="12" length={2} required>
+                <OTPField.Input />
+                <OTPField.Input />
+              </OTPField.Root>
+            </Field.Root>
+            <Field.Root name="foreignSlider">
+              <Slider.Root form="form-b" defaultValue={30}>
+                <Slider.Control>
+                  <Slider.Track>
+                    <Slider.Thumb />
+                  </Slider.Track>
+                </Slider.Control>
+              </Slider.Root>
+            </Field.Root>
+            <Field.Root name="missingOwner">
+              <Input form="does-not-exist" defaultValue="ghost" required />
+            </Field.Root>
+            <Field.Root name="disabledOwned">
+              <Input disabled defaultValue="off" />
+            </Field.Root>
+            <button type="submit">Submit A</button>
+          </Form>
+          <form id="form-b" />
+        </>
+      ))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit A' }))
+      expect(submitSpy).toHaveBeenCalledTimes(1)
+      expect(submitSpy).toHaveBeenCalledWith({ owned: 'ok' }, expect.anything())
+    })
+
+    it('updates ownership on form reassignment, unmount, and preserves portaled controls without explicit form', () => {
+      const submitSpy = vi.fn<(values: Record<string, unknown>) => void>()
+      const [owner, setOwner] = createSignal<string | undefined>('form-b')
+      const [mounted, setMounted] = createSignal(true)
+
+      render(() => (
+        <>
+          <Form id="form-a" onFormSubmit={submitSpy}>
+            <Field.Root name="reassigned">
+              <Input form={owner()} defaultValue="val" />
+            </Field.Root>
+            <Show when={mounted()}>
+              <Field.Root name="transient">
+                <Input defaultValue="temp" />
+              </Field.Root>
+            </Show>
+            <Field.Root name="portaled">
+              <Portal>
+                <Input defaultValue="portal-val" />
+              </Portal>
+            </Field.Root>
+            <button type="submit">Submit A</button>
+          </Form>
+          <form id="form-b" />
+        </>
+      ))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit A' }))
+      expect(submitSpy).toHaveBeenLastCalledWith(
+        { transient: 'temp', portaled: 'portal-val' },
+        expect.anything(),
+      )
+
+      setOwner('form-a')
+      setMounted(false)
+      flush()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit A' }))
+      expect(submitSpy).toHaveBeenLastCalledWith(
+        { reassigned: 'val', portaled: 'portal-val' },
+        expect.anything(),
+      )
+    })
+
+    it('does not focus or block on an empty required foreign-owned input', () => {
+      const submitSpy = vi.fn<(values: Record<string, unknown>) => void>()
+
+      render(() => (
+        <>
+          <Form id="form-a" onFormSubmit={submitSpy}>
+            <Field.Root name="foreignRequired">
+              <Input form="form-b" required data-testid="foreign-req" />
+            </Field.Root>
+            <button type="submit">Submit A</button>
+          </Form>
+          <form id="form-b" />
+        </>
+      ))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit A' }))
+      expect(submitSpy).toHaveBeenCalledTimes(1)
+      expect(document.activeElement).not.toBe(screen.getByTestId('foreign-req'))
+    })
+  })
+
+  describe('named server errors (E2)', () => {
+    it('does not clear named server errors when typing in an unnamed control', () => {
+      const [errors, setErrors] = createSignal<FormErrors>({ email: 'Server error' })
+      const clearErrorsSpy = vi.fn<(next: FormErrors) => void>((next) => setErrors(next))
+      const submitSpy = vi.fn<(values: Record<string, unknown>) => void>()
+
+      render(() => (
+        <Form errors={errors()} onClearErrors={clearErrorsSpy} onFormSubmit={submitSpy}>
+          <Field.Root name="email">
+            <Field.Control data-testid="email" defaultValue="a@b.com" />
+            <Field.Error data-testid="email-error" />
+          </Field.Root>
+          <Input data-testid="filter" />
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+
+      expect(screen.getByTestId('email-error').textContent).toBe('Server error')
+
+      fireEvent.input(screen.getByTestId('filter'), { target: { value: 'abc' } })
+      expect(clearErrorsSpy).not.toHaveBeenCalled()
+      expect(screen.getByTestId('email-error').textContent).toBe('Server error')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+      expect(submitSpy).not.toHaveBeenCalled()
+
+      fireEvent.input(screen.getByTestId('email'), { target: { value: 'new@b.com' } })
+      expect(clearErrorsSpy).toHaveBeenCalledWith({})
+      expect(screen.queryByTestId('email-error')).toBeNull()
+    })
+
+    it('scopes external server error reads and clears to the owning form, including reactive ownership (E1/E2)', () => {
+      const [errorsA, setErrorsA] = createSignal<FormErrors>({ email: 'Form A server error' })
+      const clearErrorsA = vi.fn<(next: FormErrors) => void>((next) => setErrorsA(next))
+      const submitA = vi.fn<(values: Record<string, unknown>) => void>()
+      const [foreignOwner, setForeignOwner] = createSignal<string | undefined>('form-b')
+
+      render(() => (
+        <>
+          <Form
+            id="form-a"
+            data-testid="form-a"
+            errors={errorsA()}
+            onClearErrors={clearErrorsA}
+            onFormSubmit={submitA}
+          >
+            <Field.Root name="email">
+              <Input data-testid="input-a" defaultValue="a@example.com" />
+              <Field.Error data-testid="error-a" />
+            </Field.Root>
+            <Field.Root name="email">
+              <Input
+                form={foreignOwner()}
+                data-testid="input-foreign"
+                defaultValue="b@example.com"
+              />
+              <Field.Error data-testid="error-foreign" />
+            </Field.Root>
+            <button type="submit">Submit A</button>
+          </Form>
+          <Form id="form-b" data-testid="form-b" />
+          <form id="native-external" data-testid="native-external" />
+        </>
+      ))
+
+      flush()
+      const inputA = screen.getByTestId('input-a') as HTMLInputElement
+      const inputForeign = screen.getByTestId('input-foreign') as HTMLInputElement
+
+      // Form A's own input shows Form A's error; foreign input owned by form-b does not
+      expect(inputA.getAttribute('aria-invalid')).toBe('true')
+      expect(screen.getByTestId('error-a').textContent).toBe('Form A server error')
+      expect(inputForeign.getAttribute('aria-invalid')).toBeNull()
+      expect(screen.queryByTestId('error-foreign')).toBeNull()
+
+      // Editing foreign input must NOT clear Form A's error or allow Form A to submit
+      fireEvent.input(inputForeign, { target: { value: 'edited-foreign@example.com' } })
+      flush()
+      expect(clearErrorsA).not.toHaveBeenCalled()
+      expect(screen.getByTestId('error-a').textContent).toBe('Form A server error')
+
+      fireEvent.submit(screen.getByTestId('form-a'))
+      flush()
+      expect(submitA).not.toHaveBeenCalled()
+
+      // Switching foreign input to an external native <form> still does not read or clear Form A's error
+      setForeignOwner('native-external')
+      flush()
+      expect(inputForeign.getAttribute('aria-invalid')).toBeNull()
+      expect(screen.queryByTestId('error-foreign')).toBeNull()
+      fireEvent.input(inputForeign, { target: { value: 'native-ext@example.com' } })
+      flush()
+      expect(clearErrorsA).not.toHaveBeenCalled()
+
+      // Reactive ownership switch to form-a makes it read Form A's error and allows editing it to clear Form A's error
+      setForeignOwner('form-a')
+      flush()
+      expect(inputForeign.getAttribute('aria-invalid')).toBe('true')
+      expect(screen.getByTestId('error-foreign').textContent).toBe('Form A server error')
+
+      // Switching back to form-b hides Form A's error again
+      setForeignOwner('form-b')
+      flush()
+      expect(inputForeign.getAttribute('aria-invalid')).toBeNull()
+      expect(screen.queryByTestId('error-foreign')).toBeNull()
+
+      // Negative control: editing Form A's own input clears Form A's error and lets Form A submit
+      fireEvent.input(inputA, { target: { value: 'fixed@example.com' } })
+      flush()
+      expect(clearErrorsA).toHaveBeenCalledTimes(1)
+      expect(clearErrorsA).toHaveBeenCalledWith({})
+      expect(screen.queryByTestId('error-a')).toBeNull()
+
+      fireEvent.submit(screen.getByTestId('form-a'))
+      flush()
+      expect(submitA).toHaveBeenCalledTimes(1)
+      expect(submitA).toHaveBeenCalledWith({ email: 'fixed@example.com' }, expect.anything())
+    })
+
+    it('ignores B-owned NumberField and bare Switch clearErrors while preserving portals and B-owned local pattern validity (E1/E2)', () => {
+      const [errorsA, setErrorsA] = createSignal<FormErrors>({
+        qty: 'A qty error',
+        agree: 'A switch error',
+        portalNote: 'A portal error',
+      })
+      const clearErrorsA = vi.fn<(next: FormErrors) => void>((next) => setErrorsA(next))
+      const submitA = vi.fn<(values: Record<string, unknown>) => void>()
+      const actions: { fieldB: { validate: () => void } | null; formA: FormActions | null } = {
+        fieldB: null,
+        formA: null,
+      }
+
+      render(() => (
+        <>
+          <Form
+            id="form-a"
+            data-testid="form-a"
+            errors={errorsA()}
+            onClearErrors={clearErrorsA}
+            onFormSubmit={submitA}
+            actionsRef={(a) => {
+              actions.formA = a
+            }}
+          >
+            <Field.Root name="qty">
+              <NumberField.Root defaultValue={10}>
+                <NumberField.Input data-testid="qty-a" />
+                <NumberField.Increment data-testid="qty-a-inc">+</NumberField.Increment>
+              </NumberField.Root>
+              <Field.Error data-testid="qty-a-err" />
+            </Field.Root>
+
+            {/* B-owned NumberField nested under Form A */}
+            <Field.Root name="qty">
+              <NumberField.Root form="form-b" defaultValue={12}>
+                <NumberField.Input data-testid="qty-b" />
+                <NumberField.Increment data-testid="qty-b-inc">+</NumberField.Increment>
+              </NumberField.Root>
+            </Field.Root>
+
+            {/* A-owned bare Switch (no Field.Root) and B-owned bare Switch (no Field.Root) */}
+            <Switch.Root name="agree" data-testid="switch-a" />
+            <Switch.Root name="agree" form="form-b" data-testid="switch-b" />
+
+            {/* Portaled control inside Form A context (no explicit form attr) */}
+            <Portal>
+              <Field.Root name="portalNote">
+                <Input data-testid="portal-input" defaultValue="hello" />
+                <Field.Error data-testid="portal-err" />
+              </Field.Root>
+            </Portal>
+
+            {/* B-owned Input with native pattern nested under Form A */}
+            <Field.Root
+              name="codeB"
+              validationMode="onBlur"
+              actionsRef={(a) => {
+                actions.fieldB = a
+              }}
+            >
+              <Input
+                form="form-b"
+                data-testid="input-b-pattern"
+                defaultValue="abc"
+                pattern="\d{3}"
+              />
+              <Field.Error data-testid="error-b-pattern" />
+            </Field.Root>
+
+            <button type="submit">Submit A</button>
+          </Form>
+          <Form id="form-b" data-testid="form-b" />
+        </>
+      ))
+      flush()
+
+      // B-owned NumberField 12 -> 13 and bare Switch toggle must NOT clear Form A errors or allow A submit
+      fireEvent.click(screen.getByTestId('qty-b-inc'))
+      fireEvent.click(screen.getByTestId('switch-b'))
+      flush()
+      expect(clearErrorsA).not.toHaveBeenCalled()
+      expect(screen.getByTestId('qty-a-err').textContent).toBe('A qty error')
+
+      fireEvent.submit(screen.getByTestId('form-a'))
+      flush()
+      expect(submitA).not.toHaveBeenCalled()
+
+      // B-owned Input nested under A keeps its own native pattern validity on blur and Field.actions.validate
+      const inputB = screen.getByTestId('input-b-pattern') as HTMLInputElement
+      fireEvent.focus(inputB)
+      fireEvent.blur(inputB)
+      flush()
+      expect(inputB.getAttribute('aria-invalid')).toBe('true')
+      expect(screen.getByTestId('error-b-pattern')).toBeTruthy()
+
+      fireEvent.input(inputB, { target: { value: '123' } })
+      fireEvent.blur(inputB)
+      flush()
+      expect(inputB.getAttribute('aria-invalid')).toBeNull()
+      expect(screen.queryByTestId('error-b-pattern')).toBeNull()
+
+      fireEvent.input(inputB, { target: { value: 'xyz' } })
+      actions.fieldB?.validate()
+      flush()
+      expect(inputB.getAttribute('aria-invalid')).toBe('true')
+      expect(screen.getByTestId('error-b-pattern')).toBeTruthy()
+
+      // Portaled control still clears Form A error when edited
+      fireEvent.input(screen.getByTestId('portal-input'), { target: { value: 'updated' } })
+      flush()
+      expect(screen.queryByTestId('portal-err')).toBeNull()
+
+      // Negative control: editing A's own NumberField and bare Switch clears A's errors and submits A (ignoring invalid B-owned Input)
+      fireEvent.click(screen.getByTestId('qty-a-inc'))
+      fireEvent.click(screen.getByTestId('switch-a'))
+      flush()
+      expect(screen.queryByTestId('qty-a-err')).toBeNull()
+
+      actions.formA?.validate()
+      fireEvent.submit(screen.getByTestId('form-a'))
+      flush()
+      expect(submitA).toHaveBeenCalledTimes(1)
+      expect(submitA).toHaveBeenCalledWith(
+        expect.objectContaining({ qty: 11, portalNote: 'updated' }),
+        expect.anything(),
+      )
+    })
+
+    it('scopes mixed-owner CheckboxGroup representative to actual form owner while preserving Field-local validation (E1/E2)', () => {
+      const submitA = vi.fn<(values: Record<string, unknown>) => void>()
+      const actions: { formA: FormActions | null; fieldLocal: { validate: () => void } | null } = {
+        formA: null,
+        fieldLocal: null,
+      }
+
+      render(() => (
+        <>
+          <Form
+            id="mix-form-a"
+            data-testid="mix-form-a"
+            onFormSubmit={submitA}
+            actionsRef={(a) => {
+              actions.formA = a
+            }}
+          >
+            <Field.Root
+              name="choices"
+              actionsRef={(a) => {
+                actions.fieldLocal = a
+              }}
+            >
+              <CheckboxGroup defaultValue={['a']}>
+                <Checkbox.Root value="a" required data-testid="cb-a" aria-label="Choice A" />
+                <Checkbox.Root
+                  value="b"
+                  required
+                  form="mix-form-b"
+                  data-testid="cb-b"
+                  aria-label="Choice B"
+                />
+              </CheckboxGroup>
+              <Field.Error data-testid="mix-err" />
+            </Field.Root>
+            <button type="submit">Submit A</button>
+          </Form>
+          <Form id="mix-form-b" data-testid="mix-form-b" />
+        </>
+      ))
+      flush()
+
+      const cbA = screen.getByTestId('cb-a')
+      const cbB = screen.getByTestId('cb-b')
+
+      // Form A submit & Form.actions.validate only consider A-owned checked checkbox A, NOT B-owned unchecked required B
+      actions.formA?.validate()
+      flush()
+      expect(screen.queryByTestId('mix-err')).toBeNull()
+
+      fireEvent.submit(screen.getByTestId('mix-form-a'))
+      flush()
+      expect(submitA).toHaveBeenCalledTimes(1)
+      expect(submitA).toHaveBeenCalledWith({ choices: ['a'] }, expect.anything())
+      expect(document.activeElement).not.toBe(cbB)
+
+      // Field-local validation still validates all local enabled controls (including B)
+      actions.fieldLocal?.validate()
+      flush()
+      expect(screen.getByTestId('mix-err')).toBeTruthy()
+
+      // Negative control: unchecking A causes Form A submit to block and focus A (never B)
+      fireEvent.click(cbA)
+      flush()
+      submitA.mockClear()
+      fireEvent.submit(screen.getByTestId('mix-form-a'))
+      flush()
+      expect(submitA).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(cbA)
+      expect(document.activeElement).not.toBe(cbB)
+    })
+
+    it('focuses visible NumberField.Input portaled into Form B when A-owned hidden required NumberField blocks Form A (E1)', () => {
+      const submitA = vi.fn<() => void>()
+      const [formBEl, setFormBEl] = createSignal<HTMLFormElement | null>(null)
+
+      render(() => (
+        <>
+          <Form id="portal-nf-a" data-testid="portal-nf-a" onFormSubmit={submitA}>
+            <Field.Root name="qtyA">
+              <NumberField.Root required>
+                <Show when={formBEl()}>
+                  {(mount) => (
+                    <Portal mount={mount()}>
+                      <NumberField.Input data-testid="portaled-nf-input" />
+                    </Portal>
+                  )}
+                </Show>
+              </NumberField.Root>
+            </Field.Root>
+            <Field.Root name="qtyB">
+              <NumberField.Root form="portal-nf-b" required>
+                <NumberField.Input data-testid="foreign-nf-input" />
+              </NumberField.Root>
+            </Field.Root>
+          </Form>
+          <Form id="portal-nf-b" data-testid="portal-nf-b" ref={(el) => setFormBEl(el)} />
+        </>
+      ))
+      flush()
+
+      const portaledInput = screen.getByTestId('portaled-nf-input')
+      const foreignInput = screen.getByTestId('foreign-nf-input')
+      expect(screen.getByTestId('portal-nf-b').contains(portaledInput)).toBe(true)
+
+      fireEvent.submit(screen.getByTestId('portal-nf-a'))
+      flush()
+      expect(submitA).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(portaledInput)
+      expect(document.activeElement).not.toBe(foreignInput)
+    })
+
+    it('does not clear Form A server error when clicking B-owned checkbox in mixed-owner CheckboxGroup leaves A projection unchanged (E1)', () => {
+      const [errorsA, setErrorsA] = createSignal<FormErrors>({ choices: 'Server error A' })
+      const onClearA = vi.fn<() => void>()
+      const submitA = vi.fn<() => void>()
+
+      render(() => (
+        <>
+          <Form
+            id="cg-err-a"
+            data-testid="cg-err-a"
+            errors={errorsA()}
+            onClearErrors={(next) => {
+              onClearA()
+              setErrorsA(next)
+            }}
+            onFormSubmit={submitA}
+          >
+            <Field.Root name="choices">
+              <CheckboxGroup defaultValue={['a']}>
+                <Checkbox.Root value="a" data-testid="cg-a" aria-label="Choice A" />
+                <Checkbox.Root value="b" form="cg-err-b" data-testid="cg-b" aria-label="Choice B" />
+              </CheckboxGroup>
+              <Field.Error data-testid="cg-err-msg" />
+            </Field.Root>
+          </Form>
+          <Form id="cg-err-b" data-testid="cg-err-b" />
+        </>
+      ))
+      flush()
+
+      expect(screen.getByTestId('cg-err-msg').textContent).toBe('Server error A')
+
+      // Clicking B (owned by Form B) leaves A's eligible projection ['a'] unchanged -> must NOT clear A's server error
+      fireEvent.click(screen.getByTestId('cg-b'))
+      flush()
+      expect(onClearA).not.toHaveBeenCalled()
+      expect(screen.getByTestId('cg-err-msg').textContent).toBe('Server error A')
+
+      fireEvent.submit(screen.getByTestId('cg-err-a'))
+      flush()
+      expect(submitA).not.toHaveBeenCalled()
+
+      // Negative control: clicking A (owned by Form A) changes A's eligible projection -> clears A's server error
+      fireEvent.click(screen.getByTestId('cg-a'))
+      flush()
+      expect(onClearA).toHaveBeenCalledTimes(1)
+      expect(screen.queryByTestId('cg-err-msg')).toBeNull()
     })
   })
 })

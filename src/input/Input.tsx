@@ -78,11 +78,17 @@ export function Input(props: InputProps): JSX.Element {
   let disposed = false
   onCleanup(() => {
     disposed = true
+    if (pendingResetTimer !== undefined) {
+      clearTimeout(pendingResetTimer)
+      pendingResetTimer = undefined
+    }
   })
   const enterValidationTimeout = createTimeout()
 
   let uncontrolledValue = serializeValue(untrack(() => props.defaultValue)) ?? ''
   let lastEmittedValue = untrack(serializedValue) ?? uncontrolledValue
+  let inputMutationSeq = 0
+  let pendingResetTimer: ReturnType<typeof setTimeout> | undefined
 
   const setFocused = useSetFieldFocused(disabled, inputElement)
 
@@ -97,6 +103,7 @@ export function Input(props: InputProps): JSX.Element {
     enabled: () => !disabled(),
     id,
     name: propName,
+    form: () => (typeof props.form === 'string' ? props.form : undefined),
     value: serializedValue,
     getControlElement: () => inputEl,
     getValue: () => inputEl?.value,
@@ -148,31 +155,131 @@ export function Input(props: InputProps): JSX.Element {
       }
 
       previousSerializedValue = nextValue
+      inputMutationSeq += 1
       if (field.hasProvider) {
         field.setFilled(nextValue !== '')
         field.setDirty(nextValue !== (untrack(field.validityData).initialValue ?? ''))
       }
-      form.clearErrors(untrack(name))
+      form.clearErrors(untrack(name), inputEl)
       field.validation.change(nextValue)
     },
     { defer: true },
   )
 
-  createFormResetListener(inputElement, (event) => {
-    if (untrack(isControlled)) {
-      preserveNativeControlOnReset(
-        untrack(inputElement),
-        untrack(serializedValue) ?? '',
-        getResetFormFromEvent(event),
-      )
-      return
-    }
+  createFormResetListener(
+    inputElement,
+    (event) => {
+      const el = untrack(inputElement)
+      const resetForm = getResetFormFromEvent(event)
+      const expectedMutationSeq = inputMutationSeq
+      const preResetCommitSeq = field.validation.getCommitSeq?.()
 
-    const el = untrack(inputElement)
-    const resetValue = el?.defaultValue ?? ''
-    uncontrolledValue = resetValue
-    lastEmittedValue = resetValue
-  })
+      const isResetStale = () =>
+        disposed ||
+        inputMutationSeq !== expectedMutationSeq ||
+        (resetForm !== null && el !== null && el.form !== resetForm)
+
+      const syncAcceptedResetValidation = (actualValue: string) => {
+        const currentCommitSeq = field.validation.getCommitSeq?.()
+        if (preResetCommitSeq !== undefined && currentCommitSeq !== preResetCommitSeq) {
+          return
+        }
+        const resetSeq = field.validation.cancelPending?.()
+        if (resetSeq !== undefined) {
+          field.validation.syncValidity?.(actualValue, resetSeq)
+        } else {
+          field.validation.change(actualValue, true)
+        }
+      }
+
+      if (untrack(isControlled)) {
+        const currentVal = untrack(serializedValue) ?? ''
+        preserveNativeControlOnReset(el, currentVal, resetForm)
+        const finalizeControlledReset = () => {
+          if (isResetStale() || event.defaultPrevented) {
+            return
+          }
+          syncAcceptedResetValidation(untrack(serializedValue) ?? currentVal)
+        }
+        queueMicrotask(() => {
+          if (isResetStale() || event.defaultPrevented) {
+            return
+          }
+          if (pendingResetTimer !== undefined) {
+            clearTimeout(pendingResetTimer)
+          }
+          pendingResetTimer = setTimeout(() => {
+            pendingResetTimer = undefined
+            finalizeControlledReset()
+          }, 0)
+        })
+        return
+      }
+
+      const preResetValue = el?.value ?? uncontrolledValue
+      const resetValue = el?.defaultValue ?? ''
+      uncontrolledValue = resetValue
+      lastEmittedValue = resetValue
+      if (field.hasProvider) {
+        field.setFilled(resetValue !== '')
+      }
+
+      const restoreCanceledReset = () => {
+        if (el) {
+          const actualValue = el.value
+          uncontrolledValue = actualValue
+          lastEmittedValue = actualValue
+          if (field.hasProvider) {
+            field.setFilled(actualValue !== '')
+          }
+        }
+      }
+
+      const finalizeReset = () => {
+        if (isResetStale()) {
+          return
+        }
+        if (event.defaultPrevented) {
+          restoreCanceledReset()
+          return
+        }
+        const actualValue = el?.value ?? resetValue
+        uncontrolledValue = actualValue
+        lastEmittedValue = actualValue
+        if (field.hasProvider) {
+          field.setFilled(actualValue !== '')
+        }
+        form.clearErrors(untrack(name), el)
+        syncAcceptedResetValidation(actualValue)
+      }
+
+      queueMicrotask(() => {
+        if (isResetStale()) {
+          return
+        }
+        if (event.defaultPrevented) {
+          restoreCanceledReset()
+          return
+        }
+        // If native reset already mutated DOM value (e.g. scripted form.reset()), all reset
+        // listeners have completed and the default action has run, so finalize immediately.
+        // Otherwise (e.g. Chromium trusted reset button where microtasks run before the default
+        // action or before late listeners), wait for the next task to confirm acceptance vs cancel.
+        if (el && preResetValue !== resetValue && el.value !== preResetValue) {
+          finalizeReset()
+          return
+        }
+        if (pendingResetTimer !== undefined) {
+          clearTimeout(pendingResetTimer)
+        }
+        pendingResetTimer = setTimeout(() => {
+          pendingResetTimer = undefined
+          finalizeReset()
+        }, 0)
+      })
+    },
+    () => (typeof props.form === 'string' ? props.form : undefined),
+  )
 
   const assignRef = (el: HTMLInputElement): void => {
     inputEl = el
@@ -215,6 +322,7 @@ export function Input(props: InputProps): JSX.Element {
       return
     }
 
+    inputMutationSeq += 1
     uncontrolledValue = inputValue
     lastEmittedValue = inputValue
 
@@ -222,7 +330,7 @@ export function Input(props: InputProps): JSX.Element {
     field.setFilled(inputValue !== '')
 
     if (!event.defaultPrevented && !details.isCanceled) {
-      form.clearErrors(untrack(name))
+      form.clearErrors(untrack(name), event.currentTarget)
       field.validation.change(inputValue)
     }
   }

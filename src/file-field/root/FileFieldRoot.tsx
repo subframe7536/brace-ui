@@ -563,6 +563,7 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
     enabled: () => true,
     id: inputId,
     name,
+    form,
     value: files,
     getControlElement: () => controlEl ?? inputEl ?? untrack(rootElement),
     getValue: () => untrack(files),
@@ -571,6 +572,7 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
   createFieldValueSync<Array<File>>({
     value: files,
     name,
+    getControlElement: () => untrack(inputElement),
     equals: areFileArraysEqual,
     isFilled: (current) => current.length > 0,
     isDirty: (current, initial) => {
@@ -742,7 +744,7 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
         return
       }
       preserveFileInputOnReset(resetFiles, resetForm)
-      formContext.clearErrors(untrack(name))
+      formContext.clearErrors(untrack(name), untrack(inputElement))
       field.setDirty(false)
       field.setTouched(false)
       announce({

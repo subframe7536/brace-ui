@@ -72,7 +72,7 @@ describe('alertDialog.Trigger', () => {
     expect(disabledSpan.getAttribute('aria-disabled')).toBe('true')
     expect(disabledSpan.hasAttribute('data-disabled')).toBe(true)
     expect(disabledSpan.hasAttribute('disabled')).toBe(false)
-    expect(disabledSpan.hasAttribute('tabindex')).toBe(false)
+    expect(disabledSpan.getAttribute('tabindex')).toBe('-1')
 
     fireEvent.click(disabledSpan)
     expect(screen.queryByRole('alertdialog')).toBeNull()

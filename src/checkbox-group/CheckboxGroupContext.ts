@@ -18,6 +18,7 @@ export interface CheckboxGroupContextValue {
   parent: UseCheckboxGroupParentReturnValue
   disabled: Accessor<boolean>
   validation: FieldValidation
+  getFormValue: () => Array<string>
   /**
    * `registerControlId` of the labelable scope the group renders in. A checkbox seeing the same
    * function shares that scope, so the group, not the checkbox, is the field's control.

@@ -180,7 +180,7 @@ describe('<Button />', () => {
       expect(handleKeyDown).not.toHaveBeenCalled()
     })
 
-    it('custom element: applies aria-disabled, removes tabindex, and suppresses interactions', () => {
+    it('custom element: applies aria-disabled, sets tabindex=-1, and suppresses interactions', () => {
       const handleClick = vi.fn<(...args: Array<any>) => any>()
       const handleMouseDown = vi.fn<(...args: Array<any>) => any>()
       const handlePointerDown = vi.fn<(...args: Array<any>) => any>()
@@ -205,7 +205,7 @@ describe('<Button />', () => {
       expect(button.hasAttribute('disabled')).toBe(false)
       expect(button.hasAttribute(ButtonDataAttributes.disabled)).toBe(true)
       expect(button.getAttribute('aria-disabled')).toBe('true')
-      expect(button.hasAttribute('tabindex')).toBe(false)
+      expect(button.getAttribute('tabindex')).toBe('-1')
 
       fireEvent.pointerDown(button)
       fireEvent.mouseDown(button)
@@ -389,5 +389,71 @@ describe('<Button />', () => {
       expect(button.tagName).toBe('DIV')
       expect(button.getAttribute('data-state-disabled')).toBe('true')
     })
+  })
+
+  it('e11: keeps disabled non-native anchor out of tab order across reactive href changes with zero console warnings', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const [href, setHref] = createSignal<string | undefined>(undefined)
+
+    try {
+      render(() => (
+        <div>
+          <Button
+            nativeButton={false}
+            disabled
+            render={(p) => (
+              <a {...p} href={href()}>
+                Disabled Reactive Link
+              </a>
+            )}
+          />
+          <Button
+            nativeButton={false}
+            render={(p) => (
+              <a {...p} href={href()}>
+                Enabled Reactive Link
+              </a>
+            )}
+          />
+          <Button
+            nativeButton={false}
+            disabled
+            focusableWhenDisabled
+            render={(p) => (
+              <a {...p} href={href()}>
+                Focusable Disabled Link
+              </a>
+            )}
+          />
+          <Button nativeButton={false} disabled render={(p) => <div {...p}>Div</div>} />
+        </div>
+      ))
+      flush()
+
+      const disabledLink = screen.getByRole('button', { name: 'Disabled Reactive Link' })
+      const enabledLink = screen.getByRole('button', { name: 'Enabled Reactive Link' })
+      const focusableDisabledLink = screen.getByRole('button', {
+        name: 'Focusable Disabled Link',
+      })
+      const div = screen.getByRole('button', { name: 'Div' })
+
+      expect(disabledLink.getAttribute('tabindex')).toBe('-1')
+      expect(enabledLink.getAttribute('tabindex')).toBe('0')
+      expect(focusableDisabledLink.getAttribute('tabindex')).toBe('0')
+      expect(div.getAttribute('tabindex')).toBe('-1')
+
+      // Transition reactive href from absent -> present
+      setHref('/next')
+      flush()
+
+      expect(disabledLink.getAttribute('href')).toBe('/next')
+      expect(disabledLink.getAttribute('tabindex')).toBe('-1')
+      expect(enabledLink.getAttribute('href')).toBe('/next')
+      expect(enabledLink.getAttribute('tabindex')).toBe('0')
+      expect(focusableDisabledLink.getAttribute('tabindex')).toBe('0')
+      expect(warnSpy).not.toHaveBeenCalled()
+    } finally {
+      warnSpy.mockRestore()
+    }
   })
 })

@@ -317,6 +317,7 @@ export function Textarea(props: TextareaProps): JSX.Element {
     enabled: () => !disabled(),
     id,
     name: propName,
+    form: () => (typeof props.form === 'string' ? props.form : undefined),
     value: serializedValue,
     getControlElement: () => textareaEl,
     getValue: () => textareaEl?.value,
@@ -378,7 +379,7 @@ export function Textarea(props: TextareaProps): JSX.Element {
         field.setFilled(nextValue !== '')
         field.setDirty(nextValue !== (untrack(field.validityData).initialValue ?? ''))
       }
-      form.clearErrors(untrack(name))
+      form.clearErrors(untrack(name), textareaEl)
       field.validation.change(nextValue)
     },
     { defer: true },
@@ -410,7 +411,7 @@ export function Textarea(props: TextareaProps): JSX.Element {
       lastEmittedValue = resetValue
       field.setDirty(resetValue !== (untrack(field.validityData).initialValue ?? ''))
       field.setFilled(resetValue !== '')
-      form.clearErrors(untrack(name))
+      form.clearErrors(untrack(name), el)
     },
     () => (typeof props.form === 'string' ? props.form : undefined),
   )
@@ -472,7 +473,7 @@ export function Textarea(props: TextareaProps): JSX.Element {
     field.setFilled(textareaValue !== '')
 
     if (!event.defaultPrevented) {
-      form.clearErrors(untrack(name))
+      form.clearErrors(untrack(name), event.currentTarget)
       field.validation.change(textareaValue)
     }
   }

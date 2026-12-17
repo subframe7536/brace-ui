@@ -337,7 +337,7 @@ function RatingRootInner(props: RatingRootProps): JSX.Element {
     }
 
     field.setTouched(true)
-    formContext.clearErrors(untrack(name))
+    formContext.clearErrors(untrack(name), untrack(hiddenInputElement))
     if (untrack(field.validationMode) === 'onChange') {
       void field.validation.commit(nextValue)
     }
@@ -384,6 +384,7 @@ function RatingRootInner(props: RatingRootProps): JSX.Element {
     enabled: () => !disabled(),
     id: rootId,
     name: () => props.name,
+    form: formAttr,
     value,
     getControlElement: () => hiddenInputElement() ?? rootElement(),
     getValue: () => untrack(value),
@@ -393,6 +394,7 @@ function RatingRootInner(props: RatingRootProps): JSX.Element {
     field,
     value,
     name,
+    getControlElement: () => untrack(hiddenInputElement),
     isFilled: (currentValue) => currentValue > 0,
     isDirty: (nextValue, initialValue) => !Object.is(nextValue, initialValue),
   })
@@ -428,7 +430,7 @@ function RatingRootInner(props: RatingRootProps): JSX.Element {
         resetForm,
       )
       setHoverValue(null)
-      formContext.clearErrors(untrack(name))
+      formContext.clearErrors(untrack(name), untrack(hiddenInputElement))
     },
     formAttr,
   )

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { CheckboxGroup } from '../../checkbox-group'
 import { Field } from '../../field'
+import { Fieldset } from '../../fieldset'
 import { Form } from '../../form'
 import { REASONS } from '../../internals/reasons'
 import { Checkbox, CheckboxRootDataAttributes } from '../index'
@@ -115,13 +116,14 @@ describe('<Checkbox.Root />', () => {
       expect(box.style.backgroundColor).toBe('rgb(0, 128, 0)')
     })
 
-    it('forwards custom id to root and hidden input', () => {
+    it('forwards custom id to hidden input and keeps a distinct visual root id', () => {
       const { container } = render(() => <Checkbox.Root id="custom-cb" aria-label="Custom ID" />)
       const box = screen.getByRole('checkbox', { name: 'Custom ID' })
       const input = container.querySelector('input[type="checkbox"]') as HTMLInputElement
 
-      expect(box.id).toBe('custom-cb')
       expect(input.id).toBe('custom-cb')
+      expect(box.id).toBeTruthy()
+      expect(box.id).not.toBe('custom-cb')
     })
 
     it('forwards extra attributes like data-* and aria-describedby', () => {
@@ -1452,9 +1454,11 @@ describe('<Checkbox.Root />', () => {
       flush()
 
       const all = screen.getByRole('checkbox', { name: 'All' })
+      const boxA = screen.getByRole('checkbox', { name: 'A' })
+      const boxB = screen.getByRole('checkbox', { name: 'B' })
       const controls = all.getAttribute('aria-controls') ?? ''
-      expect(controls).toContain('child-a')
-      expect(controls).toContain('child-b')
+      expect(controls).toContain(boxA.id)
+      expect(controls).toContain(boxB.id)
     })
 
     it('omits name from parent checkbox hidden input', () => {
@@ -1882,6 +1886,66 @@ describe('<Checkbox.Root />', () => {
       fireEvent.click(box)
       flush()
       expect(box.getAttribute('aria-checked')).toBe('true')
+    })
+  })
+
+  describe('audit regressions (E7, E11)', () => {
+    it('e7: toggles non-native Checkbox with explicit id via native <label for> and Field.Label', () => {
+      const { container } = render(() => (
+        <div>
+          <label for="consent">Native Consent</label>
+          <Checkbox.Root id="consent" />
+          <Field.Root>
+            <Field.Label>Field Consent</Field.Label>
+            <Checkbox.Root id="field-consent" />
+          </Field.Root>
+        </div>
+      ))
+
+      const nativeLabel = screen.getByText('Native Consent') as HTMLLabelElement
+      const nativeInput = container.querySelector('#consent') as HTMLInputElement
+      expect(nativeLabel.control).toBe(nativeInput)
+
+      const boxes = screen.getAllByRole('checkbox')
+      expect(boxes[0]!.id).not.toBe('consent')
+      fireEvent.click(nativeLabel)
+      flush()
+      expect(boxes[0]!.getAttribute('aria-checked')).toBe('true')
+
+      const fieldLabel = screen.getByText('Field Consent') as HTMLLabelElement
+      const fieldInput = container.querySelector('#field-consent') as HTMLInputElement
+      expect(fieldLabel.control).toBe(fieldInput)
+      expect(boxes[1]!.id).not.toBe('field-consent')
+      fireEvent.click(fieldLabel)
+      flush()
+      expect(boxes[1]!.getAttribute('aria-checked')).toBe('true')
+    })
+
+    it('e11: inherits Fieldset.Root disabled while respecting native <legend> exception', () => {
+      const { container } = render(() => (
+        <Fieldset.Root disabled>
+          <legend>
+            <Checkbox.Root aria-label="In legend" />
+          </legend>
+          <Checkbox.Root aria-label="In body" />
+        </Fieldset.Root>
+      ))
+      flush()
+
+      const inLegend = screen.getByRole('checkbox', { name: 'In legend' })
+      const inBody = screen.getByRole('checkbox', { name: 'In body' })
+      const inputs = container.querySelectorAll('input[type="checkbox"]')
+
+      expect(inLegend.hasAttribute('aria-disabled')).toBe(false)
+      expect(inLegend.getAttribute('tabindex')).toBe('0')
+      expect((inputs[0] as HTMLInputElement).hasAttribute('disabled')).toBe(false)
+      fireEvent.click(inLegend)
+      flush()
+      expect(inLegend.getAttribute('aria-checked')).toBe('true')
+
+      expect(inBody.getAttribute('aria-disabled')).toBe('true')
+      expect(inBody.getAttribute('tabindex')).toBe('-1')
+      expect((inputs[1] as HTMLInputElement).disabled).toBe(true)
     })
   })
 })

@@ -41,14 +41,19 @@ export interface FieldErrorProps extends BaseUIComponentProps<'div', FieldErrorS
  * Documentation: [Base UI Field](https://base-ui.com/react/components/field)
  */
 export function FieldError(props: FieldErrorProps): JSX.Element {
-  const { validityData, state: fieldState, name } = useFieldRootContext(false)
+  const {
+    validityData,
+    state: fieldState,
+    name,
+    formError: fieldFormError,
+  } = useFieldRootContext(false)
   const { errors } = useFormContext()
 
   const defaultId = createId(() => props.id, 'field-error')
   const resolvedId = () => (props.id === '' ? '' : defaultId())
   const [el, setEl] = createSignal<HTMLElement>()
 
-  const formError = () => getFormError(errors(), name())
+  const formError = () => (fieldFormError ? fieldFormError() : getFormError(errors(), name()))
 
   const hasFormError = () => {
     const err = formError()

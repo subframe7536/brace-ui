@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, flush, omit, untrack } from 'solid-js'
 
 import { useFieldsetRootContext } from '../../fieldset/root/FieldsetRootContext'
 import { createChangeEventDetails, createGenericEventDetails } from '../../internals/event-details'
@@ -250,6 +250,16 @@ export interface SliderRootProps<
  *
  * Documentation: [Base UI Slider](https://base-ui.com/react/components/slider)
  */
+function flushOutsideAction(): void {
+  try {
+    flush()
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.includes('FLUSH_IN_ACTION')) {
+      throw error
+    }
+  }
+}
+
 export function SliderRoot<
   Value extends number | ReadonlyArray<number> = number | ReadonlyArray<number>,
 >(props: SliderRootProps<Value>): JSX.Element {
@@ -286,9 +296,11 @@ export function SliderRoot<
     () => (props['aria-labelledby'] || undefined) ?? labelId() ?? labelable.labelId(),
   )
 
+  const initialUncontrolledValue = untrack(() => props.defaultValue ?? min())
   const [uncontrolledValue, setUncontrolledValue] = createSignal<number | ReadonlyArray<number>>(
-    untrack(() => props.defaultValue ?? min()),
+    initialUncontrolledValue,
   )
+  let latestUncontrolledValue: number | ReadonlyArray<number> = initialUncontrolledValue
   const isControlled = (): boolean => props.value !== undefined
   const valueUnwrapped = createMemo<number | ReadonlyArray<number>>(() =>
     isControlled() ? (props.value as number | ReadonlyArray<number>) : uncontrolledValue(),
@@ -376,6 +388,7 @@ export function SliderRoot<
     enabled: () => !disabled(),
     id,
     name: nameProp,
+    form,
     value: fieldValue,
     getControlElement: () => field.validation.getInputElement(),
   })
@@ -384,6 +397,8 @@ export function SliderRoot<
     field,
     value: fieldValue,
     name,
+    getControlElement: () =>
+      field.validation.getInputElement() ?? sliderNode?.querySelector('input[type="range"]'),
     equals: areValuesEqual,
     isDirty: (nextValue, rawInitial) => {
       const initialValue = rawInitial as number | ReadonlyArray<number> | undefined
@@ -408,9 +423,12 @@ export function SliderRoot<
     newValue: number | Array<number>,
     details: SliderRoot.ChangeEventDetails,
   ): boolean => {
+    const currentCompareValue = untrack(isControlled)
+      ? untrack(valueUnwrapped)
+      : latestUncontrolledValue
     if (
       (typeof newValue === 'number' && Number.isNaN(newValue)) ||
-      areValuesEqual(newValue, untrack(valueUnwrapped))
+      areValuesEqual(newValue, currentCompareValue)
     ) {
       return false
     }
@@ -442,24 +460,46 @@ export function SliderRoot<
 
     lastChangeReason = details.reason
     if (!untrack(isControlled)) {
+      latestUncontrolledValue = newValue
       setUncontrolledValue(newValue)
     }
 
     return true
   }
 
+  const normalizeValues = (raw: number | ReadonlyArray<number>): Array<number> => {
+    const currentMin = untrack(min)
+    const currentMax = untrack(max)
+    if (!Array.isArray(raw)) {
+      return [clamp(raw as number, currentMin, currentMax)]
+    }
+    return raw.map((val) => clamp(val, currentMin, currentMax)).sort(asc)
+  }
+
+  const getImmediateValues = (): Array<number> => {
+    const raw = untrack(isControlled)
+      ? (untrack(() => props.value) as number | ReadonlyArray<number>)
+      : latestUncontrolledValue
+    return normalizeValues(raw)
+  }
+
+  const getImmediateThumbValue = (thumbIndex: number): number => {
+    const currentMin = untrack(min)
+    return getImmediateValues()[thumbIndex] ?? currentMin
+  }
+
   const handleInputChange = (
     valueInput: number,
     index: number,
     event: KeyboardEvent | Event,
-  ): void => {
+  ): number => {
     const newValue = getSliderValue(
       valueInput,
       index,
       untrack(min),
       untrack(max),
       untrack(range),
-      untrack(values),
+      getImmediateValues(),
     )
 
     if (validateMinimumDistance(newValue, untrack(step), untrack(minStepsBetweenValues))) {
@@ -473,9 +513,21 @@ export function SliderRoot<
       field.setTouched(true)
 
       if (applied) {
+        if (untrack(isControlled) && props.onValueChange) {
+          flushOutsideAction()
+        }
+        const target = event.currentTarget as { tagName?: string; value?: string } | null
+        if (target && target.tagName === 'INPUT' && typeof target.value === 'string') {
+          const expected = String(getImmediateThumbValue(index))
+          if (target.value !== expected) {
+            target.value = expected
+          }
+        }
         onValueCommitted(newValue, createGenericEventDetails(reason, event as never))
       }
     }
+
+    return getImmediateThumbValue(index)
   }
 
   // Blur active descendant thumb when slider becomes disabled.

@@ -83,7 +83,10 @@ export function createButtonBehavior(options: ButtonBehaviorOptions): ButtonBeha
       if (focusableWhenDisabled()) {
         return explicit ?? 0
       }
-      return options.nativeButton() ? explicit : undefined
+      if (options.nativeButton()) {
+        return explicit
+      }
+      return -1
     }
     if (!options.nativeButton()) {
       return explicit ?? 0

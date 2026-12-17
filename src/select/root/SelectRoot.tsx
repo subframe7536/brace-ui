@@ -903,6 +903,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     enabled: () => !disabled(),
     id: () => rootId() || triggerElement()?.id || 'select-control',
     name: effectiveName,
+    form: () => props.form,
     value,
     getControlElement: () => untrack(triggerElement) ?? null,
     getValue: () => untrack(value),
@@ -912,6 +913,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     field,
     value,
     name: effectiveName,
+    getControlElement: () => untrack(hiddenInputElement),
     isFilled: () => untrack(hasValue),
     isDirty: (nextVal, init) => !Object.is(nextVal, init),
   })
@@ -962,7 +964,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
           : stringifySelectValue(defaultVal)
       preserveNativeControlOnReset(untrack(hiddenInputElement), expectedAfterReset, resetForm)
       field.setDirty(false)
-      form.clearErrors(untrack(effectiveName))
+      form.clearErrors(untrack(effectiveName), untrack(hiddenInputElement))
     },
     () => props.form,
   )
