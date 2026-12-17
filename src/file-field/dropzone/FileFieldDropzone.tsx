@@ -39,8 +39,7 @@ const LONE_IMAGE_HTML_RE = new RegExp(
 const handledPasteEvents = new WeakSet<Event>()
 
 interface ExternalPasteEntry {
-  priority: 'specific' | 'document' | 'window'
-  isEligible?: () => boolean
+  priority: 'specific' | 'document'
   matches: (event: ClipboardEvent) => boolean
   execute: (event: ClipboardEvent) => void
 }
@@ -54,12 +53,7 @@ const rootPasteRegistries = new WeakMap<EventTarget, RootPasteRegistry>()
 const deferredDocumentMatches = new WeakMap<Event, Map<Document, Set<ExternalPasteEntry>>>()
 
 function getDeferredDocumentTarget(rootTarget: EventTarget, event: Event): Document | null {
-  if (
-    !isNode(rootTarget) ||
-    isDocument(rootTarget) ||
-    !event.bubbles ||
-    typeof event.composedPath !== 'function'
-  ) {
+  if (isDocument(rootTarget) || !event.bubbles || typeof event.composedPath !== 'function') {
     return null
   }
   const path = event.composedPath()
@@ -131,20 +125,6 @@ function registerExternalPasteListener(
         if (candidate.priority === 'document' && candidate.matches(event)) {
           candidate.execute(event)
         }
-      }
-      let windowCandidate: ExternalPasteEntry | null = null
-      let eligibleWindowCount = 0
-      for (const candidate of entries) {
-        if (candidate.priority === 'window' && (candidate.isEligible?.() ?? true)) {
-          eligibleWindowCount += 1
-          windowCandidate = candidate
-          if (eligibleWindowCount > 1) {
-            break
-          }
-        }
-      }
-      if (eligibleWindowCount === 1 && windowCandidate && windowCandidate.matches(event)) {
-        windowCandidate.execute(event)
       }
     }
     registry = { entries, listener }
@@ -546,24 +526,17 @@ export interface FileFieldDropzoneProps extends BaseUIComponentProps<
   noDrag?: boolean | undefined
   /**
    * When `true`, pasting files from the clipboard adds them to the field on the dropzone itself
-   * and on the configured `pasteTarget` (or the dropzone's `ownerDocument.defaultView` `Window`
-   * when `pasteTarget` is omitted). Pure file/image pastes inside editable descendants also attach
-   * as files, while mixed rich-text pastes with both text and HTML remain with the editor.
-   * Disabled by default; pass `allowPaste` explicitly to opt in (`pasteTarget` alone does not opt
-   * in).
+   * (and on `pasteTarget` when configured). Pure file/image pastes inside editable descendants also
+   * attach as files, while mixed rich-text pastes with both text and HTML remain with the editor.
+   * Disabled by default; pass `allowPaste` explicitly to opt in (including alongside `pasteTarget`).
    * @default false
    */
   allowPaste?: boolean | undefined
   /**
-   * Controls where external clipboard file paste events are listened for when `allowPaste` is
-   * `true`. Additive to local dropzone paste; has no effect unless `allowPaste` is also enabled.
-   * - Omitted / `undefined`: listens in the bubble phase on the dropzone's own
-   *   `ownerDocument.defaultView` (`Window`). Only attaches when a single eligible implicit-window
-   *   dropzone exists in that frame; multiple eligible candidates leave native paste untouched.
-   * - `null`: local-only (only paste events inside the dropzone itself).
-   * - `Element`, `() => Element | null | undefined`, CSS selector string, or `'document'` (the
-   *   dropzone's `ownerDocument`): listens on that explicit target and replaces the implicit
-   *   `Window` route (even if an accessor or selector currently resolves to nothing).
+   * Additional element, accessor returning an element, CSS selector, or `'document'` (the
+   * dropzone's `ownerDocument`) to listen on for clipboard file pastes when `allowPaste` is `true`.
+   * Omitted, `undefined`, or `null` is local-only (no default page-wide paste listener). Additive
+   * to local dropzone paste; has no effect unless `allowPaste` is also enabled.
    */
   pasteTarget?: FileFieldDropzonePasteTarget | undefined
   /**
@@ -648,7 +621,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
         return null
       }
       const target = props.pasteTarget
-      if (target === null) {
+      if (target === null || target === undefined) {
         return null
       }
       const resolvedAccessorTarget = typeof target === 'function' ? target() : undefined
@@ -660,7 +633,6 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
       }
       const { el, target, resolvedAccessorTarget } = config
       const ownerDoc = el.ownerDocument
-      const ownerWindow = ownerDoc?.defaultView ?? null
       const dropzoneRoot = typeof el.getRootNode === 'function' ? el.getRootNode() : ownerDoc
       const listenerRoots = new Set<EventTarget>()
 
@@ -677,11 +649,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
         }
       }
 
-      if (target === undefined) {
-        if (ownerWindow) {
-          listenerRoots.add(ownerWindow)
-        }
-      } else if (target === 'document') {
+      if (target === 'document') {
         if (ownerDoc) {
           listenerRoots.add(ownerDoc)
         }
@@ -727,20 +695,20 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
 
       let active = true
 
-      const isEligible = (): boolean =>
-        active && untrack(allowPaste) && !untrack(disabled) && !untrack(readOnly)
-
       const matchesExternalPaste = (event: ClipboardEvent): boolean => {
         if (
-          !isEligible() ||
+          !active ||
           event.defaultPrevented ||
           (event as MaybeBaseUIEvent<ClipboardEvent>).baseUIHandlerPrevented ||
-          handledPasteEvents.has(event)
+          handledPasteEvents.has(event) ||
+          !untrack(allowPaste) ||
+          untrack(disabled) ||
+          untrack(readOnly)
         ) {
           return false
         }
 
-        if (target !== 'document' && target !== undefined) {
+        if (target !== 'document') {
           let resolvedTarget: Element | null = null
           if (typeof target === 'string') {
             resolvedTarget =
@@ -769,8 +737,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
       }
 
       const entry: ExternalPasteEntry = {
-        priority: target === undefined ? 'window' : target === 'document' ? 'document' : 'specific',
-        isEligible,
+        priority: target === 'document' ? 'document' : 'specific',
         matches: matchesExternalPaste,
         execute: executeExternalPaste,
       }
