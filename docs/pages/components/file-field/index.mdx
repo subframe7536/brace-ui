@@ -1,6 +1,6 @@
 ---
 title: File Field
-description: A headless file upload primitive with drag-and-drop, file validation, lazy image previews, and native form integration.
+description: A headless file upload primitive with drag-and-drop, clipboard paste, file validation, lazy image previews, and native form integration.
 section: Components
 package: 'brace-ui/file-field'
 ---
@@ -15,6 +15,7 @@ import { FileFieldSingleFieldDemo } from './demos/single-field'
 
 ## Usage guidelines
 
+- **Clipboard paste**: `FileField.Dropzone` accepts pasted files when focused by default, ignoring plain-text pastes and editable descendants. Pass `allowPaste={false}` to opt out.
 - **Native form participation**: Include `FileField.HiddenInput` inside `FileField.Root` so selected files stay synchronized with a visually hidden `<input type="file">` for native `<form>` submission and `form.reset()`.
 - **Accessible labeling**: Wrap `FileField.Root` inside `Field.Root` with `Field.Label`, or pass an `id` to `FileField.Root` paired with a `<label for={id}>`.
 - **Lazy previews**: `FileField.Item` creates object URLs lazily when `FileField.ItemPreview` renders an image file and revokes them automatically on cleanup.

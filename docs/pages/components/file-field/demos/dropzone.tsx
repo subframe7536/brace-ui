@@ -21,7 +21,7 @@ export function FileFieldDropzoneDemo() {
         <UploadIcon class="size-6 text-neutral-600 group-data-[dragging]:text-neutral-950 dark:text-neutral-400 dark:group-data-[dragging]:text-white" />
         <div class="flex flex-col gap-0.5">
           <span class="text-sm font-bold text-neutral-950 dark:text-white">
-            Drag and drop files here, or click to browse
+            Drag and drop, click to browse, or focus and paste files
           </span>
           <span class="text-xs text-neutral-600 dark:text-neutral-400">
             Images or PDFs up to 5 MB (max 5 files)

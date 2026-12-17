@@ -16,6 +16,51 @@ import { matchesDraggedItemType } from '../utils/validate'
 
 const INTERACTIVE_SELECTOR = 'button,input,select,textarea,a[href],label,[role="button"]'
 
+const handledPasteEvents = new WeakSet<Event>()
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  const element =
+    target instanceof Element ? target : target instanceof Node ? target.parentElement : null
+  if (!element) {
+    return false
+  }
+  const tagName = element.tagName
+  if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') {
+    return true
+  }
+  if ((element as HTMLElement).isContentEditable) {
+    return true
+  }
+  const contentEditable = element.closest('[contenteditable]')
+  if (contentEditable) {
+    const value = contentEditable.getAttribute('contenteditable')
+    return value === '' || value?.toLowerCase() !== 'false'
+  }
+  return false
+}
+
+function getPastedFiles(clipboardData: DataTransfer | null): Array<File> {
+  if (!clipboardData) {
+    return []
+  }
+  if (clipboardData.files && clipboardData.files.length > 0) {
+    return Array.from(clipboardData.files)
+  }
+  if (clipboardData.items && clipboardData.items.length > 0) {
+    const files: Array<File> = []
+    for (const item of Array.from(clipboardData.items)) {
+      if (item.kind === 'file' && typeof item.getAsFile === 'function') {
+        const file = item.getAsFile()
+        if (file) {
+          files.push(file)
+        }
+      }
+    }
+    return files
+  }
+  return []
+}
+
 interface WebkitFileSystemEntry {
   isFile: boolean
   isDirectory: boolean
@@ -222,7 +267,8 @@ export interface FileFieldDropzoneProps extends BaseUIComponentProps<
   noDrag?: boolean | undefined
   /**
    * When `true`, pasting files from the clipboard while the dropzone is focused adds them to the field.
-   * @default false
+   * Set to `false` to opt out of clipboard file paste.
+   * @default true
    */
   allowPaste?: boolean | undefined
   /**
@@ -254,7 +300,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
   const empty = (): boolean => root.state.empty
   const noClick = (): boolean => Boolean(props.noClick)
   const noDrag = (): boolean => Boolean(props.noDrag)
-  const allowPaste = (): boolean => Boolean(props.allowPaste)
+  const allowPaste = (): boolean => props.allowPaste ?? true
   const isNativeButton = (): boolean => Boolean(props.nativeButton)
 
   const setFieldFocused = useSetFieldFocused(disabled, dropzoneEl)
@@ -402,11 +448,22 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
   }
 
   const handlePaste = (event: ClipboardEvent): void => {
-    if (!untrack(allowPaste) || untrack(disabled) || untrack(readOnly)) {
+    if (
+      event.defaultPrevented ||
+      handledPasteEvents.has(event) ||
+      !untrack(allowPaste) ||
+      untrack(disabled) ||
+      untrack(readOnly)
+    ) {
       return
     }
-    const pastedFiles = event.clipboardData?.files ? Array.from(event.clipboardData.files) : []
+    const target = event.composedPath?.()[0] ?? event.target
+    if (isEditableTarget(target)) {
+      return
+    }
+    const pastedFiles = getPastedFiles(event.clipboardData)
     if (pastedFiles.length > 0) {
+      handledPasteEvents.add(event)
       event.preventDefault()
       root.addFiles(pastedFiles, 'paste', event, event.currentTarget as Element)
     }
