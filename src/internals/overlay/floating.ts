@@ -330,6 +330,10 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
               }
               const boundary =
                 collisionBoundary === 'clipping-ancestors' ? 'clippingAncestors' : collisionBoundary
+              const textDirection = resolveDirection(floating, direction)
+              const placement: Placement = requestedSide
+                ? resolveFloatingPlacement(requestedSide, requestedAlign ?? 'center', textDirection)
+                : (explicitPlacement ?? 'bottom')
               const preferredSide = placement.split('-')[0]
               const explicitFallbackPlacements = collisionAvoidance?.fallbackPlacements
               const fallbackPlacements = explicitFallbackPlacements
@@ -342,10 +346,6 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                   ? flipOption
                   : undefined
               const styleElement = contentElement ?? floating
-              const textDirection = resolveDirection(floating, direction)
-              const placement: Placement = requestedSide
-                ? resolveFloatingPlacement(requestedSide, requestedAlign ?? 'center', textDirection)
-                : (explicitPlacement ?? 'bottom')
               const referenceContext =
                 'contextElement' in reference ? reference.contextElement : undefined
               const dpr = floating.ownerDocument.defaultView?.devicePixelRatio || 1

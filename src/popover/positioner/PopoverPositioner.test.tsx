@@ -743,6 +743,10 @@ describe('popover internal backdrop', () => {
   })
 
   describe('prop: collisionAvoidance.fallbackPlacements', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
     const boundary = { x: 0, y: 0, width: 300, height: 300 }
 
     function setupOverflowingPopover(
