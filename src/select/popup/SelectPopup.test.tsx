@@ -1323,4 +1323,38 @@ describe('interaction-aware finalFocus (D5)', () => {
     expect(document.activeElement).toBe(outside)
     outside.remove()
   })
+
+  it('passes mouse interaction type to finalFocus on standalone defaultOpen non-modal outside mouse close', () => {
+    const finalFocusTypes: Array<string> = []
+    render(() => (
+      <div>
+        <button type="button" data-testid="standalone-sel-outside">
+          Outside
+        </button>
+        <Select.Root defaultOpen modal={false} defaultValue="a">
+          <Select.Trigger>Choose</Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup
+                finalFocus={(type) => {
+                  finalFocusTypes.push(type)
+                  return true
+                }}
+              >
+                <Select.Item value="a">A</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      </div>
+    ))
+    flush()
+
+    const outside = screen.getByTestId('standalone-sel-outside')
+    fireEvent.pointerDown(outside, { button: 0, pointerType: 'mouse' })
+    fireEvent.pointerUp(outside, { button: 0, pointerType: 'mouse' })
+    flush()
+
+    expect(finalFocusTypes).toEqual(['mouse'])
+  })
 })

@@ -133,23 +133,24 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
   let dismissedToOutsideFocusable = false
   let lastDismissReason: string | undefined
 
+  const onPopupFocusIn = (event: FocusEvent) => {
+    const target = getEventTarget(event)
+    if (lastNestedInput && target === lastNestedInput) {
+      nestedInputHadFocus = true
+    } else {
+      nestedInputHadFocus = false
+    }
+  }
+
   createEffect(
     () => ({ isOpen: ctx.open(), node: el() }),
     ({ isOpen, node }) => {
       if (!isOpen || !node) {
         return
       }
-      const onFocusIn = (event: FocusEvent) => {
-        const target = getEventTarget(event)
-        if (lastNestedInput && target === lastNestedInput) {
-          nestedInputHadFocus = true
-        } else if (target === node) {
-          nestedInputHadFocus = false
-        }
-      }
-      node.addEventListener('focusin', onFocusIn, true)
+      node.addEventListener('focusin', onPopupFocusIn, true)
       return () => {
-        node.removeEventListener('focusin', onFocusIn, true)
+        node.removeEventListener('focusin', onPopupFocusIn, true)
       }
     },
   )
@@ -185,8 +186,7 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
         } else if (lastNestedInput && lastNestedInput !== inputEl) {
           const retiringHadFocus =
             activeEl === lastNestedInput ||
-            (nestedInputHadFocus &&
-              (!lastNestedInput.isConnected || !activeEl || activeEl === ownerDoc.body))
+            (nestedInputHadFocus && (!activeEl || activeEl === ownerDoc.body))
           lastNestedInput = inputEl
           if (retiringHadFocus && focusIsInsideOrFallback && activeEl !== node) {
             nestedInputHadFocus = true

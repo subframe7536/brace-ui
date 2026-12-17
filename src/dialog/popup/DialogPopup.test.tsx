@@ -673,5 +673,58 @@ describe('dialog.Popup', () => {
       flush()
       expect(finalTypes).toEqual([''])
     })
+
+    it('does not confuse independent focus on a distinct external button within 450ms with compat focus after vetoed touch tap', () => {
+      const reasons: Array<string> = []
+      const [open, setOpen] = createSignal(true)
+
+      render(() => (
+        <div>
+          <button type="button" data-testid="ext-btn-a">
+            External A
+          </button>
+          <button type="button" data-testid="ext-btn-b">
+            External B
+          </button>
+          <Dialog.Root
+            open={open()}
+            modal={false}
+            onOpenChange={(next, details) => {
+              reasons.push(details.reason)
+              if (!next && details.reason === 'outside-press') {
+                details.cancel()
+                return
+              }
+              setOpen(next)
+            }}
+          >
+            <Dialog.Portal>
+              <Dialog.Popup data-testid="veto-distinct-popup">
+                <button type="button">Inside</button>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </div>
+      ))
+      flush()
+
+      const extA = screen.getByTestId('ext-btn-a')
+      const extB = screen.getByTestId('ext-btn-b')
+
+      // Vetoed touch tap on External A
+      fireEvent.pointerDown(extA, { pointerType: 'touch' })
+      fireEvent.pointerUp(extA, { pointerType: 'touch' })
+      // Delayed compatibility focusin on External A must stay suppressed
+      extA.focus()
+      flush()
+      expect(open()).toBe(true)
+      expect(reasons).toEqual(['outside-press'])
+
+      // Independent focus on distinct External B within 450ms must trigger focus-out
+      extB.focus()
+      flush()
+      expect(open()).toBe(false)
+      expect(reasons).toEqual(['outside-press', 'focus-out'])
+    })
   })
 })

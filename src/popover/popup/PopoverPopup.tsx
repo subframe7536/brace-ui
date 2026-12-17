@@ -21,7 +21,7 @@ import {
   getLastInteractionType,
   resolveOverlayFocusTarget,
 } from '../../internals/overlay/focus'
-import type { OverlayFocusTarget } from '../../internals/overlay/focus'
+import type { OverlayFocusTarget, ResolvedFocusAction } from '../../internals/overlay/focus'
 import {
   FocusGuard,
   createTriggerFocusGuards,
@@ -144,6 +144,35 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
 
   // Focus management (skipped when opened via hover).
   let previouslyFocused: HTMLElement | undefined
+  let lastInitialFocusDoc: Document | undefined
+  let reapplyInitialFocus: (() => void) | undefined
+
+  createEffect(
+    () => ({
+      isOpen: ctx.open(),
+      node: el(),
+      triggerDoc: ctx.triggerElement()?.ownerDocument,
+    }),
+    ({ isOpen, node }) => {
+      if (!isOpen || !node || !reapplyInitialFocus) {
+        return
+      }
+      const syncFocusDoc = () => {
+        if (
+          untrack(ctx.open) &&
+          untrack(el) === node &&
+          node.isConnected &&
+          reapplyInitialFocus &&
+          lastInitialFocusDoc !== node.ownerDocument
+        ) {
+          lastInitialFocusDoc = node.ownerDocument
+          reapplyInitialFocus()
+        }
+      }
+      syncFocusDoc()
+      queueMicrotask(syncFocusDoc)
+    },
+  )
   let dismissedToOutsideFocusable = false
   let dismissedByOutsidePress = false
   let dismissedOutsideTarget: EventTarget | null = null
@@ -171,18 +200,44 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
       const openInteraction = ctx.resolveInteractionType
         ? ctx.resolveInteractionType(true)
         : getLastInteractionType(doc, reason ?? null)
-      const initAction = resolveOverlayFocusTarget(props.initialFocus, openInteraction)
-      if (initAction.type === 'element') {
-        focusWithoutScrolling(initAction.element)
-      } else if (initAction.type === 'default') {
-        if (openInteraction === 'touch') {
-          focusWithoutScrolling(node)
-        } else {
-          focusContent(node)
+      let resolvedInitAction: ResolvedFocusAction | undefined
+      const applyInitialFocus = () => {
+        resolvedInitAction ??= resolveOverlayFocusTarget(
+          untrack(() => props.initialFocus),
+          openInteraction,
+        )
+        if (resolvedInitAction.type === 'element') {
+          focusWithoutScrolling(resolvedInitAction.element)
+        } else if (resolvedInitAction.type === 'default') {
+          if (openInteraction === 'touch') {
+            focusWithoutScrolling(node)
+          } else {
+            focusContent(node)
+          }
         }
+      }
+      reapplyInitialFocus = applyInitialFocus
+      if (node.isConnected) {
+        lastInitialFocusDoc = node.ownerDocument
+        applyInitialFocus()
+      } else {
+        lastInitialFocusDoc = undefined
+        queueMicrotask(() => {
+          if (
+            untrack(ctx.open) &&
+            untrack(el) === node &&
+            node.isConnected &&
+            lastInitialFocusDoc !== node.ownerDocument
+          ) {
+            lastInitialFocusDoc = node.ownerDocument
+            applyInitialFocus()
+          }
+        })
       }
 
       return () => {
+        lastInitialFocusDoc = undefined
+        reapplyInitialFocus = undefined
         clearOutsidePressFocusTimer()
         const skipRestoreForOutsideTarget = dismissedToOutsideFocusable
         const wasOutsidePress = dismissedByOutsidePress

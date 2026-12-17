@@ -24,6 +24,7 @@ import {
   getLastInteractionType,
   resolveOverlayFocusTarget,
 } from '../../internals/overlay/focus'
+import type { ResolvedFocusAction } from '../../internals/overlay/focus'
 import { createOutsidePressHandlers } from '../../internals/overlay/outside-press'
 import type { OutsidePressMode } from '../../internals/overlay/outside-press'
 import {
@@ -164,11 +165,15 @@ export function createDialogPopupBehavior(
       const openInteraction = ctx.resolveInteractionType
         ? ctx.resolveInteractionType(true)
         : getLastInteractionType(doc, openReason ?? null, openEvent)
+      let resolvedInitAction: ResolvedFocusAction | undefined
       const applyInitialFocus = (): void => {
-        const initAction = resolveOverlayFocusTarget(untrack(options.initialFocus), openInteraction)
-        if (initAction.type === 'element') {
-          focusWithoutScrolling(initAction.element)
-        } else if (initAction.type === 'default') {
+        resolvedInitAction ??= resolveOverlayFocusTarget(
+          untrack(options.initialFocus),
+          openInteraction,
+        )
+        if (resolvedInitAction.type === 'element') {
+          focusWithoutScrolling(resolvedInitAction.element)
+        } else if (resolvedInitAction.type === 'default') {
           if (openInteraction === 'touch' || options.defaultInitialFocus === 'popup') {
             focusWithoutScrolling(node)
           } else {
@@ -366,10 +371,12 @@ export function createDialogPopupBehavior(
       let outsidePointerGestureActive = false
       let outsidePointerSuppressUntil = 0
       let outsidePointerType = ''
+      let outsidePointerFocusable: HTMLElement | null = null
       const clearOutsidePointerGesture = () => {
         outsidePointerGestureActive = false
         outsidePointerSuppressUntil = 0
         outsidePointerType = ''
+        outsidePointerFocusable = null
       }
 
       const releasePointerDown = attachEventListener(
@@ -385,6 +392,7 @@ export function createDialogPopupBehavior(
           if (!isInsideTarget) {
             outsidePointerGestureActive = true
             outsidePointerType = event.pointerType
+            outsidePointerFocusable = getClosestFocusableElement(target)
             outsidePointerSuppressUntil =
               Date.now() +
               (event.pointerType === 'touch' || event.pointerType === 'pen' ? 500 : 150)
@@ -448,8 +456,6 @@ export function createDialogPopupBehavior(
             untrack(ctx.disablePointerDismissal) ||
             !untrack(ctx.open) ||
             dismissedByPointerDownOutside ||
-            outsidePointerGestureActive ||
-            Date.now() < outsidePointerSuppressUntil ||
             untrack(ctx.nestedOpenDialogCount) > 0 ||
             !isTopOverlay(ctx.layerEntry)
           ) {
@@ -460,6 +466,16 @@ export function createDialogPopupBehavior(
           }
           const target = getEventTarget(event)
           if (!isNode(target)) {
+            return
+          }
+          const isPointerCompatTarget =
+            outsidePointerFocusable !== null &&
+            (target === outsidePointerFocusable || outsidePointerFocusable.contains(target))
+          if (
+            outsidePointerGestureActive
+              ? isPointerCompatTarget || outsidePointerFocusable === null
+              : Date.now() < outsidePointerSuppressUntil && isPointerCompatTarget
+          ) {
             return
           }
           const isInsideTarget = options.isInside

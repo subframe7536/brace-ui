@@ -651,4 +651,49 @@ describe('overlay review follow-up: nested Combobox focus ownership and remount 
     expect(screen.queryByTestId('remount-cb-popup')).not.toBeNull()
     expect(document.activeElement).toBe(screen.getByLabelText('Nested Input A'))
   })
+
+  it('does not steal focus when replacing a keyed nested Input after focus moved to another button inside Popup', async () => {
+    const [variant, setVariant] = createSignal<'a' | 'b'>('a')
+
+    render(() => (
+      <Combobox.Root items={['Alpha', 'Beta']} defaultOpen>
+        <Combobox.Trigger>Open</Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="replace-focus-popup">
+              <Show
+                when={variant() === 'a'}
+                fallback={<Combobox.Input aria-label="Replaced Input B" />}
+              >
+                <Combobox.Input aria-label="Replaced Input A" />
+              </Show>
+              <button type="button" data-testid="inside-popup-btn">
+                Inside Action
+              </button>
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const inputA = screen.getByLabelText('Replaced Input A')
+    const insideBtn = screen.getByTestId('inside-popup-btn')
+    expect(document.activeElement).toBe(inputA)
+
+    insideBtn.focus()
+    fireEvent.focusIn(insideBtn)
+    expect(document.activeElement).toBe(insideBtn)
+
+    setVariant('b')
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(screen.getByLabelText('Replaced Input B')).toBeTruthy()
+    expect(document.activeElement).toBe(insideBtn)
+  })
 })

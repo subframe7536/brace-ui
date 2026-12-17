@@ -154,6 +154,13 @@ export function getLastInteractionType(
     if (event.type.startsWith('touch')) {
       return 'touch'
     }
+    if (event.type === 'mousedown' || event.type === 'mouseup') {
+      const tracked = doc ? documentInteractionStates.get(doc)?.type : undefined
+      return tracked || 'mouse'
+    }
+    if (event.type === 'click' && 'detail' in event && (event as MouseEvent).detail > 0) {
+      return 'mouse'
+    }
   }
   if (!doc) {
     return ''

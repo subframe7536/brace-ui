@@ -110,12 +110,14 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
 
   let focusedInputForOpen = false
   let previousSelectedId: string | undefined
+  let lastFocusDoc: Document | undefined
   createEffect(
     () => {
       const isOpen = ctx.open()
       const node = el()
       const list = ctx.items()
       const input = filterCtx?.inputElement()
+      const triggerDoc = ctx.triggerElement()?.ownerDocument
       let initialIndex = -1
       let selectedId: string | undefined
       if (isOpen && node && !filterCtx && list.length > 0) {
@@ -135,6 +137,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
         input,
         initialIndex,
         selectedId,
+        triggerDoc,
       }
     },
     ({ isOpen, node, count, input, initialIndex, selectedId }) => {
@@ -143,29 +146,60 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       previousSelectedId = selectedId
       if (!isOpen) {
         focusedInputForOpen = false
+        lastFocusDoc = undefined
         return
       }
       if (!node) {
         return
       }
-      if (filterCtx) {
-        if (input && !focusedInputForOpen) {
-          focusedInputForOpen = true
-          focusWithoutScrolling(input)
-        } else if (!input && !focusedInputForOpen) {
+      const focusCurrentTarget = (docMigrated: boolean) => {
+        if (filterCtx) {
+          if (input && (!focusedInputForOpen || docMigrated)) {
+            focusedInputForOpen = true
+            focusWithoutScrolling(input)
+          } else if (!input && (!focusedInputForOpen || docMigrated)) {
+            focusWithoutScrolling(node)
+          }
+          return
+        }
+        const highlightedId = untrack(ctx.highlightedId)
+        if (count > 0 && (!highlightedId || selectionAppeared)) {
+          if (initialIndex >= 0) {
+            highlightByIndex(initialIndex)
+          } else {
+            focusWithoutScrolling(node)
+          }
+        } else if (docMigrated && highlightedId) {
+          const highlightedEl = untrack(ctx.items)
+            .find((item) => item.id === highlightedId)
+            ?.element()
+          if (highlightedEl) {
+            focusWithoutScrolling(highlightedEl)
+          } else {
+            focusWithoutScrolling(node)
+          }
+        } else if (count === 0) {
           focusWithoutScrolling(node)
         }
-        return
       }
-      if (count > 0 && (!untrack(ctx.highlightedId) || selectionAppeared)) {
-        if (initialIndex >= 0) {
-          highlightByIndex(initialIndex)
-        } else {
-          focusWithoutScrolling(node)
+      const docMigrated = Boolean(
+        node.isConnected && lastFocusDoc && lastFocusDoc !== node.ownerDocument,
+      )
+      if (node.isConnected) {
+        lastFocusDoc = node.ownerDocument
+      }
+      focusCurrentTarget(docMigrated)
+      queueMicrotask(() => {
+        if (
+          untrack(ctx.open) &&
+          untrack(el) === node &&
+          node.isConnected &&
+          lastFocusDoc !== node.ownerDocument
+        ) {
+          lastFocusDoc = node.ownerDocument
+          focusCurrentTarget(true)
         }
-      } else if (count === 0) {
-        focusWithoutScrolling(node)
-      }
+      })
     },
   )
 
@@ -173,6 +207,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
   let dismissedByOutsidePress = false
   let dismissedOutsideTarget: EventTarget | null = null
   let lastDismissReason: string | undefined
+  let lastDismissEvent: Event | undefined
   let outsidePressFocusTimer: number | undefined
   const clearOutsidePressFocusTimer = () => {
     if (outsidePressFocusTimer !== undefined) {
@@ -192,20 +227,23 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       dismissedByOutsidePress = false
       dismissedOutsideTarget = null
       lastDismissReason = undefined
-      const doc = node.ownerDocument
+      lastDismissEvent = undefined
 
       return () => {
         clearOutsidePressFocusTimer()
+        const doc = node.ownerDocument
         const skipRestoreForOutsideTarget = dismissedToOutsideFocusable
         const wasOutsidePress = dismissedByOutsidePress
         const outsideTarget = dismissedOutsideTarget
         const closeReason = lastDismissReason
+        const closeEvent = lastDismissEvent
         dismissedToOutsideFocusable = false
         dismissedByOutsidePress = false
         dismissedOutsideTarget = null
         lastDismissReason = undefined
+        lastDismissEvent = undefined
 
-        const closeInteraction = getLastInteractionType(doc, closeReason)
+        const closeInteraction = getLastInteractionType(doc, closeReason, closeEvent)
         const finalAction = resolveOverlayFocusTarget(
           untrack(() => props.finalFocus),
           closeInteraction,
@@ -294,6 +332,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       ),
     onDismiss(reason, event, details) {
       lastDismissReason = reason
+      lastDismissEvent = event
       const isOutsidePress = reason === REASONS.outsidePress && !event.defaultPrevented
       dismissedByOutsidePress = isOutsidePress
       dismissedOutsideTarget = isOutsidePress ? getEventTarget(event) : null
