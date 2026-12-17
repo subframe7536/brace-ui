@@ -1,7 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, omit, untrack } from 'solid-js'
+import { createSignal, omit } from 'solid-js'
 
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { createId } from '../../internals/utils'
 import { useComboboxGroupContext } from '../group/ComboboxGroupContext'
@@ -22,19 +23,27 @@ export interface ComboboxGroupLabelProps extends BaseUIComponentProps<
 export function ComboboxGroupLabel(props: ComboboxGroupLabelProps): JSX.Element {
   const groupCtx = useComboboxGroupContext()
   const id = createId(() => props.id, 'combobox-group-label')
+  const [el, setEl] = createSignal<HTMLElement | null>(null)
 
-  createEffect(id, (labelId) => {
-    groupCtx.setLabelId(labelId)
-    return () => {
-      if (untrack(groupCtx.labelId) === labelId) {
-        groupCtx.setLabelId(undefined)
-      }
-    }
+  registerRenderedId({
+    element: el,
+    fallbackId: id,
+    render: () => props.render,
+    getCurrentId: groupCtx.labelId,
+    setCurrentId: groupCtx.setLabelId,
   })
 
-  const rest = omit(props, 'id')
+  const rest = omit(props, 'id', 'ref')
 
-  return <Render defaultTag="div" id={id()} role="presentation" {...rest} />
+  return (
+    <Render
+      defaultTag="div"
+      id={id()}
+      role="presentation"
+      {...rest}
+      ref={[props.ref, (node) => setEl(node as HTMLElement)]}
+    />
+  )
 }
 
 export namespace ComboboxGroupLabel {

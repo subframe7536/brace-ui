@@ -114,7 +114,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
   const disabled = createMemo(() => Boolean(props.disabled))
 
   const defaultPopupId = createId(undefined, 'popover-popup')
-  const [popupId, setPopupId] = createSignal(defaultPopupId())
+  const [popupId, setPopupId] = createSignal<string | undefined>(defaultPopupId())
   const [titleId, setTitleId] = createSignal<string | undefined>(undefined)
   const [descriptionId, setDescriptionId] = createSignal<string | undefined>(undefined)
   const [popupElement, setPopupElement] = createSignal<HTMLElement | undefined>(undefined)

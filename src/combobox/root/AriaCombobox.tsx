@@ -506,11 +506,14 @@ export function AriaCombobox<
   const formCtx = useFormContext()
   const fieldCtx = useFieldRootContext()
 
+  const UNSET_DOM_ID = Symbol('unset-dom-id')
   const id = createId(() => props.id, 'combobox')
-  const [customListId, setListId] = createSignal<string | undefined>(undefined)
-  const [customPopupId, setPopupId] = createSignal<string | undefined>(undefined)
-  const listId = createMemo(() => customListId() ?? `${id()}-list`)
-  const popupId = createMemo(() => customPopupId() ?? getComboboxPopupId(id()) ?? `${id()}-popup`)
+  const [registeredListId, setRegisteredListId] = createSignal<
+    string | undefined | typeof UNSET_DOM_ID
+  >(UNSET_DOM_ID)
+  const [registeredPopupId, setRegisteredPopupId] = createSignal<
+    string | undefined | typeof UNSET_DOM_ID
+  >(UNSET_DOM_ID)
   const [labelId, setLabelId] = createSignal<string | undefined>(undefined)
 
   const selectionMode = (): ComboboxSelectionMode => props.selectionMode
@@ -704,6 +707,27 @@ export function AriaCombobox<
   const [positionerElement, setPositionerElement] = createSignal<HTMLElement | undefined>(undefined)
   const [popupElement, setPopupElement] = createSignal<HTMLElement | undefined>(undefined)
   const [listElement, setListElement] = createSignal<HTMLElement | undefined>(undefined)
+  const listId = createMemo(() => {
+    if (!listElement()) {
+      return `${id()}-list`
+    }
+    const registered = registeredListId()
+    return registered === UNSET_DOM_ID ? `${id()}-list` : registered
+  })
+  const setListId = (nextId: string | undefined): void => {
+    setRegisteredListId(nextId)
+  }
+  const popupId = createMemo(() => {
+    const fallback = getComboboxPopupId(id()) ?? `${id()}-popup`
+    if (!popupElement()) {
+      return fallback
+    }
+    const registered = registeredPopupId()
+    return registered === UNSET_DOM_ID ? fallback : registered
+  })
+  const setPopupId = (nextId: string | undefined): void => {
+    setRegisteredPopupId(nextId)
+  }
   const [clearElement, setClearElement] = createSignal<HTMLButtonElement | undefined>(undefined)
   const dismissElements = new Set<HTMLElement>()
   const [hiddenInputElement, setHiddenInputElement] = createSignal<HTMLInputElement | undefined>(

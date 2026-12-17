@@ -1,7 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, omit, onSettled, untrack } from 'solid-js'
+import { createSignal, omit } from 'solid-js'
 
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { createId } from '../../internals/utils'
 import { useFieldsetRootContext } from '../root/FieldsetRootContext'
@@ -24,37 +25,15 @@ export interface FieldsetLegendProps extends BaseUIComponentProps<'div', Fieldse
 export function FieldsetLegend(props: FieldsetLegendProps): JSX.Element {
   const { setLegendId, legendId, disabled } = useFieldsetRootContext(false)
   const id = createId(() => props.id, 'fieldset-legend')
-  let el: HTMLElement | undefined
-  let registeredId: string | undefined
+  const [el, setEl] = createSignal<HTMLElement>()
 
-  const syncLegendId = () => {
-    const domId = el?.getAttribute('id') || undefined
-    if (registeredId && registeredId !== domId && untrack(legendId) === registeredId) {
-      setLegendId(undefined)
-    }
-    registeredId = domId
-    if (domId) {
-      setLegendId(domId)
-    }
-  }
-
-  onSettled(() => {
-    syncLegendId()
-    return () => {
-      if (registeredId && untrack(legendId) === registeredId) {
-        setLegendId(undefined)
-      }
-      registeredId = undefined
-    }
+  registerRenderedId({
+    element: el,
+    fallbackId: id,
+    render: () => props.render,
+    getCurrentId: legendId,
+    setCurrentId: setLegendId,
   })
-
-  createEffect(
-    () => [id(), props.render] as const,
-    () => {
-      syncLegendId()
-    },
-    { defer: true },
-  )
 
   const state: FieldsetLegendState = {
     get disabled() {
@@ -74,7 +53,7 @@ export function FieldsetLegend(props: FieldsetLegendProps): JSX.Element {
       ref={[
         props.ref,
         (node) => {
-          el = node
+          setEl(node)
         },
       ]}
     />

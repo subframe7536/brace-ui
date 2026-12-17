@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { createSignal, omit } from 'solid-js'
 
 import { useManagedIdRegistration } from '../../collapsible/root/CollapsibleRootContext'
 import { createButtonBehavior } from '../../internals/button-behavior'
@@ -30,10 +30,13 @@ export function AccordionTrigger(props: AccordionTriggerProps): JSX.Element {
   const disabled = (): boolean => Boolean(props.disabled || collapsible.disabled())
   const isNativeButton = (): boolean => props.nativeButton ?? true
 
+  const [triggerEl, setTriggerEl] = createSignal<HTMLElement | null>(null)
   const id = useManagedIdRegistration(
     () => props.id,
     itemContext.defaultTriggerId,
     itemContext.setTriggerId,
+    triggerEl,
+    () => props.render,
   )
 
   const button = createButtonBehavior({
@@ -52,6 +55,7 @@ export function AccordionTrigger(props: AccordionTriggerProps): JSX.Element {
   const rest = omit(
     props,
     'id',
+    'ref',
     'disabled',
     'nativeButton',
     'tabindex',
@@ -83,6 +87,7 @@ export function AccordionTrigger(props: AccordionTriggerProps): JSX.Element {
       data-starting-style={collapsible.transitionStatus() === 'starting'}
       data-ending-style={collapsible.transitionStatus() === 'ending'}
       {...rest}
+      ref={[props.ref, (node) => setTriggerEl(node as HTMLElement)]}
       onMouseUp={props.onMouseUp ? composeHandlers(props.onMouseUp, () => {}) : undefined}
       onClick={composeHandlers(props.onClick, (event) => {
         button.handleClick(event, (e) => collapsible.handleTrigger(e))

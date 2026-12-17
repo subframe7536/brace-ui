@@ -187,15 +187,45 @@ export function useManagedIdRegistration(
   idProp: Accessor<string | JSX.RemoveAttribute>,
   defaultId: Accessor<string>,
   setId: (updater: (prev: string | null | undefined) => string | null | undefined) => void,
+  element?: Accessor<HTMLElement | null | undefined>,
+  render?: Accessor<unknown>,
 ): Accessor<string> {
   const registeredId = (): string | undefined => idProp() || undefined
 
-  createEffect(registeredId, (regId) => {
-    setId((currentId) => regId ?? (currentId === null ? undefined : currentId))
-    return () => {
-      setId((currentId) => (currentId === regId ? null : currentId))
-    }
-  })
+  createEffect(
+    () => ({
+      regId: registeredId(),
+      node: element?.(),
+      renderFn: render?.(),
+    }),
+    ({ regId, node }) => {
+      if (element) {
+        if (!node) {
+          return
+        }
+        let lastDomId: string | null = null
+        const sync = () => {
+          const domId = node.getAttribute('id') || null
+          lastDomId = domId
+          setId(() => domId)
+        }
+        sync()
+        const MutationObserverCtor =
+          node.ownerDocument?.defaultView?.MutationObserver ??
+          (typeof MutationObserver !== 'undefined' ? MutationObserver : undefined)
+        const observer = MutationObserverCtor ? new MutationObserverCtor(sync) : undefined
+        observer?.observe(node, { attributes: true, attributeFilter: ['id'] })
+        return () => {
+          observer?.disconnect()
+          setId((currentId) => (currentId === lastDomId ? null : currentId))
+        }
+      }
+      setId((currentId) => regId ?? (currentId === null ? undefined : currentId))
+      return () => {
+        setId((currentId) => (currentId === regId ? null : currentId))
+      }
+    },
+  )
 
   return () => registeredId() ?? defaultId()
 }

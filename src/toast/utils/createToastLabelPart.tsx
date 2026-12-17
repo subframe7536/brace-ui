@@ -1,8 +1,9 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createSignal, omit, untrack } from 'solid-js'
+import { Show, createSignal, omit } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { createId } from '../../internals/utils'
 import { useToastRootContext } from '../root/ToastRootContext'
@@ -33,23 +34,14 @@ export function renderToastLabelPart<
   const resolvedChildren = () => props.children ?? options.getDefaultContent(rootCtx)
   const shouldRender = () => isRenderableNode(resolvedChildren())
 
-  createEffect(
-    () => [shouldRender(), el(), id(), props.render] as const,
-    ([visible, node]) => {
-      if (!visible || !node) {
-        return
-      }
-      const domId = node.getAttribute('id') || undefined
-      if (domId) {
-        options.setContextId(rootCtx, domId)
-      }
-      return () => {
-        if (domId && untrack(options.getContextId(rootCtx)) === domId) {
-          options.setContextId(rootCtx, undefined)
-        }
-      }
-    },
-  )
+  registerRenderedId({
+    active: shouldRender,
+    element: el,
+    fallbackId: id,
+    render: () => props.render,
+    getCurrentId: options.getContextId(rootCtx),
+    setCurrentId: (value) => options.setContextId(rootCtx, value),
+  })
 
   const state = {
     get type() {

@@ -6,6 +6,7 @@ import { useFieldRootContext } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
 import { useLabel, useLabelableContext } from '../../internals/labelable-provider'
 import { Render } from '../../internals/render'
+import { observeElementId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { mergeGetterState } from '../../internals/utils'
 import { useFieldItemContext } from '../item/FieldItemContext'
@@ -53,10 +54,17 @@ export function FieldLabel(props: FieldLabelProps): JSX.Element {
         if (!node) {
           return
         }
-        const domId = node.getAttribute('id') || undefined
-        labelable.setLabelId(domId)
+        let currentId: string | undefined
+        const sync = () => {
+          const domId = node.getAttribute('id') || undefined
+          currentId = domId
+          labelable.setLabelId(domId)
+        }
+        sync()
+        const stopObserving = observeElementId(node, sync)
         return () => {
-          if (untrack(labelable.labelId) === domId) {
+          stopObserving?.()
+          if (currentId && untrack(labelable.labelId) === currentId) {
             labelable.setLabelId(undefined)
           }
         }

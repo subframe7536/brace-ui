@@ -78,8 +78,8 @@ export interface PopoverContextValue<Payload = unknown> {
   isInsideAnyTrigger: (target: Node) => boolean
   activationDirection: Accessor<string | undefined>
   setInstantType: (value: PopoverInstantType) => void
-  popupId: Accessor<string>
-  setPopupId: (id: string) => void
+  popupId: Accessor<string | undefined>
+  setPopupId: (id: string | undefined) => void
   titleId: Accessor<string | undefined>
   setTitleId: (id: string | undefined) => void
   descriptionId: Accessor<string | undefined>

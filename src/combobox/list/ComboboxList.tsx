@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { composeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
+import { registerRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { ComboboxCollection } from '../collection/ComboboxCollection'
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext'
@@ -36,14 +37,15 @@ export function ComboboxList(props: ComboboxListProps): JSX.Element {
   const [el, setEl] = createSignal<HTMLElement>()
   const empty = createMemo(() => ctx.filteredItems().length === 0)
 
-  createEffect(
-    () => props.id,
-    (id) => {
-      if (typeof id === 'string' && id) {
-        ctx.setListId(id)
-      }
-    },
-  )
+  const fallbackId = () => props.id ?? `${ctx.id()}-list`
+
+  registerRenderedId({
+    element: el,
+    fallbackId,
+    render: () => props.render,
+    getCurrentId: ctx.listId,
+    setCurrentId: ctx.setListId,
+  })
 
   createEffect(el, (node) => {
     ctx.setListElement(node)
@@ -85,7 +87,7 @@ export function ComboboxList(props: ComboboxListProps): JSX.Element {
       defaultTag="div"
       state={state}
       data-empty={empty()}
-      id={props.id ?? ctx.listId()}
+      id={fallbackId()}
       role={ctx.grid() ? 'grid' : 'listbox'}
       tabindex={props.tabindex ?? -1}
       aria-multiselectable={ctx.multiple() ? 'true' : undefined}

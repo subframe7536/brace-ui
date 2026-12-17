@@ -104,8 +104,8 @@ export interface MenuRootContextValue<Payload = unknown> {
   nested: Accessor<boolean>
   isSubmenu: boolean
   rootId: Accessor<string>
-  popupId: Accessor<string>
-  setPopupId: (id: string) => void
+  popupId: Accessor<string | undefined>
+  setPopupId: (id: string | undefined) => void
   listId: Accessor<string | undefined>
   setListId: (id: string | undefined) => void
   listElement: Accessor<HTMLElement | undefined>

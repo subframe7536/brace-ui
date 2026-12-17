@@ -65,10 +65,10 @@ export interface ComboboxRegisteredItem {
 
 export interface ComboboxRootContextValue {
   id: Accessor<string>
-  listId: Accessor<string>
-  setListId: (id: string) => void
-  popupId: Accessor<string>
-  setPopupId: (id: string) => void
+  listId: Accessor<string | undefined>
+  setListId: (id: string | undefined) => void
+  popupId: Accessor<string | undefined>
+  setPopupId: (id: string | undefined) => void
   labelId: Accessor<string | undefined>
   setLabelId: (id: string | undefined) => void
   selectionMode: Accessor<ComboboxSelectionMode>

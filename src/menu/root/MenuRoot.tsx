@@ -396,7 +396,7 @@ export function MenuRootInternal<Payload = unknown>(
   const mounted = createMemo(() => transition.mounted() || unmountPrevented())
 
   const defaultPopupId = createId(undefined, 'menu-popup')
-  const [popupId, setPopupId] = createSignal(untrack(defaultPopupId))
+  const [popupId, setPopupId] = createSignal<string | undefined>(untrack(defaultPopupId))
   const [listId, setListId] = createSignal<string | undefined>(undefined)
   const [listElement, setListElement] = createSignal<HTMLElement | undefined>(undefined, {
     ownedWrite: true,

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { AlertDialog } from '../../alert-dialog'
 import { Dialog } from '../../dialog'
+import { DirectionProvider } from '../../direction-provider'
 import { Menu } from '../../menu'
 import { Popover } from '../../popover'
 import { Select } from '../../select'
@@ -1068,5 +1069,145 @@ describe('<Toolbar.Button />', () => {
         expect(document.activeElement).toBe(three)
       })
     })
+  })
+})
+
+describe('audit regression B2: Toolbar + ToggleGroup single roving tab stop', () => {
+  it('shares one roving tab stop across Toolbar.Button and ToggleGroup in LTR and RTL', () => {
+    const { unmount } = render(() => (
+      <Toolbar.Root>
+        <Toolbar.Button>A</Toolbar.Button>
+        <ToggleGroup>
+          <Toggle value="b">B</Toggle>
+          <Toggle value="c">C</Toggle>
+        </ToggleGroup>
+        <Toolbar.Button>D</Toolbar.Button>
+      </Toolbar.Root>
+    ))
+
+    const a = screen.getByRole('button', { name: 'A' })
+    const b = screen.getByRole('button', { name: 'B' })
+    const c = screen.getByRole('button', { name: 'C' })
+    const d = screen.getByRole('button', { name: 'D' })
+
+    expect([a, b, c, d].map((el) => el.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1'])
+
+    a.focus()
+    fireEvent.keyDown(a, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(b)
+    fireEvent.keyDown(b, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(c)
+    fireEvent.keyDown(c, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(d)
+    fireEvent.keyDown(d, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(a)
+
+    // Selection still works on Toggle inside Toolbar
+    fireEvent.click(b)
+    expect(b.getAttribute('aria-pressed')).toBe('true')
+    unmount()
+
+    render(() => (
+      <DirectionProvider direction="rtl">
+        <Toolbar.Root>
+          <Toolbar.Button>A</Toolbar.Button>
+          <ToggleGroup>
+            <Toggle value="b">B</Toggle>
+            <Toggle value="c">C</Toggle>
+          </ToggleGroup>
+          <Toolbar.Button>D</Toolbar.Button>
+        </Toolbar.Root>
+      </DirectionProvider>
+    ))
+    const aRtl = screen.getByRole('button', { name: 'A' })
+    const bRtl = screen.getByRole('button', { name: 'B' })
+    aRtl.focus()
+    fireEvent.keyDown(aRtl, { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(bRtl)
+  })
+
+  it('does not double-register Toolbar.Button rendered as Toggle', () => {
+    render(() => (
+      <Toolbar.Root>
+        <ToggleGroup>
+          <Toolbar.Button render={(p) => <Toggle {...p} value="bold" />}>Bold</Toolbar.Button>
+          <Toolbar.Button render={(p) => <Toggle {...p} value="italic" />}>Italic</Toolbar.Button>
+        </ToggleGroup>
+      </Toolbar.Root>
+    ))
+    const bold = screen.getByRole('button', { name: 'Bold' })
+    const italic = screen.getByRole('button', { name: 'Italic' })
+    expect(bold.getAttribute('tabindex')).toBe('0')
+    expect(italic.getAttribute('tabindex')).toBe('-1')
+    bold.focus()
+    fireEvent.keyDown(bold, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(italic)
+  })
+
+  it('skips toolbar buttons under a display:none ancestor for tabIndex=0 and arrow navigation while preserving disabled-but-focusable', () => {
+    render(() => (
+      <Toolbar.Root>
+        <div style={{ display: 'none' }}>
+          <Toolbar.Button data-testid="tb-hidden">Hidden</Toolbar.Button>
+        </div>
+        <Toolbar.Button disabled data-testid="tb-disabled-focusable">
+          Disabled Focusable
+        </Toolbar.Button>
+        <Toolbar.Button data-testid="tb-visible">Visible</Toolbar.Button>
+      </Toolbar.Root>
+    ))
+    flush()
+
+    const hiddenBtn = screen.getByTestId('tb-hidden')
+    const disabledFocusable = screen.getByTestId('tb-disabled-focusable')
+    const visibleBtn = screen.getByTestId('tb-visible')
+
+    expect(hiddenBtn.getAttribute('tabindex')).toBe('-1')
+    expect(disabledFocusable.getAttribute('tabindex')).toBe('0')
+    expect(visibleBtn.getAttribute('tabindex')).toBe('-1')
+
+    disabledFocusable.focus()
+    fireEvent.keyDown(disabledFocusable, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(visibleBtn)
+
+    fireEvent.keyDown(visibleBtn, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(disabledFocusable)
+  })
+
+  it('moves tabIndex=0 to the next visible item when the active toolbar button or its ancestor becomes hidden dynamically', async () => {
+    const [hideFirst, setHideFirst] = createSignal(false)
+
+    render(() => (
+      <Toolbar.Root>
+        <div style={{ display: hideFirst() ? 'none' : undefined }}>
+          <Toolbar.Button data-testid="dyn-tb-a">First</Toolbar.Button>
+        </div>
+        <Toolbar.Button data-testid="dyn-tb-b">Second</Toolbar.Button>
+      </Toolbar.Root>
+    ))
+    flush()
+
+    const btnA = screen.getByTestId('dyn-tb-a')
+    const btnB = screen.getByTestId('dyn-tb-b')
+    expect(btnA.getAttribute('tabindex')).toBe('0')
+    expect(btnB.getAttribute('tabindex')).toBe('-1')
+
+    setHideFirst(true)
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(btnA.getAttribute('tabindex')).toBe('-1')
+    expect(btnB.getAttribute('tabindex')).toBe('0')
+
+    setHideFirst(false)
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(btnA.getAttribute('tabindex')).toBe('0')
+    expect(btnB.getAttribute('tabindex')).toBe('-1')
   })
 })
