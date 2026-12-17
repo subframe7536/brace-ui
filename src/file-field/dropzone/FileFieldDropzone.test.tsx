@@ -1287,6 +1287,285 @@ describe('<FileField.Dropzone />', () => {
       }
     })
 
+    it('defers preallocated detached Element pasteTarget once attached under an eligible local Dropzone', () => {
+      const onLocalChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onExternalChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onDocChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const [localDisabled, setLocalDisabled] = createSignal(false)
+      let vetoMode:
+        | 'none'
+        | 'preventDefault'
+        | 'preventBaseUI'
+        | 'cancelDetails'
+        | 'stopPropagation' = 'none'
+
+      // Detached when bound to pasteTarget
+      const preallocatedTarget = document.createElement('div')
+
+      const rendered = render(() => (
+        <div>
+          <FileField.Root
+            multiple
+            disabled={localDisabled()}
+            onValueChange={(files, details) => {
+              if (vetoMode === 'cancelDetails') {
+                details.cancel()
+                return
+              }
+              onLocalChange(files, details)
+            }}
+          >
+            <FileField.Dropzone
+              data-testid="outer-local-preallocated"
+              onPaste={(event) => {
+                if (vetoMode === 'preventDefault') {
+                  event.preventDefault()
+                } else if (vetoMode === 'preventBaseUI') {
+                  event.preventBaseUIHandler()
+                } else if (vetoMode === 'stopPropagation') {
+                  event.stopPropagation()
+                }
+              }}
+            >
+              Outer local
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root multiple onValueChange={onExternalChange}>
+            <FileField.Dropzone pasteTarget={preallocatedTarget}>
+              External specific
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root multiple onValueChange={onDocChange}>
+            <FileField.Dropzone pasteTarget="document">Document fallback</FileField.Dropzone>
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      // Still detached -> external direct listener handles it
+      const detachedFile = createTestFile('detached.png', 100, 'image/png')
+      preallocatedTarget.dispatchEvent(createPasteEvent({ files: [detachedFile] }))
+      flush()
+      expect(onExternalChange).toHaveBeenCalledTimes(1)
+      expect(onLocalChange).not.toHaveBeenCalled()
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      // Attach under eligible outer local Dropzone without changing pasteTarget prop identity
+      const outerLocal = screen.getByTestId('outer-local-preallocated')
+      outerLocal.append(preallocatedTarget)
+
+      // 1. Eligible local Dropzone accepts and consumes once
+      const f1 = createTestFile('attached-local.png', 100, 'image/png')
+      preallocatedTarget.dispatchEvent(createPasteEvent({ files: [f1] }))
+      flush()
+      expect(onLocalChange).toHaveBeenCalledTimes(1)
+      expect(onLocalChange).toHaveBeenLastCalledWith(
+        [f1],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+      expect(onExternalChange).toHaveBeenCalledTimes(1)
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      // 2. Local preventDefault() vetoes external
+      vetoMode = 'preventDefault'
+      preallocatedTarget.dispatchEvent(
+        createPasteEvent({ files: [createTestFile('veto-default.png', 100, 'image/png')] }),
+      )
+      expect(onLocalChange).toHaveBeenCalledTimes(1)
+      expect(onExternalChange).toHaveBeenCalledTimes(1)
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      // 3. Local preventBaseUIHandler() vetoes external
+      vetoMode = 'preventBaseUI'
+      preallocatedTarget.dispatchEvent(
+        createPasteEvent({ files: [createTestFile('veto-baseui.png', 100, 'image/png')] }),
+      )
+      expect(onLocalChange).toHaveBeenCalledTimes(1)
+      expect(onExternalChange).toHaveBeenCalledTimes(1)
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      // 4. Local details.cancel() vetoes external
+      vetoMode = 'cancelDetails'
+      preallocatedTarget.dispatchEvent(
+        createPasteEvent({ files: [createTestFile('veto-details.png', 100, 'image/png')] }),
+      )
+      expect(onLocalChange).toHaveBeenCalledTimes(1)
+      expect(onExternalChange).toHaveBeenCalledTimes(1)
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      // 5. Local stopPropagation() prevents document drain (even when local is disabled)
+      vetoMode = 'stopPropagation'
+      setLocalDisabled(true)
+      flush()
+      preallocatedTarget.dispatchEvent(
+        createPasteEvent({ files: [createTestFile('veto-stop.png', 100, 'image/png')] }),
+      )
+      expect(onLocalChange).toHaveBeenCalledTimes(1)
+      expect(onExternalChange).toHaveBeenCalledTimes(1)
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      // 6. When outer local is disabled without veto, external specific receives once (beating document)
+      vetoMode = 'none'
+      const f6 = createTestFile('fallback-disabled.png', 100, 'image/png')
+      preallocatedTarget.dispatchEvent(createPasteEvent({ files: [f6] }))
+      flush()
+      expect(onExternalChange).toHaveBeenCalledTimes(2)
+      expect(onExternalChange).toHaveBeenLastCalledWith(
+        [detachedFile, f6],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      rendered.unmount()
+    })
+
+    it('defers ShadowRoot pasteTarget when target paste handler removes its open or closed host without stopping propagation', () => {
+      for (const mode of ['open', 'closed'] as const) {
+        const onLocalChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+        const onExternalChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+        const onDocChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+        const [localDisabled, setLocalDisabled] = createSignal(false)
+        let vetoMode:
+          | 'none'
+          | 'preventDefault'
+          | 'preventBaseUI'
+          | 'cancelDetails'
+          | 'stopPropagation' = 'none'
+
+        const shadowHost = document.createElement('div')
+        const shadowRoot = shadowHost.attachShadow({ mode })
+        const innerTarget = document.createElement('div')
+        shadowRoot.append(innerTarget)
+        innerTarget.addEventListener('paste', () => {
+          shadowHost.remove()
+        })
+
+        const rendered = render(() => (
+          <div>
+            <FileField.Root
+              multiple
+              disabled={localDisabled()}
+              onValueChange={(files, details) => {
+                if (vetoMode === 'cancelDetails') {
+                  details.cancel()
+                  return
+                }
+                onLocalChange(files, details)
+              }}
+            >
+              <FileField.Dropzone
+                data-testid={`outer-local-disconnect-${mode}`}
+                onPaste={(event) => {
+                  if (vetoMode === 'preventDefault') {
+                    event.preventDefault()
+                  } else if (vetoMode === 'preventBaseUI') {
+                    event.preventBaseUIHandler()
+                  } else if (vetoMode === 'stopPropagation') {
+                    event.stopPropagation()
+                  }
+                }}
+              >
+                Outer local
+              </FileField.Dropzone>
+            </FileField.Root>
+            <FileField.Root multiple onValueChange={onExternalChange}>
+              <FileField.Dropzone pasteTarget={innerTarget}>External specific</FileField.Dropzone>
+            </FileField.Root>
+            <FileField.Root multiple onValueChange={onDocChange}>
+              <FileField.Dropzone pasteTarget="document">Document fallback</FileField.Dropzone>
+            </FileField.Root>
+          </div>
+        ))
+        flush()
+
+        const outerLocal = screen.getByTestId(`outer-local-disconnect-${mode}`)
+
+        // 1. Eligible local Dropzone still gets first refusal and consumes once after host removal
+        outerLocal.append(shadowHost)
+        const f1 = createTestFile(`disconnect-local-${mode}.png`, 100, 'image/png')
+        innerTarget.dispatchEvent(createPasteEvent({ files: [f1] }))
+        flush()
+        expect(shadowHost.isConnected).toBe(false)
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onLocalChange).toHaveBeenLastCalledWith(
+          [f1],
+          expect.objectContaining({ reason: 'paste' }),
+        )
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 2. Local preventDefault() still vetoes external after host removal
+        vetoMode = 'preventDefault'
+        outerLocal.append(shadowHost)
+        innerTarget.dispatchEvent(
+          createPasteEvent({
+            files: [createTestFile(`disconnect-default-${mode}.png`, 100, 'image/png')],
+          }),
+        )
+        expect(shadowHost.isConnected).toBe(false)
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 3. Local preventBaseUIHandler() still vetoes external after host removal
+        vetoMode = 'preventBaseUI'
+        outerLocal.append(shadowHost)
+        innerTarget.dispatchEvent(
+          createPasteEvent({
+            files: [createTestFile(`disconnect-baseui-${mode}.png`, 100, 'image/png')],
+          }),
+        )
+        expect(shadowHost.isConnected).toBe(false)
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 4. Local details.cancel() still vetoes external after host removal
+        vetoMode = 'cancelDetails'
+        outerLocal.append(shadowHost)
+        innerTarget.dispatchEvent(
+          createPasteEvent({
+            files: [createTestFile(`disconnect-details-${mode}.png`, 100, 'image/png')],
+          }),
+        )
+        expect(shadowHost.isConnected).toBe(false)
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 5. Local stopPropagation() prevents document drain after host removal
+        vetoMode = 'stopPropagation'
+        setLocalDisabled(true)
+        flush()
+        outerLocal.append(shadowHost)
+        innerTarget.dispatchEvent(
+          createPasteEvent({
+            files: [createTestFile(`disconnect-stop-${mode}.png`, 100, 'image/png')],
+          }),
+        )
+        expect(shadowHost.isConnected).toBe(false)
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 6. When outer local is disabled without veto, external specific drains once at document
+        vetoMode = 'none'
+        outerLocal.append(shadowHost)
+        const f6 = createTestFile(`disconnect-fallback-${mode}.png`, 100, 'image/png')
+        innerTarget.dispatchEvent(createPasteEvent({ files: [f6] }))
+        flush()
+        expect(shadowHost.isConnected).toBe(false)
+        expect(onExternalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).toHaveBeenLastCalledWith(
+          [f6],
+          expect.objectContaining({ reason: 'paste' }),
+        )
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        rendered.unmount()
+      }
+    })
+
     it('respects consumer event.preventDefault, preventBaseUIHandler, and details.cancel', () => {
       const onValueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
       const file = createTestFile('cancel.png', 128, 'image/png')

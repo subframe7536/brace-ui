@@ -50,14 +50,24 @@ interface RootPasteRegistry {
 }
 
 const rootPasteRegistries = new WeakMap<EventTarget, RootPasteRegistry>()
-const deferredShadowMatches = new WeakMap<Event, Set<ExternalPasteEntry>>()
+const deferredDocumentMatches = new WeakMap<Event, Map<Document, Set<ExternalPasteEntry>>>()
 
-function willBubbleToDocument(rootTarget: EventTarget, event: Event): boolean {
-  if (!isShadowRoot(rootTarget) || !event.bubbles || !event.composed) {
-    return false
+function getDeferredDocumentTarget(rootTarget: EventTarget, event: Event): Document | null {
+  if (isDocument(rootTarget) || !event.bubbles || typeof event.composedPath !== 'function') {
+    return null
   }
-  const host = rootTarget.host
-  return isElement(host) && host.isConnected && isDocument(host.ownerDocument)
+  const path = event.composedPath()
+  const currentIndex = path.indexOf(rootTarget)
+  if (currentIndex === -1) {
+    return null
+  }
+  for (let i = currentIndex + 1; i < path.length; i += 1) {
+    const ancestor = path[i]
+    if (isDocument(ancestor) && rootPasteRegistries.has(ancestor)) {
+      return ancestor
+    }
+  }
+  return null
 }
 
 function registerExternalPasteListener(
@@ -69,13 +79,19 @@ function registerExternalPasteListener(
     const entries = new Set<ExternalPasteEntry>()
     const listener = (rawEvent: Event): void => {
       const event = rawEvent as ClipboardEvent
-      if (willBubbleToDocument(rootTarget, event)) {
-        let deferred = deferredShadowMatches.get(event)
+      const deferredDocument = getDeferredDocumentTarget(rootTarget, event)
+      if (deferredDocument) {
+        let byDocument = deferredDocumentMatches.get(event)
+        let deferred = byDocument?.get(deferredDocument)
         for (const candidate of entries) {
           if (candidate.priority === 'specific' && candidate.matches(event)) {
+            if (!byDocument) {
+              byDocument = new Map<Document, Set<ExternalPasteEntry>>()
+              deferredDocumentMatches.set(event, byDocument)
+            }
             if (!deferred) {
               deferred = new Set<ExternalPasteEntry>()
-              deferredShadowMatches.set(event, deferred)
+              byDocument.set(deferredDocument, deferred)
             }
             deferred.add(candidate)
           }
@@ -83,11 +99,16 @@ function registerExternalPasteListener(
         return
       }
 
-      const deferred = deferredShadowMatches.get(event)
-      if (deferred) {
-        for (const candidate of deferred) {
-          if (candidate.priority === 'specific') {
-            candidate.execute(event)
+      let deferred: Set<ExternalPasteEntry> | undefined
+      if (isDocument(rootTarget)) {
+        const deferredByDocument = deferredDocumentMatches.get(event)
+        deferred = deferredByDocument?.get(rootTarget)
+        if (deferred) {
+          deferredByDocument?.delete(rootTarget)
+          for (const candidate of deferred) {
+            if (candidate.priority === 'specific') {
+              candidate.execute(event)
+            }
           }
         }
       }
