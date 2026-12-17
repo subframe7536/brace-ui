@@ -40,7 +40,8 @@ const handledPasteEvents = new WeakSet<Event>()
 
 interface ExternalPasteEntry {
   priority: 'specific' | 'document'
-  handle: (event: ClipboardEvent) => void
+  matches: (event: ClipboardEvent) => boolean
+  execute: (event: ClipboardEvent) => void
 }
 
 interface RootPasteRegistry {
@@ -49,6 +50,15 @@ interface RootPasteRegistry {
 }
 
 const rootPasteRegistries = new WeakMap<EventTarget, RootPasteRegistry>()
+const deferredShadowMatches = new WeakMap<Event, Set<ExternalPasteEntry>>()
+
+function willBubbleToDocument(rootTarget: EventTarget, event: Event): boolean {
+  if (!isShadowRoot(rootTarget) || !event.bubbles || !event.composed) {
+    return false
+  }
+  const host = rootTarget.host
+  return isElement(host) && host.isConnected && isDocument(host.ownerDocument)
+}
 
 function registerExternalPasteListener(
   rootTarget: EventTarget,
@@ -59,14 +69,40 @@ function registerExternalPasteListener(
     const entries = new Set<ExternalPasteEntry>()
     const listener = (rawEvent: Event): void => {
       const event = rawEvent as ClipboardEvent
-      for (const candidate of entries) {
-        if (candidate.priority === 'specific') {
-          candidate.handle(event)
+      if (willBubbleToDocument(rootTarget, event)) {
+        let deferred = deferredShadowMatches.get(event)
+        for (const candidate of entries) {
+          if (candidate.priority === 'specific' && candidate.matches(event)) {
+            if (!deferred) {
+              deferred = new Set<ExternalPasteEntry>()
+              deferredShadowMatches.set(event, deferred)
+            }
+            deferred.add(candidate)
+          }
+        }
+        return
+      }
+
+      const deferred = deferredShadowMatches.get(event)
+      if (deferred) {
+        for (const candidate of deferred) {
+          if (candidate.priority === 'specific') {
+            candidate.execute(event)
+          }
         }
       }
       for (const candidate of entries) {
-        if (candidate.priority === 'document') {
-          candidate.handle(event)
+        if (
+          candidate.priority === 'specific' &&
+          !deferred?.has(candidate) &&
+          candidate.matches(event)
+        ) {
+          candidate.execute(event)
+        }
+      }
+      for (const candidate of entries) {
+        if (candidate.priority === 'document' && candidate.matches(event)) {
+          candidate.execute(event)
         }
       }
     }
@@ -124,14 +160,6 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
   if ((element as HTMLElement).isContentEditable) {
     return true
-  }
-
-  const contentEditable = element.closest?.('[contenteditable]')
-  if (contentEditable) {
-    const value = contentEditable.getAttribute('contenteditable')
-    if (value === '' || value?.toLowerCase() !== 'false') {
-      return true
-    }
   }
 
   const tagName = element.tagName?.toUpperCase()
@@ -538,7 +566,11 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
     },
   )
 
-  const processPasteEvent = (event: ClipboardEvent, triggerEl: Element | null): void => {
+  const processPasteEvent = (
+    event: ClipboardEvent,
+    triggerEl: Element | null,
+    skipEditableTextCheck = false,
+  ): void => {
     if (
       event.defaultPrevented ||
       (event as MaybeBaseUIEvent<ClipboardEvent>).baseUIHandlerPrevented ||
@@ -549,7 +581,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
     ) {
       return
     }
-    if (isTextPasteInEditableTarget(event)) {
+    if (!skipEditableTextCheck && isTextPasteInEditableTarget(event)) {
       return
     }
     const pastedFiles = getPastedFiles(event.clipboardData)
@@ -582,6 +614,19 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
       const dropzoneRoot = typeof el.getRootNode === 'function' ? el.getRootNode() : ownerDoc
       const listenerRoots = new Set<EventTarget>()
 
+      const addElementRoots = (element: Element): void => {
+        const targetRoot = getEventRoot(element)
+        if (targetRoot) {
+          listenerRoots.add(targetRoot)
+        }
+        if (isShadowRoot(targetRoot) && isDocument(targetRoot.host?.ownerDocument)) {
+          listenerRoots.add(targetRoot.host.ownerDocument)
+        }
+        if (isDocument(element.ownerDocument)) {
+          listenerRoots.add(element.ownerDocument)
+        }
+      }
+
       if (target === 'document') {
         if (ownerDoc) {
           listenerRoots.add(ownerDoc)
@@ -592,24 +637,33 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
         }
         if (isShadowRoot(dropzoneRoot)) {
           listenerRoots.add(dropzoneRoot)
+          if (isDocument(dropzoneRoot.host?.ownerDocument)) {
+            listenerRoots.add(dropzoneRoot.host.ownerDocument)
+          }
         }
       } else if (typeof target === 'function') {
         if (isElement(resolvedAccessorTarget)) {
-          const targetRoot = getEventRoot(resolvedAccessorTarget)
-          if (targetRoot) {
-            listenerRoots.add(targetRoot)
-          }
+          addElementRoots(resolvedAccessorTarget)
         }
         if (ownerDoc) {
           listenerRoots.add(ownerDoc)
         }
         if (isShadowRoot(dropzoneRoot)) {
           listenerRoots.add(dropzoneRoot)
+          if (isDocument(dropzoneRoot.host?.ownerDocument)) {
+            listenerRoots.add(dropzoneRoot.host.ownerDocument)
+          }
         }
       } else if (isElement(target)) {
-        const targetRoot = getEventRoot(target)
-        if (targetRoot) {
-          listenerRoots.add(targetRoot)
+        addElementRoots(target)
+        if (ownerDoc) {
+          listenerRoots.add(ownerDoc)
+        }
+        if (isShadowRoot(dropzoneRoot)) {
+          listenerRoots.add(dropzoneRoot)
+          if (isDocument(dropzoneRoot.host?.ownerDocument)) {
+            listenerRoots.add(dropzoneRoot.host.ownerDocument)
+          }
         }
       }
 
@@ -617,9 +671,11 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
         return
       }
 
-      const handleExternalPaste = (rawEvent: Event): void => {
-        const event = rawEvent as ClipboardEvent
+      let active = true
+
+      const matchesExternalPaste = (event: ClipboardEvent): boolean => {
         if (
+          !active ||
           event.defaultPrevented ||
           (event as MaybeBaseUIEvent<ClipboardEvent>).baseUIHandlerPrevented ||
           handledPasteEvents.has(event) ||
@@ -627,7 +683,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
           untrack(disabled) ||
           untrack(readOnly)
         ) {
-          return
+          return false
         }
 
         if (target !== 'document') {
@@ -644,16 +700,24 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
           }
 
           if (!resolvedTarget || !isEventInsideTarget(event, resolvedTarget)) {
-            return
+            return false
           }
         }
 
-        processPasteEvent(event, untrack(dropzoneEl) ?? el)
+        return !isTextPasteInEditableTarget(event)
+      }
+
+      const executeExternalPaste = (event: ClipboardEvent): void => {
+        if (!active) {
+          return
+        }
+        processPasteEvent(event, untrack(dropzoneEl) ?? el, true)
       }
 
       const entry: ExternalPasteEntry = {
         priority: target === 'document' ? 'document' : 'specific',
-        handle: handleExternalPaste,
+        matches: matchesExternalPaste,
+        execute: executeExternalPaste,
       }
       const cleanups: Array<() => void> = []
       for (const listenerRoot of listenerRoots) {
@@ -661,6 +725,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
       }
 
       return () => {
+        active = false
         for (const cleanup of cleanups) {
           cleanup()
         }
