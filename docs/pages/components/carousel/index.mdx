@@ -7,6 +7,7 @@ package: 'brace-ui/carousel'
 
 import { CarouselAutoplayDemo } from './demos/autoplay'
 import { CarouselBasicDemo } from './demos/basic'
+import { CarouselLoopDemo } from './demos/loop'
 import { CarouselStepDemo } from './demos/step'
 import { CarouselVerticalDemo } from './demos/vertical'
 
@@ -48,6 +49,12 @@ export default () => (
 ```
 
 ## Examples
+
+### Loop
+
+Enable `loop` so navigation wraps seamlessly from the end of the carousel back to the first slide (and vice versa) while preserving scroll direction.
+
+<Demo preview={<CarouselLoopDemo />} title="CarouselLoop.tsx" />
 
 ### Multi-step and draggable
 

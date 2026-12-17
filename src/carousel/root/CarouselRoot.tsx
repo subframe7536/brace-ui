@@ -25,6 +25,7 @@ import type {
   CarouselRootChangeEventDetails,
   CarouselRootChangeEventReason,
   CarouselRootContextValue,
+  CarouselScrollDirection,
   CarouselScrollOptions,
   CarouselSlideRegistration,
 } from './CarouselRootContext'
@@ -290,7 +291,11 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
 
   let rootEl: HTMLDivElement | null = null
   let scrollToSlideImpl:
-    | ((targetIndex: number, options?: CarouselScrollOptions) => void)
+    | ((
+        targetIndex: number,
+        options?: CarouselScrollOptions,
+        direction?: CarouselScrollDirection,
+      ) => void)
     | undefined
   let pointerInteracting = false
   let cleanupPointerUp: (() => void) | undefined
@@ -355,6 +360,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
   let pendingControlledScroll: {
     target: number
     options?: CarouselScrollOptions | undefined
+    direction?: CarouselScrollDirection | undefined
   } | null = null
   let pendingControlledScrollSyncTarget: number | null = null
 
@@ -365,6 +371,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     trigger?: Element,
     scrollOptions?: CarouselScrollOptions,
     shouldScroll = true,
+    scrollDirection?: CarouselScrollDirection,
   ): boolean => {
     if (disabled() && reason !== 'imperative-action') {
       return false
@@ -409,12 +416,16 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       controlledReconcileToken += 1
       if (isControlled) {
         if (shouldScroll) {
-          pendingControlledScroll = { target: resolvedNext, options: scrollOptions }
+          pendingControlledScroll = {
+            target: resolvedNext,
+            options: scrollOptions,
+            direction: scrollDirection,
+          }
         }
       } else {
         lastSyncedIndex = resolvedNext
         if (shouldScroll) {
-          scrollToSlideImpl?.(resolvedNext, scrollOptions)
+          scrollToSlideImpl?.(resolvedNext, scrollOptions, scrollDirection)
         }
       }
     }
@@ -443,6 +454,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       trigger,
       options,
       true,
+      1,
     )
   }
 
@@ -460,6 +472,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       trigger,
       options,
       true,
+      -1,
     )
   }
 
@@ -467,6 +480,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     targetIndex,
     reason,
     event,
+    direction,
   ) => {
     if (disabled()) {
       scrollToSlideImpl?.(index(), { instant: true })
@@ -504,6 +518,9 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       // Only suppress the effect scroll for native scrollend, where the viewport
       // is already positioned at targetIndex (not for pointer drag release).
       pendingControlledScrollSyncTarget = reason === 'pointer' ? null : targetIndex
+      if (reason === 'pointer' && direction !== undefined) {
+        pendingControlledScroll = { target: targetIndex, direction }
+      }
       const token = ++controlledReconcileToken
       queueMicrotask(() => {
         if (disposed || token !== controlledReconcileToken) {
@@ -558,10 +575,10 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
         pendingControlledScrollSyncTarget = null
         const pending =
           pendingControlledScroll && pendingControlledScroll.target === currentIndex
-            ? pendingControlledScroll.options
+            ? pendingControlledScroll
             : undefined
         pendingControlledScroll = null
-        scrollToSlideImpl?.(currentIndex, pending)
+        scrollToSlideImpl?.(currentIndex, pending?.options, pending?.direction)
       }
     },
   )

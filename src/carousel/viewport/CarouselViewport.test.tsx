@@ -53,6 +53,64 @@ function mockHorizontalLayout(
   })
 }
 
+function mockOrderedHorizontalLayout(
+  viewport: HTMLElement,
+  slides: ReadonlyArray<HTMLElement>,
+  slideWidth = 300,
+) {
+  Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: slideWidth })
+  Object.defineProperty(viewport, 'scrollWidth', {
+    configurable: true,
+    value: slideWidth * slides.length,
+  })
+  Object.defineProperty(viewport, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => ({
+      left: 0,
+      right: slideWidth,
+      top: 0,
+      bottom: 200,
+      width: slideWidth,
+      height: 200,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    }),
+  })
+
+  const getVisualSlot = (target: HTMLElement): number => {
+    const ordered = slides
+      .map((el, domIndex) => ({
+        el,
+        domIndex,
+        order: el.style.order === '' ? 0 : Number(el.style.order),
+      }))
+      .sort((a, b) => a.order - b.order || a.domIndex - b.domIndex)
+    return ordered.findIndex((entry) => entry.el === target)
+  }
+
+  slides.forEach((slide) => {
+    Object.defineProperty(slide, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => {
+        const visualSlot = getVisualSlot(slide)
+        const left = visualSlot * slideWidth - viewport.scrollLeft
+        return {
+          left,
+          right: left + slideWidth,
+          top: 0,
+          bottom: 200,
+          width: slideWidth,
+          height: 200,
+          x: left,
+          y: 0,
+          toJSON: () => {},
+        }
+      },
+    })
+  })
+}
+
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -515,5 +573,142 @@ describe('<Carousel.Viewport />', () => {
     } finally {
       window.matchMedia = origMatchMedia
     }
+  })
+
+  it('loops seamlessly in the same scroll direction via CSS order without rewinding', async () => {
+    const [loopEnabled, setLoopEnabled] = createSignal(true)
+    render(() => (
+      <Carousel.Root aria-label="Looping" loop={loopEnabled()}>
+        <Carousel.Viewport data-testid="viewport">
+          <Carousel.Track>
+            <Carousel.Item data-testid="slide-0">Slide 1</Carousel.Item>
+            <Carousel.Item data-testid="slide-1">Slide 2</Carousel.Item>
+            <Carousel.Item data-testid="slide-2">Slide 3</Carousel.Item>
+            <Carousel.Item data-testid="slide-3">Slide 4</Carousel.Item>
+          </Carousel.Track>
+        </Carousel.Viewport>
+        <Carousel.Previous>Prev</Carousel.Previous>
+        <Carousel.Next>Next</Carousel.Next>
+      </Carousel.Root>
+    ))
+
+    const viewport = screen.getByTestId('viewport')
+    const slides = [
+      screen.getByTestId('slide-0'),
+      screen.getByTestId('slide-1'),
+      screen.getByTestId('slide-2'),
+      screen.getByTestId('slide-3'),
+    ]
+    mockOrderedHorizontalLayout(viewport, slides, 400)
+
+    const scrollDirections: Array<'forward' | 'backward'> = []
+    viewport.scrollTo = vi.fn<(options?: ScrollToOptions | number) => void>((options) => {
+      if (typeof options === 'object' && options !== null && typeof options.left === 'number') {
+        scrollDirections.push(options.left > viewport.scrollLeft ? 'forward' : 'backward')
+        viewport.scrollLeft = options.left
+      }
+    }) as unknown as typeof viewport.scrollTo
+
+    await Promise.resolve()
+    flush()
+
+    // On mount with loop=true, slide 0 is recentered with slides on both sides
+    expect(viewport.scrollLeft).toBeGreaterThanOrEqual(400)
+    expect(slides[0]!.getAttribute('data-active')).toBe('')
+
+    const nextBtn = screen.getByRole('button', { name: 'Next' })
+    const prevBtn = screen.getByRole('button', { name: 'Prev' })
+
+    // Step forward through all 4 slides and wrap from Slide 4 -> Slide 1 in the SAME forward direction
+    for (let step = 0; step < 4; step += 1) {
+      fireEvent.click(nextBtn)
+      viewport.dispatchEvent(new Event('scrollend'))
+      flush()
+    }
+
+    expect(slides[0]!.getAttribute('data-active')).toBe('')
+    expect(scrollDirections).toEqual(['forward', 'forward', 'forward', 'forward'])
+
+    // Step backward from Slide 1 -> Slide 4 in the SAME backward direction
+    scrollDirections.length = 0
+    fireEvent.click(prevBtn)
+    viewport.dispatchEvent(new Event('scrollend'))
+    flush()
+
+    expect(slides[3]!.getAttribute('data-active')).toBe('')
+    expect(scrollDirections).toEqual(['backward'])
+
+    // Disabling loop clears CSS order and keeps Slide 4 aligned
+    setLoopEnabled(false)
+    flush()
+    await Promise.resolve()
+    flush()
+    expect(slides.every((slide) => slide.style.order === '')).toBe(true)
+    expect(slides[3]!.getAttribute('data-active')).toBe('')
+  })
+
+  it('rotates CSS order during continuous pointer drag across the loop boundary', async () => {
+    const onIndexChange = vi.fn<OnIndexChange>()
+    render(() => (
+      <Carousel.Root aria-label="Loop drag" loop onIndexChange={onIndexChange}>
+        <Carousel.Viewport data-testid="viewport">
+          <Carousel.Track>
+            <Carousel.Item data-testid="slide-0">Slide 1</Carousel.Item>
+            <Carousel.Item data-testid="slide-1">Slide 2</Carousel.Item>
+            <Carousel.Item data-testid="slide-2">Slide 3</Carousel.Item>
+            <Carousel.Item data-testid="slide-3">Slide 4</Carousel.Item>
+          </Carousel.Track>
+        </Carousel.Viewport>
+      </Carousel.Root>
+    ))
+
+    const viewport = screen.getByTestId('viewport')
+    const slides = [
+      screen.getByTestId('slide-0'),
+      screen.getByTestId('slide-1'),
+      screen.getByTestId('slide-2'),
+      screen.getByTestId('slide-3'),
+    ]
+    mockOrderedHorizontalLayout(viewport, slides, 400)
+
+    const scrollTargets: Array<{ from: number; to: number }> = []
+    viewport.scrollTo = vi.fn<(options?: ScrollToOptions | number) => void>((options) => {
+      if (typeof options === 'object' && options !== null && typeof options.left === 'number') {
+        scrollTargets.push({ from: viewport.scrollLeft, to: options.left })
+        viewport.scrollLeft = options.left
+      }
+    }) as unknown as typeof viewport.scrollTo
+
+    await Promise.resolve()
+    flush()
+
+    // Drag backward (right) from Slide 1 (index 0) -> wraps to Slide 4 (index 3) in backward direction
+    fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 100 })
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 200 })
+    fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 200 })
+    viewport.dispatchEvent(new Event('scrollend'))
+    flush()
+
+    expect(slides[3]!.getAttribute('data-active')).toBe('')
+    expect(onIndexChange).toHaveBeenLastCalledWith(
+      3,
+      expect.objectContaining({ reason: 'pointer' }),
+    )
+    expect(scrollTargets[0]!.to).toBeLessThan(scrollTargets[0]!.from)
+
+    // Now on Slide 4 (index 3), drag forward (left) -> wraps to Slide 1 (index 0) in forward direction
+    scrollTargets.length = 0
+    fireEvent.pointerDown(viewport, { button: 0, pointerId: 2, pointerType: 'mouse', clientX: 300 })
+    fireEvent.pointerMove(window, { pointerId: 2, pointerType: 'mouse', clientX: 180 })
+    fireEvent.pointerUp(window, { pointerId: 2, pointerType: 'mouse', clientX: 180 })
+    viewport.dispatchEvent(new Event('scrollend'))
+    flush()
+
+    expect(slides[0]!.getAttribute('data-active')).toBe('')
+    expect(onIndexChange).toHaveBeenLastCalledWith(
+      0,
+      expect.objectContaining({ reason: 'pointer' }),
+    )
+    expect(scrollTargets[0]!.to).toBeGreaterThan(scrollTargets[0]!.from)
   })
 })
