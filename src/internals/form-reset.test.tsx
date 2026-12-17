@@ -210,7 +210,7 @@ describe('createFormResetListener', () => {
     expect(onReset).toHaveBeenCalledTimes(1)
   })
 
-  it('invokes onLateCancel when a window bubble reset listener registered after mount calls preventDefault()', async () => {
+  it('honors preventDefault() from a window bubble reset listener registered after mount without invoking onReset', async () => {
     const onReset = vi.fn<(...args: Array<any>) => any>()
     const onLateCancel = vi.fn<(...args: Array<any>) => any>()
 
@@ -233,9 +233,9 @@ describe('createFormResetListener', () => {
       const resetEvent = new Event('reset', { bubbles: true, cancelable: true })
       screen.getByTestId('form').dispatchEvent(resetEvent)
       expect(resetEvent.defaultPrevented).toBe(true)
-      expect(onReset).toHaveBeenCalledTimes(1)
+      expect(onReset).not.toHaveBeenCalled()
       await Promise.resolve()
-      expect(onLateCancel).toHaveBeenCalledTimes(1)
+      expect(onLateCancel).not.toHaveBeenCalled()
     } finally {
       window.removeEventListener('reset', cancel)
     }

@@ -7740,4 +7740,152 @@ describe('audit regressions D6, D7, D9', () => {
     flush()
     expect(input.value).toBe('Alicia')
   })
+
+  it('honors late window preventDefault() on native reset without emitting callbacks or serializing defaultValue on same-stack requestSubmit', async () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    const onInputValueChange = vi.fn<(...args: Array<any>) => any>()
+    const submitted: Array<FormDataEntryValue | null> = []
+    let formEl!: HTMLFormElement
+
+    render(() => (
+      <form
+        ref={formEl}
+        onSubmit={(e) => {
+          e.preventDefault()
+          submitted.push(new FormData(e.currentTarget).get('fruit'))
+        }}
+      >
+        <Combobox.Root
+          name="fruit"
+          defaultValue="Apple"
+          items={['Apple', 'Banana', 'Cherry']}
+          onValueChange={onValueChange}
+          onInputValueChange={onInputValueChange}
+        >
+          <Combobox.Input data-testid="cb-late-cancel-input" />
+          <Combobox.Trigger data-testid="cb-late-cancel-trigger">Open</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+        <button type="reset" data-testid="cb-late-cancel-reset">
+          Reset
+        </button>
+      </form>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByTestId('cb-late-cancel-trigger'))
+    flush()
+    fireEvent.click(screen.getByText('Banana'))
+    flush()
+
+    const input = screen.getByTestId('cb-late-cancel-input') as HTMLInputElement
+    expect(input.value).toBe('Banana')
+    onValueChange.mockClear()
+    onInputValueChange.mockClear()
+
+    const cancel = (e: Event) => e.preventDefault()
+    window.addEventListener('reset', cancel)
+    try {
+      // Same-stack scripted form.reset() + requestSubmit()
+      formEl.reset()
+      formEl.requestSubmit()
+      expect(submitted).toEqual(['Banana'])
+      expect(input.value).toBe('Banana')
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(onInputValueChange).not.toHaveBeenCalled()
+
+      // Native reset button click
+      fireEvent.click(screen.getByTestId('cb-late-cancel-reset'))
+      await Promise.resolve()
+      flush()
+      expect(input.value).toBe('Banana')
+      expect(new FormData(formEl).get('fruit')).toBe('Banana')
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(onInputValueChange).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('reset', cancel)
+    }
+
+    // Accepted reset still works
+    formEl.reset()
+    formEl.requestSubmit()
+    expect(submitted).toEqual(['Banana', 'Apple'])
+    expect(input.value).toBe('Apple')
+  })
+
+  it('does not let own selected-label effect invalidate rollback or overwrite a newer typed query during scripted late-cancel rollback', async () => {
+    let formEl!: HTMLFormElement
+
+    render(() => (
+      <form ref={formEl}>
+        <Combobox.Root name="fruit" defaultValue="Apple" items={['Apple', 'Banana', 'Cherry']}>
+          <Combobox.Input data-testid="cb-rb-input" />
+          <Combobox.Trigger data-testid="cb-rb-trigger">Open</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </form>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByTestId('cb-rb-trigger'))
+    flush()
+    fireEvent.click(screen.getByText('Banana'))
+    flush()
+    const input = screen.getByTestId('cb-rb-input') as HTMLInputElement
+    expect(input.value).toBe('Banana')
+
+    // Case A: simulate post-onReset late cancel where selected-label effect flushes before cancel
+    let phase1: number = Event.BUBBLING_PHASE
+    const ev1 = new Event('reset', { bubbles: true, cancelable: true })
+    Object.defineProperty(ev1, 'eventPhase', { configurable: true, get: () => phase1 })
+    formEl.dispatchEvent(ev1)
+    flush() // triggers own selected-label effect before late cancel
+
+    ev1.preventDefault()
+    phase1 = Event.NONE
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 15)
+    })
+    flush()
+
+    expect(input.value).toBe('Banana')
+    expect(new FormData(formEl).get('fruit')).toBe('Banana')
+
+    // Case B: newer typed query before late-cancel rollback must not be overwritten by restored selected label
+    let phase2: number = Event.BUBBLING_PHASE
+    const ev2 = new Event('reset', { bubbles: true, cancelable: true })
+    Object.defineProperty(ev2, 'eventPhase', { configurable: true, get: () => phase2 })
+    formEl.dispatchEvent(ev2)
+    flush()
+
+    fireEvent.input(input, { target: { value: 'Ch' } })
+    flush()
+    expect(input.value).toBe('Ch')
+
+    ev2.preventDefault()
+    phase2 = Event.NONE
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 15)
+    })
+    flush()
+
+    expect(new FormData(formEl).get('fruit')).toBe('Banana')
+    expect(input.value).toBe('Ch')
+  })
 })

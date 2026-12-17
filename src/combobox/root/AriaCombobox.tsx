@@ -713,11 +713,14 @@ export function AriaCombobox<
   const inputInsidePopup = inputInsidePopupSignal
   let hasUserEditedInput = false
   let inputValueIsUserTyped = false
-  let ownershipRevision = 0
+  let selectionRevision = 0
+  let inputRevision = 0
+  const rollbackSelectionSync: { fn?: (val: any) => void } = {}
   let pendingResetRollback:
     | {
         event: Event
-        revision: number
+        selectionRevision: number
+        inputRevision: number
         prevHasUserEditedInput: boolean
         prevInputValueIsUserTyped: boolean
         prevQueryChangedAfterOpen: boolean
@@ -726,6 +729,7 @@ export function AriaCombobox<
         prevInput: string
         inputChanged: boolean
         prevInputDomValue: string | undefined
+        prevHiddenDomValue: string | undefined
       }
     | undefined
 
@@ -736,21 +740,31 @@ export function AriaCombobox<
     }
     if (pending.event.defaultPrevented) {
       pendingResetRollback = undefined
-      if (pending.revision !== ownershipRevision) {
-        return
-      }
-      hasUserEditedInput = pending.prevHasUserEditedInput
-      inputValueIsUserTyped = pending.prevInputValueIsUserTyped
-      setQueryChangedAfterOpen(pending.prevQueryChangedAfterOpen)
-      if (pending.selectedChanged) {
+      const canRestoreSelection = pending.selectionRevision === selectionRevision
+      const canRestoreInput = pending.inputRevision === inputRevision
+      if (pending.selectedChanged && canRestoreSelection) {
         setSelectedValueInternal(pending.prevSelected)
+        rollbackSelectionSync.fn?.(pending.prevSelected)
       }
-      if (pending.inputChanged) {
-        setInputValueInternal(pending.prevInput)
+      if (canRestoreInput) {
+        hasUserEditedInput = pending.prevHasUserEditedInput
+        inputValueIsUserTyped = pending.prevInputValueIsUserTyped
+        setQueryChangedAfterOpen(pending.prevQueryChangedAfterOpen)
+        if (pending.inputChanged) {
+          setInputValueInternal(pending.prevInput)
+        }
+        const inputEl = untrack(inputElement)
+        if (inputEl && pending.prevInputDomValue !== undefined) {
+          inputEl.value = pending.prevInputDomValue
+        }
       }
-      const inputEl = untrack(inputElement)
-      if (inputEl && pending.prevInputDomValue !== undefined) {
-        inputEl.value = pending.prevInputDomValue
+      const hiddenEl = untrack(hiddenInputElement)
+      if (
+        hiddenEl &&
+        pending.prevHiddenDomValue !== undefined &&
+        (untrack(selectionMode) === 'none' ? canRestoreInput : canRestoreSelection)
+      ) {
+        hiddenEl.value = pending.prevHiddenDomValue
       }
       return
     }
@@ -1022,7 +1036,7 @@ export function AriaCombobox<
       }
       if (pendingControlledTypedQuery && val !== pendingControlledTypedQuery.prevValue) {
         pendingControlledTypedQuery = undefined
-        ownershipRevision += 1
+        inputRevision += 1
         hasUserEditedInput = true
         inputValueIsUserTyped = true
         setQueryChangedAfterOpen(val.trim() !== '')
@@ -1040,7 +1054,7 @@ export function AriaCombobox<
     if (eventDetails.isCanceled) {
       return
     }
-    ownershipRevision += 1
+    inputRevision += 1
     setInputValueInternal(nextValue)
     const isControlled = props.inputValue !== undefined
     if (!isControlled) {
@@ -1099,7 +1113,7 @@ export function AriaCombobox<
     if (eventDetails.isCanceled) {
       return
     }
-    ownershipRevision += 1
+    selectionRevision += 1
     setSelectedValueInternal(nextValue)
     const fieldName = untrack(name)
     if (fieldName) {
@@ -1126,6 +1140,10 @@ export function AriaCombobox<
   // Sync single-mode input value when selectedValue changes externally or item labels refresh
   let prevSingleSelected: any = untrack(selectedValue)
   let prevResolvedLabel: string = untrack(selectedLabelString)
+  rollbackSelectionSync.fn = (val: any) => {
+    prevSingleSelected = val
+    prevResolvedLabel = untrack(selectedLabelString)
+  }
   createEffect(
     () => ({ isSingle: single(), val: selectedValue(), label: selectedLabelString() }),
     ({ isSingle, val, label }) => {
@@ -1154,7 +1172,6 @@ export function AriaCombobox<
       prevResolvedLabel = label
       if (selectionChanged || labelRefreshed) {
         if (selectionChanged) {
-          ownershipRevision += 1
           inputValueIsUserTyped = false
         }
         setInputValueInternal(label)
@@ -1245,6 +1262,7 @@ export function AriaCombobox<
       const prevInputValueIsUserTyped = inputValueIsUserTyped
       const prevQueryChangedAfterOpen = untrack(queryChangedAfterOpen)
       const prevInputDomValue = untrack(inputElement)?.value
+      const prevHiddenDomValue = untrack(hiddenInputElement)?.value
 
       const mode = untrack(selectionMode)
       const isMultiple = mode === 'multiple'
@@ -1333,7 +1351,8 @@ export function AriaCombobox<
       if (selectedChanged || inputChanged || clearedOwnership) {
         pendingResetRollback = {
           event,
-          revision: ownershipRevision,
+          selectionRevision,
+          inputRevision,
           prevHasUserEditedInput,
           prevInputValueIsUserTyped,
           prevQueryChangedAfterOpen,
@@ -1342,6 +1361,7 @@ export function AriaCombobox<
           prevInput,
           inputChanged,
           prevInputDomValue,
+          prevHiddenDomValue,
         }
         const finalizePendingReset = () => {
           if (pendingResetRollback?.event !== event) {

@@ -374,24 +374,50 @@ export function createFormResetListener(
         }
       }
 
-      const stopRoot = attachEventListener(dispatchRoot, 'reset', (event) => {
-        if (event.target === form) {
-          runReset(event)
-        }
-      })
-      const stopForm = attachEventListener(form, 'reset', (event) => {
-        if (event.defaultPrevented) {
-          return
-        }
-        scheduleAfterResetDispatch(event, () => {
-          runReset(event)
-        })
-      })
+      const activeTailCleanups = new Set<() => void>()
+      const stopFormCapture = attachEventListener(
+        form,
+        'reset',
+        (event) => {
+          if (
+            disposed ||
+            event.target !== form ||
+            event.defaultPrevented ||
+            handledEvents.has(event)
+          ) {
+            return
+          }
+          // Attach a per-event tail bubble listener on dispatchRoot during form capture
+          // so it runs synchronously AFTER any bubble listeners installed on window/ShadowRoot
+          // even if those listeners were registered after mount.
+          const onTailReset = (tailEvent: Event): void => {
+            if (tailEvent !== event) {
+              return
+            }
+            cleanupTail()
+            runReset(tailEvent)
+          }
+          const cleanupTail = (): void => {
+            dispatchRoot.removeEventListener('reset', onTailReset)
+            activeTailCleanups.delete(cleanupTail)
+          }
+          activeTailCleanups.add(cleanupTail)
+          dispatchRoot.addEventListener('reset', onTailReset)
+          scheduleAfterResetDispatch(event, () => {
+            cleanupTail()
+            runReset(event)
+          })
+        },
+        { capture: true },
+      )
 
       return () => {
         disposed = true
-        stopRoot()
-        stopForm()
+        stopFormCapture()
+        for (const cleanup of activeTailCleanups) {
+          cleanup()
+        }
+        activeTailCleanups.clear()
       }
     },
   )
