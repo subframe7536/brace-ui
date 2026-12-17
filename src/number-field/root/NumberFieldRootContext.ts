@@ -3,7 +3,11 @@ import type { Accessor, Setter } from 'solid-js'
 import { createContextProvider } from '../../internals/create-context-provider'
 import type { EventWithOptionalKeyState, IncrementValueParameters } from '../utils/types'
 
-import type { NumberFieldRoot, NumberFieldRootState } from './NumberFieldRoot'
+import type {
+  NumberFieldRepeatOptions,
+  NumberFieldRoot,
+  NumberFieldRootState,
+} from './NumberFieldRoot'
 
 export type InputMode = 'numeric' | 'decimal' | 'text'
 
@@ -38,6 +42,8 @@ export interface NumberFieldRootContextValue {
   repeatEnabled: Accessor<boolean>
   repeatDelay: Accessor<number>
   repeatInterval: Accessor<number>
+  repeatThrottle: Accessor<number>
+  repeatPointerTypes: Accessor<NumberFieldRepeatOptions['pointerTypes']>
 }
 
 export const [NumberFieldRootContextProvider, useNumberFieldRootContext] =

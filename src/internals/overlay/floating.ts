@@ -309,7 +309,17 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
               }
               const boundary =
                 collisionBoundary === 'clipping-ancestors' ? 'clippingAncestors' : collisionBoundary
-              const fallbackPlacements = Array.isArray(flipOption) ? flipOption : undefined
+              const preferredSide = placement.split('-')[0]
+              const explicitFallbackPlacements = collisionAvoidance?.fallbackPlacements
+              const fallbackPlacements = explicitFallbackPlacements
+                ? flipMainAxis
+                  ? [...explicitFallbackPlacements]
+                  : explicitFallbackPlacements.filter(
+                      (candidate) => candidate.split('-')[0] === preferredSide,
+                    )
+                : Array.isArray(flipOption)
+                  ? flipOption
+                  : undefined
               const styleElement = contentElement ?? floating
               const textDirection = resolveDirection(floating, direction)
               const referenceContext =

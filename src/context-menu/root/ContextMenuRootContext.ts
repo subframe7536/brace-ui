@@ -14,6 +14,7 @@ export interface ContextMenuRootContextValue {
   getInternalBackdropElement: () => HTMLElement | undefined
   setInternalBackdropElement: (element: HTMLElement | undefined) => void
   rootId: Accessor<string>
+  preventScroll: Accessor<boolean>
 }
 
 const [ContextMenuRootProvider, useContextMenuRootContext] =

@@ -104,6 +104,37 @@ export type NumberFieldRootCommitEventReason =
 export type NumberFieldRootCommitEventDetails =
   BaseUIGenericEventDetails<NumberFieldRootCommitEventReason>
 
+export type NumberFieldRepeatPointerType = 'mouse' | 'touch' | 'pen'
+
+export interface NumberFieldRepeatOptions {
+  /**
+   * Delay in milliseconds before press-and-hold auto-repeat begins.
+   * @default 400
+   */
+  delay?: number | undefined
+  /**
+   * Interval in milliseconds between repeated steps while held.
+   * @default 60
+   */
+  interval?: number | undefined
+  /**
+   * Minimum time in milliseconds between repeated steps; steps triggered sooner are skipped.
+   * `0` disables throttling.
+   * @default 0
+   */
+  throttle?: number | undefined
+  /**
+   * Pointer types allowed to trigger press-and-hold auto-repeat.
+   * By default, only non-touch pointers (such as `'mouse'`) trigger auto-repeat while `'touch'` and `'pen'` step once on click.
+   * Pass `'all'` or include `'touch'` / `'pen'` to opt in to touch/pen auto-repeat.
+   */
+  pointerTypes?:
+    | 'all'
+    | NumberFieldRepeatPointerType
+    | ReadonlyArray<NumberFieldRepeatPointerType>
+    | undefined
+}
+
 export interface NumberFieldRootProps extends Omit<
   BaseUIComponentProps<'div', NumberFieldRootState>,
   'onChange'
@@ -232,10 +263,11 @@ export interface NumberFieldRootProps extends Omit<
   locale?: Intl.LocalesArgument | undefined
   /**
    * Controls press-and-hold auto-repeat behavior on stepper buttons.
-   * Pass `false` to disable auto-repeat, or an object to customize `{ delay, interval }` in ms.
+   * Pass `false` to disable auto-repeat, or an object to customize
+   * `{ delay, interval, throttle, pointerTypes }`.
    * @default true
    */
-  repeat?: boolean | { delay?: number | undefined; interval?: number | undefined } | undefined
+  repeat?: boolean | NumberFieldRepeatOptions | undefined
   /**
    * A ref to access the hidden input element.
    */
@@ -284,6 +316,15 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
       ? interval
       : CHANGE_VALUE_TICK_DELAY
   }
+  const repeatThrottle = (): number => {
+    const throttle =
+      typeof props.repeat === 'object' && props.repeat !== null ? props.repeat.throttle : undefined
+    return typeof throttle === 'number' && Number.isFinite(throttle) && throttle >= 0 ? throttle : 0
+  }
+  const repeatPointerTypes = (): NumberFieldRepeatOptions['pointerTypes'] =>
+    typeof props.repeat === 'object' && props.repeat !== null
+      ? props.repeat.pointerTypes
+      : undefined
 
   const minWithDefault = (): number => min() ?? Number.MIN_SAFE_INTEGER
   const maxWithDefault = (): number => max() ?? Number.MAX_SAFE_INTEGER
@@ -655,6 +696,8 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
     repeatEnabled,
     repeatDelay,
     repeatInterval,
+    repeatThrottle,
+    repeatPointerTypes,
   }
 
   const handleHiddenInputChange = (
