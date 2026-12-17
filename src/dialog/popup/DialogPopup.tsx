@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, omit } from 'solid-js'
 
 import { composeHandlers } from '../../internals/events'
+import type { OverlayFocusTarget } from '../../internals/overlay/focus'
 import { isInsideOverlayLayer } from '../../internals/overlay/overlay-stack'
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
@@ -10,12 +11,7 @@ import { useDialogContext } from '../root/DialogRootContext'
 
 import { createDialogPopupBehavior } from './createDialogPopupBehavior'
 
-export type FocusTarget =
-  | boolean
-  | HTMLElement
-  | null
-  | (() => HTMLElement | null | undefined)
-  | undefined
+export type FocusTarget = OverlayFocusTarget
 
 export interface DialogPopupState extends Record<string, unknown> {
   /**

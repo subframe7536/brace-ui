@@ -9,7 +9,7 @@ import { useFieldRootContext, useSetFieldFocused } from '../../internals/field-r
 import type { FieldRootState } from '../../internals/field-root-context'
 import { compareItemEquality } from '../../internals/item-equality'
 import { useLabelableContext, useLabelableId } from '../../internals/labelable-provider'
-import { containsComposed, isNode } from '../../internals/overlay/dom'
+import { containsComposed, getActiveElement, isNode } from '../../internals/overlay/dom'
 import { Render } from '../../internals/render'
 import { createTypeahead } from '../../internals/typeahead'
 import type { BaseUIComponentProps, NativeButtonProps, Side } from '../../internals/types'
@@ -313,16 +313,21 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
               ctx.setTriggerDragActive(true)
               const popupEl = untrack(ctx.popupElement)
               const popupRoot = popupEl?.getRootNode()
-              const popupActive =
-                popupRoot instanceof Document || popupRoot instanceof ShadowRoot
-                  ? popupRoot.activeElement
-                  : doc.activeElement
+              const popupRootActive =
+                popupRoot && 'activeElement' in popupRoot
+                  ? ((popupRoot as { activeElement?: Element | null }).activeElement ?? null)
+                  : null
+              const docActive = getActiveElement(popupEl?.ownerDocument ?? doc)
+              const popupHasFocus = Boolean(
+                popupEl &&
+                ((popupRootActive && containsComposed(popupEl, popupRootActive)) ||
+                  (docActive && containsComposed(popupEl, docActive))),
+              )
               if (
-                currentPointerType !== 'touch' &&
-                (untrack(ctx.inputInsidePopup) ||
-                  Boolean(popupActive && popupEl?.contains(popupActive)))
+                popupHasFocus ||
+                (currentPointerType !== 'touch' && untrack(ctx.inputInsidePopup))
               ) {
-                // Prevent native mousedown focus from pulling focus back from the nested input to trigger.
+                // Prevent native mousedown focus from pulling focus back from the popup or nested input to trigger.
                 event.preventDefault()
               }
             }
@@ -410,8 +415,15 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
             nextOpen,
             createChangeEventDetails('trigger-press', ev, ev.currentTarget as Element),
           )
-          if (nextOpen && !untrack(ctx.inputInsidePopup)) {
-            untrack(ctx.inputElement)?.focus()
+          const inputEl = untrack(ctx.inputElement)
+          const popupEl = untrack(ctx.popupElement)
+          if (
+            nextOpen &&
+            inputEl &&
+            !untrack(ctx.inputInsidePopup) &&
+            !popupEl?.contains(inputEl)
+          ) {
+            inputEl.focus()
           }
         })
       })}

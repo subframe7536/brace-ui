@@ -7,6 +7,7 @@ import { createElementSetterRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { attachEventListener } from '../../internals/event-listener'
 import { composeHandlers } from '../../internals/events'
+import { createOverlayChangeEventDetails } from '../../internals/overlay/dismissal'
 import { containsComposed, getActiveElement, isElement } from '../../internals/overlay/dom'
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
@@ -101,6 +102,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
   const [swipeRelease, setSwipeRelease] = createSignal<number | null>(null)
 
   const viewportRef = createElementSetterRef(drawerCtx.setViewportElement)
+  const dialogViewportRef = createElementSetterRef(ctx.setViewportElement, ctx.viewportElement)
 
   const visualStateStore = providerContext?.visualStateStore
   const nestedDrawerOpen = createMemo(() => drawerCtx.nestedChannel.openCount() > 0)
@@ -626,7 +628,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
         backdropElement.style.removeProperty(DrawerPopupCssVars.height)
       }
 
-      const dismissEventDetails = createChangeEventDetails(DRAWER_SWIPE_REASON, event)
+      const dismissEventDetails = createOverlayChangeEventDetails(DRAWER_SWIPE_REASON, event)
       ctx.setOpen(false, dismissEventDetails as unknown as Parameters<typeof ctx.setOpen>[1])
 
       if (dismissEventDetails.isCanceled) {
@@ -827,7 +829,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
       {...ctx.transition.dataAttrs}
       data-nested={drawerCtx.nested()}
       {...rest}
-      ref={[props.ref, viewportRef]}
+      ref={[props.ref, viewportRef, dialogViewportRef]}
       onPointerDown={composeHandlers(props.onPointerDown, (event) => {
         if (!event.composedPath().includes(event.currentTarget)) {
           return
@@ -842,7 +844,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
         const currentTarget = event.currentTarget as HTMLElement
         const elementAtPoint =
           getElementAtPoint(currentTarget.getRootNode(), event.clientX, event.clientY) ??
-          (getEventTarget(event) instanceof Element ? (getEventTarget(event) as Element) : null)
+          (isElement(getEventTarget(event)) ? (getEventTarget(event) as Element) : null)
 
         if (isSwipeIgnoredTarget(elementAtPoint) || isDrawerContentTarget(elementAtPoint)) {
           return
@@ -896,7 +898,7 @@ export function DrawerViewport(props: DrawerViewportProps): JSX.Element {
 
         const elementAtPoint =
           getElementAtPoint(rootElement.getRootNode(), touch.clientX, touch.clientY) ??
-          (getEventTarget(event) instanceof Element ? (getEventTarget(event) as Element) : null)
+          (isElement(getEventTarget(event)) ? (getEventTarget(event) as Element) : null)
         const eventTarget = getEventTarget(event)
         const target = isElement(eventTarget) ? eventTarget : rootElement
         if (!containsComposed(rootElement, target)) {

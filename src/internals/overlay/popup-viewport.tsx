@@ -11,6 +11,7 @@ import {
 } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
+import { getFiniteAnimations as getElementFiniteAnimations } from '../transition-status'
 import type { Side } from '../types'
 
 interface Dimensions {
@@ -97,14 +98,8 @@ function getPopupAnchoringStyles(side: Side): Record<string, string> {
 function getFiniteAnimations(elements: Array<HTMLElement | undefined>): Array<Animation> {
   const animations: Array<Animation> = []
   for (const el of elements) {
-    if (!el || typeof el.getAnimations !== 'function') {
-      continue
-    }
-    for (const animation of el.getAnimations()) {
-      const timing = animation.effect?.getComputedTiming()
-      if (!timing || Number.isFinite(timing.duration)) {
-        animations.push(animation)
-      }
+    for (const animation of getElementFiniteAnimations(el)) {
+      animations.push(animation)
     }
   }
   return animations

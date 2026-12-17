@@ -1187,4 +1187,199 @@ describe('audit regressions D8 & D11', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
     expect(onOpenChange).toHaveBeenCalledTimes(2)
   })
+
+  it('suppresses compatibility mousedown default focus on accepted touch open when Popup receives focus, without blocking touch events or forcing focus for initialFocus=false', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    const initialCalls: Array<string> = []
+
+    const firstRender = render(() => (
+      <Combobox.Root items={['Apple', 'Banana']} onOpenChange={onOpenChange}>
+        <Combobox.Trigger data-testid="touch-trigger">
+          <Combobox.Value placeholder="Pick" />
+        </Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup
+              data-testid="touch-popup"
+              initialFocus={(interactionType) => {
+                initialCalls.push(interactionType)
+                return true
+              }}
+            >
+              <Combobox.Input data-testid="touch-nested-input" />
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('touch-trigger')
+    const pd = new Event('pointerdown', { bubbles: true, cancelable: true })
+    Object.defineProperty(pd, 'isPrimary', { value: true })
+    Object.defineProperty(pd, 'pointerType', { value: 'touch' })
+    Object.defineProperty(pd, 'pointerId', { value: 1 })
+    trigger.dispatchEvent(pd)
+    expect(pd.defaultPrevented).toBe(false)
+
+    const pu = new Event('pointerup', { bubbles: true, cancelable: true })
+    Object.defineProperty(pu, 'isPrimary', { value: true })
+    Object.defineProperty(pu, 'pointerType', { value: 'touch' })
+    Object.defineProperty(pu, 'pointerId', { value: 1 })
+    trigger.dispatchEvent(pu)
+    expect(pu.defaultPrevented).toBe(false)
+
+    const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })
+    trigger.dispatchEvent(md)
+    flush()
+
+    const popup = screen.getByTestId('touch-popup')
+    expect(md.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(popup)
+    expect(initialCalls).toEqual(['touch'])
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+
+    const mu = new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 })
+    trigger.dispatchEvent(mu)
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })
+    trigger.dispatchEvent(click)
+    flush()
+    expect(click.defaultPrevented).toBe(false)
+    expect(document.activeElement).toBe(popup)
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+    firstRender.unmount()
+
+    // Negative control: initialFocus={false} must NOT preventDefault on touch mousedown or force focus
+    const onOpenChangeNoFocus = vi.fn<(...args: Array<any>) => any>()
+    const secondRender = render(() => (
+      <Combobox.Root items={['Apple', 'Banana']} onOpenChange={onOpenChangeNoFocus}>
+        <Combobox.Trigger data-testid="touch-nofocus-trigger">
+          <Combobox.Value placeholder="Pick" />
+        </Combobox.Trigger>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="touch-nofocus-popup" initialFocus={false}>
+              <Combobox.Input data-testid="touch-nofocus-input" />
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger2 = screen.getByTestId('touch-nofocus-trigger')
+    const pd2 = new Event('pointerdown', { bubbles: true, cancelable: true })
+    Object.defineProperty(pd2, 'isPrimary', { value: true })
+    Object.defineProperty(pd2, 'pointerType', { value: 'touch' })
+    Object.defineProperty(pd2, 'pointerId', { value: 2 })
+    trigger2.dispatchEvent(pd2)
+
+    const md2 = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })
+    trigger2.dispatchEvent(md2)
+    flush()
+
+    const popup2 = screen.getByTestId('touch-nofocus-popup')
+    const input2 = screen.getByTestId('touch-nofocus-input')
+    expect(md2.defaultPrevented).toBe(false)
+    expect(document.activeElement).not.toBe(popup2)
+    expect(document.activeElement).not.toBe(input2)
+    expect(onOpenChangeNoFocus).toHaveBeenCalledTimes(1)
+    secondRender.unmount()
+  })
+
+  it('preserves Popup focus on touch compatibility mousedown with keepMounted custom id and inside closed ShadowRoot', () => {
+    const keepMountedRender = render(() => (
+      <Combobox.Root items={['Apple', 'Banana']}>
+        <Combobox.Trigger data-testid="km-touch-trigger">
+          <Combobox.Value placeholder="Pick" />
+        </Combobox.Trigger>
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup id="custom-km-popup" data-testid="km-touch-popup">
+              <Combobox.Input data-testid="km-touch-input" />
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const trigger = screen.getByTestId('km-touch-trigger')
+    const pd = new Event('pointerdown', { bubbles: true, cancelable: true })
+    Object.defineProperty(pd, 'isPrimary', { value: true })
+    Object.defineProperty(pd, 'pointerType', { value: 'touch' })
+    Object.defineProperty(pd, 'pointerId', { value: 3 })
+    trigger.dispatchEvent(pd)
+
+    const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })
+    trigger.dispatchEvent(md)
+    flush()
+
+    const popup = screen.getByTestId('km-touch-popup')
+    expect(md.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(popup)
+    expect(trigger.getAttribute('aria-controls')).toBe('custom-km-popup')
+    keepMountedRender.unmount()
+
+    // Realm/root-safe check: closed ShadowRoot activeElement
+    const host = document.createElement('div')
+    document.body.append(host)
+    const closedShadow = host.attachShadow({ mode: 'closed' })
+    const mount = document.createElement('div')
+    closedShadow.append(mount)
+
+    const shadowRender = render(
+      () => (
+        <Combobox.Root items={['Apple', 'Banana']}>
+          <Combobox.Trigger data-testid="sr-touch-trigger">
+            <Combobox.Value placeholder="Pick" />
+          </Combobox.Trigger>
+          <Combobox.Portal container={mount}>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="sr-touch-popup">
+                <Combobox.Input data-testid="sr-touch-input" />
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ),
+      { container: mount },
+    )
+    flush()
+
+    const srTrigger = closedShadow.querySelector<HTMLElement>('[data-testid="sr-touch-trigger"]')!
+    const pdSr = new Event('pointerdown', { bubbles: true, cancelable: true, composed: true })
+    Object.defineProperty(pdSr, 'isPrimary', { value: true })
+    Object.defineProperty(pdSr, 'pointerType', { value: 'touch' })
+    Object.defineProperty(pdSr, 'pointerId', { value: 4 })
+    srTrigger.dispatchEvent(pdSr)
+
+    const mdSr = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      button: 0,
+    })
+    srTrigger.dispatchEvent(mdSr)
+    flush()
+
+    const srPopup = closedShadow.querySelector<HTMLElement>('[data-testid="sr-touch-popup"]')!
+    expect(mdSr.defaultPrevented).toBe(true)
+    expect(closedShadow.activeElement).toBe(srPopup)
+
+    shadowRender.unmount()
+    host.remove()
+  })
 })

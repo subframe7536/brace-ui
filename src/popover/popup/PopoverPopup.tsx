@@ -18,14 +18,17 @@ import {
   focusTrigger,
   focusWithoutScrolling,
   getClosestFocusableElement,
+  getLastInteractionType,
+  resolveOverlayFocusTarget,
 } from '../../internals/overlay/focus'
+import type { OverlayFocusTarget, ResolvedFocusAction } from '../../internals/overlay/focus'
 import {
   FocusGuard,
   createTriggerFocusGuards,
   focusEdgeTabbable,
   isOutsideFocusEvent,
 } from '../../internals/overlay/focus-guards'
-import { isInsideOverlayLayer } from '../../internals/overlay/overlay-stack'
+import { isInsideOverlayLayer, pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import { registerRenderedId } from '../../internals/rendered-id'
@@ -40,12 +43,7 @@ import type {
   PopoverRootChangeEventReason,
 } from '../root/PopoverRootContext'
 
-export type PopoverFocusTarget =
-  | boolean
-  | HTMLElement
-  | null
-  | (() => HTMLElement | boolean | null | undefined | void)
-  | undefined
+export type PopoverFocusTarget = OverlayFocusTarget
 
 export interface PopoverPopupState extends Record<string, unknown> {
   /**
@@ -89,11 +87,6 @@ export interface PopoverPopupProps extends BaseUIComponentProps<'div', PopoverPo
   finalFocus?: PopoverFocusTarget
 }
 
-function resolveFocusTarget(target: PopoverFocusTarget): HTMLElement | boolean | undefined {
-  const resolved = typeof target === 'function' ? target() : target
-  return isHTMLElement(resolved) || typeof resolved === 'boolean' ? resolved : undefined
-}
-
 /**
  * A container for the popover contents.
  * Renders a `<div>` element.
@@ -132,8 +125,59 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
     },
   )
 
+  // Register on the overlay stack before focus management runs so nested
+  // popups inside a non-modal parent dialog are already on top when focus moves.
+  createEffect(
+    () => {
+      if (!ctx.open()) {
+        return null
+      }
+      const node = el()
+      const triggerDoc = ctx.triggerElement()?.ownerDocument
+      if (!node) {
+        return null
+      }
+      return node.isConnected ? node.ownerDocument : (triggerDoc ?? node.ownerDocument)
+    },
+    (ownerDoc) => {
+      if (!ownerDoc) {
+        return
+      }
+      return untrack(() => pushOverlayLayer(ctx.layerEntry))
+    },
+  )
+
   // Focus management (skipped when opened via hover).
   let previouslyFocused: HTMLElement | undefined
+  let lastInitialFocusDoc: Document | undefined
+  let reapplyInitialFocus: (() => void) | undefined
+
+  createEffect(
+    () => ({
+      isOpen: ctx.open(),
+      node: el(),
+      triggerDoc: ctx.triggerElement()?.ownerDocument,
+    }),
+    ({ isOpen, node }) => {
+      if (!isOpen || !node || !reapplyInitialFocus) {
+        return
+      }
+      const syncFocusDoc = () => {
+        if (
+          untrack(ctx.open) &&
+          untrack(el) === node &&
+          node.isConnected &&
+          reapplyInitialFocus &&
+          lastInitialFocusDoc !== node.ownerDocument
+        ) {
+          lastInitialFocusDoc = node.ownerDocument
+          reapplyInitialFocus()
+        }
+      }
+      syncFocusDoc()
+      queueMicrotask(syncFocusDoc)
+    },
+  )
   let dismissedToOutsideFocusable = false
   let dismissedByOutsidePress = false
   let dismissedOutsideTarget: EventTarget | null = null
@@ -158,16 +202,47 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
       const activeEl = getActiveElement(doc)
       previouslyFocused = isHTMLElement(activeEl) ? activeEl : undefined
 
-      const resolvedInitial = resolveFocusTarget(props.initialFocus)
-      if (resolvedInitial !== false) {
-        if (isHTMLElement(resolvedInitial)) {
-          focusWithoutScrolling(resolvedInitial)
-        } else {
-          focusContent(node)
+      const openInteraction = ctx.resolveInteractionType
+        ? ctx.resolveInteractionType(true)
+        : getLastInteractionType(doc, reason ?? null)
+      let resolvedInitAction: ResolvedFocusAction | undefined
+      const applyInitialFocus = () => {
+        resolvedInitAction ??= resolveOverlayFocusTarget(
+          untrack(() => props.initialFocus),
+          openInteraction,
+        )
+        if (resolvedInitAction.type === 'element') {
+          focusWithoutScrolling(resolvedInitAction.element)
+        } else if (resolvedInitAction.type === 'default') {
+          if (openInteraction === 'touch') {
+            focusWithoutScrolling(node)
+          } else {
+            focusContent(node)
+          }
         }
+      }
+      reapplyInitialFocus = applyInitialFocus
+      if (node.isConnected) {
+        lastInitialFocusDoc = node.ownerDocument
+        applyInitialFocus()
+      } else {
+        lastInitialFocusDoc = undefined
+        queueMicrotask(() => {
+          if (
+            untrack(ctx.open) &&
+            untrack(el) === node &&
+            node.isConnected &&
+            lastInitialFocusDoc !== node.ownerDocument
+          ) {
+            lastInitialFocusDoc = node.ownerDocument
+            applyInitialFocus()
+          }
+        })
       }
 
       return () => {
+        lastInitialFocusDoc = undefined
+        reapplyInitialFocus = undefined
         clearOutsidePressFocusTimer()
         const skipRestoreForOutsideTarget = dismissedToOutsideFocusable
         const wasOutsidePress = dismissedByOutsidePress
@@ -175,8 +250,11 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
         dismissedToOutsideFocusable = false
         dismissedByOutsidePress = false
         dismissedOutsideTarget = null
-        const resolvedFinal = resolveFocusTarget(props.finalFocus)
-        if (resolvedFinal === false) {
+        const closeInteraction = ctx.resolveInteractionType
+          ? ctx.resolveInteractionType(false)
+          : getLastInteractionType(doc, untrack(ctx.openReason) ?? null)
+        const finalAction = resolveOverlayFocusTarget(props.finalFocus, closeInteraction)
+        if (finalAction.type === 'none') {
           return
         }
         const schedulePostPointerFocus = (restore: () => void, onlyIfBodyFocused: boolean) => {
@@ -196,7 +274,8 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
             restore()
           }, 0)
         }
-        if (isHTMLElement(resolvedFinal)) {
+        if (finalAction.type === 'element') {
+          const resolvedFinal = finalAction.element
           focusWithoutScrolling(resolvedFinal)
           const outsideFocusable = getClosestFocusableElement(outsideTarget)
           schedulePostPointerFocus(() => {

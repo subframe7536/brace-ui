@@ -3,6 +3,7 @@ import type { Accessor } from 'solid-js'
 
 import { createContextProvider } from '../../internals/create-context-provider'
 import { containsComposed, getActiveElement } from '../../internals/overlay/dom'
+import { getFiniteAnimations } from '../../internals/transition-status'
 import { createToastIdGenerator } from '../createToastManager'
 import type {
   ToastManagerAddOptions,
@@ -404,13 +405,7 @@ export function createToastProviderState(
 
     const immediateRemoveIds = new Set<string>()
     for (const [id, node] of entries) {
-      const animations =
-        typeof node.getAnimations === 'function'
-          ? node.getAnimations().filter((animation) => {
-              const timing = animation.effect?.getComputedTiming()
-              return timing ? Number.isFinite(timing.duration) : true
-            })
-          : []
+      const animations = getFiniteAnimations(node)
       if (animations.length === 0) {
         immediateRemoveIds.add(id)
       } else {

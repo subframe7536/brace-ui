@@ -566,3 +566,97 @@ describe('<PreviewCard.Root /> detached triggers', () => {
     expect(screen.queryByTestId('popup')).toBeNull()
   })
 })
+
+describe('audit regressions C7 & C8: PreviewCard hover cancel, canceled switch, and openWithPayload', () => {
+  it('c7: actionsRef.close() and handle.close() cancel pending delayed hover open', () => {
+    vi.useFakeTimers()
+    try {
+      const handle = PreviewCard.createHandle()
+      let actions: PreviewCard.Root.Actions | undefined
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <PreviewCard.Root
+          handle={handle}
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChange={onOpenChange}
+        >
+          <PreviewCard.Trigger href="#a" delay={100}>
+            Hover Card
+          </PreviewCard.Trigger>
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner>
+              <PreviewCard.Popup data-testid="c7-preview-popup">Card</PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      ))
+      flush()
+
+      const trigger = screen.getByRole('link', { name: 'Hover Card' })
+      fireEvent.mouseEnter(trigger)
+      actions?.close()
+      vi.advanceTimersByTime(200)
+      flush()
+      expect(screen.queryByTestId('c7-preview-popup')).toBeNull()
+      expect(onOpenChange).not.toHaveBeenCalled()
+
+      fireEvent.mouseEnter(trigger)
+      handle.close()
+      vi.advanceTimersByTime(200)
+      flush()
+      expect(screen.queryByTestId('c7-preview-popup')).toBeNull()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('c8: canceling trigger B switch preserves trigger A payload, and openWithPayload clears previous trigger association', () => {
+    const handle = PreviewCard.createHandle<string>()
+    render(() => (
+      <div>
+        <PreviewCard.Trigger id="A" href="#a" handle={handle} payload="payload-A" delay={0}>
+          Trigger A
+        </PreviewCard.Trigger>
+        <PreviewCard.Trigger id="B" href="#b" handle={handle} payload="payload-B" delay={0}>
+          Trigger B
+        </PreviewCard.Trigger>
+        <PreviewCard.Root
+          handle={handle}
+          onOpenChange={(nextOpen, details) => {
+            if (nextOpen && details.trigger?.id === 'B') {
+              details.cancel()
+            }
+          }}
+        >
+          {({ payload }) => (
+            <PreviewCard.Portal>
+              <PreviewCard.Positioner>
+                <PreviewCard.Popup data-testid="c8-preview-popup">
+                  {payload ?? 'NONE'}
+                </PreviewCard.Popup>
+              </PreviewCard.Positioner>
+            </PreviewCard.Portal>
+          )}
+        </PreviewCard.Root>
+      </div>
+    ))
+    flush()
+
+    handle.open('A')
+    flush()
+    expect(screen.getByTestId('c8-preview-popup').textContent).toBe('payload-A')
+
+    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Trigger B' }))
+    flush()
+    expect(screen.getByTestId('c8-preview-popup').textContent).toBe('payload-A')
+
+    handle.close()
+    flush()
+    handle.openWithPayload('direct')
+    flush()
+    expect(screen.getByTestId('c8-preview-popup').textContent).toBe('direct')
+  })
+})

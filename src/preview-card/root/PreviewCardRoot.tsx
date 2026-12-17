@@ -170,13 +170,15 @@ export function PreviewCardRoot<Payload = unknown>(
     defaultTriggerId: () => props.defaultTriggerId,
     handle: () => props.handle,
     actionsRef: () => props.actionsRef,
-    resetTriggerOnOpenWithPayload: false,
     notifyOnTriggerSwitchWhileOpen: true,
     onOpenChange: (nextOpen, eventDetails) => props.onOpenChange?.(nextOpen, eventDetails),
     onOpenChangeComplete: (nextOpen) => props.onOpenChangeComplete?.(nextOpen),
     onBeforeImperativeOpen() {
       capturePreviousTriggerRect()
       setInlineRectCoords(undefined)
+    },
+    onBeforeImperativeClose() {
+      hover.cancelOpen()
     },
     onOpenWillCommit(nextOpen) {
       if (nextOpen) {

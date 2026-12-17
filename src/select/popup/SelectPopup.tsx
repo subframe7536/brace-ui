@@ -10,12 +10,16 @@ import { createElementSetterRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
 import { createOverlayDismissal } from '../../internals/overlay/dismissal'
-import { getActiveElement, getEventTarget, isHTMLElement } from '../../internals/overlay/dom'
+import { getActiveElement, getEventTarget } from '../../internals/overlay/dom'
 import {
   focusTrigger,
   focusWithoutScrolling,
   getClosestFocusableElement,
+  getLastInteractionType,
+  resolveOverlayFocusTarget,
 } from '../../internals/overlay/focus'
+import type { OverlayFocusTarget } from '../../internals/overlay/focus'
+import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import { registerRenderedId } from '../../internals/rendered-id'
@@ -37,7 +41,7 @@ export interface SelectPopupProps extends BaseUIComponentProps<'div', SelectPopu
   /**
    * Determines the element to focus when the select popup is closed.
    */
-  finalFocus?: boolean | HTMLElement | (() => HTMLElement | null | undefined) | undefined
+  finalFocus?: OverlayFocusTarget
 }
 
 const LIST_FUNCTIONAL_STYLES: JSX.CSSProperties = {
@@ -89,14 +93,38 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
     })
   }
 
+  // Register on the overlay stack before focus management runs so nested
+  // selects inside a non-modal parent dialog are already on top when focus moves.
+  createEffect(
+    () => {
+      if (!ctx.open()) {
+        return null
+      }
+      const node = el()
+      const triggerDoc = ctx.triggerElement()?.ownerDocument
+      if (!node) {
+        return null
+      }
+      return node.isConnected ? node.ownerDocument : (triggerDoc ?? node.ownerDocument)
+    },
+    (ownerDoc) => {
+      if (!ownerDoc) {
+        return
+      }
+      return untrack(() => pushOverlayLayer(ctx.layerEntry))
+    },
+  )
+
   let focusedInputForOpen = false
   let previousSelectedId: string | undefined
+  let lastFocusDoc: Document | undefined
   createEffect(
     () => {
       const isOpen = ctx.open()
       const node = el()
       const list = ctx.items()
       const input = filterCtx?.inputElement()
+      const triggerDoc = ctx.triggerElement()?.ownerDocument
       let initialIndex = -1
       let selectedId: string | undefined
       if (isOpen && node && !filterCtx && list.length > 0) {
@@ -116,6 +144,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
         input,
         initialIndex,
         selectedId,
+        triggerDoc,
       }
     },
     ({ isOpen, node, count, input, initialIndex, selectedId }) => {
@@ -124,35 +153,68 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       previousSelectedId = selectedId
       if (!isOpen) {
         focusedInputForOpen = false
+        lastFocusDoc = undefined
         return
       }
       if (!node) {
         return
       }
-      if (filterCtx) {
-        if (input && !focusedInputForOpen) {
-          focusedInputForOpen = true
-          focusWithoutScrolling(input)
-        } else if (!input && !focusedInputForOpen) {
+      const focusCurrentTarget = (docMigrated: boolean) => {
+        if (filterCtx) {
+          if (input && (!focusedInputForOpen || docMigrated)) {
+            focusedInputForOpen = true
+            focusWithoutScrolling(input)
+          } else if (!input && (!focusedInputForOpen || docMigrated)) {
+            focusWithoutScrolling(node)
+          }
+          return
+        }
+        const highlightedId = untrack(ctx.highlightedId)
+        if (count > 0 && (!highlightedId || selectionAppeared)) {
+          if (initialIndex >= 0) {
+            highlightByIndex(initialIndex)
+          } else {
+            focusWithoutScrolling(node)
+          }
+        } else if (docMigrated && highlightedId) {
+          const highlightedEl = untrack(ctx.items)
+            .find((item) => item.id === highlightedId)
+            ?.element()
+          if (highlightedEl) {
+            focusWithoutScrolling(highlightedEl)
+          } else {
+            focusWithoutScrolling(node)
+          }
+        } else if (count === 0) {
           focusWithoutScrolling(node)
         }
-        return
       }
-      if (count > 0 && (!untrack(ctx.highlightedId) || selectionAppeared)) {
-        if (initialIndex >= 0) {
-          highlightByIndex(initialIndex)
-        } else {
-          focusWithoutScrolling(node)
+      const docMigrated = Boolean(
+        node.isConnected && lastFocusDoc && lastFocusDoc !== node.ownerDocument,
+      )
+      if (node.isConnected) {
+        lastFocusDoc = node.ownerDocument
+      }
+      focusCurrentTarget(docMigrated)
+      queueMicrotask(() => {
+        if (
+          untrack(ctx.open) &&
+          untrack(el) === node &&
+          node.isConnected &&
+          lastFocusDoc !== node.ownerDocument
+        ) {
+          lastFocusDoc = node.ownerDocument
+          focusCurrentTarget(true)
         }
-      } else if (count === 0) {
-        focusWithoutScrolling(node)
-      }
+      })
     },
   )
 
   let dismissedToOutsideFocusable = false
   let dismissedByOutsidePress = false
   let dismissedOutsideTarget: EventTarget | null = null
+  let lastDismissReason: string | undefined
+  let lastDismissEvent: Event | undefined
   let outsidePressFocusTimer: number | undefined
   const clearOutsidePressFocusTimer = () => {
     if (outsidePressFocusTimer !== undefined) {
@@ -171,23 +233,31 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       dismissedToOutsideFocusable = false
       dismissedByOutsidePress = false
       dismissedOutsideTarget = null
-      const doc = node.ownerDocument
+      lastDismissReason = undefined
+      lastDismissEvent = undefined
 
       return () => {
         clearOutsidePressFocusTimer()
+        const doc = node.ownerDocument
         const skipRestoreForOutsideTarget = dismissedToOutsideFocusable
         const wasOutsidePress = dismissedByOutsidePress
         const outsideTarget = dismissedOutsideTarget
+        const closeReason = lastDismissReason
+        const closeEvent = lastDismissEvent
         dismissedToOutsideFocusable = false
         dismissedByOutsidePress = false
         dismissedOutsideTarget = null
+        lastDismissReason = undefined
+        lastDismissEvent = undefined
 
-        const finalFocus = untrack(() => props.finalFocus)
-        if (finalFocus === false) {
+        const closeInteraction = getLastInteractionType(doc, closeReason, closeEvent)
+        const finalAction = resolveOverlayFocusTarget(
+          untrack(() => props.finalFocus),
+          closeInteraction,
+        )
+        if (finalAction.type === 'none') {
           return
         }
-
-        const resolvedFinal = typeof finalFocus === 'function' ? finalFocus() : finalFocus
 
         const schedulePostPointerFocus = (restore: () => void, onlyIfBodyFocused: boolean) => {
           if (!wasOutsidePress) {
@@ -207,7 +277,8 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
           }, 0)
         }
 
-        if (isHTMLElement(resolvedFinal)) {
+        if (finalAction.type === 'element') {
+          const resolvedFinal = finalAction.element
           focusWithoutScrolling(resolvedFinal)
           schedulePostPointerFocus(() => {
             if (!resolvedFinal.isConnected) {
@@ -228,10 +299,6 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
               focusWithoutScrolling(resolvedFinal)
             }
           }, false)
-          return
-        }
-
-        if (finalFocus !== undefined && finalFocus !== true) {
           return
         }
 
@@ -271,6 +338,8 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
         untrack(ctx.triggerElement),
       ),
     onDismiss(reason, event, details) {
+      lastDismissReason = reason
+      lastDismissEvent = event
       const isOutsidePress = reason === REASONS.outsidePress && !event.defaultPrevented
       dismissedByOutsidePress = isOutsidePress
       dismissedOutsideTarget = isOutsidePress ? getEventTarget(event) : null

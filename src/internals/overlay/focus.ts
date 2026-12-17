@@ -1,3 +1,5 @@
+import { REASONS } from '../reasons'
+
 import {
   containsComposed,
   getActiveElement,
@@ -7,6 +9,197 @@ import {
   isHTMLElement,
   isNode,
 } from './dom'
+
+export type InteractionType = 'mouse' | 'touch' | 'pen' | 'keyboard' | ''
+
+export type OverlayFocusTarget =
+  | boolean
+  | HTMLElement
+  | null
+  | ((interactionType: InteractionType) => boolean | HTMLElement | null | undefined | void)
+  | undefined
+
+export type ResolvedFocusAction =
+  | { type: 'none' }
+  | { type: 'default' }
+  | { type: 'element'; element: HTMLElement }
+
+interface DocumentInteractionState {
+  type: InteractionType
+  lastNonMousePointerTime: number
+  count: number
+  cleanup: () => void
+}
+
+const documentInteractionStates = new WeakMap<Document, DocumentInteractionState>()
+
+/**
+ * Ref-counted capture listener tracking the latest native user interaction type per document.
+ */
+export function acquireInteractionTypeTracker(doc: Document | null | undefined): () => void {
+  if (!doc) {
+    return () => {}
+  }
+  const existing = documentInteractionStates.get(doc)
+  if (existing) {
+    existing.count += 1
+    let released = false
+    return () => {
+      if (released) {
+        return
+      }
+      released = true
+      existing.count -= 1
+      if (existing.count <= 0) {
+        existing.cleanup()
+        documentInteractionStates.delete(doc)
+      }
+    }
+  }
+
+  const state: DocumentInteractionState = {
+    type: '',
+    lastNonMousePointerTime: 0,
+    count: 1,
+    cleanup: () => {},
+  }
+
+  const onPointerDown = (event: PointerEvent): void => {
+    const pt = event.pointerType
+    if (pt === 'touch' || pt === 'pen') {
+      state.type = pt
+      state.lastNonMousePointerTime = Date.now()
+    } else if (pt === 'mouse') {
+      state.type = 'mouse'
+    }
+  }
+  const onTouchStart = (): void => {
+    state.type = 'touch'
+    state.lastNonMousePointerTime = Date.now()
+  }
+  const onMouseDown = (): void => {
+    if (
+      (state.type === 'touch' || state.type === 'pen') &&
+      Date.now() - state.lastNonMousePointerTime < 500
+    ) {
+      return
+    }
+    state.type = 'mouse'
+  }
+  const onKeyDown = (): void => {
+    state.type = 'keyboard'
+  }
+
+  doc.addEventListener('pointerdown', onPointerDown, true)
+  doc.addEventListener('touchstart', onTouchStart, true)
+  doc.addEventListener('mousedown', onMouseDown, true)
+  doc.addEventListener('keydown', onKeyDown, true)
+
+  state.cleanup = () => {
+    doc.removeEventListener('pointerdown', onPointerDown, true)
+    doc.removeEventListener('touchstart', onTouchStart, true)
+    doc.removeEventListener('mousedown', onMouseDown, true)
+    doc.removeEventListener('keydown', onKeyDown, true)
+  }
+
+  documentInteractionStates.set(doc, state)
+
+  let released = false
+  return () => {
+    if (released) {
+      return
+    }
+    released = true
+    state.count -= 1
+    if (state.count <= 0) {
+      state.cleanup()
+      documentInteractionStates.delete(doc)
+    }
+  }
+}
+
+export function getLastInteractionType(
+  doc: Document | null | undefined,
+  reason?: string | null,
+  event?: Event,
+): InteractionType {
+  if (reason === REASONS.escapeKey || reason === REASONS.listNavigation) {
+    return 'keyboard'
+  }
+  if (reason === REASONS.imperativeAction || reason === REASONS.none || reason === null) {
+    return ''
+  }
+  if (reason === REASONS.triggerHover) {
+    return 'mouse'
+  }
+  if (event) {
+    if (event.type === 'keydown' || event.type === 'keyup' || event.type === 'keypress') {
+      return 'keyboard'
+    }
+    if (event.type === 'click') {
+      const tracked = doc ? documentInteractionStates.get(doc)?.type : undefined
+      if (tracked) {
+        return tracked
+      }
+      if ('detail' in event && (event as MouseEvent).detail === 0) {
+        return 'keyboard'
+      }
+    }
+    if ('pointerType' in event) {
+      const pt = (event as PointerEvent).pointerType
+      if (pt === 'touch' || pt === 'pen' || pt === 'mouse') {
+        return pt
+      }
+    }
+    if (event.type.startsWith('touch')) {
+      return 'touch'
+    }
+    if (event.type === 'mousedown' || event.type === 'mouseup') {
+      const tracked = doc ? documentInteractionStates.get(doc)?.type : undefined
+      return tracked || 'mouse'
+    }
+    if (event.type === 'click' && 'detail' in event && (event as MouseEvent).detail > 0) {
+      return 'mouse'
+    }
+  }
+  if (!doc) {
+    return ''
+  }
+  return documentInteractionStates.get(doc)?.type ?? ''
+}
+
+export function resolveOverlayFocusTarget(
+  target: OverlayFocusTarget,
+  interactionType: InteractionType,
+): ResolvedFocusAction {
+  if (target === false) {
+    return { type: 'none' }
+  }
+  if (target === true || target === undefined || target === null) {
+    return { type: 'default' }
+  }
+  if (typeof target === 'function') {
+    const isZeroArgGetter = target.length === 0
+    const result = target(interactionType)
+    if (result === false) {
+      return { type: 'none' }
+    }
+    if (result === undefined) {
+      return isZeroArgGetter ? { type: 'default' } : { type: 'none' }
+    }
+    if (result === true || result === null) {
+      return { type: 'default' }
+    }
+    if (isHTMLElement(result)) {
+      return { type: 'element', element: result }
+    }
+    return { type: 'none' }
+  }
+  if (isHTMLElement(target)) {
+    return { type: 'element', element: target }
+  }
+  return { type: 'default' }
+}
 
 const FOCUSABLE_SELECTOR_PARTS = [
   'a[href]',

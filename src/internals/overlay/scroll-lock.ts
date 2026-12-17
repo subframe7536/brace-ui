@@ -63,7 +63,18 @@ function lockScroller(element: HTMLElement, isPage: boolean): () => void {
   }
 }
 
-export function acquireBodyScrollLock(referenceElement?: HTMLElement): () => void {
+export interface AcquireBodyScrollLockOptions {
+  /**
+   * An ancestor element belonging to the overlay itself (e.g. Dialog.Viewport or Drawer.Viewport)
+   * that should remain scrollable while the page and external scroll ancestors are locked.
+   */
+  exemptElement?: HTMLElement | null
+}
+
+export function acquireBodyScrollLock(
+  referenceElement?: HTMLElement,
+  options?: AcquireBodyScrollLockOptions,
+): () => void {
   const ownerDocument = referenceElement?.ownerDocument
   const body = ownerDocument?.body
   if (!ownerDocument || !body) {
@@ -71,6 +82,7 @@ export function acquireBodyScrollLock(referenceElement?: HTMLElement): () => voi
   }
 
   const root = ownerDocument.documentElement
+  const exemptElement = options?.exemptElement ?? null
   const pageScroller = scrollLocks.has(root) || hasScrollableOverflow(root) ? root : body
   const elements = [pageScroller]
   for (
@@ -78,7 +90,11 @@ export function acquireBodyScrollLock(referenceElement?: HTMLElement): () => voi
     element && element !== body;
     element = element.parentElement
   ) {
-    if (element !== pageScroller && (scrollLocks.has(element) || hasScrollableOverflow(element))) {
+    if (
+      element !== pageScroller &&
+      element !== exemptElement &&
+      (scrollLocks.has(element) || hasScrollableOverflow(element))
+    ) {
       elements.push(element)
     }
   }

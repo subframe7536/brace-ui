@@ -197,6 +197,11 @@ export function PreviewCardTrigger<Payload = unknown>(
     if (!ctx || !el || !el.isConnected || untrack(disabled)) {
       return
     }
+    const details = createOverlayChangeEventDetails(reason, event as never, el)
+    ctx.setOpen(true, details)
+    if (details.isCanceled) {
+      return
+    }
     const id = untrack(triggerId)
     if (untrack(ctx.activeTriggerId) !== id) {
       ctx.capturePreviousTriggerRect()
@@ -211,7 +216,6 @@ export function PreviewCardTrigger<Payload = unknown>(
     } else {
       ctx.setInstantType(undefined)
     }
-    ctx.setOpen(true, createOverlayChangeEventDetails(reason, event as never, el))
   }
 
   const handlePointerEnter = (event: PointerEvent) => {

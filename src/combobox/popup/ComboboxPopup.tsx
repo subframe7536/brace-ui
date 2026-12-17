@@ -13,7 +13,17 @@ import {
 import { createElementSetterRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { createOverlayDismissal } from '../../internals/overlay/dismissal'
-import { isInsideOverlayLayer } from '../../internals/overlay/overlay-stack'
+import { getActiveElement, getEventTarget, isNode } from '../../internals/overlay/dom'
+import {
+  focusTrigger,
+  focusWithoutScrolling,
+  getClosestFocusableElement,
+  getLastInteractionType,
+  resolveOverlayFocusTarget,
+} from '../../internals/overlay/focus'
+import type { InteractionType, OverlayFocusTarget } from '../../internals/overlay/focus'
+import { isInsideOverlayLayer, pushOverlayLayer } from '../../internals/overlay/overlay-stack'
+import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import { registerRenderedId } from '../../internals/rendered-id'
 import type { TransitionStatus } from '../../internals/transition-status'
@@ -58,21 +68,11 @@ export interface ComboboxPopupProps extends BaseUIComponentProps<'div', Combobox
   /**
    * Determines the element to focus when the popup is opened.
    */
-  initialFocus?:
-    | boolean
-    | HTMLElement
-    | (() => HTMLElement | null | undefined)
-    | ((interactionType: string) => HTMLElement | null | boolean | void)
-    | undefined
+  initialFocus?: OverlayFocusTarget
   /**
    * Determines the element to focus when the popup is closed.
    */
-  finalFocus?:
-    | boolean
-    | HTMLElement
-    | (() => HTMLElement | null | undefined)
-    | ((interactionType: string) => HTMLElement | null | boolean | void)
-    | undefined
+  finalFocus?: OverlayFocusTarget
 }
 
 /**
@@ -109,137 +109,217 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
     setCurrentId: ctx.setPopupId,
   })
 
-  createEffect(
-    () => ({ node: el(), inputEl: ctx.inputElement() }),
-    ({ node, inputEl }) => {
-      if (node && inputEl && node.contains(inputEl)) {
-        ctx.setInputInsidePopup(true)
-      }
-    },
-  )
-
   const transitionRef = ctx.transition.createElementRef()
   const popupRef = createElementSetterRef(ctx.setPopupElement, ctx.popupElement)
 
-  let canAutoFocusNestedInput = false
-  let pendingNestedInputFocus = false
-  let lastNestedInput: HTMLInputElement | undefined
+  // Register on the overlay stack before focus management runs so nested
+  // comboboxes inside a non-modal parent dialog are already on top when focus moves.
+  createEffect(
+    () => {
+      if (!ctx.open() || ctx.inline()) {
+        return null
+      }
+      const node = el()
+      const ownerDocProp = ctx.layerEntry.ownerDocument
+      const entryDoc = typeof ownerDocProp === 'function' ? ownerDocProp() : ownerDocProp
+      if (!node) {
+        return null
+      }
+      return entryDoc ?? node.ownerDocument
+    },
+    (ownerDoc) => {
+      if (!ownerDoc) {
+        return
+      }
+      return untrack(() => pushOverlayLayer(ctx.layerEntry))
+    },
+  )
 
-  const getNestedInput = (node: HTMLElement): HTMLElement | null => {
-    const inputEl = untrack(ctx.inputElement)
-    if (inputEl && node.contains(inputEl)) {
-      return inputEl
+  // Single focus owner for open/close and deferred/remounted nested inputs.
+  let pendingNestedInputInteraction: InteractionType | undefined
+  let lastNestedInput: HTMLInputElement | undefined
+  let nestedInputHadFocus = false
+  let dismissedToOutsideFocusable = false
+  let lastDismissReason: string | undefined
+
+  const onPopupFocusIn = (event: FocusEvent) => {
+    const target = getEventTarget(event)
+    if (lastNestedInput && target === lastNestedInput) {
+      nestedInputHadFocus = true
+    } else {
+      nestedInputHadFocus = false
     }
-    return node.querySelector<HTMLElement>('[role="combobox"]')
   }
 
-  // Focus input/initialFocus when opened and restore finalFocus when closed
   createEffect(
     () => ({ isOpen: ctx.open(), node: el() }),
     ({ isOpen, node }) => {
       if (!isOpen || !node) {
-        canAutoFocusNestedInput = false
-        pendingNestedInputFocus = false
-        lastNestedInput = undefined
         return
       }
-      canAutoFocusNestedInput = false
-      pendingNestedInputFocus = false
-      lastNestedInput = undefined
-
-      const initialFocus = props.initialFocus
-      if (initialFocus !== false) {
-        if (typeof initialFocus === 'function') {
-          const target = initialFocus('pointer')
-          if (target instanceof HTMLElement) {
-            target.focus({ preventScroll: true })
-          } else if (target === true) {
-            canAutoFocusNestedInput = true
-            const nested = getNestedInput(node)
-            if (nested) {
-              nested.focus({ preventScroll: true })
-              if (nested instanceof HTMLInputElement) {
-                lastNestedInput = nested
-              }
-            } else {
-              pendingNestedInputFocus = true
-            }
-          }
-        } else if (initialFocus instanceof HTMLElement) {
-          initialFocus.focus({ preventScroll: true })
-        } else {
-          canAutoFocusNestedInput = true
-          const nested = getNestedInput(node)
-          if (nested) {
-            nested.focus({ preventScroll: true })
-            if (nested instanceof HTMLInputElement) {
-              lastNestedInput = nested
-            }
-          } else {
-            pendingNestedInputFocus = true
-          }
-        }
-      }
+      node.addEventListener('focusin', onPopupFocusIn, true)
       return () => {
-        canAutoFocusNestedInput = false
-        pendingNestedInputFocus = false
-        lastNestedInput = undefined
-        const finalFocus = props.finalFocus
-        if (finalFocus === false) {
+        node.removeEventListener('focusin', onPopupFocusIn, true)
+      }
+    },
+  )
+
+  createEffect(
+    () => ({ isOpen: ctx.open(), node: el(), inputEl: ctx.inputElement() }),
+    ({ isOpen, node, inputEl }) => {
+      if (node && inputEl && node.contains(inputEl)) {
+        ctx.setInputInsidePopup(true)
+        if (!isOpen) {
           return
         }
-        if (typeof finalFocus === 'function') {
-          const target = finalFocus('pointer')
-          if (target instanceof HTMLElement) {
-            target.focus({ preventScroll: true })
+        const ownerDoc = node.ownerDocument
+        const activeEl = getActiveElement(ownerDoc)
+        const triggerEl = untrack(ctx.triggerElement)
+        const getRootActive = (target: Element | null | undefined): Element | null => {
+          if (!target) {
+            return activeEl
           }
-        } else if (finalFocus instanceof HTMLElement) {
-          finalFocus.focus({ preventScroll: true })
+          const root = target.getRootNode()
+          if (root && 'activeElement' in root) {
+            return (root as { activeElement?: Element | null }).activeElement ?? null
+          }
+          return activeEl
+        }
+        const nodeActive = getRootActive(node)
+        const triggerActive = getRootActive(triggerEl)
+        const focusIsInsideOrFallback =
+          !activeEl ||
+          activeEl === ownerDoc.body ||
+          activeEl === ownerDoc.documentElement ||
+          node.contains(activeEl) ||
+          Boolean(nodeActive && node.contains(nodeActive))
+        const focusIsInsideOrTrigger =
+          focusIsInsideOrFallback ||
+          Boolean(activeEl && triggerEl && triggerEl.contains(activeEl)) ||
+          Boolean(triggerActive && triggerEl && triggerEl.contains(triggerActive))
+        if (pendingNestedInputInteraction !== undefined) {
+          const interaction = pendingNestedInputInteraction
+          pendingNestedInputInteraction = undefined
+          lastNestedInput = inputEl
+          if (focusIsInsideOrTrigger) {
+            if (interaction === 'touch') {
+              nestedInputHadFocus = false
+              focusWithoutScrolling(node)
+            } else {
+              nestedInputHadFocus = true
+              focusWithoutScrolling(inputEl)
+            }
+          }
+        } else if (lastNestedInput && lastNestedInput !== inputEl) {
+          const retiringHadFocus =
+            activeEl === lastNestedInput ||
+            nodeActive === lastNestedInput ||
+            (nestedInputHadFocus &&
+              (!activeEl || activeEl === ownerDoc.body || activeEl === ownerDoc.documentElement))
+          lastNestedInput = inputEl
+          if (
+            retiringHadFocus &&
+            focusIsInsideOrFallback &&
+            activeEl !== node &&
+            nodeActive !== node
+          ) {
+            nestedInputHadFocus = true
+            focusWithoutScrolling(inputEl)
+          } else {
+            nestedInputHadFocus = activeEl === inputEl || nodeActive === inputEl
+          }
         }
       }
     },
   )
 
-  // Focus nested input when it mounts deferred after open or remounts while open
+  // Focus input/initialFocus once when opened and restore finalFocus once when closed.
   createEffect(
-    () => ({ isOpen: ctx.open(), node: el(), inputEl: ctx.inputElement() }),
-    ({ isOpen, node, inputEl }) => {
-      if (!isOpen || !node || !inputEl || !node.contains(inputEl)) {
+    () => ({ isOpen: ctx.open(), node: el() }),
+    ({ isOpen, node }) => {
+      if (!isOpen || !node) {
+        pendingNestedInputInteraction = undefined
+        lastNestedInput = undefined
+        nestedInputHadFocus = false
         return
       }
-      const doc = node.ownerDocument
-      const docActive = doc?.activeElement
-      const triggerEl = untrack(ctx.triggerElement)
-      const isFocusedInRoot = (target: HTMLElement | null | undefined): boolean => {
-        if (!target) {
-          return false
-        }
-        const root = target.getRootNode()
-        const localActive =
-          root instanceof Document || root instanceof ShadowRoot ? root.activeElement : docActive
-        return localActive === target
-      }
-      const canStealFocus =
-        !docActive ||
-        docActive === doc.body ||
-        docActive === doc.documentElement ||
-        isFocusedInRoot(node) ||
-        isFocusedInRoot(triggerEl)
+      pendingNestedInputInteraction = undefined
+      lastNestedInput = undefined
+      nestedInputHadFocus = false
+      dismissedToOutsideFocusable = false
+      lastDismissReason = undefined
 
-      if (pendingNestedInputFocus) {
-        pendingNestedInputFocus = false
-        lastNestedInput = inputEl
-        if (canStealFocus) {
-          inputEl.focus({ preventScroll: true })
+      const doc = node.ownerDocument
+      const openInteraction = ctx.resolveInteractionType
+        ? ctx.resolveInteractionType(true)
+        : getLastInteractionType(doc)
+      const inputEl = untrack(ctx.inputElement)
+      const isNestedInput = Boolean(
+        untrack(ctx.inputInsidePopup) || (inputEl && node.contains(inputEl)),
+      )
+      const initAction = resolveOverlayFocusTarget(
+        untrack(() => props.initialFocus),
+        openInteraction,
+      )
+      if (initAction.type === 'element') {
+        focusWithoutScrolling(initAction.element)
+      } else if (initAction.type === 'default') {
+        if (isNestedInput) {
+          if (openInteraction === 'touch') {
+            if (inputEl && node.contains(inputEl)) {
+              lastNestedInput = inputEl
+            }
+            nestedInputHadFocus = false
+            focusWithoutScrolling(node)
+          } else if (inputEl && node.contains(inputEl)) {
+            lastNestedInput = inputEl
+            nestedInputHadFocus = true
+            if (getActiveElement(doc) !== inputEl) {
+              focusWithoutScrolling(inputEl)
+            }
+          } else {
+            pendingNestedInputInteraction = openInteraction
+            focusWithoutScrolling(node)
+          }
+        } else if (!inputEl) {
+          // A nested input may mount asynchronously right after the popup.
+          pendingNestedInputInteraction = openInteraction
         }
-        return
       }
-      if (canAutoFocusNestedInput && lastNestedInput && lastNestedInput !== inputEl) {
-        if (canStealFocus) {
-          inputEl.focus({ preventScroll: true })
+
+      return () => {
+        pendingNestedInputInteraction = undefined
+        lastNestedInput = undefined
+        nestedInputHadFocus = false
+        const skipRestoreForOutsideTarget = dismissedToOutsideFocusable
+        const closeReason = lastDismissReason
+        dismissedToOutsideFocusable = false
+        lastDismissReason = undefined
+
+        const closeInteraction = ctx.resolveInteractionType
+          ? ctx.resolveInteractionType(false)
+          : getLastInteractionType(doc, closeReason ?? null)
+        const finalAction = resolveOverlayFocusTarget(
+          untrack(() => props.finalFocus),
+          closeInteraction,
+        )
+        if (finalAction.type === 'none') {
+          return
+        }
+        if (finalAction.type === 'element') {
+          focusWithoutScrolling(finalAction.element)
+          return
+        }
+        if (skipRestoreForOutsideTarget) {
+          return
+        }
+        const trigger = untrack(ctx.triggerElement)
+        const currentInput = untrack(ctx.inputElement)
+        const ownsFocus = untrack(ctx.inputInsidePopup) || !currentInput
+        if (trigger && ownsFocus) {
+          focusTrigger(trigger)
         }
       }
-      lastNestedInput = inputEl
     },
   )
 
@@ -250,7 +330,7 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
     layerEntry: ctx.layerEntry,
     isInside: (target) =>
       isInsideOverlayLayer(ctx.layerEntry, target) ||
-      Boolean(target instanceof Node && untrack(ctx.clearElement)?.contains(target)) ||
+      Boolean(isNode(target) && untrack(ctx.clearElement)?.contains(target)) ||
       ctx.isDismissElement(target),
     createDetails: (reason, event) =>
       createChangeEventDetails(
@@ -258,8 +338,17 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
         event as KeyboardEvent | PointerEvent,
         untrack(ctx.triggerElement) ?? untrack(ctx.inputElement),
       ),
-    onDismiss(_reason, _event, details) {
+    onDismiss(reason, event, details) {
+      lastDismissReason = reason
+      dismissedToOutsideFocusable =
+        reason === REASONS.outsidePress
+          ? Boolean(getClosestFocusableElement(getEventTarget(event)))
+          : false
       ctx.setOpen(false, details)
+      if (details.isCanceled) {
+        dismissedToOutsideFocusable = false
+        lastDismissReason = undefined
+      }
     },
   })
 

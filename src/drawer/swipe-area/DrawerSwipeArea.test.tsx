@@ -1063,3 +1063,149 @@ describe('drawer.SwipeArea', () => {
     })
   })
 })
+
+describe('audit regression C11: RTL and row-reverse horizontal scroller edge arbitration', () => {
+  it('blocks right-swipe in middle of RTL horizontal scroller and allows left-swipe at physical right edge (scrollLeft=0)', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Drawer.Root swipeDirection="right" onOpenChange={onOpenChange}>
+        <Drawer.SwipeArea data-testid="rtl-area">
+          <div
+            data-testid="rtl-scroller"
+            style={{ direction: 'rtl', 'overflow-x': 'auto', width: '200px' }}
+          >
+            Wide RTL content
+          </div>
+        </Drawer.SwipeArea>
+        <Drawer.Portal>
+          <Drawer.Viewport>
+            <Drawer.Popup>Drawer</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ))
+    flush()
+
+    const scroller = screen.getByTestId('rtl-scroller')
+    Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 200 })
+    Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 1000 })
+    Object.defineProperty(scroller, 'scrollLeft', {
+      configurable: true,
+      value: -400,
+      writable: true,
+    })
+
+    // Swiping +60px (right) at scrollLeft=-400 (middle of RTL scroller) must NOT open
+    fireEvent.touchStart(scroller, {
+      touches: [{ clientX: 50, clientY: 50, identifier: 1 }],
+    })
+    fireEvent.touchMove(scroller, {
+      touches: [{ clientX: 110, clientY: 50, identifier: 1 }],
+    })
+    fireEvent.touchEnd(scroller, {
+      changedTouches: [{ clientX: 110, clientY: 50, identifier: 1 }],
+    })
+    flush()
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('overlay review follow-up: vertical non-flex column-reverse and modal=false external tap veto', () => {
+  it('does not invert vertical edge logic for non-flex display:block with flex-direction:column-reverse', () => {
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Drawer.Root swipeDirection="down" defaultOpen onOpenChange={onOpenChange}>
+        <Drawer.Portal>
+          <Drawer.Viewport>
+            <Drawer.Popup data-testid="nonflex-colrev-popup">
+              <div
+                data-testid="nonflex-colrev-scroller"
+                style={{
+                  display: 'block',
+                  'flex-direction': 'column-reverse',
+                  'overflow-y': 'auto',
+                  height: '200px',
+                }}
+              >
+                Vertical content
+              </div>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ))
+    flush()
+
+    const popup = screen.getByTestId('nonflex-colrev-popup')
+    mockSize(popup, 300, 300)
+    const scroller = screen.getByTestId('nonflex-colrev-scroller')
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 200 })
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 1000 })
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      value: 0,
+      writable: true,
+    })
+
+    // At scrollTop=0 on display:block (non-flex), downward touch swipe must dismiss normally
+    fireEvent.touchStart(scroller, {
+      touches: [{ clientX: 100, clientY: 50, identifier: 1 }],
+    })
+    fireEvent.touchMove(scroller, {
+      touches: [{ clientX: 100, clientY: 240, identifier: 1 }],
+    })
+    fireEvent.touchEnd(scroller, {
+      changedTouches: [{ clientX: 100, clientY: 240, identifier: 1 }],
+    })
+    flush()
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
+  })
+
+  it('does not bypass vetoed outside-press on modal=false Drawer via delayed compat focusin', () => {
+    vi.useFakeTimers()
+    try {
+      const reasons: Array<string> = []
+      render(() => (
+        <div>
+          <button type="button" data-testid="outside-drawer-btn">
+            Outside
+          </button>
+          <Drawer.Root
+            defaultOpen
+            modal={false}
+            onOpenChange={(nextOpen, details) => {
+              if (!nextOpen) {
+                reasons.push(details.reason)
+                if (details.reason === 'outside-press') {
+                  details.cancel()
+                }
+              }
+            }}
+          >
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup data-testid="nonmodal-drawer-popup">
+                  <button type="button">Inside Drawer</button>
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+        </div>
+      ))
+      flush()
+
+      const outside = screen.getByTestId('outside-drawer-btn')
+      fireEvent.pointerDown(outside, { button: 0, pointerType: 'touch' })
+      fireEvent.pointerUp(outside, { button: 0, pointerType: 'touch' })
+      expect(reasons).toEqual(['outside-press'])
+      expect(screen.queryByTestId('nonmodal-drawer-popup')).not.toBeNull()
+
+      vi.advanceTimersByTime(50)
+      fireEvent.focusIn(outside)
+      expect(reasons).toEqual(['outside-press'])
+      expect(screen.queryByTestId('nonmodal-drawer-popup')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

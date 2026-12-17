@@ -1,6 +1,6 @@
 import { Portal } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { Show, createMemo, omit } from 'solid-js'
+import { Show, createEffect, createMemo, omit } from 'solid-js'
 
 import { resolvePortalMount } from '../../internals/overlay/dom'
 import { InternalBackdrop } from '../../internals/overlay/internal-backdrop'
@@ -35,6 +35,16 @@ export function DialogPortal(props: DialogPortalProps): JSX.Element {
   const shouldRender = () => keepMounted() || ctx.mounted()
   const rest = omit(props, 'container', 'keepMounted', 'ref', 'children')
   const mount = createMemo(() => resolvePortalMount(props.container, ctx.triggerElement()))
+
+  createEffect(
+    () => (shouldRender() ? mount()?.ownerDocument : undefined),
+    (doc) => {
+      ctx.setPortalDocument?.(doc)
+      return () => {
+        ctx.setPortalDocument?.(undefined)
+      }
+    },
+  )
 
   return (
     <Show when={shouldRender()}>

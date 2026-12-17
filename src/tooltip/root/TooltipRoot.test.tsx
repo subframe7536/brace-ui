@@ -2427,3 +2427,45 @@ describe('<Tooltip.Root />', () => {
     })
   })
 })
+
+describe('overlay review follow-up C8: canceled detached handle.open preserves active trigger and payload', () => {
+  it('does not move active trigger or payload when handle.open(b) is canceled', () => {
+    const handle = Tooltip.createHandle<string>()
+    let cancelB = false
+    render(() => (
+      <Tooltip.Provider delay={0}>
+        <Tooltip.Trigger handle={handle} id="a" payload="Payload A">
+          Trigger A
+        </Tooltip.Trigger>
+        <Tooltip.Trigger handle={handle} id="b" payload="Payload B">
+          Trigger B
+        </Tooltip.Trigger>
+        <Tooltip.Root
+          handle={handle}
+          onOpenChange={(nextOpen, details) => {
+            if (nextOpen && cancelB) {
+              details.cancel()
+            }
+          }}
+        >
+          {({ payload }) => (
+            <Tooltip.Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Popup data-testid="tt-popup">{payload}</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          )}
+        </Tooltip.Root>
+      </Tooltip.Provider>
+    ))
+
+    handle.open('a')
+    flush()
+    expect(screen.getByTestId('tt-popup').textContent).toBe('Payload A')
+
+    cancelB = true
+    handle.open('b')
+    flush()
+    expect(screen.getByTestId('tt-popup').textContent).toBe('Payload A')
+  })
+})

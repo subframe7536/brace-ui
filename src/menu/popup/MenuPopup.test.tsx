@@ -423,4 +423,44 @@ describe('<Menu.Popup />', () => {
       }
     })
   })
+
+  it('focuses popup menu content when opened with Enter inside a ShadowRoot', () => {
+    const shadowHost = document.createElement('div')
+    document.body.append(shadowHost)
+    const shadowRoot = shadowHost.attachShadow({ mode: 'open' })
+    const mountPoint = document.createElement('div')
+    shadowRoot.append(mountPoint)
+
+    try {
+      render(
+        () => (
+          <Menu.Root>
+            <Menu.Trigger data-testid="shadow-menu-trigger">Open Shadow Menu</Menu.Trigger>
+            <Menu.Portal container={shadowRoot}>
+              <Menu.Positioner>
+                <Menu.Popup data-testid="shadow-menu-popup">
+                  <Menu.Item data-testid="shadow-menu-item">First</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ),
+        { container: mountPoint },
+      )
+
+      const trigger = shadowRoot.querySelector<HTMLButtonElement>(
+        '[data-testid="shadow-menu-trigger"]',
+      )!
+      trigger.focus()
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      fireEvent.click(trigger, { detail: 0 })
+
+      const popup = shadowRoot.querySelector('[data-testid="shadow-menu-popup"]')
+      expect(popup).not.toBeNull()
+      expect(shadowRoot.activeElement).not.toBeNull()
+      expect(popup?.contains(shadowRoot.activeElement)).toBe(true)
+    } finally {
+      shadowHost.remove()
+    }
+  })
 })

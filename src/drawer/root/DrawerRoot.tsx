@@ -7,6 +7,7 @@ import { useDialogContext } from '../../dialog/root/DialogRootContext'
 import { createChangeEventDetails } from '../../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../../internals/event-details'
 import { attachEventListener } from '../../internals/event-listener'
+import { createOverlayChangeEventDetails } from '../../internals/overlay/dismissal'
 import {
   hasDirectFunctionChildren,
   renderOverlayChildren,
@@ -46,7 +47,7 @@ export type DrawerRootChangeEventReason =
 
 export type DrawerRootChangeEventDetails = BaseUIChangeEventDetails<DrawerRootChangeEventReason> & {
   /** Prevents the popup from unmounting until the `unmount` action is called. */
-  preventUnmountOnClose?: () => void
+  preventUnmountOnClose: () => void
 }
 
 export type DrawerRootSnapPointChangeEventReason = DrawerRootChangeEventReason
@@ -74,6 +75,11 @@ export interface DrawerRootProps<Payload = unknown> {
    * @default true
    */
   modal?: boolean | 'trap-focus' | undefined
+  /**
+   * Whether document scroll is prevented while the drawer is open.
+   * Defaults to `true` when `modal` is `true`, and `false` otherwise.
+   */
+  preventScroll?: boolean | undefined
   /**
    * Event handler called when the drawer is opened or closed.
    */
@@ -192,7 +198,7 @@ function DrawerProviderReporter(props: {
       return
     }
 
-    const eventDetails = createChangeEventDetails(REASONS.closeWatcher, event)
+    const eventDetails = createOverlayChangeEventDetails(REASONS.closeWatcher, event)
 
     if (!event.cancelable) {
       eventDetails.cancel = () => {}
@@ -410,10 +416,10 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRootProps<Payload>): 
     snapPointsController,
   }
 
-  const handleActionsRef = (actions: { close: () => void }) => {
+  const handleActionsRef = (actions: { close: () => void; unmount: () => void }) => {
     props.actionsRef?.({
       close: actions.close,
-      unmount: actions.close,
+      unmount: actions.unmount,
     })
   }
 
@@ -439,6 +445,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRootProps<Payload>): 
         onOpenChangeComplete={props.onOpenChangeComplete}
         disablePointerDismissal={props.disablePointerDismissal}
         modal={props.modal}
+        preventScroll={props.preventScroll}
         actionsRef={props.actionsRef ? handleActionsRef : undefined}
         handle={props.handle}
         triggerId={props.triggerId}

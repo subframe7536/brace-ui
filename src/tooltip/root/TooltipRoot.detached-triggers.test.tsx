@@ -556,3 +556,95 @@ describe('<Tooltip.Root /> detached triggers', () => {
     expect(screen.getByTestId('popup').textContent).toBe('Stay open')
   })
 })
+
+describe('audit regressions C7 & C8: Tooltip hover cancel, canceled switch, and openWithPayload', () => {
+  it('c7: actionsRef.close() and handle.close() cancel pending delayed hover open', () => {
+    vi.useFakeTimers()
+    try {
+      const handle = Tooltip.createHandle()
+      let actions: Tooltip.Root.Actions | undefined
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <Tooltip.Root
+          handle={handle}
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChange={onOpenChange}
+        >
+          <Tooltip.Trigger delay={100}>Hover Tooltip</Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup data-testid="c7-tooltip-popup">Tip</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      ))
+      flush()
+
+      const trigger = screen.getByRole('button', { name: 'Hover Tooltip' })
+      fireEvent.mouseEnter(trigger)
+      actions?.close()
+      vi.advanceTimersByTime(200)
+      flush()
+      expect(screen.queryByTestId('c7-tooltip-popup')).toBeNull()
+      expect(onOpenChange).not.toHaveBeenCalled()
+
+      fireEvent.mouseEnter(trigger)
+      handle.close()
+      vi.advanceTimersByTime(200)
+      flush()
+      expect(screen.queryByTestId('c7-tooltip-popup')).toBeNull()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('c8: canceling trigger B switch preserves trigger A payload, and openWithPayload clears previous trigger association', () => {
+    const handle = Tooltip.createHandle<string>()
+    render(() => (
+      <div>
+        <Tooltip.Trigger id="A" handle={handle} payload="payload-A" delay={0}>
+          Trigger A
+        </Tooltip.Trigger>
+        <Tooltip.Trigger id="B" handle={handle} payload="payload-B" delay={0}>
+          Trigger B
+        </Tooltip.Trigger>
+        <Tooltip.Root
+          handle={handle}
+          onOpenChange={(nextOpen, details) => {
+            if (nextOpen && details.trigger?.id === 'B') {
+              details.cancel()
+            }
+          }}
+        >
+          {({ payload }) => (
+            <Tooltip.Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Popup data-testid="c8-tooltip-popup">{payload ?? 'NONE'}</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          )}
+        </Tooltip.Root>
+      </div>
+    ))
+    flush()
+
+    handle.open('A')
+    flush()
+    expect(screen.getByTestId('c8-tooltip-popup').textContent).toBe('payload-A')
+
+    // Hover B and cancel -> payload stays on A
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Trigger B' }))
+    flush()
+    expect(screen.getByTestId('c8-tooltip-popup').textContent).toBe('payload-A')
+
+    // Close then openWithPayload('direct') -> renders 'direct', not 'payload-A'
+    handle.close()
+    flush()
+    handle.openWithPayload('direct')
+    flush()
+    expect(screen.getByTestId('c8-tooltip-popup').textContent).toBe('direct')
+  })
+})

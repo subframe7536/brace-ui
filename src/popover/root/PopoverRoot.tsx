@@ -2,8 +2,8 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 
 import { containsComposed } from '../../internals/overlay/dom'
+import { acquireInteractionTypeTracker } from '../../internals/overlay/focus'
 import { createHoverController } from '../../internals/overlay/hover'
-import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
 import {
@@ -140,6 +140,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     defaultTriggerId: () => props.defaultTriggerId,
     handle: () => props.handle,
     actionsRef: () => props.actionsRef,
+    getOwnerDocument: () => (untrack(popupElement) ?? untrack(positionerElement))?.ownerDocument,
     onOpenChange: (nextOpen, eventDetails) => props.onOpenChange?.(nextOpen, eventDetails),
     onOpenChangeComplete: (nextOpen) => props.onOpenChangeComplete?.(nextOpen),
     onTriggerElementChange(prevEl, nextEl, isOpen) {
@@ -155,6 +156,9 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
           ),
         )
       }
+    },
+    onBeforeImperativeClose() {
+      cancelHoverOpen()
     },
     onOpenCommitted(nextOpen, eventDetails) {
       if (nextOpen) {
@@ -173,6 +177,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     transitionStatus,
     transition,
     lastOpenChangeReason: openReason,
+    resolveInteractionType,
     activeTriggerId,
     setActiveTriggerId,
     triggerElement,
@@ -216,6 +221,13 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     triggerElement,
   }
 
+  createEffect(
+    () =>
+      (popupElement() ?? positionerElement() ?? triggerElement())?.ownerDocument ??
+      (typeof document !== 'undefined' ? document : undefined),
+    (doc) => acquireInteractionTypeTracker(doc),
+  )
+
   const hover = createHoverController()
   let pendingHoverOpenTriggerId: string | null = null
 
@@ -246,16 +258,6 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
       cancelHoverOpen()
     }
   })
-
-  createEffect(
-    () => ({ isOpen: open(), popup: popupElement() }),
-    ({ isOpen, popup }) => {
-      if (!isOpen || !popup) {
-        return
-      }
-      return pushOverlayLayer(layerEntry)
-    },
-  )
 
   const trapsFocus = createMemo(() => {
     if (openReason() === REASONS.triggerHover) {
@@ -302,9 +304,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
       setActiveTriggerId(triggerId)
       setTriggerElement(triggerEl)
       setActiveHoverConfig(hoverConfig)
-      if (triggerPayload !== undefined) {
-        setPayload(triggerPayload)
-      }
+      setPayload(triggerPayload)
       setStickIfOpen(true)
       setOpen(true, createEventDetails(REASONS.triggerHover, event, triggerEl))
     })
@@ -357,6 +357,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     disabled,
     trapsFocus,
     openReason,
+    resolveInteractionType,
     instantType,
     rawInstantType,
     isInsideAnyTrigger: root.isInsideAnyTrigger,

@@ -201,6 +201,10 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
     },
   })
 
+  let ignoreNextMouseClick = false
+  let lastFocusOpenTime = 0
+  let lastPointerDownType = ''
+
   function handleActivate(event: MouseEvent) {
     const ctx = getCtx()
     if (!ctx || untrack(disabled)) {
@@ -215,6 +219,17 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
       triggerId: untrack(triggerId),
       payload: props.payload,
     })
+  }
+
+  function handleMouseDown(event: MouseEvent) {
+    if (!isInMenubar || event.button !== 0 || untrack(disabled)) {
+      return
+    }
+    if (lastPointerDownType === 'touch') {
+      return
+    }
+    ignoreNextMouseClick = true
+    handleActivate(event)
   }
 
   function handlePointerEnter(event: PointerEvent) {
@@ -278,10 +293,13 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
       if (!untrack(ctx.open) && !untrack(menubarCtx.hasSubmenuOpen)) {
         return
       }
-      ctx.setOpen(true, REASONS.triggerFocus, event, untrack(el), {
+      const accepted = ctx.setOpen(true, REASONS.triggerFocus, event, untrack(el), {
         triggerId: untrack(triggerId),
         payload: props.payload,
       })
+      if (accepted) {
+        lastFocusOpenTime = Date.now()
+      }
     }
   }
 
@@ -384,6 +402,8 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
     'id',
     'ref',
     'onClick',
+    'onMouseDown',
+    'onPointerDown',
     'onKeyDown',
     'onKeyUp',
     'onPointerEnter',
@@ -413,11 +433,65 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
         data-disabled={disabled()}
         {...rest}
         ref={[props.ref, (node) => setEl(node)]}
+        onPointerDown={composeHandlers(props.onPointerDown, (event: PointerEvent) => {
+          lastPointerDownType = event.pointerType
+        })}
+        onMouseDown={(event: MouseEvent) => {
+          if (untrack(disabled)) {
+            return
+          }
+          const isTouchCompatMouseDown = lastPointerDownType === 'touch'
+          const isMenubarPrimaryPress =
+            isInMenubar && event.button === 0 && !event.ctrlKey && !isTouchCompatMouseDown
+          if (!isMenubarPrimaryPress) {
+            ignoreNextMouseClick = false
+          }
+          invokeHandlers(
+            event as MouseEvent & { currentTarget: HTMLButtonElement; target: Element },
+            props.onMouseDown,
+            // oxlint-disable-next-line subf/solid-reactivity -- callback runs inside an event handler, not during render
+            (e: MouseEvent) => {
+              handleMouseDown(e)
+            },
+          )
+          if (isMenubarPrimaryPress) {
+            ignoreNextMouseClick = true
+          }
+        }}
         onClick={(event: MouseEvent) => {
           if (untrack(disabled)) {
             event.preventDefault()
             event.stopPropagation()
             return
+          }
+          const isKeyboardClick = event.detail === 0
+          if (!isKeyboardClick && ignoreNextMouseClick) {
+            ignoreNextMouseClick = false
+            invokeHandlers(
+              event as MouseEvent & { currentTarget: HTMLButtonElement; target: Element },
+              props.onClick,
+              () => {},
+            )
+            return
+          }
+          ignoreNextMouseClick = false
+          if (
+            !isKeyboardClick &&
+            isInMenubar &&
+            lastPointerDownType === 'touch' &&
+            lastFocusOpenTime > 0 &&
+            Date.now() - lastFocusOpenTime < 300
+          ) {
+            lastPointerDownType = ''
+            invokeHandlers(
+              event as MouseEvent & { currentTarget: HTMLButtonElement; target: Element },
+              props.onClick,
+              () => {},
+            )
+            return
+          }
+          if (!isKeyboardClick) {
+            lastPointerDownType = ''
           }
           invokeHandlers(
             event as MouseEvent & { currentTarget: HTMLButtonElement; target: Element },

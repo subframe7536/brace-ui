@@ -5,6 +5,7 @@ import type { Accessor } from 'solid-js'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
+import { getFiniteAnimations } from '../../internals/transition-status'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { BaseUIComponentProps } from '../../internals/types'
 import type { CollapsibleRootState } from '../root/CollapsibleRoot'
@@ -211,13 +212,7 @@ export function createCollapsiblePanel(
           if (canceled) {
             return
           }
-          const animations =
-            typeof el.getAnimations === 'function'
-              ? el.getAnimations().filter((a) => {
-                  const timing = a.effect?.getComputedTiming()
-                  return timing ? Number.isFinite(timing.duration) : true
-                })
-              : []
+          const animations = getFiniteAnimations(el)
           if (animations.length === 0) {
             clearDimensions()
             return

@@ -1,6 +1,8 @@
 import { createEffect, onCleanup, untrack } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
+import { getFiniteAnimations } from '../transition-status'
+
 export interface CreateTriggerSwitchTransitionOptions {
   open: Accessor<boolean>
   /**
@@ -14,16 +16,6 @@ export interface CreateTriggerSwitchTransitionOptions {
    */
   triggerElement: Accessor<Element | undefined>
   positionerElement: Accessor<HTMLElement | undefined>
-}
-
-function getFiniteAnimations(element: HTMLElement | undefined): Array<Animation> {
-  if (!element || typeof element.getAnimations !== 'function') {
-    return []
-  }
-  return element.getAnimations().filter((animation) => {
-    const timing = animation.effect?.getComputedTiming()
-    return !timing || Number.isFinite(timing.duration)
-  })
 }
 
 /**

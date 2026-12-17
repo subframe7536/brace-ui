@@ -131,7 +131,7 @@ export function PopoverTrigger<Payload = unknown>(
       if (!ctx || !untrack(ctx.open)) {
         return
       }
-      if (untrack(ctx.activeTriggerId) === id && payload !== undefined) {
+      if (untrack(ctx.activeTriggerId) === id) {
         ctx.setPayload(payload)
       }
     },
@@ -252,9 +252,7 @@ export function PopoverTrigger<Payload = unknown>(
     ctx.setActiveTriggerId(id)
     ctx.setTriggerElement(target)
     ctx.setActiveHoverConfig({ openOnHover: openOnHover(), closeDelay: closeDelay() })
-    if (props.payload !== undefined) {
-      ctx.setPayload(props.payload)
-    }
+    ctx.setPayload(props.payload)
     ctx.setStickIfOpen(false)
     ctx.setOpen(true, ctx.createEventDetails(REASONS.triggerPress, event, target))
   }

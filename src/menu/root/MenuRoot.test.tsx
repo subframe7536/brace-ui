@@ -3889,3 +3889,195 @@ describe('<Menu.Root />', () => {
     })
   })
 })
+
+describe('audit regression C4: Menu unmount completion deduplication', () => {
+  it('fires onOpenChangeComplete(false) only once when actions.unmount() is called repeatedly', () => {
+    let actions: Menu.Root.Actions | undefined
+    const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
+    render(() => (
+      <Menu.Root
+        defaultOpen
+        actionsRef={(a) => {
+          actions = a
+        }}
+        onOpenChange={(nextOpen, details) => {
+          if (!nextOpen) {
+            details.preventUnmountOnClose()
+          }
+        }}
+        onOpenChangeComplete={onOpenChangeComplete}
+      >
+        <Menu.Trigger>Open</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup data-testid="c4-menu-popup">
+              <Menu.Item>One</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ))
+    flush()
+
+    actions?.close()
+    flush()
+    expect(screen.getByTestId('c4-menu-popup')).toBeTruthy()
+
+    actions?.unmount()
+    actions?.unmount()
+    flush()
+    expect(screen.queryByTestId('c4-menu-popup')).toBeNull()
+    expect(onOpenChangeComplete).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('audit regressions C1 & C7: Menu preventScroll and hover cancellation', () => {
+  it('c1: supports independent preventScroll on Menu.Root for modal+false and nonmodal+true', () => {
+    const [open1, setOpen1] = createSignal(true)
+    const { unmount: unmount1 } = render(() => (
+      <Menu.Root open={open1()} onOpenChange={setOpen1} modal preventScroll={false}>
+        <Menu.Trigger>Open</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.Item>One</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ))
+    flush()
+    expect(document.body.style.overflow).not.toBe('hidden')
+    unmount1()
+    flush()
+
+    const [open2, setOpen2] = createSignal(true)
+    const { unmount: unmount2 } = render(() => (
+      <Menu.Root open={open2()} onOpenChange={setOpen2} modal={false} preventScroll>
+        <Menu.Trigger>Open</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.Item>One</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ))
+    flush()
+    expect(document.body.style.overflow).toBe('hidden')
+    setOpen2(false)
+    flush()
+    expect(document.body.style.overflow).not.toBe('hidden')
+    unmount2()
+  })
+
+  it('c7: actionsRef.close() and handle.close() cancel pending delayed hover open without emitting onOpenChange', () => {
+    vi.useFakeTimers()
+    try {
+      const handle = Menu.createHandle()
+      let actions: Menu.Root.Actions | undefined
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <Menu.Root
+          handle={handle}
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChange={onOpenChange}
+        >
+          <Menu.Trigger openOnHover delay={100}>
+            Hover me
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup data-testid="c7-menu-popup">
+                <Menu.Item>One</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+      flush()
+
+      const trigger = screen.getByRole('button', { name: 'Hover me' })
+      fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+      actions?.close()
+      vi.advanceTimersByTime(200)
+      flush()
+      expect(screen.queryByTestId('c7-menu-popup')).toBeNull()
+      expect(onOpenChange).not.toHaveBeenCalled()
+
+      fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+      handle.close()
+      vi.advanceTimersByTime(200)
+      flush()
+      expect(screen.queryByTestId('c7-menu-popup')).toBeNull()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('escape focus delegation and allowPropagation (C6)', () => {
+  it('does not unconditionally focus trigger on Escape when Menu.Popup sets finalFocus={false}', () => {
+    render(() => (
+      <Menu.Root>
+        <Menu.Trigger>Open Menu</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup finalFocus={false}>
+              <Menu.Item>One</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Open Menu' })
+    fireEvent.click(trigger)
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    outside.focus()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(document.activeElement).toBe(outside)
+    outside.remove()
+  })
+
+  it('honors details.allowPropagation() on Escape keydown', () => {
+    let parentSawEscape = false
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        parentSawEscape = true
+      }
+    }
+    window.addEventListener('keydown', onWindowKeyDown)
+    try {
+      render(() => (
+        <Menu.Root
+          onOpenChange={(_open, details) => {
+            if (details.reason === 'escape-key') {
+              details.allowPropagation()
+            }
+          }}
+        >
+          <Menu.Trigger>Open Menu</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>One</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open Menu' }))
+      fireEvent.keyDown(document.body, { key: 'Escape', bubbles: true })
+      expect(parentSawEscape).toBe(true)
+    } finally {
+      window.removeEventListener('keydown', onWindowKeyDown)
+    }
+  })
+})

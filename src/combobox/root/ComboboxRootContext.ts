@@ -6,6 +6,7 @@ import type {
   BaseUIHighlightEventDetails,
 } from '../../internals/event-details'
 import type { ItemEqualityComparer } from '../../internals/item-equality'
+import type { InteractionType } from '../../internals/overlay/focus'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import type {
   TransitionStatusController,
@@ -79,6 +80,7 @@ export interface ComboboxRootContextValue {
   transitionStatus: Accessor<TransitionStatus>
   transition: TransitionStatusController
   setOpen: (nextOpen: boolean, eventDetails: ComboboxChangeEventDetails) => void
+  resolveInteractionType?: (targetOpen: boolean) => InteractionType
   selectedValue: Accessor<any>
   setSelectedValue: (nextValue: any, eventDetails: ComboboxChangeEventDetails) => void
   hasSelectedValue: Accessor<boolean>

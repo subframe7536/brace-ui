@@ -9,16 +9,29 @@ import {
   createImeEscapeGuard,
   createOverlayChangeEventDetails,
 } from '../../internals/overlay/dismissal'
-import { getActiveElement, isHTMLElement } from '../../internals/overlay/dom'
+import {
+  getActiveElement,
+  getEventTarget,
+  isHTMLElement,
+  isNode,
+} from '../../internals/overlay/dom'
 import {
   containFocusInContainer,
   focusContent,
   focusTrigger,
   focusWithoutScrolling,
+  getClosestFocusableElement,
+  getLastInteractionType,
+  resolveOverlayFocusTarget,
 } from '../../internals/overlay/focus'
+import type { ResolvedFocusAction } from '../../internals/overlay/focus'
 import { createOutsidePressHandlers } from '../../internals/overlay/outside-press'
 import type { OutsidePressMode } from '../../internals/overlay/outside-press'
-import { isInsideOverlayLayer, isTopOverlay } from '../../internals/overlay/overlay-stack'
+import {
+  isInsideOverlayLayer,
+  isTopOverlay,
+  pushOverlayLayer,
+} from '../../internals/overlay/overlay-stack'
 import { REASONS } from '../../internals/reasons'
 import { registerRenderedId } from '../../internals/rendered-id'
 import { createId } from '../../internals/utils'
@@ -26,11 +39,6 @@ import { useMenuPositionerContext } from '../../menu/positioner/MenuPositionerCo
 import type { DialogContextValue } from '../root/DialogRootContext'
 
 import type { FocusTarget } from './DialogPopup'
-
-function resolveTarget(target: FocusTarget): HTMLElement | undefined {
-  const resolved = typeof target === 'function' ? target() : target
-  return isHTMLElement(resolved) ? resolved : undefined
-}
 
 export interface CreateDialogPopupBehaviorOptions {
   ctx: DialogContextValue<any>
@@ -82,15 +90,27 @@ export function createDialogPopupBehavior(
 ): DialogPopupBehavior {
   const { ctx } = options
   const [el, setElSignal] = createSignal<HTMLElement>()
+  const [docTick, setDocTick] = createSignal(0)
   const transitionRef = ctx.transition.createElementRef()
   const popupRef = createElementSetterRef(ctx.setPopupElement)
   const setEl = (node: HTMLElement | undefined): void => {
     if (node) {
       transitionRef(node)
       popupRef(node)
+      if (!node.isConnected) {
+        queueMicrotask(() => {
+          if (untrack(el) === node && node.isConnected) {
+            setDocTick((n) => n + 1)
+          }
+        })
+      }
     }
     setElSignal(node)
   }
+  const resolvePopupDocument = (node: HTMLElement): Document =>
+    (node.isConnected ? node.ownerDocument : undefined) ??
+    ctx.portalDocument?.() ??
+    node.ownerDocument
 
   const generatedId = createId(undefined, 'dialog-popup')
   const defaultPopupId = untrack(ctx.popupId) ?? untrack(generatedId)
@@ -107,9 +127,31 @@ export function createDialogPopupBehavior(
     setCurrentId: ctx.setPopupId,
   })
 
+  // Register overlay layer before focus management so opening a nested or sibling dialog
+  // updates the top-layer stack before focus moves into the new popup.
+  createEffect(
+    () => {
+      docTick()
+      const isOpen = ctx.open()
+      const node = el()
+      return isOpen && node ? resolvePopupDocument(node) : null
+    },
+    (doc) => {
+      if (!doc) {
+        return
+      }
+      return untrack(() => pushOverlayLayer(ctx.layerEntry))
+    },
+  )
+
   // Focus management: focus target on open and restore trigger / previously focused element on close.
   let previouslyFocused: HTMLElement | undefined
+  let lastInitialFocusDoc: Document | undefined
+  let reapplyInitialFocus: (() => void) | undefined
   let dismissedByPointerDownOutside = false
+  let dismissedToOutsideFocusable = false
+  let dismissedByEscape = false
+  let dismissedByFocusOut = false
   let outsidePressFocusTimer: number | undefined
   const clearOutsidePressFocusTimer = (): void => {
     if (outsidePressFocusTimer !== undefined) {
@@ -125,28 +167,80 @@ export function createDialogPopupBehavior(
       }
       clearOutsidePressFocusTimer()
       dismissedByPointerDownOutside = false
-      const doc = node.ownerDocument
+      dismissedToOutsideFocusable = false
+      dismissedByEscape = false
+      const doc = untrack(() => resolvePopupDocument(node))
       const activeEl = getActiveElement(doc)
       previouslyFocused = isHTMLElement(activeEl) ? activeEl : undefined
 
-      const initFocus = untrack(options.initialFocus)
-      if (initFocus !== false) {
-        const custom = resolveTarget(initFocus)
-        if (custom) {
-          focusWithoutScrolling(custom)
-        } else if (options.defaultInitialFocus === 'content') {
-          focusContent(node)
-        } else {
-          focusWithoutScrolling(node)
+      const openReason = ctx.openReason ? untrack(ctx.openReason) : undefined
+      const openEvent = ctx.openEvent ? untrack(ctx.openEvent) : undefined
+      const openInteraction = ctx.resolveInteractionType
+        ? ctx.resolveInteractionType(true)
+        : getLastInteractionType(doc, openReason ?? null, openEvent)
+      let resolvedInitAction: ResolvedFocusAction | undefined
+      const applyInitialFocus = (): void => {
+        resolvedInitAction ??= resolveOverlayFocusTarget(
+          untrack(options.initialFocus),
+          openInteraction,
+        )
+        if (resolvedInitAction.type === 'element') {
+          focusWithoutScrolling(resolvedInitAction.element)
+        } else if (resolvedInitAction.type === 'default') {
+          if (openInteraction === 'touch' || options.defaultInitialFocus === 'popup') {
+            focusWithoutScrolling(node)
+          } else {
+            focusContent(node)
+          }
         }
+      }
+      reapplyInitialFocus = applyInitialFocus
+      if (node.isConnected) {
+        lastInitialFocusDoc = node.ownerDocument
+        applyInitialFocus()
+      } else {
+        lastInitialFocusDoc = undefined
+        queueMicrotask(() => {
+          if (
+            untrack(ctx.open) &&
+            untrack(el) === node &&
+            node.isConnected &&
+            lastInitialFocusDoc !== node.ownerDocument
+          ) {
+            lastInitialFocusDoc = node.ownerDocument
+            applyInitialFocus()
+          }
+        })
       }
 
       return () => {
+        lastInitialFocusDoc = undefined
+        reapplyInitialFocus = undefined
         clearOutsidePressFocusTimer()
         const wasPointerDownOutside = dismissedByPointerDownOutside
+        const skipRestoreForOutsideTarget = dismissedToOutsideFocusable
+        const wasEscape = dismissedByEscape
+        const wasFocusOut = dismissedByFocusOut
         dismissedByPointerDownOutside = false
-        const finFocus = untrack(options.finalFocus)
-        if (finFocus === false) {
+        dismissedToOutsideFocusable = false
+        dismissedByEscape = false
+        dismissedByFocusOut = false
+        if (wasFocusOut) {
+          return
+        }
+        const closeReason = wasEscape
+          ? REASONS.escapeKey
+          : ctx.openReason
+            ? untrack(ctx.openReason)
+            : undefined
+        const closeEvent = ctx.openEvent ? untrack(ctx.openEvent) : undefined
+        const closeInteraction = wasEscape
+          ? 'keyboard'
+          : ctx.resolveInteractionType
+            ? ctx.resolveInteractionType(false)
+            : getLastInteractionType(doc, closeReason ?? null, closeEvent)
+        const finalAction = resolveOverlayFocusTarget(untrack(options.finalFocus), closeInteraction)
+        if (finalAction.type === 'none') {
           return
         }
         const schedulePostPointerFocus = (restore: () => void): void => {
@@ -165,14 +259,17 @@ export function createDialogPopupBehavior(
             }
           }, 0)
         }
-        const customFinal = resolveTarget(finFocus)
-        if (customFinal) {
+        if (finalAction.type === 'element') {
+          const customFinal = finalAction.element
           focusWithoutScrolling(customFinal)
           schedulePostPointerFocus(() => {
             if (customFinal.isConnected) {
               focusWithoutScrolling(customFinal)
             }
           })
+          return
+        }
+        if (skipRestoreForOutsideTarget) {
           return
         }
         const trigger = untrack(ctx.triggerElement)
@@ -206,12 +303,24 @@ export function createDialogPopupBehavior(
 
   // Escape key & outside-press dismissal
   createEffect(
-    () => ({ isOpen: ctx.open(), node: el() }),
-    ({ isOpen, node }) => {
-      if (!isOpen || !node) {
+    () => {
+      docTick()
+      const isOpen = ctx.open()
+      const node = el()
+      return {
+        isOpen,
+        node,
+        doc: node ? resolvePopupDocument(node) : undefined,
+      }
+    },
+    ({ isOpen, node, doc }) => {
+      if (!isOpen || !node || !doc) {
         return
       }
-      const doc = node.ownerDocument
+      if (node.isConnected && reapplyInitialFocus && lastInitialFocusDoc !== node.ownerDocument) {
+        lastInitialFocusDoc = node.ownerDocument
+        reapplyInitialFocus()
+      }
 
       const imeGuard = createImeEscapeGuard(doc)
       const releaseKeyDown = attachEventListener(doc, 'keydown', (event) => {
@@ -222,12 +331,16 @@ export function createDialogPopupBehavior(
           return
         }
         dismissedByPointerDownOutside = false
+        dismissedByEscape = true
         const details = createOverlayChangeEventDetails(
           REASONS.escapeKey,
           event,
           untrack(ctx.triggerElement),
         )
         ctx.setOpen(false, details)
+        if (details.isCanceled) {
+          dismissedByEscape = false
+        }
         if (!details.isCanceled && !details.isPropagationAllowed) {
           event.stopPropagation()
         }
@@ -248,6 +361,9 @@ export function createDialogPopupBehavior(
             return
           }
           dismissedByPointerDownOutside = event.type === 'pointerdown' && !event.defaultPrevented
+          dismissedToOutsideFocusable =
+            untrack(ctx.modal) === false &&
+            Boolean(getClosestFocusableElement(getEventTarget(event)))
           const details = createOverlayChangeEventDetails(
             REASONS.outsidePress,
             event,
@@ -256,6 +372,7 @@ export function createDialogPopupBehavior(
           ctx.setOpen(false, details)
           if (details.isCanceled) {
             dismissedByPointerDownOutside = false
+            dismissedToOutsideFocusable = false
             return
           }
           if (dismissedByPointerDownOutside) {
@@ -264,10 +381,39 @@ export function createDialogPopupBehavior(
         },
       })
 
+      let outsidePointerGestureActive = false
+      let outsidePointerSuppressUntil = 0
+      let outsidePointerType = ''
+      let outsidePointerFocusable: HTMLElement | null = null
+      const clearOutsidePointerGesture = () => {
+        outsidePointerGestureActive = false
+        outsidePointerSuppressUntil = 0
+        outsidePointerType = ''
+        outsidePointerFocusable = null
+      }
+
       const releasePointerDown = attachEventListener(
         doc,
         'pointerdown',
-        outsidePress.pointerdown,
+        (event) => {
+          const target = getEventTarget(event)
+          const isInsideTarget =
+            isNode(target) &&
+            (options.isInside
+              ? options.isInside(target)
+              : isInsideOverlayLayer(ctx.layerEntry, target))
+          if (!isInsideTarget) {
+            outsidePointerGestureActive = true
+            outsidePointerType = event.pointerType
+            outsidePointerFocusable = getClosestFocusableElement(target)
+            outsidePointerSuppressUntil =
+              Date.now() +
+              (event.pointerType === 'touch' || event.pointerType === 'pen' ? 500 : 150)
+          } else {
+            clearOutsidePointerGesture()
+          }
+          outsidePress.pointerdown(event)
+        },
         true,
       )
       const releasePointerMove = attachEventListener(
@@ -276,25 +422,106 @@ export function createDialogPopupBehavior(
         outsidePress.pointermove,
         true,
       )
-      const releasePointerUp = attachEventListener(doc, 'pointerup', outsidePress.pointerup, true)
+      const releasePointerUp = attachEventListener(
+        doc,
+        'pointerup',
+        (event) => {
+          outsidePress.pointerup(event)
+          if (outsidePointerGestureActive) {
+            const pt = event.pointerType || outsidePointerType
+            outsidePointerGestureActive = false
+            outsidePointerSuppressUntil = Date.now() + (pt === 'touch' || pt === 'pen' ? 450 : 100)
+          }
+        },
+        true,
+      )
       const releasePointerCancel = attachEventListener(
         doc,
         'pointercancel',
-        outsidePress.pointercancel,
+        (event) => {
+          outsidePress.pointercancel(event)
+          if (outsidePointerGestureActive) {
+            const pt = event.pointerType || outsidePointerType
+            outsidePointerGestureActive = false
+            outsidePointerSuppressUntil = Date.now() + (pt === 'touch' || pt === 'pen' ? 450 : 100)
+          }
+        },
+        true,
+      )
+      const releaseGestureKeyDown = attachEventListener(
+        doc,
+        'keydown',
+        () => {
+          clearOutsidePointerGesture()
+        },
         true,
       )
       const releaseClick = options.attachOutsideClickListener
         ? attachEventListener(doc, 'click', outsidePress.click, false)
         : undefined
 
+      const releaseFocusIn = attachEventListener(
+        doc,
+        'focusin',
+        (event) => {
+          if (
+            untrack(ctx.modal) !== false ||
+            untrack(ctx.disablePointerDismissal) ||
+            !untrack(ctx.open) ||
+            dismissedByPointerDownOutside ||
+            untrack(ctx.nestedOpenDialogCount) > 0 ||
+            !isTopOverlay(ctx.layerEntry)
+          ) {
+            return
+          }
+          if (options.isOutsidePressEnabled && !options.isOutsidePressEnabled()) {
+            return
+          }
+          const target = getEventTarget(event)
+          if (!isNode(target)) {
+            return
+          }
+          const isPointerCompatTarget =
+            outsidePointerFocusable !== null &&
+            (target === outsidePointerFocusable || outsidePointerFocusable.contains(target))
+          if (
+            outsidePointerGestureActive
+              ? isPointerCompatTarget || outsidePointerFocusable === null
+              : Date.now() < outsidePointerSuppressUntil && isPointerCompatTarget
+          ) {
+            return
+          }
+          const isInsideTarget = options.isInside
+            ? options.isInside(target)
+            : isInsideOverlayLayer(ctx.layerEntry, target)
+          if (isInsideTarget) {
+            return
+          }
+          const triggerEl = untrack(ctx.triggerElement)
+          if (triggerEl && triggerEl.contains(target)) {
+            return
+          }
+          dismissedByFocusOut = true
+          const details = createOverlayChangeEventDetails(REASONS.focusOut, event, triggerEl)
+          ctx.setOpen(false, details)
+          if (details.isCanceled) {
+            dismissedByFocusOut = false
+          }
+        },
+        true,
+      )
+
       return () => {
+        clearOutsidePointerGesture()
         imeGuard.dispose()
         releaseKeyDown()
+        releaseGestureKeyDown()
         releasePointerDown()
         releasePointerMove()
         releasePointerUp()
         releasePointerCancel()
         releaseClick?.()
+        releaseFocusIn()
         outsidePress.dispose()
       }
     },

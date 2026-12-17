@@ -703,6 +703,153 @@ describe('<Menubar />', () => {
   })
 })
 
+describe('menubar Menu.Trigger press and touch cooldown contracts (C6)', () => {
+  it('opens on primary mousedown, suppresses matching click, and honors preventBaseUIHandler', () => {
+    let blockNext = true
+    render(() => (
+      <Menubar>
+        <Menu.Root>
+          <Menu.Trigger
+            onMouseDown={(e) => {
+              if (blockNext) {
+                ;(e as MouseEvent & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.()
+              }
+            }}
+          >
+            File
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>New</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menubar>
+    ))
+
+    const fileBtn = screen.getByRole('menuitem', { name: 'File' })
+    fireEvent.mouseDown(fileBtn, { button: 0 })
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+    // Paired click after a vetoed mousedown must also be suppressed
+    fireEvent.click(fileBtn, { detail: 1 })
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+
+    blockNext = false
+    fireEvent.mouseDown(fileBtn, { button: 0 })
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('true')
+    // Matching click from the same press must not immediately close the menu
+    fireEvent.click(fileBtn, { detail: 1 })
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('true')
+
+    // Keyboard click (detail: 0) still toggles normally
+    fireEvent.click(fileBtn, { detail: 0 })
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('suppresses immediate touch click within 300ms after focus-open and allows closing after 310ms', () => {
+    vi.useFakeTimers()
+    try {
+      render(() => (
+        <Menubar>
+          <Menu.Root>
+            <Menu.Trigger>File</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>New</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <Menu.Root>
+            <Menu.Trigger>Edit</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Copy</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      ))
+
+      const fileBtn = screen.getByRole('menuitem', { name: 'File' })
+      const editBtn = screen.getByRole('menuitem', { name: 'Edit' })
+
+      fireEvent.mouseDown(fileBtn, { button: 0 })
+      expect(fileBtn.getAttribute('aria-expanded')).toBe('true')
+
+      // Touch-focusing Edit opens Edit via triggerFocus
+      fireEvent.pointerDown(editBtn, { pointerType: 'touch' })
+      fireEvent.focus(editBtn)
+      expect(editBtn.getAttribute('aria-expanded')).toBe('true')
+
+      // Immediate synthetic click at t=0 must NOT close Edit
+      fireEvent.click(editBtn, { detail: 1 })
+      expect(editBtn.getAttribute('aria-expanded')).toBe('true')
+
+      // Touch click after 310ms SHOULD close Edit
+      vi.advanceTimersByTime(310)
+      fireEvent.pointerDown(editBtn, { pointerType: 'touch' })
+      fireEvent.click(editBtn, { detail: 1 })
+      expect(editBtn.getAttribute('aria-expanded')).toBe('false')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('opens closed menubar on real touch tap (pointerdown -> compat mousedown -> click) and closes after 340ms while preserving keyboard detail=0 within cooldown', () => {
+    vi.useFakeTimers()
+    try {
+      render(() => (
+        <Menubar>
+          <Menu.Root>
+            <Menu.Trigger>File</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>New</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      ))
+
+      const fileBtn = screen.getByRole('menuitem', { name: 'File' })
+      expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+
+      // Real touch first tap on closed Menubar: pointerdown(touch) -> compat mousedown -> click(detail=1)
+      fireEvent.pointerDown(fileBtn, { pointerType: 'touch' })
+      fireEvent.mouseDown(fileBtn, { button: 0 })
+      fireEvent.click(fileBtn, { detail: 1 })
+      expect(fileBtn.getAttribute('aria-expanded')).toBe('true')
+
+      // Touch tap after 340ms closes the menu
+      vi.advanceTimersByTime(340)
+      fireEvent.pointerDown(fileBtn, { pointerType: 'touch' })
+      fireEvent.mouseDown(fileBtn, { button: 0 })
+      fireEvent.click(fileBtn, { detail: 1 })
+      expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+
+      // Re-open via touch, then keyboard detail=0 click within 300ms cooldown still closes
+      fireEvent.pointerDown(fileBtn, { pointerType: 'touch' })
+      fireEvent.focus(fileBtn)
+      fireEvent.mouseDown(fileBtn, { button: 0 })
+      fireEvent.click(fileBtn, { detail: 1 })
+      expect(fileBtn.getAttribute('aria-expanded')).toBe('true')
+
+      fireEvent.click(fileBtn, { detail: 0 })
+      expect(fileBtn.getAttribute('aria-expanded')).toBe('false')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('vertical Menubar RTL keyboard and logical default side (C12)', () => {
   it('opens vertical menubar submenu on ArrowLeft in RTL and ignores ArrowRight, focusing first item', async () => {
     render(() => (

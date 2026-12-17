@@ -167,7 +167,6 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
     disabled,
     handle: () => props.handle,
     actionsRef: () => props.actionsRef,
-    resetTriggerOnOpenWithPayload: false,
     clearPayloadOnTriggerNull: true,
     notifyOnTriggerSwitchWhileOpen: true,
     onOpenChange: (nextOpen, eventDetails) => props.onOpenChange?.(nextOpen, eventDetails),
@@ -189,6 +188,7 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
       }
     },
     onBeforeImperativeOpen: capturePreviousTriggerRect,
+    onBeforeImperativeClose: () => hover.cancelOpen(),
   })
 
   const {

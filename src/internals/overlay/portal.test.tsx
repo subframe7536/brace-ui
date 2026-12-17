@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { Combobox } from '../../combobox'
 import { Dialog } from '../../dialog'
+import { Drawer } from '../../drawer'
 import { Menu } from '../../menu'
 import { Popover } from '../../popover'
 import { Select } from '../../select'
@@ -323,6 +324,209 @@ describe('overlay Portal owner-document fallback', () => {
     expect(open()).toBe(false)
 
     mainOutsideEl.remove()
+    iframe.remove()
+  })
+
+  it('does not push a covering overlay layer when an open Dialog or Popover has no mounted popup', () => {
+    const [baseOpen, setBaseOpen] = createSignal(true)
+    render(() => (
+      <div>
+        <Dialog.Root open={baseOpen()} onOpenChange={(next) => setBaseOpen(next)}>
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="base-dialog">Base Dialog</Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+        <Dialog.Root defaultOpen>
+          <Dialog.Trigger>Headless Dialog</Dialog.Trigger>
+        </Dialog.Root>
+        <Popover.Root defaultOpen>
+          <Popover.Trigger>Headless Popover</Popover.Trigger>
+        </Popover.Root>
+      </div>
+    ))
+    flush()
+
+    expect(document.body.querySelector('[data-testid="base-dialog"]')).not.toBeNull()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    expect(baseOpen()).toBe(false)
+    expect(document.body.querySelector('[data-testid="base-dialog"]')).toBeNull()
+  })
+
+  it('dismisses iframe defaultOpen Dialog and Drawer on iframe outside press and Escape, and focuses iframe Dialog content', async () => {
+    const { iframe, doc, host } = createIframeHost()
+    const outsideEl = doc.createElement('div')
+    outsideEl.textContent = 'Outside iframe'
+    doc.body.append(outsideEl)
+
+    render(
+      () => (
+        <Dialog.Root defaultOpen>
+          <Dialog.Trigger>Open Iframe Dialog</Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="iframe-default-dialog">
+              <button type="button" data-testid="iframe-dialog-btn">
+                Inside Iframe Dialog
+              </button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ),
+      { container: host },
+    )
+    flush()
+    await Promise.resolve()
+    flush()
+
+    const dialogBtn = doc.body.querySelector('[data-testid="iframe-dialog-btn"]')
+    expect(dialogBtn).not.toBeNull()
+    expect(doc.activeElement).toBe(dialogBtn)
+
+    fireEvent.keyDown(doc, { key: 'Escape' })
+    flush()
+    expect(doc.body.querySelector('[data-testid="iframe-default-dialog"]')).toBeNull()
+
+    render(
+      () => (
+        <Drawer.Root defaultOpen>
+          <Drawer.Trigger>Open Iframe Drawer</Drawer.Trigger>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup data-testid="iframe-default-drawer">
+                <button type="button">Inside Drawer</button>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ),
+      { container: host },
+    )
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(doc.body.querySelector('[data-testid="iframe-default-drawer"]')).not.toBeNull()
+    fireEvent.pointerDown(outsideEl, { button: 0, pointerType: 'mouse' })
+    fireEvent.pointerUp(outsideEl, { button: 0, pointerType: 'mouse' })
+    fireEvent.click(outsideEl)
+    flush()
+    expect(doc.body.querySelector('[data-testid="iframe-default-drawer"]')).toBeNull()
+
+    iframe.remove()
+  })
+
+  it('invokes Dialog/Drawer initialFocus once and focuses Popover/Select inside same-origin iframe when implicitly defaultOpen', async () => {
+    const iframe = document.createElement('iframe')
+    document.body.append(iframe)
+    const doc = iframe.contentDocument!
+    const host = doc.createElement('div')
+    doc.body.append(host)
+
+    let dialogInitCalls = 0
+    const dRes = render(
+      () => (
+        <Dialog.Root defaultOpen>
+          <Dialog.Trigger>Open Dialog</Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Popup
+              initialFocus={() => {
+                dialogInitCalls += 1
+                return true
+              }}
+            >
+              <button type="button" data-testid="iframe-dlg-inner">
+                Inside Dialog
+              </button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ),
+      { container: host },
+    )
+    flush()
+    await Promise.resolve()
+    flush()
+    expect(dialogInitCalls).toBe(1)
+    expect(doc.activeElement).toBe(doc.body.querySelector('[data-testid="iframe-dlg-inner"]'))
+    dRes.unmount()
+
+    let drawerInitCalls = 0
+    const drRes = render(
+      () => (
+        <Drawer.Root defaultOpen>
+          <Drawer.Trigger>Open Drawer</Drawer.Trigger>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup
+                data-testid="iframe-dr-popup"
+                initialFocus={() => {
+                  drawerInitCalls += 1
+                  return true
+                }}
+              >
+                <button type="button">Inside Drawer</button>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ),
+      { container: host },
+    )
+    flush()
+    await Promise.resolve()
+    flush()
+    expect(drawerInitCalls).toBe(1)
+    expect(doc.activeElement).toBe(doc.body.querySelector('[data-testid="iframe-dr-popup"]'))
+    drRes.unmount()
+
+    const pRes = render(
+      () => (
+        <Popover.Root defaultOpen>
+          <Popover.Trigger>Open Popover</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>
+                <button type="button" data-testid="iframe-pop-inner">
+                  Inside Popover
+                </button>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ),
+      { container: host },
+    )
+    flush()
+    await Promise.resolve()
+    flush()
+    expect(doc.activeElement).toBe(doc.body.querySelector('[data-testid="iframe-pop-inner"]'))
+    pRes.unmount()
+
+    const sRes = render(
+      () => (
+        <Select.Root defaultOpen defaultValue="a">
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.Item value="a" data-testid="iframe-sel-item-a">
+                  Apple
+                </Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ),
+      { container: host },
+    )
+    flush()
+    await Promise.resolve()
+    flush()
+    expect(doc.activeElement).toBe(doc.body.querySelector('[data-testid="iframe-sel-item-a"]'))
+    sRes.unmount()
+
     iframe.remove()
   })
 })
