@@ -9,33 +9,236 @@ import {
 } from '../../internals/field-root-context'
 import { useLabelableContext } from '../../internals/labelable-provider'
 import { Render } from '../../internals/render'
-import type { BaseUIComponentProps } from '../../internals/types'
+import type { BaseUIComponentProps, MaybeBaseUIEvent } from '../../internals/types'
 import type { FileFieldRoot } from '../root/FileFieldRoot'
 import { useFileFieldRootContext } from '../root/FileFieldRootContext'
 import { matchesDraggedItemType } from '../utils/validate'
 
 const INTERACTIVE_SELECTOR = 'button,input,select,textarea,a[href],label,[role="button"]'
 
+const NON_TEXT_INPUT_TYPES = new Set([
+  'button',
+  'checkbox',
+  'color',
+  'file',
+  'hidden',
+  'image',
+  'radio',
+  'range',
+  'reset',
+  'submit',
+])
+
+const URL_TEXT_RE = /^[a-z][\w+.-]*:\S+$/i
+const LONE_IMAGE_WRAPPERS = String.raw`(?:\s|<!--(?:[^-]|-(?!->))*-->|<\/?(?:html|head|body|meta)\b[^>]*>)*`
+const LONE_IMAGE_HTML_RE = new RegExp(
+  `^${LONE_IMAGE_WRAPPERS}<img\\b[^>]*>${LONE_IMAGE_WRAPPERS}$`,
+  'i',
+)
+
 const handledPasteEvents = new WeakSet<Event>()
 
+interface ExternalPasteEntry {
+  priority: 'specific' | 'document'
+  handle: (event: ClipboardEvent) => void
+}
+
+interface RootPasteRegistry {
+  entries: Set<ExternalPasteEntry>
+  listener: (event: Event) => void
+}
+
+const rootPasteRegistries = new WeakMap<EventTarget, RootPasteRegistry>()
+
+function registerExternalPasteListener(
+  rootTarget: EventTarget,
+  entry: ExternalPasteEntry,
+): () => void {
+  let registry = rootPasteRegistries.get(rootTarget)
+  if (!registry) {
+    const entries = new Set<ExternalPasteEntry>()
+    const listener = (rawEvent: Event): void => {
+      const event = rawEvent as ClipboardEvent
+      for (const candidate of entries) {
+        if (candidate.priority === 'specific') {
+          candidate.handle(event)
+        }
+      }
+      for (const candidate of entries) {
+        if (candidate.priority === 'document') {
+          candidate.handle(event)
+        }
+      }
+    }
+    registry = { entries, listener }
+    rootPasteRegistries.set(rootTarget, registry)
+    rootTarget.addEventListener('paste', listener)
+  }
+
+  registry.entries.add(entry)
+
+  return () => {
+    registry.entries.delete(entry)
+    if (registry.entries.size === 0) {
+      rootTarget.removeEventListener('paste', registry.listener)
+      rootPasteRegistries.delete(rootTarget)
+    }
+  }
+}
+
+function isNode(value: unknown): value is Node {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'nodeType' in value &&
+    typeof (value as Node).nodeType === 'number'
+  )
+}
+
+function isElement(value: unknown): value is Element {
+  return isNode(value) && value.nodeType === 1
+}
+
+function isDocument(value: unknown): value is Document {
+  return isNode(value) && value.nodeType === 9
+}
+
+function isShadowRoot(value: unknown): value is ShadowRoot {
+  return isNode(value) && value.nodeType === 11 && 'host' in value
+}
+
 function isEditableTarget(target: EventTarget | null): boolean {
-  const element =
-    target instanceof Element ? target : target instanceof Node ? target.parentElement : null
+  let element: Element | null = isElement(target)
+    ? target
+    : isNode(target)
+      ? target.parentElement
+      : null
+
+  while (element?.shadowRoot?.activeElement && isElement(element.shadowRoot.activeElement)) {
+    element = element.shadowRoot.activeElement
+  }
+
   if (!element) {
     return false
   }
-  const tagName = element.tagName
-  if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') {
-    return true
-  }
+
   if ((element as HTMLElement).isContentEditable) {
     return true
   }
-  const contentEditable = element.closest('[contenteditable]')
+
+  const contentEditable = element.closest?.('[contenteditable]')
   if (contentEditable) {
     const value = contentEditable.getAttribute('contenteditable')
-    return value === '' || value?.toLowerCase() !== 'false'
+    if (value === '' || value?.toLowerCase() !== 'false') {
+      return true
+    }
   }
+
+  const tagName = element.tagName?.toUpperCase()
+  if (tagName === 'TEXTAREA' || tagName === 'IFRAME') {
+    return true
+  }
+
+  if (tagName === 'INPUT') {
+    const inputType = (
+      (element as HTMLInputElement).type ||
+      element.getAttribute('type') ||
+      'text'
+    ).toLowerCase()
+    return !NON_TEXT_INPUT_TYPES.has(inputType)
+  }
+
+  return false
+}
+
+function isTextPasteInEditableTarget(event: ClipboardEvent): boolean {
+  const target = event.composedPath?.()[0] ?? event.target
+  if (!isEditableTarget(target)) {
+    return false
+  }
+
+  const data = event.clipboardData
+  if (!data || typeof data.getData !== 'function') {
+    return false
+  }
+
+  const text = (data.getData('text/plain') ?? '').trim()
+  const html = (data.getData('text/html') ?? '').trim()
+  if (!text || !html) {
+    return false
+  }
+
+  return !URL_TEXT_RE.test(text) || !LONE_IMAGE_HTML_RE.test(html)
+}
+
+function getEventRoot(element: Element): EventTarget | null {
+  const rootNode = typeof element.getRootNode === 'function' ? element.getRootNode() : null
+  if (isShadowRoot(rootNode) || isDocument(rootNode)) {
+    return rootNode
+  }
+  if (element.isConnected && element.ownerDocument) {
+    return element.ownerDocument
+  }
+  return element
+}
+
+function safeQuerySelector(root: ParentNode, selector: string): Element | null {
+  if (!selector) {
+    return null
+  }
+  try {
+    return root.querySelector(selector)
+  } catch {
+    return null
+  }
+}
+
+function isNodeInsideElement(container: Element, node: Node): boolean {
+  if (typeof container.contains === 'function') {
+    try {
+      if (container.contains(node)) {
+        return true
+      }
+    } catch {
+      return false
+    }
+  }
+
+  let currentRoot = typeof node.getRootNode === 'function' ? node.getRootNode() : null
+  while (isShadowRoot(currentRoot)) {
+    const host = currentRoot.host
+    if (!isElement(host)) {
+      break
+    }
+    if (host === container) {
+      return true
+    }
+    if (typeof container.contains === 'function') {
+      try {
+        if (container.contains(host)) {
+          return true
+        }
+      } catch {
+        return false
+      }
+    }
+    currentRoot = typeof host.getRootNode === 'function' ? host.getRootNode() : null
+  }
+
+  return false
+}
+
+function isEventInsideTarget(event: Event, container: Element): boolean {
+  const path = typeof event.composedPath === 'function' ? event.composedPath() : []
+  if (path.includes(container)) {
+    return true
+  }
+
+  const firstTarget = path[0] ?? event.target
+  if (isNode(firstTarget)) {
+    return isNodeInsideElement(container, firstTarget)
+  }
+
   return false
 }
 
@@ -224,6 +427,13 @@ function isDragEventWithFiles(event: DragEvent): boolean {
   return Boolean(dt.files && dt.files.length > 0)
 }
 
+export type FileFieldDropzonePasteTarget =
+  | 'document'
+  | (string & {})
+  | Element
+  | null
+  | (() => Element | null | undefined)
+
 export interface FileFieldDropzoneState extends Record<string, unknown> {
   /**
    * Whether files are currently being dragged over the dropzone.
@@ -266,11 +476,19 @@ export interface FileFieldDropzoneProps extends BaseUIComponentProps<
    */
   noDrag?: boolean | undefined
   /**
-   * When `true`, pasting files from the clipboard while the dropzone is focused adds them to the field.
-   * Set to `false` to opt out of clipboard file paste.
+   * When `true`, pasting files from the clipboard adds them to the field on the dropzone itself
+   * (and on `pasteTarget` when configured). Pure file/image pastes inside editable descendants also
+   * attach as files, while mixed rich-text pastes with both text and HTML remain with the editor.
+   * Set to `false` to opt out of both local and `pasteTarget` paste handling.
    * @default true
    */
   allowPaste?: boolean | undefined
+  /**
+   * Additional element, accessor returning an element, CSS selector, or `'document'` (the
+   * dropzone's `ownerDocument`) to listen on for clipboard file pastes. Additive to local dropzone
+   * paste and disabled when `allowPaste` is `false`.
+   */
+  pasteTarget?: FileFieldDropzonePasteTarget | undefined
   /**
    * Whether the dropzone renders a native `<button>` element via `render`.
    * When `true`, omits redundant `role="button"`, `tabindex`, and `aria-disabled` attributes.
@@ -315,6 +533,136 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
       return () => {
         if (root.getControlElement() === el) {
           root.setControlElement(null)
+        }
+      }
+    },
+  )
+
+  const processPasteEvent = (event: ClipboardEvent, triggerEl: Element | null): void => {
+    if (
+      event.defaultPrevented ||
+      (event as MaybeBaseUIEvent<ClipboardEvent>).baseUIHandlerPrevented ||
+      handledPasteEvents.has(event) ||
+      !untrack(allowPaste) ||
+      untrack(disabled) ||
+      untrack(readOnly)
+    ) {
+      return
+    }
+    if (isTextPasteInEditableTarget(event)) {
+      return
+    }
+    const pastedFiles = getPastedFiles(event.clipboardData)
+    if (pastedFiles.length > 0) {
+      handledPasteEvents.add(event)
+      event.preventDefault()
+      root.addFiles(pastedFiles, 'paste', event, triggerEl ?? undefined)
+    }
+  }
+
+  createEffect(
+    () => {
+      const el = dropzoneEl()
+      if (!el || !allowPaste()) {
+        return null
+      }
+      const target = props.pasteTarget
+      if (target === null || target === undefined) {
+        return null
+      }
+      const resolvedAccessorTarget = typeof target === 'function' ? target() : undefined
+      return { el, target, resolvedAccessorTarget }
+    },
+    (config) => {
+      if (!config) {
+        return
+      }
+      const { el, target, resolvedAccessorTarget } = config
+      const ownerDoc = el.ownerDocument
+      const dropzoneRoot = typeof el.getRootNode === 'function' ? el.getRootNode() : ownerDoc
+      const listenerRoots = new Set<EventTarget>()
+
+      if (target === 'document') {
+        if (ownerDoc) {
+          listenerRoots.add(ownerDoc)
+        }
+      } else if (typeof target === 'string') {
+        if (ownerDoc) {
+          listenerRoots.add(ownerDoc)
+        }
+        if (isShadowRoot(dropzoneRoot)) {
+          listenerRoots.add(dropzoneRoot)
+        }
+      } else if (typeof target === 'function') {
+        if (isElement(resolvedAccessorTarget)) {
+          const targetRoot = getEventRoot(resolvedAccessorTarget)
+          if (targetRoot) {
+            listenerRoots.add(targetRoot)
+          }
+        }
+        if (ownerDoc) {
+          listenerRoots.add(ownerDoc)
+        }
+        if (isShadowRoot(dropzoneRoot)) {
+          listenerRoots.add(dropzoneRoot)
+        }
+      } else if (isElement(target)) {
+        const targetRoot = getEventRoot(target)
+        if (targetRoot) {
+          listenerRoots.add(targetRoot)
+        }
+      }
+
+      if (listenerRoots.size === 0) {
+        return
+      }
+
+      const handleExternalPaste = (rawEvent: Event): void => {
+        const event = rawEvent as ClipboardEvent
+        if (
+          event.defaultPrevented ||
+          (event as MaybeBaseUIEvent<ClipboardEvent>).baseUIHandlerPrevented ||
+          handledPasteEvents.has(event) ||
+          !untrack(allowPaste) ||
+          untrack(disabled) ||
+          untrack(readOnly)
+        ) {
+          return
+        }
+
+        if (target !== 'document') {
+          let resolvedTarget: Element | null = null
+          if (typeof target === 'string') {
+            resolvedTarget =
+              (isShadowRoot(dropzoneRoot) ? safeQuerySelector(dropzoneRoot, target) : null) ??
+              (ownerDoc ? safeQuerySelector(ownerDoc, target) : null)
+          } else if (typeof target === 'function') {
+            const candidate = untrack(target)
+            resolvedTarget = isElement(candidate) ? candidate : null
+          } else if (isElement(target)) {
+            resolvedTarget = target
+          }
+
+          if (!resolvedTarget || !isEventInsideTarget(event, resolvedTarget)) {
+            return
+          }
+        }
+
+        processPasteEvent(event, untrack(dropzoneEl) ?? el)
+      }
+
+      const entry: ExternalPasteEntry = {
+        priority: target === 'document' ? 'document' : 'specific',
+        handle: handleExternalPaste,
+      }
+      const cleanups: Array<() => void> = []
+      for (const listenerRoot of listenerRoots) {
+        cleanups.push(registerExternalPasteListener(listenerRoot, entry))
+      }
+
+      return () => {
+        for (const cleanup of cleanups) {
+          cleanup()
         }
       }
     },
@@ -448,25 +796,8 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
   }
 
   const handlePaste = (event: ClipboardEvent): void => {
-    if (
-      event.defaultPrevented ||
-      handledPasteEvents.has(event) ||
-      !untrack(allowPaste) ||
-      untrack(disabled) ||
-      untrack(readOnly)
-    ) {
-      return
-    }
-    const target = event.composedPath?.()[0] ?? event.target
-    if (isEditableTarget(target)) {
-      return
-    }
-    const pastedFiles = getPastedFiles(event.clipboardData)
-    if (pastedFiles.length > 0) {
-      handledPasteEvents.add(event)
-      event.preventDefault()
-      root.addFiles(pastedFiles, 'paste', event, event.currentTarget as Element)
-    }
+    const currentTarget = isElement(event.currentTarget) ? event.currentTarget : untrack(dropzoneEl)
+    processPasteEvent(event, currentTarget)
   }
 
   const handleClick = (event: MouseEvent): void => {
@@ -571,6 +902,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
     'noClick',
     'noDrag',
     'allowPaste',
+    'pasteTarget',
     'nativeButton',
     'role',
     'tabindex',
@@ -630,6 +962,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
 }
 
 export namespace FileFieldDropzone {
+  export type PasteTarget = FileFieldDropzonePasteTarget
   export type State = FileFieldDropzoneState
   export type Props = FileFieldDropzoneProps
 }
