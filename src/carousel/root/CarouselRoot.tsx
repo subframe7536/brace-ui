@@ -296,7 +296,12 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
 
   const autoplayTimeout = createTimeout()
 
+  let disposed = false
+  let controlledReconcileToken = 0
+
   onCleanup(() => {
+    disposed = true
+    controlledReconcileToken += 1
     cleanupPointerUp?.()
     cleanupPointerUp = undefined
   })
@@ -350,6 +355,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     target: number
     options?: CarouselScrollOptions | undefined
   } | null = null
+  let pendingControlledScrollSyncTarget: number | null = null
 
   const commitIndex = (
     targetOrUpdater: number | ((current: number) => number),
@@ -399,6 +405,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     }, details)
 
     if (accepted && resolvedNext !== null) {
+      controlledReconcileToken += 1
       if (isControlled) {
         if (shouldScroll) {
           pendingControlledScroll = { target: resolvedNext, options: scrollOptions }
@@ -464,10 +471,34 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       scrollToSlideImpl?.(index(), { instant: true })
       return false
     }
+    const isControlled = untrack(() => props.index !== undefined)
     const accepted = commitIndex(targetIndex, reason, event, undefined, undefined, false)
-    if (!accepted && targetIndex !== index()) {
+    if (!accepted && targetIndex !== untrack(index)) {
       // Revert scroll position if change was canceled by onIndexChange
-      scrollToSlideImpl?.(index(), { instant: false })
+      scrollToSlideImpl?.(untrack(index), { instant: false })
+      return false
+    }
+    if (accepted && isControlled) {
+      if (untrack(index) === targetIndex) {
+        // Parent updated controlled index synchronously in onIndexChange.
+        lastSyncedIndex = targetIndex
+        return true
+      }
+      // Give the parent one microtask to commit the new controlled index; if it
+      // ignores onIndexChange (neither canceling nor updating index), reconcile
+      // the viewport back to the committed controlled index.
+      pendingControlledScrollSyncTarget = targetIndex
+      const token = ++controlledReconcileToken
+      queueMicrotask(() => {
+        if (disposed || token !== controlledReconcileToken) {
+          return
+        }
+        pendingControlledScrollSyncTarget = null
+        const committed = untrack(index)
+        if (committed !== targetIndex) {
+          scrollToSlideImpl?.(committed, { instant: false })
+        }
+      })
     }
     return accepted
   }
@@ -499,8 +530,15 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
   createEffect(
     () => index(),
     (currentIndex) => {
+      controlledReconcileToken += 1
       if (currentIndex !== lastSyncedIndex) {
         lastSyncedIndex = currentIndex
+        if (pendingControlledScrollSyncTarget === currentIndex) {
+          pendingControlledScrollSyncTarget = null
+          pendingControlledScroll = null
+          return
+        }
+        pendingControlledScrollSyncTarget = null
         const pending =
           pendingControlledScroll && pendingControlledScroll.target === currentIndex
             ? pendingControlledScroll.options

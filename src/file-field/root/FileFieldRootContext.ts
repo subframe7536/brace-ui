@@ -62,6 +62,7 @@ export interface FileFieldRootContextValue {
     event: Event,
     trigger?: Element,
     asyncToken?: number,
+    readErrors?: ReadonlyArray<FileFieldRoot.ReadError>,
   ) => void
   /**
    * Removes a specific file from the selected file list.

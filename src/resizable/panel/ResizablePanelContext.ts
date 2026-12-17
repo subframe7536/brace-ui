@@ -1,6 +1,7 @@
 import type { Accessor } from 'solid-js'
 
 import { createContextProvider } from '../../internals/create-context-provider'
+import type { ResizablePanelResizeStrategy } from '../root/ResizableRootContext'
 
 /**
  * Imperative panel API returned by `Resizable.usePanel()` inside panel content.
@@ -21,15 +22,15 @@ export interface ResizablePanelContextValue {
   /**
    * Collapses the panel to `collapsedSize`.
    */
-  collapse: () => void
+  collapse: (strategy?: ResizablePanelResizeStrategy) => void
   /**
    * Expands the panel to its last expanded size, or `min`.
    */
-  expand: () => void
+  expand: (strategy?: ResizablePanelResizeStrategy) => void
   /**
    * Resizes the panel to a percentage of the group (0-100).
    */
-  resize: (size: number) => void
+  resize: (size: number, strategy?: ResizablePanelResizeStrategy) => void
 }
 
 export const [ResizablePanelProvider, useResizablePanelContext] =

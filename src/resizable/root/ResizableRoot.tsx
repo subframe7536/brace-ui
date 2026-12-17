@@ -20,7 +20,9 @@ import {
   collapsePanel as collapsePanelSizes,
   expandPanel as expandPanelSizes,
   isPanelCollapsed,
+  RESIZE_FLAG_BOTH,
   RESIZE_FLAG_FOLLOWING,
+  RESIZE_FLAG_PRECEDING,
   resizeFromHandle,
   resizePanelToSize,
   toggleHandleNearestPanel,
@@ -34,6 +36,7 @@ import type {
   ResizableItem,
   ResizableLayout,
   ResizablePanelRegistration,
+  ResizablePanelResizeStrategy,
   ResizableRootChangeEventDetails,
   ResizableRootChangeEventReason,
   ResizableRootContextValue,
@@ -281,6 +284,16 @@ export interface ResizableRootProps extends BaseUIComponentProps<'div', Resizabl
  * Groups all parts of the resizable split layout.
  * Renders a `<div>` element.
  */
+function resolveResizeStrategy(strategy?: ResizablePanelResizeStrategy) {
+  if (strategy === 'preceding') {
+    return RESIZE_FLAG_PRECEDING
+  }
+  if (strategy === 'both') {
+    return RESIZE_FLAG_BOTH
+  }
+  return RESIZE_FLAG_FOLLOWING
+}
+
 export function ResizableRoot(props: ResizableRootProps): JSX.Element {
   const direction = useDirection()
 
@@ -610,7 +623,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     }
   }
 
-  function collapsePanel(id: string): void {
+  function collapsePanel(id: string, strategy?: ResizablePanelResizeStrategy): void {
     const index = panelIndexById(id)
     if (index < 0) {
       return
@@ -618,7 +631,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
 
     const next = collapsePanelSizes({
       panelIndex: index,
-      strategy: RESIZE_FLAG_FOLLOWING,
+      strategy: resolveResizeStrategy(strategy),
       initialSizes: resolved(),
       panels: panelSpecs(),
     })
@@ -629,7 +642,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     commitLayout(next, REASONS.imperativeAction)
   }
 
-  function expandPanel(id: string): void {
+  function expandPanel(id: string, strategy?: ResizablePanelResizeStrategy): void {
     const index = panelIndexById(id)
     if (index < 0) {
       return
@@ -642,7 +655,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     }
     const next = expandPanelSizes({
       panelIndex: index,
-      strategy: RESIZE_FLAG_FOLLOWING,
+      strategy: resolveResizeStrategy(strategy),
       initialSizes: resolved(),
       panels: specs,
       expandedSize: lastExpandedSizes.get(id) ?? spec.min,
@@ -654,7 +667,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     commitLayout(next, REASONS.imperativeAction)
   }
 
-  function resizePanel(id: string, size: number): void {
+  function resizePanel(id: string, size: number, strategy?: ResizablePanelResizeStrategy): void {
     const index = panelIndexById(id)
     if (index < 0) {
       return
@@ -663,7 +676,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     const next = resizePanelToSize({
       panelIndex: index,
       size: size / 100,
-      strategy: RESIZE_FLAG_FOLLOWING,
+      strategy: resolveResizeStrategy(strategy),
       initialSizes: resolved(),
       panels: panelSpecs(),
     })
