@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { action, createSignal, flush, isPending } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Field } from '../../field'
@@ -2943,6 +2943,69 @@ describe('grouped clipboard amounts', () => {
       fireEvent.submit(acceptedErrForm)
       flush()
       expect(onAcceptedSubmit).toHaveBeenCalledWith({ qty: 19 }, expect.anything())
+    })
+
+    it('does not throw FLUSH_IN_ACTION when a Solid generator action dispatches a controlled NumberField native change and preserves action pending semantics', async () => {
+      const [val, setVal] = createSignal<number | null>(12)
+      let releaseAction!: () => void
+      const gate = new Promise<void>((resolve) => {
+        releaseAction = resolve
+      })
+      let formEl!: HTMLFormElement
+      let actionError: unknown
+
+      const triggerNumberAction = action(function* () {
+        const hidden = formEl.querySelector('input[type="number"]') as HTMLInputElement
+        hidden.value = '19'
+        hidden.dispatchEvent(new Event('change', { bubbles: true }))
+        yield gate
+      })
+
+      render(() => (
+        <div>
+          <span data-testid="nf-pending">{String(isPending(() => val()))}</span>
+          <span data-testid="nf-val">{String(val())}</span>
+          <button
+            type="button"
+            data-testid="nf-action-btn"
+            onClick={() => {
+              void triggerNumberAction().catch((error) => {
+                actionError = error
+              })
+            }}
+          >
+            Run
+          </button>
+          <form ref={formEl}>
+            <NumberField.Root
+              name="actNf"
+              value={val()}
+              onValueChange={(next) => setVal(next === 19 ? 18 : next)}
+            >
+              <NumberField.Input />
+            </NumberField.Root>
+          </form>
+        </div>
+      ))
+      flush()
+
+      fireEvent.click(screen.getByTestId('nf-action-btn'))
+      await Promise.resolve()
+      flush()
+
+      expect(actionError).toBeUndefined()
+      expect(screen.getByTestId('nf-pending').textContent).toBe('true')
+      expect(screen.getByTestId('nf-val').textContent).toBe('12')
+
+      releaseAction()
+      await gate
+      await Promise.resolve()
+      flush()
+
+      expect(actionError).toBeUndefined()
+      expect(screen.getByTestId('nf-pending').textContent).toBe('false')
+      expect(screen.getByTestId('nf-val').textContent).toBe('18')
+      expect((formEl.querySelector('input[type="number"]') as HTMLInputElement).value).toBe('18')
     })
   })
 })

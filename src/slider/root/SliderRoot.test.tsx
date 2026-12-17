@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { action, createSignal, flush, isPending } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { DirectionProvider } from '../../direction-provider'
@@ -2462,6 +2462,112 @@ describe('<Slider.Root />', () => {
         rafSpy.mockRestore()
         cancelSpy.mockRestore()
       }
+    })
+
+    it('finalizes normalized controlled native value before onValueCommitted requestSubmit without changing proposal argument', () => {
+      const [val, setVal] = createSignal(60)
+      const committedArgs: Array<number> = []
+      const submittedValues: Array<FormDataEntryValue | null> = []
+      let formEl!: HTMLFormElement
+
+      render(() => (
+        <form
+          ref={formEl}
+          onSubmit={(e) => {
+            e.preventDefault()
+            submittedValues.push(new FormData(e.currentTarget).get('norm'))
+          }}
+        >
+          <Slider.Root
+            name="norm"
+            value={val()}
+            onValueChange={(next) => setVal(next === 82 ? 81 : next)}
+            onValueCommitted={(proposed) => {
+              committedArgs.push(proposed)
+              formEl.requestSubmit()
+            }}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </form>
+      ))
+      flush()
+
+      const input = formEl.querySelector('input[type="range"]') as HTMLInputElement
+      input.value = '82'
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+
+      expect(committedArgs).toEqual([82])
+      expect(submittedValues).toEqual(['81'])
+      expect(input.value).toBe('81')
+    })
+
+    it('does not throw FLUSH_IN_ACTION when a Solid generator action dispatches a controlled Slider native change and preserves action pending semantics', async () => {
+      const [val, setVal] = createSignal(60)
+      let releaseAction!: () => void
+      const gate = new Promise<void>((resolve) => {
+        releaseAction = resolve
+      })
+      let inputEl!: HTMLInputElement
+      let actionError: unknown
+
+      const triggerSliderAction = action(function* () {
+        inputEl.value = '82'
+        inputEl.dispatchEvent(new Event('change', { bubbles: true }))
+        yield gate
+      })
+
+      render(() => (
+        <div>
+          <span data-testid="slider-pending">{String(isPending(() => val()))}</span>
+          <span data-testid="slider-val">{val()}</span>
+          <button
+            type="button"
+            data-testid="slider-action-btn"
+            onClick={() => {
+              void triggerSliderAction().catch((error) => {
+                actionError = error
+              })
+            }}
+          >
+            Run
+          </button>
+          <Slider.Root
+            name="actSlider"
+            value={val()}
+            onValueChange={(next) => setVal(next === 82 ? 81 : next)}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Thumb inputRef={(el) => (inputEl = el)} />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </div>
+      ))
+      flush()
+
+      fireEvent.click(screen.getByTestId('slider-action-btn'))
+      await Promise.resolve()
+      flush()
+
+      expect(actionError).toBeUndefined()
+      expect(screen.getByTestId('slider-pending').textContent).toBe('true')
+      expect(screen.getByTestId('slider-val').textContent).toBe('60')
+
+      releaseAction()
+      await gate
+      await Promise.resolve()
+      flush()
+
+      expect(actionError).toBeUndefined()
+      expect(screen.getByTestId('slider-pending').textContent).toBe('false')
+      expect(screen.getByTestId('slider-val').textContent).toBe('81')
+      expect(inputEl.value).toBe('81')
     })
   })
 })

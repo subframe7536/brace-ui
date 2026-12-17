@@ -248,6 +248,16 @@ export interface NumberFieldRootProps extends Omit<
  *
  * Documentation: [Base UI Number Field](https://base-ui.com/react/components/number-field)
  */
+function flushOutsideAction(): void {
+  try {
+    flush()
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.includes('FLUSH_IN_ACTION')) {
+      throw error
+    }
+  }
+}
+
 export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
   const field = useFieldRootContext(true)
   const formContext = useFormContext()
@@ -425,7 +435,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps): JSX.Element {
 
       if (controlled) {
         if (props.onValueChange) {
-          flush()
+          flushOutsideAction()
         }
       } else {
         setUncontrolledValue(validatedValue)

@@ -250,6 +250,16 @@ export interface SliderRootProps<
  *
  * Documentation: [Base UI Slider](https://base-ui.com/react/components/slider)
  */
+function flushOutsideAction(): void {
+  try {
+    flush()
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.includes('FLUSH_IN_ACTION')) {
+      throw error
+    }
+  }
+}
+
 export function SliderRoot<
   Value extends number | ReadonlyArray<number> = number | ReadonlyArray<number>,
 >(props: SliderRootProps<Value>): JSX.Element {
@@ -503,10 +513,17 @@ export function SliderRoot<
       field.setTouched(true)
 
       if (applied) {
-        onValueCommitted(newValue, createGenericEventDetails(reason, event as never))
         if (untrack(isControlled) && props.onValueChange) {
-          flush()
+          flushOutsideAction()
         }
+        const target = event.currentTarget as { tagName?: string; value?: string } | null
+        if (target && target.tagName === 'INPUT' && typeof target.value === 'string') {
+          const expected = String(getImmediateThumbValue(index))
+          if (target.value !== expected) {
+            target.value = expected
+          }
+        }
+        onValueCommitted(newValue, createGenericEventDetails(reason, event as never))
       }
     }
 
