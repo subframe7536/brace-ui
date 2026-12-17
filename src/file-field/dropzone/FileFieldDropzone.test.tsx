@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { flush } from 'solid-js'
+import { createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Field } from '../../field'
@@ -40,6 +40,38 @@ function createDragEvent(
     value: dataTransfer,
   })
   return event as Event & { dataTransfer: { dropEffect: string } }
+}
+
+function createPasteEvent(options?: {
+  files?: Array<File>
+  items?: Array<{
+    kind: string
+    type: string
+    getAsFile?: () => File | null
+  }>
+  text?: string
+  html?: string
+  cancelable?: boolean
+  composed?: boolean
+}): Event {
+  const event = new Event('paste', {
+    bubbles: true,
+    cancelable: options?.cancelable ?? true,
+    composed: options?.composed ?? true,
+  })
+  const dataByType: Record<string, string> = {
+    'text/plain': options?.text ?? '',
+    'text/html': options?.html ?? '',
+  }
+  const clipboardData = {
+    files: options?.files ?? [],
+    items: options?.items ?? [],
+    getData: (type: string) => dataByType[type] ?? '',
+  }
+  Object.defineProperty(event, 'clipboardData', {
+    value: clipboardData,
+  })
+  return event
 }
 
 describe('<FileField.Dropzone />', () => {
@@ -300,7 +332,7 @@ describe('<FileField.Dropzone />', () => {
       expect(clickSpy).toHaveBeenCalledTimes(1)
       first.unmount()
 
-      render(() => (
+      const second = render(() => (
         <FileField.Root>
           <FileField.Dropzone noClick data-testid="dz-noclick">
             Drop only
@@ -314,11 +346,42 @@ describe('<FileField.Dropzone />', () => {
       const input2 = screen.getByTestId('input-2') as HTMLInputElement
       const clickSpy2 = vi.spyOn(input2, 'click')
 
+      // noClick with default allowPaste (false) omits both role="button" and tabindex
       expect(dzNoClick.getAttribute('role')).toBeNull()
       expect(dzNoClick.getAttribute('tabindex')).toBeNull()
 
       fireEvent.click(dzNoClick)
       expect(clickSpy2).not.toHaveBeenCalled()
+      second.unmount()
+
+      const third = render(() => (
+        <FileField.Root>
+          <FileField.Dropzone noClick allowPaste data-testid="dz-noclick-paste">
+            Drop and paste
+          </FileField.Dropzone>
+          <FileField.HiddenInput data-testid="input-3" />
+        </FileField.Root>
+      ))
+      flush()
+
+      const dzNoClickPaste = screen.getByTestId('dz-noclick-paste')
+      expect(dzNoClickPaste.getAttribute('role')).toBeNull()
+      expect(dzNoClickPaste.getAttribute('tabindex')).toBe('0')
+      third.unmount()
+
+      render(() => (
+        <FileField.Root>
+          <FileField.Dropzone noClick allowPaste={false} data-testid="dz-noclick-nopaste">
+            Drop only
+          </FileField.Dropzone>
+          <FileField.HiddenInput data-testid="input-4" />
+        </FileField.Root>
+      ))
+      flush()
+
+      const dzNoClickNoPaste = screen.getByTestId('dz-noclick-nopaste')
+      expect(dzNoClickNoPaste.getAttribute('role')).toBeNull()
+      expect(dzNoClickNoPaste.getAttribute('tabindex')).toBeNull()
     })
 
     it('does not double-open file picker when clicking a nested Trigger or label inside Dropzone', () => {
@@ -389,26 +452,1308 @@ describe('<FileField.Dropzone />', () => {
   })
 
   describe('clipboard paste', () => {
-    it('supports pasting files when allowPaste is true and ignores paste when false or non-file', () => {
-      const onValueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
-      const file = createTestFile('clip.png', 256, 'image/png')
+    it('disables file paste by default (omitted/false), does not opt in via pasteTarget alone, and attaches when allowPaste is true', () => {
+      const onDefaultChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onTargetOnlyChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onFalseChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onTrueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const fileA = createTestFile('default-clip.png', 256, 'image/png')
+      const fileB = createTestFile('target-only-clip.png', 256, 'image/png')
+      const fileC = createTestFile('blocked-clip.png', 256, 'image/png')
+      const fileD = createTestFile('explicit-clip.png', 256, 'image/png')
 
-      const first = render(() => (
-        <FileField.Root onValueChange={onValueChange}>
-          <FileField.Dropzone data-testid="dz-default">No paste</FileField.Dropzone>
+      // Default (allowPaste omitted) -> disabled, native paste untouched
+      const defaultRender = render(() => (
+        <FileField.Root onValueChange={onDefaultChange}>
+          <FileField.Dropzone noClick data-testid="dz-default">
+            No paste by default
+          </FileField.Dropzone>
         </FileField.Root>
       ))
       flush()
 
-      const pasteIgnored = new Event('paste', { bubbles: true, cancelable: true })
-      Object.defineProperty(pasteIgnored, 'clipboardData', { value: { files: [file] } })
-      fireEvent(screen.getByTestId('dz-default'), pasteIgnored)
+      const dzDefault = screen.getByTestId('dz-default')
+      expect(dzDefault.getAttribute('role')).toBeNull()
+      expect(dzDefault.getAttribute('tabindex')).toBeNull()
+
+      const defaultPaste = createPasteEvent({ files: [fileA] })
+      fireEvent(dzDefault, defaultPaste)
+      expect(defaultPaste.defaultPrevented).toBe(false)
+      expect(onDefaultChange).not.toHaveBeenCalled()
+      defaultRender.unmount()
+
+      // pasteTarget alone without allowPaste -> not opt-in (both local and external untouched)
+      const extTarget = document.createElement('div')
+      document.body.append(extTarget)
+      const targetOnlyRender = render(() => (
+        <div>
+          <FileField.Root onValueChange={onTargetOnlyChange}>
+            <FileField.Dropzone pasteTarget={extTarget} data-testid="dz-target-only">
+              Target only
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root onValueChange={onTargetOnlyChange}>
+            <FileField.Dropzone pasteTarget="document" data-testid="dz-doc-only">
+              Doc only
+            </FileField.Dropzone>
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      const localTargetOnlyPaste = createPasteEvent({ files: [fileB] })
+      fireEvent(screen.getByTestId('dz-target-only'), localTargetOnlyPaste)
+      expect(localTargetOnlyPaste.defaultPrevented).toBe(false)
+
+      const extTargetOnlyPaste = createPasteEvent({ files: [fileB] })
+      fireEvent(extTarget, extTargetOnlyPaste)
+      expect(extTargetOnlyPaste.defaultPrevented).toBe(false)
+
+      const docTargetOnlyPaste = createPasteEvent({ files: [fileB] })
+      fireEvent(document.body, docTargetOnlyPaste)
+      expect(docTargetOnlyPaste.defaultPrevented).toBe(false)
+      expect(onTargetOnlyChange).not.toHaveBeenCalled()
+      targetOnlyRender.unmount()
+      extTarget.remove()
+
+      // Explicit allowPaste={false} -> disabled locally and externally
+      const falseRender = render(() => (
+        <FileField.Root onValueChange={onFalseChange}>
+          <FileField.Dropzone
+            noClick
+            allowPaste={false}
+            pasteTarget="document"
+            data-testid="dz-false"
+          >
+            No paste
+          </FileField.Dropzone>
+        </FileField.Root>
+      ))
+      flush()
+
+      const dzFalse = screen.getByTestId('dz-false')
+      expect(dzFalse.getAttribute('role')).toBeNull()
+      expect(dzFalse.getAttribute('tabindex')).toBeNull()
+
+      const falsePaste = createPasteEvent({ files: [fileC] })
+      fireEvent(dzFalse, falsePaste)
+      expect(falsePaste.defaultPrevented).toBe(false)
+      const falseDocPaste = createPasteEvent({ files: [fileC] })
+      fireEvent(document.body, falseDocPaste)
+      expect(falseDocPaste.defaultPrevented).toBe(false)
+      expect(onFalseChange).not.toHaveBeenCalled()
+      falseRender.unmount()
+
+      // Explicit allowPaste={true} -> enabled and focusable with noClick
+      render(() => (
+        <FileField.Root onValueChange={onTrueChange}>
+          <FileField.Dropzone noClick allowPaste data-testid="dz-true">
+            Paste here
+          </FileField.Dropzone>
+          <FileField.ItemList>
+            {(f) => (
+              <FileField.Item file={f}>
+                <FileField.ItemName />
+              </FileField.Item>
+            )}
+          </FileField.ItemList>
+        </FileField.Root>
+      ))
+      flush()
+
+      const dzTrue = screen.getByTestId('dz-true')
+      expect(dzTrue.getAttribute('role')).toBeNull()
+      expect(dzTrue.getAttribute('tabindex')).toBe('0')
+
+      const truePaste = createPasteEvent({ files: [fileD] })
+      fireEvent(dzTrue, truePaste)
+      expect(truePaste.defaultPrevented).toBe(true)
+      expect(onTrueChange).toHaveBeenCalledWith(
+        [fileD],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+      expect(screen.getByText('explicit-clip.png')).toBeTruthy()
+    })
+
+    it('reactively updates local/external paste behavior and noClick focusability when allowPaste changes', () => {
+      const onValueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const [allowPaste, setAllowPaste] = createSignal<boolean | undefined>(undefined)
+      const file1 = createTestFile('first.png', 100, 'image/png')
+      const file2 = createTestFile('second.png', 100, 'image/png')
+      const file3 = createTestFile('third.png', 100, 'image/png')
+      const file4 = createTestFile('fourth.png', 100, 'image/png')
+
+      render(() => (
+        <FileField.Root multiple onValueChange={onValueChange}>
+          <FileField.Dropzone
+            noClick
+            allowPaste={allowPaste()}
+            pasteTarget="document"
+            data-testid="dropzone"
+          >
+            Reactive paste
+          </FileField.Dropzone>
+        </FileField.Root>
+      ))
+      flush()
+
+      const dropzone = screen.getByTestId('dropzone')
+      // Starts undefined -> disabled locally & externally, noClick not auto-focusable
+      expect(dropzone.getAttribute('tabindex')).toBeNull()
+      const initialBlocked = createPasteEvent({ files: [file1] })
+      fireEvent(dropzone, initialBlocked)
+      expect(initialBlocked.defaultPrevented).toBe(false)
+      const initialDocBlocked = createPasteEvent({ files: [file1] })
+      fireEvent(document.body, initialDocBlocked)
+      expect(initialDocBlocked.defaultPrevented).toBe(false)
       expect(onValueChange).not.toHaveBeenCalled()
-      first.unmount()
+
+      // Toggle on -> attaches locally & externally, noClick becomes focusable
+      setAllowPaste(true)
+      flush()
+      expect(dropzone.getAttribute('tabindex')).toBe('0')
+
+      const localEnabled = createPasteEvent({ files: [file1] })
+      fireEvent(dropzone, localEnabled)
+      expect(localEnabled.defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+
+      const docEnabled = createPasteEvent({ files: [file2] })
+      fireEvent(document.body, docEnabled)
+      expect(docEnabled.defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenCalledTimes(2)
+
+      // Toggle off -> removes external listener and disables both paths
+      setAllowPaste(false)
+      flush()
+      expect(dropzone.getAttribute('tabindex')).toBeNull()
+
+      const blocked = createPasteEvent({ files: [file3] })
+      fireEvent(dropzone, blocked)
+      expect(blocked.defaultPrevented).toBe(false)
+      const docBlocked = createPasteEvent({ files: [file3] })
+      fireEvent(document.body, docBlocked)
+      expect(docBlocked.defaultPrevented).toBe(false)
+      expect(onValueChange).toHaveBeenCalledTimes(2)
+
+      // Toggle back on
+      setAllowPaste(true)
+      flush()
+      expect(dropzone.getAttribute('tabindex')).toBe('0')
+
+      const resumed = createPasteEvent({ files: [file4] })
+      fireEvent(dropzone, resumed)
+      expect(resumed.defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenCalledTimes(3)
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        [file1, file2, file4],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+    })
+
+    it('extracts files from clipboardData.items fallback and ignores ordinary text paste', () => {
+      const onValueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const file = createTestFile('from-items.png', 128, 'image/png')
 
       render(() => (
         <FileField.Root onValueChange={onValueChange}>
-          <FileField.Dropzone noClick allowPaste data-testid="dropzone">
+          <FileField.Dropzone allowPaste data-testid="dropzone">
+            Paste here
+          </FileField.Dropzone>
+        </FileField.Root>
+      ))
+      flush()
+
+      const dropzone = screen.getByTestId('dropzone')
+
+      // Ordinary text paste (empty files, string item) is ignored and not defaultPrevented
+      const textPaste = createPasteEvent({
+        files: [],
+        items: [{ kind: 'string', type: 'text/plain' }],
+      })
+      fireEvent(dropzone, textPaste)
+      expect(textPaste.defaultPrevented).toBe(false)
+      expect(onValueChange).not.toHaveBeenCalled()
+
+      // File item fallback when clipboardData.files is empty
+      const itemPaste = createPasteEvent({
+        files: [],
+        items: [
+          { kind: 'string', type: 'text/plain' },
+          { kind: 'file', type: 'image/png', getAsFile: () => file },
+        ],
+      })
+      fireEvent(dropzone, itemPaste)
+      expect(itemPaste.defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenCalledWith(
+        [file],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+    })
+
+    it('attaches pure/filename/html-only/lone-img file pastes inside editable descendants while preserving mixed rich text', () => {
+      const onValueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const pureFile = createTestFile('pure.png', 128, 'image/png')
+      const filenameFile = createTestFile('photo.png', 128, 'image/png')
+      const htmlOnlyFile = createTestFile('html-only.png', 128, 'image/png')
+      const loneImgFile = createTestFile('lone-img.png', 128, 'image/png')
+      const previewFile = createTestFile('preview.png', 128, 'image/png')
+      const btnFile = createTestFile('btn.png', 128, 'image/png')
+      const invalidCeFile = createTestFile('invalid-ce.png', 128, 'image/png')
+
+      render(() => (
+        <FileField.Root multiple onValueChange={onValueChange}>
+          <FileField.Dropzone allowPaste data-testid="dropzone">
+            <input type="text" data-testid="inner-input" />
+            <input type="button" value="Non-text" data-testid="inner-btn-input" />
+            <textarea data-testid="inner-textarea" />
+            <div contenteditable="true" data-testid="inner-editable">
+              <span data-testid="inner-editable-child">Rich text</span>
+            </div>
+            <div data-testid="inner-invalid-editable">Invalid contenteditable</div>
+          </FileField.Dropzone>
+        </FileField.Root>
+      ))
+      flush()
+
+      const innerInput = screen.getByTestId('inner-input')
+      const innerBtnInput = screen.getByTestId('inner-btn-input')
+      const innerTextarea = screen.getByTestId('inner-textarea')
+      const innerEditable = screen.getByTestId('inner-editable')
+      const innerEditableChild = screen.getByTestId('inner-editable-child')
+      const innerInvalidEditable = screen.getByTestId('inner-invalid-editable')
+      const editableTextNode = innerEditableChild.firstChild!
+      // jsdom does not implement HTMLElement.prototype.isContentEditable; mirror browser values
+      Object.defineProperty(innerEditable, 'isContentEditable', { value: true, configurable: true })
+      Object.defineProperty(innerEditableChild, 'isContentEditable', {
+        value: true,
+        configurable: true,
+      })
+      innerInvalidEditable.setAttribute('contenteditable', 'bogus')
+      Object.defineProperty(innerInvalidEditable, 'isContentEditable', {
+        value: false,
+        configurable: true,
+      })
+
+      // 1. Mixed rich text (meaningful text/plain + text/html + preview image) stays with editor
+      for (const target of [innerInput, innerTextarea, innerEditableChild]) {
+        const mixedRichText = createPasteEvent({
+          files: [previewFile],
+          text: 'Hello rich world',
+          html: '<p>Hello <b>rich</b> world</p>',
+        })
+        fireEvent(target, mixedRichText)
+        expect(mixedRichText.defaultPrevented).toBe(false)
+      }
+
+      // Text node inside contenteditable also preserves mixed rich text
+      const textNodeMixed = createPasteEvent({
+        files: [previewFile],
+        text: 'Formatted paragraph',
+        html: '<p>Formatted paragraph</p>',
+      })
+      editableTextNode.dispatchEvent(textNodeMixed)
+      expect(textNodeMixed.defaultPrevented).toBe(false)
+
+      // URL text with multi-node HTML stays with editor
+      const urlWithRichHtml = createPasteEvent({
+        files: [previewFile],
+        text: 'https://example.com/page',
+        html: '<a href="https://example.com/page">Link</a><img src="https://example.com/a.png">',
+      })
+      fireEvent(innerTextarea, urlWithRichHtml)
+      expect(urlWithRichHtml.defaultPrevented).toBe(false)
+
+      // Non-URL text with lone <img> HTML stays with editor
+      const captionWithImg = createPasteEvent({
+        files: [previewFile],
+        text: 'Figure 1 caption',
+        html: '<img src="https://example.com/a.png">',
+      })
+      fireEvent(innerTextarea, captionWithImg)
+      expect(captionWithImg.defaultPrevented).toBe(false)
+      expect(onValueChange).not.toHaveBeenCalled()
+
+      // 2. Pure image/file inside editable descendant attaches
+      const purePaste = createPasteEvent({ files: [pureFile] })
+      fireEvent(innerTextarea, purePaste)
+      expect(purePaste.defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        [pureFile],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+
+      // 3. Filename-only (text/plain present, empty text/html) attaches
+      const filenamePaste = createPasteEvent({
+        files: [filenameFile],
+        text: 'photo.png',
+        html: '',
+      })
+      fireEvent(innerInput, filenamePaste)
+      expect(filenamePaste.defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        [pureFile, filenameFile],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+
+      // 4. HTML-only image (empty text/plain, html present) attaches
+      const htmlOnlyPaste = createPasteEvent({
+        files: [htmlOnlyFile],
+        text: '',
+        html: '<img src="https://example.com/html-only.png">',
+      })
+      fireEvent(innerEditableChild, htmlOnlyPaste)
+      expect(htmlOnlyPaste.defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        [pureFile, filenameFile, htmlOnlyFile],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+
+      // 5. Lone wrapped <img> with matching URL-shaped text/plain attaches
+      const loneImgPaste = createPasteEvent({
+        files: [loneImgFile],
+        text: 'https://example.com/lone-img.png',
+        html: '<html><head><meta charset="utf-8"></head><body><!--StartFragment--><img src="https://example.com/lone-img.png" alt="lone"><!--EndFragment--></body></html>',
+      })
+      editableTextNode.dispatchEvent(loneImgPaste)
+      expect(loneImgPaste.defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        [pureFile, filenameFile, htmlOnlyFile, loneImgFile],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+
+      // 6. Non-text <input type="button"> is not treated as an editable text field
+      const btnPaste = createPasteEvent({
+        files: [btnFile],
+        text: 'Hello rich world',
+        html: '<p>Hello <b>rich</b> world</p>',
+      })
+      fireEvent(innerBtnInput, btnPaste)
+      expect(btnPaste.defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenCalledTimes(5)
+
+      // 7. Standalone invalid contenteditable relies on native isContentEditable (false -> attaches)
+      const invalidCePaste = createPasteEvent({
+        files: [invalidCeFile],
+        text: 'Hello rich world',
+        html: '<p>Hello <b>rich</b> world</p>',
+      })
+      fireEvent(innerInvalidEditable, invalidCePaste)
+      expect(invalidCePaste.defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenCalledTimes(6)
+    })
+
+    it('supports Element, accessor, CSS selector, and document pasteTarget shapes additively', () => {
+      const onElementChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onAccessorChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onSelectorChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onDocumentChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const file1 = createTestFile('el.png', 100, 'image/png')
+      const file2 = createTestFile('acc-1.png', 100, 'image/png')
+      const file3 = createTestFile('acc-2.png', 100, 'image/png')
+      const file4 = createTestFile('sel-1.png', 100, 'image/png')
+      const file5 = createTestFile('sel-2.png', 100, 'image/png')
+      const file6 = createTestFile('doc.png', 100, 'image/png')
+      const fileLocal = createTestFile('local.png', 100, 'image/png')
+
+      // 1. Direct Element target (additive with local paste)
+      const directEl = document.createElement('div')
+      document.body.append(directEl)
+      const elRender = render(() => (
+        <FileField.Root multiple onValueChange={onElementChange}>
+          <FileField.Dropzone allowPaste pasteTarget={directEl} data-testid="dz-el">
+            Dropzone
+          </FileField.Dropzone>
+        </FileField.Root>
+      ))
+      flush()
+
+      fireEvent(directEl, createPasteEvent({ files: [file1] }))
+      expect(onElementChange).toHaveBeenCalledWith(
+        [file1],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+      // Local paste still works additively without duplication
+      fireEvent(screen.getByTestId('dz-el'), createPasteEvent({ files: [fileLocal] }))
+      expect(onElementChange).toHaveBeenCalledTimes(2)
+      expect(onElementChange).toHaveBeenLastCalledWith(
+        [file1, fileLocal],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+      elRender.unmount()
+      directEl.remove()
+
+      // 2. Accessor target: starts null -> element -> replaced element -> null
+      const [accessorEl, setAccessorEl] = createSignal<Element | null | undefined>(null)
+      const firstBox = document.createElement('div')
+      const secondBox = document.createElement('div')
+      document.body.append(firstBox, secondBox)
+
+      const accRender = render(() => (
+        <FileField.Root multiple onValueChange={onAccessorChange}>
+          <FileField.Dropzone allowPaste pasteTarget={() => accessorEl()} data-testid="dz-acc">
+            Dropzone
+          </FileField.Dropzone>
+        </FileField.Root>
+      ))
+      flush()
+
+      fireEvent(firstBox, createPasteEvent({ files: [file2] }))
+      expect(onAccessorChange).not.toHaveBeenCalled()
+
+      setAccessorEl(firstBox)
+      flush()
+      fireEvent(firstBox, createPasteEvent({ files: [file2] }))
+      expect(onAccessorChange).toHaveBeenCalledWith(
+        [file2],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+
+      setAccessorEl(secondBox)
+      flush()
+      fireEvent(firstBox, createPasteEvent({ files: [file3] }))
+      expect(onAccessorChange).toHaveBeenCalledTimes(1)
+      fireEvent(secondBox, createPasteEvent({ files: [file3] }))
+      expect(onAccessorChange).toHaveBeenCalledTimes(2)
+
+      setAccessorEl(undefined)
+      flush()
+      fireEvent(secondBox, createPasteEvent({ files: [file3] }))
+      expect(onAccessorChange).toHaveBeenCalledTimes(2)
+      accRender.unmount()
+      firstBox.remove()
+      secondBox.remove()
+
+      // 3. CSS selector target: late mount + DOM replacement + invalid selector resilience
+      const [selector, setSelector] = createSignal<string>('#dynamic-composer')
+      const selRender = render(() => (
+        <FileField.Root multiple onValueChange={onSelectorChange}>
+          <FileField.Dropzone allowPaste pasteTarget={selector()} data-testid="dz-sel">
+            Dropzone
+          </FileField.Dropzone>
+        </FileField.Root>
+      ))
+      flush()
+
+      const composer1 = document.createElement('div')
+      composer1.id = 'dynamic-composer'
+      const composer1Input = document.createElement('textarea')
+      composer1.append(composer1Input)
+      document.body.append(composer1)
+
+      // Pure image paste inside selector target's textarea attaches
+      fireEvent(composer1Input, createPasteEvent({ files: [file4] }))
+      expect(onSelectorChange).toHaveBeenCalledWith(
+        [file4],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+
+      // Replace element matching the selector
+      composer1.remove()
+      const composer2 = document.createElement('div')
+      composer2.id = 'dynamic-composer'
+      document.body.append(composer2)
+
+      fireEvent(composer2, createPasteEvent({ files: [file5] }))
+      expect(onSelectorChange).toHaveBeenCalledTimes(2)
+      expect(onSelectorChange).toHaveBeenLastCalledWith(
+        [file4, file5],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+
+      // Invalid CSS selector does not throw
+      setSelector('[[[invalid')
+      flush()
+      expect(() => fireEvent(composer2, createPasteEvent({ files: [file5] }))).not.toThrow()
+      expect(onSelectorChange).toHaveBeenCalledTimes(2)
+      selRender.unmount()
+      composer2.remove()
+
+      // 4. 'document' target handles paste anywhere in ownerDocument without duplicating local paste
+      const docRender = render(() => (
+        <div>
+          <div data-testid="outside-doc">Outside</div>
+          <FileField.Root multiple onValueChange={onDocumentChange}>
+            <FileField.Dropzone allowPaste pasteTarget="document" data-testid="dz-doc">
+              Dropzone
+            </FileField.Dropzone>
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      fireEvent(screen.getByTestId('outside-doc'), createPasteEvent({ files: [file6] }))
+      expect(onDocumentChange).toHaveBeenCalledTimes(1)
+      expect(onDocumentChange).toHaveBeenLastCalledWith(
+        [file6],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+
+      // Local paste on the same Dropzone only fires once (not duplicated by document listener)
+      fireEvent(screen.getByTestId('dz-doc'), createPasteEvent({ files: [fileLocal] }))
+      expect(onDocumentChange).toHaveBeenCalledTimes(2)
+      docRender.unmount()
+    })
+
+    it('disables both local and pasteTarget paste when allowPaste is false and cleans up listeners', () => {
+      const onValueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const [allowPaste, setAllowPaste] = createSignal(true)
+      const [pasteTarget, setPasteTarget] = createSignal<
+        FileField.Dropzone.PasteTarget | undefined
+      >(undefined)
+      const file = createTestFile('toggle.png', 100, 'image/png')
+      const addSpy = vi.spyOn(document, 'addEventListener')
+      const removeSpy = vi.spyOn(document, 'removeEventListener')
+
+      const rendered = render(() => (
+        <div>
+          <div data-testid="outside">Outside</div>
+          <FileField.Root multiple onValueChange={onValueChange}>
+            <FileField.Dropzone
+              allowPaste={allowPaste()}
+              pasteTarget={pasteTarget()}
+              data-testid="dz"
+            >
+              Dropzone
+            </FileField.Dropzone>
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      // No document paste listener registered when pasteTarget is not opted in
+      expect(addSpy.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(0)
+
+      // Opt into document pasteTarget
+      setPasteTarget('document')
+      flush()
+      expect(addSpy.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(1)
+
+      fireEvent(screen.getByTestId('outside'), createPasteEvent({ files: [file] }))
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+
+      // Disable allowPaste -> removes document listener and blocks both paths
+      setAllowPaste(false)
+      flush()
+      expect(removeSpy.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(1)
+
+      fireEvent(screen.getByTestId('outside'), createPasteEvent({ files: [file] }))
+      fireEvent(screen.getByTestId('dz'), createPasteEvent({ files: [file] }))
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+
+      // Re-enable and unmount -> cleans up listener
+      setAllowPaste(true)
+      flush()
+      expect(addSpy.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(2)
+
+      rendered.unmount()
+      expect(removeSpy.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(2)
+
+      fireEvent(document.body, createPasteEvent({ files: [file] }))
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+
+      addSpy.mockRestore()
+      removeSpy.mockRestore()
+    })
+
+    it('keeps omitted, undefined, and null pasteTarget local-only with no global or document paste listener', () => {
+      const onOmittedChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onUndefinedChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onNullChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const outsideFile = createTestFile('outside.png', 100, 'image/png')
+      const localFile = createTestFile('local.png', 100, 'image/png')
+
+      const globalAddSpy = vi.spyOn(globalThis, 'addEventListener')
+      const docAddSpy = vi.spyOn(document, 'addEventListener')
+
+      const rendered = render(() => (
+        <div>
+          <div data-testid="outside-local-only">Outside</div>
+          <FileField.Root multiple onValueChange={onOmittedChange}>
+            <FileField.Dropzone allowPaste data-testid="dz-omitted">
+              Omitted target
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root multiple onValueChange={onUndefinedChange}>
+            <FileField.Dropzone allowPaste pasteTarget={undefined} data-testid="dz-undefined">
+              Undefined target
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root multiple onValueChange={onNullChange}>
+            <FileField.Dropzone allowPaste pasteTarget={null} data-testid="dz-null">
+              Null target
+            </FileField.Dropzone>
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      expect(globalAddSpy.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(0)
+      expect(docAddSpy.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(0)
+
+      const outsidePaste = createPasteEvent({ files: [outsideFile] })
+      fireEvent(screen.getByTestId('outside-local-only'), outsidePaste)
+      expect(outsidePaste.defaultPrevented).toBe(false)
+      expect(onOmittedChange).not.toHaveBeenCalled()
+      expect(onUndefinedChange).not.toHaveBeenCalled()
+      expect(onNullChange).not.toHaveBeenCalled()
+
+      for (const [testId, spy] of [
+        ['dz-omitted', onOmittedChange],
+        ['dz-undefined', onUndefinedChange],
+        ['dz-null', onNullChange],
+      ] as const) {
+        const localPaste = createPasteEvent({ files: [localFile] })
+        fireEvent(screen.getByTestId(testId), localPaste)
+        expect(localPaste.defaultPrevented).toBe(true)
+        expect(spy).toHaveBeenCalledTimes(1)
+        expect(spy).toHaveBeenLastCalledWith(
+          [localFile],
+          expect.objectContaining({ reason: 'paste' }),
+        )
+      }
+
+      rendered.unmount()
+      globalAddSpy.mockRestore()
+      docAddSpy.mockRestore()
+    })
+
+    it('prefers nearest eligible local owner over document/overlapping pasteTarget and respects cancellation', () => {
+      const onDocZoneChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onLocalZoneChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const [localDisabled, setLocalDisabled] = createSignal(false)
+      const [localAllowPaste, setLocalAllowPaste] = createSignal(true)
+      const file1 = createTestFile('local-wins.png', 100, 'image/png')
+      const file2 = createTestFile('fallback-doc.png', 100, 'image/png')
+      const file3 = createTestFile('canceled.png', 100, 'image/png')
+
+      render(() => (
+        <div>
+          <div
+            data-testid="canceling-wrapper"
+            onPaste={(event) => {
+              event.preventDefault()
+            }}
+          >
+            Cancels paste
+          </div>
+          <FileField.Root multiple onValueChange={onDocZoneChange}>
+            <FileField.Dropzone
+              allowPaste
+              pasteTarget="document"
+              data-testid="doc-dz"
+              onPaste={(event) => {
+                if (event.clipboardData?.files?.[0]?.name === 'canceled.png') {
+                  event.preventBaseUIHandler()
+                }
+              }}
+            >
+              Document zone
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root multiple disabled={localDisabled()} onValueChange={onLocalZoneChange}>
+            <FileField.Dropzone allowPaste={localAllowPaste()} data-testid="local-dz">
+              Local zone
+            </FileField.Dropzone>
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      const localDz = screen.getByTestId('local-dz')
+      const docDz = screen.getByTestId('doc-dz')
+      const cancelingWrapper = screen.getByTestId('canceling-wrapper')
+
+      // Nearest eligible local owner wins over pasteTarget="document"
+      fireEvent(localDz, createPasteEvent({ files: [file1] }))
+      expect(onLocalZoneChange).toHaveBeenCalledTimes(1)
+      expect(onLocalZoneChange).toHaveBeenLastCalledWith(
+        [file1],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+      expect(onDocZoneChange).not.toHaveBeenCalled()
+
+      // When local owner is disabled, pasteTarget="document" handles it
+      setLocalDisabled(true)
+      flush()
+      fireEvent(localDz, createPasteEvent({ files: [file2] }))
+      expect(onLocalZoneChange).toHaveBeenCalledTimes(1)
+      expect(onDocZoneChange).toHaveBeenCalledTimes(1)
+
+      // When local owner has allowPaste={false}, pasteTarget="document" handles it
+      setLocalDisabled(false)
+      setLocalAllowPaste(false)
+      flush()
+      const file2b = createTestFile('fallback-doc-2.png', 100, 'image/png')
+      fireEvent(localDz, createPasteEvent({ files: [file2b] }))
+      expect(onLocalZoneChange).toHaveBeenCalledTimes(1)
+      expect(onDocZoneChange).toHaveBeenCalledTimes(2)
+
+      // Already-canceled event on external target is respected
+      fireEvent(cancelingWrapper, createPasteEvent({ files: [file3] }))
+      expect(onDocZoneChange).toHaveBeenCalledTimes(2)
+
+      // preventBaseUIHandler on Dropzone also prevents its own pasteTarget="document" listener
+      fireEvent(docDz, createPasteEvent({ files: [file3] }))
+      expect(onDocZoneChange).toHaveBeenCalledTimes(2)
+    })
+
+    it('uses Dropzone ownerDocument and supports ShadowRoot targets safely across realms', () => {
+      const onIframeChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onShadowChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const iframeFile = createTestFile('iframe.png', 100, 'image/png')
+      const shadowFile = createTestFile('shadow.png', 100, 'image/png')
+
+      // 1. Separate HTMLDocument (iframe-like ownerDocument)
+      const otherDoc = document.implementation.createHTMLDocument('other')
+      const otherContainer = otherDoc.createElement('div')
+      const otherOutside = otherDoc.createElement('div')
+      otherDoc.body.append(otherContainer, otherOutside)
+
+      const iframeRender = render(
+        () => (
+          <FileField.Root onValueChange={onIframeChange}>
+            <FileField.Dropzone allowPaste pasteTarget="document" data-testid="iframe-dz">
+              Iframe dropzone
+            </FileField.Dropzone>
+          </FileField.Root>
+        ),
+        { container: otherContainer },
+      )
+      flush()
+
+      // Pasting in the main document does NOT trigger the other document's Dropzone
+      fireEvent(document.body, createPasteEvent({ files: [iframeFile] }))
+      expect(onIframeChange).not.toHaveBeenCalled()
+
+      // Pasting in the Dropzone's ownerDocument DOES trigger it
+      otherOutside.dispatchEvent(createPasteEvent({ files: [iframeFile] }))
+      expect(onIframeChange).toHaveBeenCalledWith(
+        [iframeFile],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+      iframeRender.unmount()
+
+      // 2. ShadowRoot selector target
+      const shadowHost = document.createElement('div')
+      document.body.append(shadowHost)
+      const shadowRoot = shadowHost.attachShadow({ mode: 'open' })
+      const shadowMount = document.createElement('div')
+      shadowRoot.append(shadowMount)
+
+      const shadowRender = render(
+        () => (
+          <div>
+            <div id="shadow-composer">
+              <textarea id="shadow-textarea" />
+            </div>
+            <FileField.Root onValueChange={onShadowChange}>
+              <FileField.Dropzone allowPaste pasteTarget="#shadow-composer">
+                Shadow dropzone
+              </FileField.Dropzone>
+            </FileField.Root>
+          </div>
+        ),
+        { container: shadowMount },
+      )
+      flush()
+
+      const shadowTextarea = shadowRoot.querySelector('#shadow-textarea')!
+      shadowTextarea.dispatchEvent(createPasteEvent({ files: [shadowFile] }))
+      expect(onShadowChange).toHaveBeenCalledWith(
+        [shadowFile],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+
+      shadowRender.unmount()
+      shadowHost.remove()
+    })
+
+    it('keeps explicit Element pasteTarget live when moved from open or closed ShadowRoot into ownerDocument', () => {
+      for (const mode of ['open', 'closed'] as const) {
+        const onValueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+        const beforeMoveFile = createTestFile(`before-${mode}.png`, 100, 'image/png')
+        const afterMoveFile = createTestFile(`after-${mode}.png`, 100, 'image/png')
+        const afterUnmountFile = createTestFile(`unmount-${mode}.png`, 100, 'image/png')
+
+        const shadowHost = document.createElement('div')
+        document.body.append(shadowHost)
+        const shadowRoot = shadowHost.attachShadow({ mode })
+        const movingTarget = document.createElement('div')
+        shadowRoot.append(movingTarget)
+
+        const rendered = render(() => (
+          <FileField.Root multiple onValueChange={onValueChange}>
+            <FileField.Dropzone allowPaste pasteTarget={movingTarget}>
+              Dropzone
+            </FileField.Dropzone>
+          </FileField.Root>
+        ))
+        flush()
+
+        movingTarget.dispatchEvent(createPasteEvent({ files: [beforeMoveFile] }))
+        flush()
+        expect(onValueChange).toHaveBeenCalledTimes(1)
+        expect(onValueChange).toHaveBeenLastCalledWith(
+          [beforeMoveFile],
+          expect.objectContaining({ reason: 'paste' }),
+        )
+
+        // Move the same Element from ShadowRoot into Dropzone ownerDocument
+        document.body.append(movingTarget)
+        movingTarget.dispatchEvent(createPasteEvent({ files: [afterMoveFile] }))
+        expect(onValueChange).toHaveBeenCalledTimes(2)
+        expect(onValueChange).toHaveBeenLastCalledWith(
+          [beforeMoveFile, afterMoveFile],
+          expect.objectContaining({ reason: 'paste' }),
+        )
+
+        rendered.unmount()
+        movingTarget.dispatchEvent(createPasteEvent({ files: [afterUnmountFile] }))
+        expect(onValueChange).toHaveBeenCalledTimes(2)
+
+        movingTarget.remove()
+        shadowHost.remove()
+      }
+    })
+
+    it('preserves outer local Dropzone priority and cancellation over external pasteTarget across open and closed ShadowRoots', () => {
+      for (const mode of ['open', 'closed'] as const) {
+        const onLocalChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+        const onExternalChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+        const onDocChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+        const [localDisabled, setLocalDisabled] = createSignal(false)
+        const [localReadOnly, setLocalReadOnly] = createSignal(false)
+        const [localAllowPaste, setLocalAllowPaste] = createSignal(true)
+        let vetoMode: 'none' | 'preventDefault' | 'preventBaseUI' | 'cancelDetails' = 'none'
+
+        const shadowHost = document.createElement('div')
+        const shadowRoot = shadowHost.attachShadow({ mode })
+        const innerTarget = document.createElement('div')
+        shadowRoot.append(innerTarget)
+
+        const rendered = render(() => (
+          <div>
+            <FileField.Root
+              multiple
+              disabled={localDisabled()}
+              readOnly={localReadOnly()}
+              onValueChange={(files, details) => {
+                if (vetoMode === 'cancelDetails') {
+                  details.cancel()
+                  return
+                }
+                onLocalChange(files, details)
+              }}
+            >
+              <FileField.Dropzone
+                allowPaste={localAllowPaste()}
+                data-testid={`outer-local-${mode}`}
+                onPaste={(event) => {
+                  if (vetoMode === 'preventDefault') {
+                    event.preventDefault()
+                  } else if (vetoMode === 'preventBaseUI') {
+                    event.preventBaseUIHandler()
+                  }
+                }}
+              >
+                Outer local
+              </FileField.Dropzone>
+            </FileField.Root>
+            <FileField.Root multiple onValueChange={onExternalChange}>
+              <FileField.Dropzone allowPaste pasteTarget={() => innerTarget}>
+                External specific
+              </FileField.Dropzone>
+            </FileField.Root>
+            <FileField.Root multiple onValueChange={onDocChange}>
+              <FileField.Dropzone allowPaste pasteTarget="document">
+                Document fallback
+              </FileField.Dropzone>
+            </FileField.Root>
+          </div>
+        ))
+        flush()
+
+        const outerLocal = screen.getByTestId(`outer-local-${mode}`)
+        outerLocal.append(shadowHost)
+
+        // 1. Eligible outer local Dropzone has first refusal and consumes once
+        const f1 = createTestFile(`local-first-${mode}.png`, 100, 'image/png')
+        innerTarget.dispatchEvent(createPasteEvent({ files: [f1] }))
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onLocalChange).toHaveBeenLastCalledWith(
+          [f1],
+          expect.objectContaining({ reason: 'paste' }),
+        )
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 2. Local preventDefault() vetoes external pasteTarget
+        vetoMode = 'preventDefault'
+        const f2 = createTestFile(`veto-default-${mode}.png`, 100, 'image/png')
+        innerTarget.dispatchEvent(createPasteEvent({ files: [f2] }))
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 3. Local preventBaseUIHandler() vetoes external pasteTarget
+        vetoMode = 'preventBaseUI'
+        const f3 = createTestFile(`veto-baseui-${mode}.png`, 100, 'image/png')
+        innerTarget.dispatchEvent(createPasteEvent({ files: [f3] }))
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 4. Local details.cancel() prevents external pasteTarget from receiving
+        vetoMode = 'cancelDetails'
+        const f4 = createTestFile(`veto-details-${mode}.png`, 100, 'image/png')
+        innerTarget.dispatchEvent(createPasteEvent({ files: [f4] }))
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 5. When outer local is ineligible (disabled / readOnly / allowPaste=false), specific beats document
+        vetoMode = 'none'
+        setLocalDisabled(true)
+        flush()
+        const f5 = createTestFile(`fallback-disabled-${mode}.png`, 100, 'image/png')
+        innerTarget.dispatchEvent(createPasteEvent({ files: [f5] }))
+        expect(onExternalChange).toHaveBeenCalledTimes(1)
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        setLocalDisabled(false)
+        setLocalReadOnly(true)
+        flush()
+        const f6 = createTestFile(`fallback-readonly-${mode}.png`, 100, 'image/png')
+        innerTarget.dispatchEvent(createPasteEvent({ files: [f6] }))
+        expect(onExternalChange).toHaveBeenCalledTimes(2)
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        setLocalReadOnly(false)
+        setLocalAllowPaste(false)
+        flush()
+        const f7 = createTestFile(`fallback-no-paste-${mode}.png`, 100, 'image/png')
+        innerTarget.dispatchEvent(createPasteEvent({ files: [f7] }))
+        expect(onExternalChange).toHaveBeenCalledTimes(3)
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        rendered.unmount()
+      }
+    })
+
+    it('defers preallocated detached Element pasteTarget once attached under an eligible local Dropzone', () => {
+      const onLocalChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onExternalChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onDocChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const [localDisabled, setLocalDisabled] = createSignal(false)
+      let vetoMode:
+        | 'none'
+        | 'preventDefault'
+        | 'preventBaseUI'
+        | 'cancelDetails'
+        | 'stopPropagation' = 'none'
+
+      // Detached when bound to pasteTarget
+      const preallocatedTarget = document.createElement('div')
+
+      const rendered = render(() => (
+        <div>
+          <FileField.Root
+            multiple
+            disabled={localDisabled()}
+            onValueChange={(files, details) => {
+              if (vetoMode === 'cancelDetails') {
+                details.cancel()
+                return
+              }
+              onLocalChange(files, details)
+            }}
+          >
+            <FileField.Dropzone
+              allowPaste
+              data-testid="outer-local-preallocated"
+              onPaste={(event) => {
+                if (vetoMode === 'preventDefault') {
+                  event.preventDefault()
+                } else if (vetoMode === 'preventBaseUI') {
+                  event.preventBaseUIHandler()
+                } else if (vetoMode === 'stopPropagation') {
+                  event.stopPropagation()
+                }
+              }}
+            >
+              Outer local
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root multiple onValueChange={onExternalChange}>
+            <FileField.Dropzone allowPaste pasteTarget={preallocatedTarget}>
+              External specific
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root multiple onValueChange={onDocChange}>
+            <FileField.Dropzone allowPaste pasteTarget="document">
+              Document fallback
+            </FileField.Dropzone>
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      // Still detached -> external direct listener handles it
+      const detachedFile = createTestFile('detached.png', 100, 'image/png')
+      preallocatedTarget.dispatchEvent(createPasteEvent({ files: [detachedFile] }))
+      flush()
+      expect(onExternalChange).toHaveBeenCalledTimes(1)
+      expect(onLocalChange).not.toHaveBeenCalled()
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      // Attach under eligible outer local Dropzone without changing pasteTarget prop identity
+      const outerLocal = screen.getByTestId('outer-local-preallocated')
+      outerLocal.append(preallocatedTarget)
+
+      // 1. Eligible local Dropzone accepts and consumes once
+      const f1 = createTestFile('attached-local.png', 100, 'image/png')
+      preallocatedTarget.dispatchEvent(createPasteEvent({ files: [f1] }))
+      flush()
+      expect(onLocalChange).toHaveBeenCalledTimes(1)
+      expect(onLocalChange).toHaveBeenLastCalledWith(
+        [f1],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+      expect(onExternalChange).toHaveBeenCalledTimes(1)
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      // 2. Local preventDefault() vetoes external
+      vetoMode = 'preventDefault'
+      preallocatedTarget.dispatchEvent(
+        createPasteEvent({ files: [createTestFile('veto-default.png', 100, 'image/png')] }),
+      )
+      expect(onLocalChange).toHaveBeenCalledTimes(1)
+      expect(onExternalChange).toHaveBeenCalledTimes(1)
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      // 3. Local preventBaseUIHandler() vetoes external
+      vetoMode = 'preventBaseUI'
+      preallocatedTarget.dispatchEvent(
+        createPasteEvent({ files: [createTestFile('veto-baseui.png', 100, 'image/png')] }),
+      )
+      expect(onLocalChange).toHaveBeenCalledTimes(1)
+      expect(onExternalChange).toHaveBeenCalledTimes(1)
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      // 4. Local details.cancel() vetoes external
+      vetoMode = 'cancelDetails'
+      preallocatedTarget.dispatchEvent(
+        createPasteEvent({ files: [createTestFile('veto-details.png', 100, 'image/png')] }),
+      )
+      expect(onLocalChange).toHaveBeenCalledTimes(1)
+      expect(onExternalChange).toHaveBeenCalledTimes(1)
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      // 5. Local stopPropagation() prevents document drain (even when local is disabled)
+      vetoMode = 'stopPropagation'
+      setLocalDisabled(true)
+      flush()
+      preallocatedTarget.dispatchEvent(
+        createPasteEvent({ files: [createTestFile('veto-stop.png', 100, 'image/png')] }),
+      )
+      expect(onLocalChange).toHaveBeenCalledTimes(1)
+      expect(onExternalChange).toHaveBeenCalledTimes(1)
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      // 6. When outer local is disabled without veto, external specific receives once (beating document)
+      vetoMode = 'none'
+      const f6 = createTestFile('fallback-disabled.png', 100, 'image/png')
+      preallocatedTarget.dispatchEvent(createPasteEvent({ files: [f6] }))
+      flush()
+      expect(onExternalChange).toHaveBeenCalledTimes(2)
+      expect(onExternalChange).toHaveBeenLastCalledWith(
+        [detachedFile, f6],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+      expect(onDocChange).not.toHaveBeenCalled()
+
+      rendered.unmount()
+    })
+
+    it('defers ShadowRoot pasteTarget when target paste handler removes its open or closed host without stopping propagation', () => {
+      for (const mode of ['open', 'closed'] as const) {
+        const onLocalChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+        const onExternalChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+        const onDocChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+        const [localDisabled, setLocalDisabled] = createSignal(false)
+        let vetoMode:
+          | 'none'
+          | 'preventDefault'
+          | 'preventBaseUI'
+          | 'cancelDetails'
+          | 'stopPropagation' = 'none'
+
+        const shadowHost = document.createElement('div')
+        const shadowRoot = shadowHost.attachShadow({ mode })
+        const innerTarget = document.createElement('div')
+        shadowRoot.append(innerTarget)
+        innerTarget.addEventListener('paste', () => {
+          shadowHost.remove()
+        })
+
+        const rendered = render(() => (
+          <div>
+            <FileField.Root
+              multiple
+              disabled={localDisabled()}
+              onValueChange={(files, details) => {
+                if (vetoMode === 'cancelDetails') {
+                  details.cancel()
+                  return
+                }
+                onLocalChange(files, details)
+              }}
+            >
+              <FileField.Dropzone
+                allowPaste
+                data-testid={`outer-local-disconnect-${mode}`}
+                onPaste={(event) => {
+                  if (vetoMode === 'preventDefault') {
+                    event.preventDefault()
+                  } else if (vetoMode === 'preventBaseUI') {
+                    event.preventBaseUIHandler()
+                  } else if (vetoMode === 'stopPropagation') {
+                    event.stopPropagation()
+                  }
+                }}
+              >
+                Outer local
+              </FileField.Dropzone>
+            </FileField.Root>
+            <FileField.Root multiple onValueChange={onExternalChange}>
+              <FileField.Dropzone allowPaste pasteTarget={innerTarget}>
+                External specific
+              </FileField.Dropzone>
+            </FileField.Root>
+            <FileField.Root multiple onValueChange={onDocChange}>
+              <FileField.Dropzone allowPaste pasteTarget="document">
+                Document fallback
+              </FileField.Dropzone>
+            </FileField.Root>
+          </div>
+        ))
+        flush()
+
+        const outerLocal = screen.getByTestId(`outer-local-disconnect-${mode}`)
+
+        // 1. Eligible local Dropzone still gets first refusal and consumes once after host removal
+        outerLocal.append(shadowHost)
+        const f1 = createTestFile(`disconnect-local-${mode}.png`, 100, 'image/png')
+        innerTarget.dispatchEvent(createPasteEvent({ files: [f1] }))
+        flush()
+        expect(shadowHost.isConnected).toBe(false)
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onLocalChange).toHaveBeenLastCalledWith(
+          [f1],
+          expect.objectContaining({ reason: 'paste' }),
+        )
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 2. Local preventDefault() still vetoes external after host removal
+        vetoMode = 'preventDefault'
+        outerLocal.append(shadowHost)
+        innerTarget.dispatchEvent(
+          createPasteEvent({
+            files: [createTestFile(`disconnect-default-${mode}.png`, 100, 'image/png')],
+          }),
+        )
+        expect(shadowHost.isConnected).toBe(false)
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 3. Local preventBaseUIHandler() still vetoes external after host removal
+        vetoMode = 'preventBaseUI'
+        outerLocal.append(shadowHost)
+        innerTarget.dispatchEvent(
+          createPasteEvent({
+            files: [createTestFile(`disconnect-baseui-${mode}.png`, 100, 'image/png')],
+          }),
+        )
+        expect(shadowHost.isConnected).toBe(false)
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 4. Local details.cancel() still vetoes external after host removal
+        vetoMode = 'cancelDetails'
+        outerLocal.append(shadowHost)
+        innerTarget.dispatchEvent(
+          createPasteEvent({
+            files: [createTestFile(`disconnect-details-${mode}.png`, 100, 'image/png')],
+          }),
+        )
+        expect(shadowHost.isConnected).toBe(false)
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 5. Local stopPropagation() prevents document drain after host removal
+        vetoMode = 'stopPropagation'
+        setLocalDisabled(true)
+        flush()
+        outerLocal.append(shadowHost)
+        innerTarget.dispatchEvent(
+          createPasteEvent({
+            files: [createTestFile(`disconnect-stop-${mode}.png`, 100, 'image/png')],
+          }),
+        )
+        expect(shadowHost.isConnected).toBe(false)
+        expect(onLocalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).not.toHaveBeenCalled()
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        // 6. When outer local is disabled without veto, external specific drains once at document
+        vetoMode = 'none'
+        outerLocal.append(shadowHost)
+        const f6 = createTestFile(`disconnect-fallback-${mode}.png`, 100, 'image/png')
+        innerTarget.dispatchEvent(createPasteEvent({ files: [f6] }))
+        flush()
+        expect(shadowHost.isConnected).toBe(false)
+        expect(onExternalChange).toHaveBeenCalledTimes(1)
+        expect(onExternalChange).toHaveBeenLastCalledWith(
+          [f6],
+          expect.objectContaining({ reason: 'paste' }),
+        )
+        expect(onDocChange).not.toHaveBeenCalled()
+
+        rendered.unmount()
+      }
+    })
+
+    it('respects consumer event.preventDefault, preventBaseUIHandler, and details.cancel', () => {
+      const onValueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const file = createTestFile('cancel.png', 128, 'image/png')
+      let mode: 'none' | 'preventDefault' | 'preventBaseUI' | 'cancelDetails' = 'preventDefault'
+
+      render(() => (
+        <FileField.Root
+          onValueChange={(files, details) => {
+            if (mode === 'cancelDetails') {
+              details.cancel()
+              return
+            }
+            onValueChange(files, details)
+          }}
+        >
+          <FileField.Dropzone
+            allowPaste
+            data-testid="dropzone"
+            onPaste={(event) => {
+              if (mode === 'preventDefault') {
+                event.preventDefault()
+              } else if (mode === 'preventBaseUI') {
+                event.preventBaseUIHandler()
+              }
+            }}
+          >
             Paste here
           </FileField.Dropzone>
           <FileField.ItemList>
@@ -423,27 +1768,168 @@ describe('<FileField.Dropzone />', () => {
       flush()
 
       const dropzone = screen.getByTestId('dropzone')
-      // noClick + allowPaste remains focusable via tabindex="0" without role="button"
-      expect(dropzone.getAttribute('role')).toBeNull()
-      expect(dropzone.getAttribute('tabindex')).toBe('0')
 
-      // Non-file paste is ignored and not defaultPrevented
-      const textPaste = new Event('paste', { bubbles: true, cancelable: true })
-      Object.defineProperty(textPaste, 'clipboardData', { value: { files: [] } })
-      fireEvent(dropzone, textPaste)
-      expect(textPaste.defaultPrevented).toBe(false)
+      // 1. Consumer event.preventDefault()
+      fireEvent(dropzone, createPasteEvent({ files: [file] }))
       expect(onValueChange).not.toHaveBeenCalled()
+      expect(screen.queryByText('cancel.png')).toBeNull()
 
-      // File paste adds file and prevents default
-      const filePaste = new Event('paste', { bubbles: true, cancelable: true })
-      Object.defineProperty(filePaste, 'clipboardData', { value: { files: [file] } })
-      fireEvent(dropzone, filePaste)
-      expect(filePaste.defaultPrevented).toBe(true)
+      // 2. Consumer event.preventBaseUIHandler()
+      mode = 'preventBaseUI'
+      const baseUiCancelled = createPasteEvent({ files: [file] })
+      fireEvent(dropzone, baseUiCancelled)
+      expect(baseUiCancelled.defaultPrevented).toBe(false)
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(screen.queryByText('cancel.png')).toBeNull()
+
+      // 3. details.cancel() inside onValueChange
+      mode = 'cancelDetails'
+      const detailsCancelled = createPasteEvent({ files: [file] })
+      fireEvent(dropzone, detailsCancelled)
+      expect(detailsCancelled.defaultPrevented).toBe(true)
+      expect(screen.queryByText('cancel.png')).toBeNull()
+    })
+
+    it('reuses normal validation, limits, onReject, and HiddenInput sync on paste', () => {
+      const onValueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onReject = vi.fn<NonNullable<FileField.Root.Props['onReject']>>()
+      const good1 = createTestFile('ok1.png', 100, 'image/png')
+      const good2 = createTestFile('ok2.png', 100, 'image/png')
+      const badType = createTestFile('doc.pdf', 100, 'application/pdf')
+      const tooBig = createTestFile('huge.png', 2000, 'image/png')
+
+      render(() => (
+        <FileField.Root
+          multiple
+          accept="image/*"
+          maxSize={500}
+          maxFiles={1}
+          onValueChange={onValueChange}
+          onReject={onReject}
+        >
+          <FileField.Dropzone allowPaste data-testid="dropzone">
+            Paste images
+          </FileField.Dropzone>
+          <FileField.HiddenInput data-testid="hidden-input" />
+        </FileField.Root>
+      ))
+      flush()
+
+      const dropzone = screen.getByTestId('dropzone')
+      fireEvent(dropzone, createPasteEvent({ files: [good1, badType, tooBig, good2] }))
+
       expect(onValueChange).toHaveBeenCalledWith(
+        [good1],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+      expect(onReject).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({ file: badType, reason: 'file-invalid-type' }),
+          expect.objectContaining({ file: tooBig, reason: 'file-too-large' }),
+          expect.objectContaining({ file: good2, reason: 'too-many-files' }),
+        ]),
+        expect.objectContaining({ reason: 'paste' }),
+      )
+    })
+
+    it('keeps drag, click, and paste independent and stays local to the Dropzone', () => {
+      const onPasteOnlyChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onNoPasteChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const file = createTestFile('indep.png', 120, 'image/png')
+
+      render(() => (
+        <div>
+          <div data-testid="outside">Outside</div>
+          <FileField.Root onValueChange={onPasteOnlyChange}>
+            <FileField.Dropzone allowPaste noClick noDrag data-testid="dz-paste-only">
+              Paste only
+            </FileField.Dropzone>
+            <FileField.HiddenInput data-testid="input-paste-only" />
+          </FileField.Root>
+          <FileField.Root onValueChange={onNoPasteChange}>
+            <FileField.Dropzone allowPaste={false} data-testid="dz-no-paste">
+              Click and drag only
+            </FileField.Dropzone>
+            <FileField.HiddenInput data-testid="input-no-paste" />
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      const outside = screen.getByTestId('outside')
+      const dzPasteOnly = screen.getByTestId('dz-paste-only')
+      const dzNoPaste = screen.getByTestId('dz-no-paste')
+      const pasteOnlyInput = screen.getByTestId('input-paste-only') as HTMLInputElement
+      const noPasteInput = screen.getByTestId('input-no-paste') as HTMLInputElement
+      const pasteOnlyClickSpy = vi.spyOn(pasteOnlyInput, 'click')
+      const noPasteClickSpy = vi.spyOn(noPasteInput, 'click')
+
+      // Pasting outside does not trigger either Dropzone (local scope, no document listener)
+      const outsidePaste = createPasteEvent({ files: [file] })
+      fireEvent(outside, outsidePaste)
+      expect(outsidePaste.defaultPrevented).toBe(false)
+      expect(onPasteOnlyChange).not.toHaveBeenCalled()
+      expect(onNoPasteChange).not.toHaveBeenCalled()
+
+      // noClick + noDrag still supports paste
+      fireEvent.click(dzPasteOnly)
+      expect(pasteOnlyClickSpy).not.toHaveBeenCalled()
+      fireEvent(dzPasteOnly, createDragEvent('drop', [file]))
+      expect(onPasteOnlyChange).not.toHaveBeenCalled()
+
+      fireEvent(dzPasteOnly, createPasteEvent({ files: [file] }))
+      expect(onPasteOnlyChange).toHaveBeenCalledWith(
         [file],
         expect.objectContaining({ reason: 'paste' }),
       )
-      expect(screen.getByText('clip.png')).toBeTruthy()
+
+      // allowPaste={false} still supports click and drag/drop
+      fireEvent.click(dzNoPaste)
+      expect(noPasteClickSpy).toHaveBeenCalledTimes(1)
+      fireEvent(dzNoPaste, createDragEvent('drop', [file]))
+      expect(onNoPasteChange).toHaveBeenCalledWith(
+        [file],
+        expect.objectContaining({ reason: 'drop' }),
+      )
+    })
+
+    it('prevents duplicate consumption when native paste bubbles through nested Dropzones', () => {
+      const onOuterChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onInnerChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const file1 = createTestFile('nested-1.png', 100, 'image/png')
+      const file2 = createTestFile('nested-2.png', 100, 'image/png')
+
+      render(() => (
+        <FileField.Root multiple onValueChange={onOuterChange}>
+          <FileField.Dropzone allowPaste data-testid="outer-dz">
+            <FileField.Root multiple onValueChange={onInnerChange}>
+              <FileField.Dropzone allowPaste data-testid="inner-dz">
+                Inner
+              </FileField.Dropzone>
+            </FileField.Root>
+          </FileField.Dropzone>
+        </FileField.Root>
+      ))
+      flush()
+
+      const innerDz = screen.getByTestId('inner-dz')
+
+      // Standard cancelable paste event bubbling from inner to outer
+      const cancelablePaste = createPasteEvent({ files: [file1], cancelable: true })
+      fireEvent(innerDz, cancelablePaste)
+      expect(cancelablePaste.defaultPrevented).toBe(true)
+      expect(onInnerChange).toHaveBeenCalledTimes(1)
+      expect(onInnerChange).toHaveBeenCalledWith(
+        [file1],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+      expect(onOuterChange).not.toHaveBeenCalled()
+
+      // Non-cancelable synthetic paste event also deduplicates via WeakSet tracking
+      const nonCancelablePaste = createPasteEvent({ files: [file2], cancelable: false })
+      fireEvent(innerDz, nonCancelablePaste)
+      expect(onInnerChange).toHaveBeenCalledTimes(2)
+      expect(onOuterChange).not.toHaveBeenCalled()
     })
   })
 
