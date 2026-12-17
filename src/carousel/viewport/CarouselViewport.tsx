@@ -151,12 +151,14 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
   const direction = useDirection()
 
   const [viewportEl, setViewportEl] = createSignal<HTMLDivElement | null>(null)
+  const [holdScrollSnapOff, setHoldScrollSnapOff] = createSignal(false)
   let currentViewport: HTMLDivElement | null = null
 
   const scrollEndTimeout = createTimeout()
   const suppressClickTimeout = createTimeout()
   let isProgrammaticScroll = false
   let programmaticTargetOffset: number | null = null
+  let scrollToSlideSeq = 0
   let pendingDragReason = false
   let suppressNextClick = false
 
@@ -267,6 +269,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     if (!slideEl) {
       return
     }
+    scrollToSlideSeq += 1
 
     const orientation = untrack(root.orientation)
     const align = untrack(root.align)
@@ -285,6 +288,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       isProgrammaticScroll = false
       programmaticTargetOffset = null
       scrollEndTimeout.clear()
+      setHoldScrollSnapOff(false)
       updateMetrics(viewport)
       return
     }
@@ -309,6 +313,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       viewport.scrollTop = offset
     }
 
+    setHoldScrollSnapOff(false)
     updateMetrics(viewport)
   }
 
@@ -435,6 +440,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     activePointerId = null
     hasMovedBeyondThreshold = false
     lastDragDelta = 0
+    setHoldScrollSnapOff(false)
 
     if (viewport) {
       viewport.style.scrollBehavior = ''
@@ -478,15 +484,21 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       })
       pendingDragReason = true
       const targetIndex = resolveDragTargetIndex(viewport, finalDelta, elapsedMs)
-      root.setDragging(false)
       if (targetIndex !== untrack(root.index)) {
+        const prevScrollToSeq = scrollToSlideSeq
         const accepted = root.syncIndexFromScroll(targetIndex, 'pointer', event)
-        if (accepted && untrack(root.index) === targetIndex) {
+        if (accepted) {
           scrollToSlide(targetIndex)
+        } else if (scrollToSlideSeq === prevScrollToSeq) {
+          // Controlled parent updates flush in the microtask; keep scroll-snap disabled
+          // until the reconciled or committed scrollToSlide runs so the browser does not
+          // instantaneously snap back before the smooth scroll starts.
+          setHoldScrollSnapOff(true)
         }
       } else {
         scrollToSlide(untrack(root.index))
       }
+      root.setDragging(false)
       pendingDragReason = false
     } else {
       root.setDragging(false)
@@ -727,10 +739,11 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     const isHorizontal = root.orientation() === 'horizontal'
     const isDisabled = root.disabled()
     const isDragging = root.dragging()
+    const disableSnap = isDragging || holdScrollSnapOff()
     return {
       'overflow-x': isDisabled ? 'hidden' : isHorizontal ? 'auto' : 'hidden',
       'overflow-y': isDisabled ? 'hidden' : isHorizontal ? 'hidden' : 'auto',
-      'scroll-snap-type': isDragging ? 'none' : isHorizontal ? 'x mandatory' : 'y mandatory',
+      'scroll-snap-type': disableSnap ? 'none' : isHorizontal ? 'x mandatory' : 'y mandatory',
       ...(isDragging ? { 'user-select': 'none' } : {}),
     }
   }

@@ -3,6 +3,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  latest,
   omit,
   onCleanup,
   onSettled,
@@ -473,13 +474,26 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     }
     const isControlled = untrack(() => props.index !== undefined)
     const accepted = commitIndex(targetIndex, reason, event, undefined, undefined, false)
-    if (!accepted && targetIndex !== untrack(index)) {
+    const readCommittedIndex = (): number => {
+      if (!isControlled) {
+        return untrack(index)
+      }
+      const rawControlled = untrack(() => latest(() => props.index))
+      if (rawControlled === undefined) {
+        return untrack(index)
+      }
+      const normalized = normalizeSlideIndex(rawControlled, 0)
+      const total = untrack(count)
+      return total <= 0 ? normalized : Math.min(Math.max(0, normalized), total - 1)
+    }
+    const committedIndex = readCommittedIndex()
+    if (!accepted && targetIndex !== committedIndex) {
       // Revert scroll position if change was canceled by onIndexChange
-      scrollToSlideImpl?.(untrack(index), { instant: false })
+      scrollToSlideImpl?.(committedIndex, { instant: false })
       return false
     }
     if (accepted && isControlled) {
-      if (untrack(index) === targetIndex) {
+      if (committedIndex === targetIndex) {
         // Parent updated controlled index synchronously in onIndexChange.
         lastSyncedIndex = targetIndex
         return true
@@ -487,18 +501,21 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       // Give the parent one microtask to commit the new controlled index; if it
       // ignores onIndexChange (neither canceling nor updating index), reconcile
       // the viewport back to the committed controlled index.
-      pendingControlledScrollSyncTarget = targetIndex
+      // Only suppress the effect scroll for native scrollend, where the viewport
+      // is already positioned at targetIndex (not for pointer drag release).
+      pendingControlledScrollSyncTarget = reason === 'pointer' ? null : targetIndex
       const token = ++controlledReconcileToken
       queueMicrotask(() => {
         if (disposed || token !== controlledReconcileToken) {
           return
         }
         pendingControlledScrollSyncTarget = null
-        const committed = untrack(index)
+        const committed = readCommittedIndex()
         if (committed !== targetIndex) {
           scrollToSlideImpl?.(committed, { instant: false })
         }
       })
+      return false
     }
     return accepted
   }

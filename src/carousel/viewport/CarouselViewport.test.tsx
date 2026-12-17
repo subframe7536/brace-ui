@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { flush } from 'solid-js'
+import { createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Carousel } from '..'
@@ -267,5 +267,253 @@ describe('<Carousel.Viewport />', () => {
       2,
       expect.objectContaining({ reason: 'pointer' }),
     )
+  })
+
+  it('scrolls smoothly on uncontrolled threshold drag and snaps back on short drag', () => {
+    const onIndexChange = vi.fn<OnIndexChange>()
+    render(() => (
+      <Carousel.Root aria-label="Uncontrolled smooth drag" onIndexChange={onIndexChange}>
+        <Carousel.Viewport data-testid="viewport">
+          <Carousel.Track>
+            <Carousel.Item data-testid="slide-0">Slide 1</Carousel.Item>
+            <Carousel.Item data-testid="slide-1">Slide 2</Carousel.Item>
+            <Carousel.Item data-testid="slide-2">Slide 3</Carousel.Item>
+          </Carousel.Track>
+        </Carousel.Viewport>
+      </Carousel.Root>
+    ))
+
+    const viewport = screen.getByTestId('viewport')
+    const slides = [
+      screen.getByTestId('slide-0'),
+      screen.getByTestId('slide-1'),
+      screen.getByTestId('slide-2'),
+    ]
+    mockHorizontalLayout(viewport, slides, 400)
+
+    const scrollToCalls: Array<{ options: ScrollToOptions; snapType: string }> = []
+    viewport.scrollTo = vi.fn<(options?: ScrollToOptions | number) => void>((options) => {
+      if (typeof options === 'object' && options !== null) {
+        scrollToCalls.push({ options, snapType: viewport.style.scrollSnapType })
+        if (typeof options.left === 'number') {
+          viewport.scrollLeft = options.left
+        }
+      }
+    }) as unknown as typeof viewport.scrollTo
+
+    // 1. Short drag (15px < 20px fast min and < 50px threshold) snaps back smoothly to 0
+    fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 200 })
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 185 })
+    flush()
+    expect(viewport.scrollLeft).toBe(15)
+    fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 185 })
+    flush()
+
+    expect(onIndexChange).not.toHaveBeenCalled()
+    expect(scrollToCalls).toEqual([{ options: { left: 0, behavior: 'smooth' }, snapType: 'none' }])
+    expect(viewport.scrollLeft).toBe(0)
+    expect(viewport.style.scrollSnapType).toBe('x mandatory')
+
+    // 2. Threshold drag (65px >= 50px, < 50% of 400px) advances smoothly to slide 1
+    scrollToCalls.length = 0
+    fireEvent.pointerDown(viewport, { button: 0, pointerId: 2, pointerType: 'mouse', clientX: 200 })
+    fireEvent.pointerMove(window, { pointerId: 2, pointerType: 'mouse', clientX: 135 })
+    flush()
+    expect(viewport.scrollLeft).toBe(65)
+    fireEvent.pointerUp(window, { pointerId: 2, pointerType: 'mouse', clientX: 135 })
+    flush()
+
+    expect(onIndexChange).toHaveBeenCalledTimes(1)
+    expect(onIndexChange).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ reason: 'pointer' }),
+    )
+    expect(scrollToCalls).toEqual([
+      { options: { left: 400, behavior: 'smooth' }, snapType: 'none' },
+    ])
+    expect(viewport.scrollLeft).toBe(400)
+    expect(viewport.style.scrollSnapType).toBe('x mandatory')
+  })
+
+  it('keeps scroll-snap off until controlled drag scrolls smoothly for sync, microtask, and canceled updates', async () => {
+    const [index, setIndex] = createSignal(0)
+    let mode: 'sync' | 'microtask' | 'cancel' | 'ignore' = 'sync'
+    const onIndexChange = vi.fn<OnIndexChange>((next, details) => {
+      if (mode === 'sync') {
+        setIndex(next)
+      } else if (mode === 'microtask') {
+        queueMicrotask(() => setIndex(next))
+      } else if (mode === 'cancel') {
+        details.cancel()
+      }
+    })
+
+    render(() => (
+      <Carousel.Root
+        aria-label="Controlled smooth drag"
+        index={index()}
+        onIndexChange={onIndexChange}
+      >
+        <Carousel.Viewport data-testid="viewport">
+          <Carousel.Track>
+            <Carousel.Item data-testid="slide-0">Slide 1</Carousel.Item>
+            <Carousel.Item data-testid="slide-1">Slide 2</Carousel.Item>
+            <Carousel.Item data-testid="slide-2">Slide 3</Carousel.Item>
+          </Carousel.Track>
+        </Carousel.Viewport>
+      </Carousel.Root>
+    ))
+    flush()
+
+    const viewport = screen.getByTestId('viewport')
+    const slides = [
+      screen.getByTestId('slide-0'),
+      screen.getByTestId('slide-1'),
+      screen.getByTestId('slide-2'),
+    ]
+    mockHorizontalLayout(viewport, slides, 400)
+    await Promise.resolve()
+    flush()
+
+    const scrollToCalls: Array<{ options: ScrollToOptions; snapType: string }> = []
+    viewport.scrollTo = vi.fn<(options?: ScrollToOptions | number) => void>((options) => {
+      if (typeof options === 'object' && options !== null) {
+        scrollToCalls.push({ options, snapType: viewport.style.scrollSnapType })
+        if (typeof options.left === 'number') {
+          viewport.scrollLeft = options.left
+        }
+      }
+    }) as unknown as typeof viewport.scrollTo
+
+    // 1. Synchronous controlled update: scroll-snap stays 'none' when scrollTo runs, then restores
+    fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 200 })
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 135 })
+    flush()
+    fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 135 })
+    await Promise.resolve()
+    await Promise.resolve()
+    flush()
+
+    expect(index()).toBe(1)
+    expect(scrollToCalls).toEqual([
+      { options: { left: 400, behavior: 'smooth' }, snapType: 'none' },
+    ])
+    expect(viewport.scrollLeft).toBe(400)
+    expect(viewport.style.scrollSnapType).toBe('x mandatory')
+
+    // 2. Microtask-deferred controlled update: still scrolls smoothly to slide 2
+    mode = 'microtask'
+    scrollToCalls.length = 0
+    fireEvent.pointerDown(viewport, { button: 0, pointerId: 2, pointerType: 'mouse', clientX: 200 })
+    fireEvent.pointerMove(window, { pointerId: 2, pointerType: 'mouse', clientX: 135 })
+    flush()
+    fireEvent.pointerUp(window, { pointerId: 2, pointerType: 'mouse', clientX: 135 })
+    await Promise.resolve()
+    await Promise.resolve()
+    flush()
+
+    expect(index()).toBe(2)
+    expect(
+      scrollToCalls.some((c) => c.options.left === 800 && c.options.behavior === 'smooth'),
+    ).toBe(true)
+    expect(viewport.scrollLeft).toBe(800)
+    expect(viewport.style.scrollSnapType).toBe('x mandatory')
+
+    // 3. Canceled controlled drag: reverts smoothly to slide 2 and restores scroll-snap
+    mode = 'cancel'
+    scrollToCalls.length = 0
+    fireEvent.pointerDown(viewport, { button: 0, pointerId: 3, pointerType: 'mouse', clientX: 100 })
+    fireEvent.pointerMove(window, { pointerId: 3, pointerType: 'mouse', clientX: 165 })
+    flush()
+    fireEvent.pointerUp(window, { pointerId: 3, pointerType: 'mouse', clientX: 165 })
+    await Promise.resolve()
+    flush()
+
+    expect(index()).toBe(2)
+    expect(scrollToCalls).toEqual([
+      { options: { left: 800, behavior: 'smooth' }, snapType: 'none' },
+    ])
+    expect(viewport.style.scrollSnapType).toBe('x mandatory')
+
+    // 4. Ignored controlled drag: reconciles back to slide 2 with scroll-snap off until scrollTo runs
+    mode = 'ignore'
+    scrollToCalls.length = 0
+    fireEvent.pointerDown(viewport, { button: 0, pointerId: 4, pointerType: 'mouse', clientX: 100 })
+    fireEvent.pointerMove(window, { pointerId: 4, pointerType: 'mouse', clientX: 165 })
+    flush()
+    fireEvent.pointerUp(window, { pointerId: 4, pointerType: 'mouse', clientX: 165 })
+    await Promise.resolve()
+    await Promise.resolve()
+    flush()
+
+    expect(index()).toBe(2)
+    expect(scrollToCalls).toEqual([
+      { options: { left: 800, behavior: 'smooth' }, snapType: 'none' },
+    ])
+    expect(viewport.scrollLeft).toBe(800)
+    expect(viewport.style.scrollSnapType).toBe('x mandatory')
+  })
+
+  it('uses instant scroll under prefers-reduced-motion and ignores native touch pointerdown', () => {
+    const origMatchMedia = window.matchMedia
+    window.matchMedia = vi.fn<typeof window.matchMedia>().mockReturnValue({
+      matches: true,
+      addEventListener: vi.fn<() => void>(),
+      removeEventListener: vi.fn<() => void>(),
+    } as unknown as MediaQueryList)
+
+    try {
+      const onIndexChange = vi.fn<OnIndexChange>()
+      render(() => (
+        <Carousel.Root aria-label="Reduced motion drag" onIndexChange={onIndexChange}>
+          <Carousel.Viewport data-testid="viewport">
+            <Carousel.Track>
+              <Carousel.Item data-testid="slide-0">Slide 1</Carousel.Item>
+              <Carousel.Item data-testid="slide-1">Slide 2</Carousel.Item>
+            </Carousel.Track>
+          </Carousel.Viewport>
+        </Carousel.Root>
+      ))
+      flush()
+
+      const viewport = screen.getByTestId('viewport')
+      const slides = [screen.getByTestId('slide-0'), screen.getByTestId('slide-1')]
+      mockHorizontalLayout(viewport, slides, 400)
+
+      const scrollToSpy = vi.fn<(options?: ScrollToOptions | number) => void>((options) => {
+        if (typeof options === 'object' && options !== null && typeof options.left === 'number') {
+          viewport.scrollLeft = options.left
+        }
+      })
+      viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo
+
+      // Native touch pointerdown is ignored by mouse drag handlers
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        pointerId: 10,
+        pointerType: 'touch',
+        clientX: 200,
+      })
+      fireEvent.pointerMove(window, { pointerId: 10, pointerType: 'touch', clientX: 100 })
+      flush()
+      expect(viewport.getAttribute('data-dragging')).toBeNull()
+      expect(viewport.scrollLeft).toBe(0)
+
+      // Mouse threshold drag uses instant behavior under reduced motion
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        pointerId: 11,
+        pointerType: 'mouse',
+        clientX: 200,
+      })
+      fireEvent.pointerMove(window, { pointerId: 11, pointerType: 'mouse', clientX: 135 })
+      fireEvent.pointerUp(window, { pointerId: 11, pointerType: 'mouse', clientX: 135 })
+      flush()
+
+      expect(scrollToSpy).toHaveBeenCalledWith({ left: 400, behavior: 'instant' })
+      expect(onIndexChange).toHaveBeenCalledTimes(1)
+    } finally {
+      window.matchMedia = origMatchMedia
+    }
   })
 })
