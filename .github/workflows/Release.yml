@@ -21,6 +21,10 @@ jobs:
           runtime: node@24
           cache: true
       - run: pnpm publish --provenance --no-git-checks
+      - name: Trigger Cloudflare Pages build
+        run: curl -d "" ${PAGES_BUILD_HOOK_URL}
+        env:
+          PAGES_BUILD_HOOK_URL: ${{ secrets.PAGES_BUILD_HOOK_URL }}
       - run: pnpm dlx changelogithub
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
