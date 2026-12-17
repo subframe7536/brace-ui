@@ -854,4 +854,70 @@ describe('audit regression B6: cached Avatar.Image skips initial data-starting-s
       ;(window as { Image: unknown }).Image = OriginalImage
     }
   })
+
+  it('skips data-starting-style for keepMounted cached image that resolves naturalWidth after ref, while keeping it for uncached async load', () => {
+    const completeDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete')
+    const widthDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'naturalWidth')
+    let cachedMode = true
+
+    Object.defineProperty(HTMLImageElement.prototype, 'complete', {
+      configurable: true,
+      get(this: HTMLImageElement) {
+        return cachedMode ? true : this.dataset.loaded === '1'
+      },
+    })
+    Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', {
+      configurable: true,
+      get(this: HTMLImageElement) {
+        // Simulate real browser/Solid order: before src is applied at ref time, naturalWidth is 0
+        if (!this.getAttribute('src')) {
+          return 0
+        }
+        return cachedMode || this.dataset.loaded === '1' ? 1 : 0
+      },
+    })
+
+    try {
+      const cached = render(() => (
+        <Avatar.Root>
+          <Avatar.Image
+            keepMounted
+            src="https://example.com/cached-km.png"
+            alt="Cached KeepMounted"
+          />
+        </Avatar.Root>
+      ))
+      flush()
+      const cachedImg = screen.getByRole('img', { name: 'Cached KeepMounted' })
+      expect(cachedImg.hasAttribute('data-starting-style')).toBe(false)
+      cached.unmount()
+
+      cachedMode = false
+      const uncached = render(() => (
+        <Avatar.Root>
+          <Avatar.Image
+            keepMounted
+            data-testid="uncached-km"
+            src="https://example.com/uncached-km.png"
+            alt="Uncached KeepMounted"
+          />
+        </Avatar.Root>
+      ))
+      flush()
+      const uncachedImg = screen.getByTestId('uncached-km') as HTMLImageElement
+      expect(uncachedImg.hasAttribute('data-starting-style')).toBe(false)
+      uncachedImg.dataset.loaded = '1'
+      fireEvent.load(uncachedImg)
+      flush()
+      expect(uncachedImg.hasAttribute('data-starting-style')).toBe(true)
+      uncached.unmount()
+    } finally {
+      if (completeDesc) {
+        Object.defineProperty(HTMLImageElement.prototype, 'complete', completeDesc)
+      }
+      if (widthDesc) {
+        Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', widthDesc)
+      }
+    }
+  })
 })

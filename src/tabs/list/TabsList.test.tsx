@@ -505,4 +505,47 @@ describe('audit regression B3: skip genuinely unavailable targets and removal fa
     flush()
     expect(document.activeElement).toBe(v1)
   })
+
+  it('moves tabIndex=0 to the next visible tab when the active tab or its ancestor becomes hidden dynamically', async () => {
+    const [hideFirst, setHideFirst] = createSignal(false)
+
+    render(() => (
+      <Tabs.Root defaultValue="a">
+        <Tabs.List>
+          <div style={{ display: hideFirst() ? 'none' : undefined }}>
+            <Tabs.Tab value="a" data-testid="dyn-tab-a">
+              Tab A
+            </Tabs.Tab>
+          </div>
+          <Tabs.Tab value="b" data-testid="dyn-tab-b">
+            Tab B
+          </Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="a">Panel A</Tabs.Panel>
+        <Tabs.Panel value="b">Panel B</Tabs.Panel>
+      </Tabs.Root>
+    ))
+    flush()
+
+    const tabA = screen.getByTestId('dyn-tab-a')
+    const tabB = screen.getByTestId('dyn-tab-b')
+    expect(tabA.getAttribute('tabindex')).toBe('0')
+    expect(tabB.getAttribute('tabindex')).toBe('-1')
+
+    setHideFirst(true)
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(tabA.getAttribute('tabindex')).toBe('-1')
+    expect(tabB.getAttribute('tabindex')).toBe('0')
+
+    setHideFirst(false)
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(tabA.getAttribute('tabindex')).toBe('0')
+    expect(tabB.getAttribute('tabindex')).toBe('-1')
+  })
 })

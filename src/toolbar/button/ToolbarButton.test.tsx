@@ -1175,4 +1175,39 @@ describe('audit regression B2: Toolbar + ToggleGroup single roving tab stop', ()
     flush()
     expect(document.activeElement).toBe(disabledFocusable)
   })
+
+  it('moves tabIndex=0 to the next visible item when the active toolbar button or its ancestor becomes hidden dynamically', async () => {
+    const [hideFirst, setHideFirst] = createSignal(false)
+
+    render(() => (
+      <Toolbar.Root>
+        <div style={{ display: hideFirst() ? 'none' : undefined }}>
+          <Toolbar.Button data-testid="dyn-tb-a">First</Toolbar.Button>
+        </div>
+        <Toolbar.Button data-testid="dyn-tb-b">Second</Toolbar.Button>
+      </Toolbar.Root>
+    ))
+    flush()
+
+    const btnA = screen.getByTestId('dyn-tb-a')
+    const btnB = screen.getByTestId('dyn-tb-b')
+    expect(btnA.getAttribute('tabindex')).toBe('0')
+    expect(btnB.getAttribute('tabindex')).toBe('-1')
+
+    setHideFirst(true)
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(btnA.getAttribute('tabindex')).toBe('-1')
+    expect(btnB.getAttribute('tabindex')).toBe('0')
+
+    setHideFirst(false)
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(btnA.getAttribute('tabindex')).toBe('0')
+    expect(btnB.getAttribute('tabindex')).toBe('-1')
+  })
 })

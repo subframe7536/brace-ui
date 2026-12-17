@@ -1,4 +1,4 @@
-import { createMemo, createProjection, createSignal, latest, untrack } from 'solid-js'
+import { createEffect, createMemo, createProjection, createSignal, latest, untrack } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
 import type { TextDirection } from './direction-context'
@@ -437,6 +437,73 @@ export function createCompositeNavigation<T extends CompositeItem>(
     index: number
     forDefault: number
   } | null>(null)
+  const [visibilityVersion, setVisibilityVersion] = createSignal(0)
+
+  createEffect(
+    () => {
+      const manageFocus = options.manageFocus?.() ?? true
+      if (!manageFocus) {
+        return [] as Array<HTMLElement>
+      }
+      const elements: Array<HTMLElement> = []
+      for (const item of collection.items()) {
+        const el = item.element()
+        if (el) {
+          elements.push(el)
+        }
+      }
+      return elements
+    },
+    (elements) => {
+      if (elements.length === 0) {
+        return
+      }
+      const cleanups: Array<() => void> = []
+      if (typeof MutationObserver !== 'undefined') {
+        const observed = new Set<Element>()
+        for (const el of elements) {
+          let current: Element | null = el
+          while (current && !observed.has(current)) {
+            observed.add(current)
+            const parent: Element | null = current.parentElement
+            if (parent) {
+              current = parent
+            } else {
+              const rootNode: Node | undefined = current.getRootNode?.()
+              const host: unknown =
+                rootNode && typeof rootNode === 'object' && 'host' in rootNode
+                  ? (rootNode as { host?: unknown }).host
+                  : null
+              current =
+                host &&
+                typeof host === 'object' &&
+                'nodeType' in host &&
+                (host as Node).nodeType === 1
+                  ? (host as Element)
+                  : null
+            }
+          }
+        }
+        if (observed.size > 0) {
+          const observer = new MutationObserver(() => {
+            setVisibilityVersion((v) => v + 1)
+          })
+          for (const target of observed) {
+            observer.observe(target, {
+              attributes: true,
+              attributeFilter: ['style', 'class', 'hidden', 'inert', 'disabled'],
+            })
+          }
+          cleanups.push(() => observer.disconnect())
+        }
+      }
+      return () => {
+        for (const cleanup of cleanups) {
+          cleanup()
+        }
+      }
+    },
+  )
 
   const isTabStopEligible = (item: T | undefined, manageFocus: boolean): boolean => {
     if (!item || item.disabled?.()) {
@@ -468,6 +535,9 @@ export function createCompositeNavigation<T extends CompositeItem>(
   const firstEnabledIndex = createMemo(() => {
     const list = collection.items()
     const manageFocus = options.manageFocus?.() ?? true
+    if (manageFocus) {
+      visibilityVersion()
+    }
     for (let i = 0; i < list.length; i += 1) {
       if (isTabStopEligible(list[i], manageFocus)) {
         return i
@@ -491,6 +561,9 @@ export function createCompositeNavigation<T extends CompositeItem>(
   const activeTabStopId = createMemo<number | undefined>(() => {
     const list = collection.items()
     const manageFocus = options.manageFocus?.() ?? true
+    if (manageFocus) {
+      visibilityVersion()
+    }
     const current = activeIndex()
     if (current >= 0 && current < list.length && isTabStopEligible(list[current], manageFocus)) {
       const activeItem = list[current]

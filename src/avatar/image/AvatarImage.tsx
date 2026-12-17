@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createSignal, omit } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, omit } from 'solid-js'
 
 import { composeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
@@ -47,6 +47,26 @@ export function AvatarImage(props: AvatarImageProps): JSX.Element {
   const [skipInitialStartingStyle, setSkipInitialStartingStyle] = createSignal(false)
 
   const keepMounted = () => Boolean(props.keepMounted)
+
+  const derivedKeepMountedStatus = createMemo<ImageLoadingStatus>(() => {
+    if (!keepMounted()) {
+      return 'idle'
+    }
+    const image = imageEl()
+    void props.src
+    void props.srcset
+    void props.sizes
+    void props.crossorigin
+    void props.referrerpolicy
+    void props.render
+    if (!image) {
+      return 'idle'
+    }
+    if (!image.complete) {
+      return 'loading'
+    }
+    return image.naturalWidth > 0 ? 'loaded' : 'error'
+  })
 
   // Single writable derivation for loading status across preload and `keepMounted` modes.
   // Async `onload` / `onerror` callbacks override the derived status until source inputs change.
@@ -196,7 +216,10 @@ export function AvatarImage(props: AvatarImageProps): JSX.Element {
 
   const effectiveTransitionStatus = (): TransitionStatus => {
     const status = transition.transitionStatus()
-    if (skipInitialStartingStyle() && status === 'starting') {
+    if (
+      (skipInitialStartingStyle() || (keepMounted() && derivedKeepMountedStatus() === 'loaded')) &&
+      status === 'starting'
+    ) {
       return 'idle'
     }
     return keepMounted() && status === 'ending' ? 'idle' : status
