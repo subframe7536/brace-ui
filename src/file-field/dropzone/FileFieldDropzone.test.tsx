@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { createSignal, flush, Show } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Field } from '../../field'
@@ -1021,10 +1021,10 @@ describe('<FileField.Dropzone />', () => {
       ))
       flush()
 
-      // No document paste listener registered when pasteTarget is not opted in
+      // Omitted pasteTarget with allowPaste=true uses window, not document
       expect(addSpy.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(0)
 
-      // Opt into document pasteTarget
+      // Switch to explicit document pasteTarget
       setPasteTarget('document')
       flush()
       expect(addSpy.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(1)
@@ -1054,6 +1054,397 @@ describe('<FileField.Dropzone />', () => {
 
       addSpy.mockRestore()
       removeSpy.mockRestore()
+    })
+
+    it('defaults omitted/undefined pasteTarget to bubble-phase ownerWindow, while null and unresolved explicit targets replace it', () => {
+      const onLoneChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onNullChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onMissingAccessorChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onMissingSelectorChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const file1 = createTestFile('win-lone.png', 120, 'image/png')
+      const file2 = createTestFile('win-undef.png', 120, 'image/png')
+      const file3 = createTestFile('null-local.png', 120, 'image/png')
+      const file4 = createTestFile('unresolved.png', 120, 'image/png')
+
+      const winAddSpy = vi.spyOn(window, 'addEventListener')
+      const winRemoveSpy = vi.spyOn(window, 'removeEventListener')
+
+      // 1. Omitted pasteTarget with allowPaste={true} attaches bubble-phase listener on window
+      const loneRender = render(() => (
+        <div>
+          <div data-testid="outside-lone">Outside</div>
+          <FileField.Root multiple onValueChange={onLoneChange}>
+            <FileField.Dropzone allowPaste data-testid="dz-lone">
+              Dropzone
+            </FileField.Dropzone>
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      const winPasteAdds = winAddSpy.mock.calls.filter(([type]) => type === 'paste')
+      expect(winPasteAdds).toHaveLength(1)
+      expect(winPasteAdds[0]?.[2]).toBeUndefined()
+
+      const outsideEvent = createPasteEvent({ files: [file1] })
+      fireEvent(screen.getByTestId('outside-lone'), outsideEvent)
+      expect(outsideEvent.defaultPrevented).toBe(true)
+      expect(onLoneChange).toHaveBeenCalledTimes(1)
+      expect(onLoneChange).toHaveBeenLastCalledWith(
+        [file1],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+
+      // Pasting directly inside the dropzone is consumed once (not duplicated by window)
+      const localEvent = createPasteEvent({ files: [file2] })
+      fireEvent(screen.getByTestId('dz-lone'), localEvent)
+      expect(localEvent.defaultPrevented).toBe(true)
+      expect(onLoneChange).toHaveBeenCalledTimes(2)
+      loneRender.unmount()
+
+      expect(winRemoveSpy.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(1)
+
+      // 2. Explicit pasteTarget={null} is local-only (no window listener)
+      const nullRender = render(() => (
+        <div>
+          <div data-testid="outside-null">Outside</div>
+          <FileField.Root multiple onValueChange={onNullChange}>
+            <FileField.Dropzone allowPaste pasteTarget={null} data-testid="dz-null">
+              Local only
+            </FileField.Dropzone>
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      expect(winAddSpy.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(1)
+      const outsideNullEvent = createPasteEvent({ files: [file3] })
+      fireEvent(screen.getByTestId('outside-null'), outsideNullEvent)
+      expect(outsideNullEvent.defaultPrevented).toBe(false)
+      expect(onNullChange).not.toHaveBeenCalled()
+
+      fireEvent(screen.getByTestId('dz-null'), createPasteEvent({ files: [file3] }))
+      expect(onNullChange).toHaveBeenCalledTimes(1)
+      nullRender.unmount()
+
+      // 3. Explicit accessor/selector resolving to nothing replaces implicit Window (no fallback)
+      const unresolvedRender = render(() => (
+        <div>
+          <div data-testid="outside-unresolved">Outside</div>
+          <FileField.Root multiple onValueChange={onMissingAccessorChange}>
+            <FileField.Dropzone allowPaste pasteTarget={() => null} data-testid="dz-miss-acc">
+              Missing accessor
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root multiple onValueChange={onMissingSelectorChange}>
+            <FileField.Dropzone allowPaste pasteTarget="#does-not-exist" data-testid="dz-miss-sel">
+              Missing selector
+            </FileField.Dropzone>
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      expect(winAddSpy.mock.calls.filter(([type]) => type === 'paste')).toHaveLength(1)
+      const unresolvedEvent = createPasteEvent({ files: [file4] })
+      fireEvent(screen.getByTestId('outside-unresolved'), unresolvedEvent)
+      expect(unresolvedEvent.defaultPrevented).toBe(false)
+      expect(onMissingAccessorChange).not.toHaveBeenCalled()
+      expect(onMissingSelectorChange).not.toHaveBeenCalled()
+      unresolvedRender.unmount()
+
+      winAddSpy.mockRestore()
+      winRemoveSpy.mockRestore()
+    })
+
+    it('declines implicit Window paste when multiple eligible owners exist and resumes once a single owner remains', () => {
+      const onFirstChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onSecondChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const [secondDisabled, setSecondDisabled] = createSignal(false)
+      const [secondReadOnly, setSecondReadOnly] = createSignal(false)
+      const [secondAllowPaste, setSecondAllowPaste] = createSignal(true)
+      const [secondTarget, setSecondTarget] = createSignal<
+        FileField.Dropzone.PasteTarget | undefined
+      >(undefined)
+      const [showSecond, setShowSecond] = createSignal(true)
+
+      const file1 = createTestFile('ambiguous.png', 100, 'image/png')
+      const file2 = createTestFile('disambiguated-disabled.png', 100, 'image/png')
+      const file3 = createTestFile('disambiguated-readonly.png', 100, 'image/png')
+      const file4 = createTestFile('disambiguated-allow.png', 100, 'image/png')
+      const file5 = createTestFile('disambiguated-null.png', 100, 'image/png')
+      const file6 = createTestFile('disambiguated-unmount.png', 100, 'image/png')
+
+      render(() => (
+        <div>
+          <div data-testid="outside">Outside</div>
+          <FileField.Root multiple onValueChange={onFirstChange}>
+            <FileField.Dropzone allowPaste data-testid="dz-first">
+              First
+            </FileField.Dropzone>
+          </FileField.Root>
+          <Show when={showSecond()}>
+            <FileField.Root
+              multiple
+              disabled={secondDisabled()}
+              readOnly={secondReadOnly()}
+              onValueChange={onSecondChange}
+            >
+              <FileField.Dropzone
+                allowPaste={secondAllowPaste()}
+                pasteTarget={secondTarget()}
+                data-testid="dz-second"
+              >
+                Second
+              </FileField.Dropzone>
+            </FileField.Root>
+          </Show>
+        </div>
+      ))
+      flush()
+
+      const outside = screen.getByTestId('outside')
+
+      // Two eligible implicit Window owners -> ambiguous, no attachment, native paste untouched
+      const ambiguousEvent = createPasteEvent({ files: [file1] })
+      fireEvent(outside, ambiguousEvent)
+      expect(ambiguousEvent.defaultPrevented).toBe(false)
+      expect(onFirstChange).not.toHaveBeenCalled()
+      expect(onSecondChange).not.toHaveBeenCalled()
+
+      // Second becomes disabled -> first is lone eligible Window owner
+      setSecondDisabled(true)
+      flush()
+      const afterDisabled = createPasteEvent({ files: [file2] })
+      fireEvent(outside, afterDisabled)
+      expect(afterDisabled.defaultPrevented).toBe(true)
+      expect(onFirstChange).toHaveBeenCalledTimes(1)
+      expect(onSecondChange).not.toHaveBeenCalled()
+
+      // Re-enable second, then mark readOnly -> first is lone eligible Window owner
+      setSecondDisabled(false)
+      setSecondReadOnly(true)
+      flush()
+      const afterReadOnly = createPasteEvent({ files: [file3] })
+      fireEvent(outside, afterReadOnly)
+      expect(afterReadOnly.defaultPrevented).toBe(true)
+      expect(onFirstChange).toHaveBeenCalledTimes(2)
+
+      // Clear readOnly -> ambiguous again
+      setSecondReadOnly(false)
+      flush()
+      const ambiguousAgain = createPasteEvent({ files: [file1] })
+      fireEvent(outside, ambiguousAgain)
+      expect(ambiguousAgain.defaultPrevented).toBe(false)
+      expect(onFirstChange).toHaveBeenCalledTimes(2)
+
+      // Second disables allowPaste -> first attaches
+      setSecondAllowPaste(false)
+      flush()
+      fireEvent(outside, createPasteEvent({ files: [file4] }))
+      expect(onFirstChange).toHaveBeenCalledTimes(3)
+
+      // Second re-enables allowPaste but switches to local-only (null) -> first attaches
+      setSecondAllowPaste(true)
+      setSecondTarget(null)
+      flush()
+      fireEvent(outside, createPasteEvent({ files: [file5] }))
+      expect(onFirstChange).toHaveBeenCalledTimes(4)
+
+      // Second returns to implicit Window -> ambiguous, then unmounts -> first attaches
+      setSecondTarget(undefined)
+      flush()
+      const ambiguousBeforeUnmount = createPasteEvent({ files: [file1] })
+      fireEvent(outside, ambiguousBeforeUnmount)
+      expect(ambiguousBeforeUnmount.defaultPrevented).toBe(false)
+      expect(onFirstChange).toHaveBeenCalledTimes(4)
+
+      setShowSecond(false)
+      flush()
+      fireEvent(outside, createPasteEvent({ files: [file6] }))
+      expect(onFirstChange).toHaveBeenCalledTimes(5)
+      expect(onSecondChange).not.toHaveBeenCalled()
+    })
+
+    it('orders priority local > explicit specific > explicit document > implicit Window and respects text/mixed/veto/stopPropagation', () => {
+      const onLocalChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onSpecificChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onDocChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onWindowChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const [enableDoc, setEnableDoc] = createSignal(true)
+      const [localVeto, setLocalVeto] = createSignal<
+        'none' | 'preventDefault' | 'preventBaseUIHandler' | 'stopPropagation' | 'cancel'
+      >('none')
+      const [specificEl, setSpecificEl] = createSignal<HTMLDivElement | null>(null)
+
+      const file1 = createTestFile('p1.png', 100, 'image/png')
+      const file2 = createTestFile('p2.png', 100, 'image/png')
+      const file3 = createTestFile('p3.png', 100, 'image/png')
+      const file4 = createTestFile('p4.png', 100, 'image/png')
+      const file5 = createTestFile('p5.png', 100, 'image/png')
+
+      render(() => (
+        <div>
+          <div data-testid="outside-priority">Outside</div>
+          <textarea data-testid="outside-textarea" />
+          <div ref={(el) => setSpecificEl(el)} data-testid="specific-area">
+            Specific
+          </div>
+          <FileField.Root
+            multiple
+            onValueChange={(files, details) => {
+              if (localVeto() === 'cancel') {
+                details.cancel()
+              }
+              onLocalChange(files, details)
+            }}
+          >
+            <FileField.Dropzone
+              allowPaste
+              pasteTarget={null}
+              data-testid="local-dz"
+              onPaste={(event) => {
+                if (localVeto() === 'preventDefault') {
+                  event.preventDefault()
+                } else if (localVeto() === 'preventBaseUIHandler') {
+                  event.preventBaseUIHandler()
+                } else if (localVeto() === 'stopPropagation') {
+                  event.stopPropagation()
+                }
+              }}
+            >
+              Local
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root multiple onValueChange={onSpecificChange}>
+            <FileField.Dropzone allowPaste pasteTarget={() => specificEl()}>
+              Specific owner
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root multiple onValueChange={onDocChange}>
+            <FileField.Dropzone allowPaste={enableDoc()} pasteTarget="document">
+              Document owner
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root multiple onValueChange={onWindowChange}>
+            <FileField.Dropzone allowPaste>Window owner</FileField.Dropzone>
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      const outside = screen.getByTestId('outside-priority')
+      const outsideTextarea = screen.getByTestId('outside-textarea')
+      const specificArea = screen.getByTestId('specific-area')
+      const localDz = screen.getByTestId('local-dz')
+
+      // 1. Local beats document and implicit Window
+      fireEvent(localDz, createPasteEvent({ files: [file1] }))
+      expect(onLocalChange).toHaveBeenCalledTimes(1)
+      expect(onDocChange).not.toHaveBeenCalled()
+      expect(onWindowChange).not.toHaveBeenCalled()
+
+      // 2. Explicit specific beats explicit document and implicit Window
+      fireEvent(specificArea, createPasteEvent({ files: [file2] }))
+      expect(onSpecificChange).toHaveBeenCalledTimes(1)
+      expect(onDocChange).not.toHaveBeenCalled()
+      expect(onWindowChange).not.toHaveBeenCalled()
+
+      // 3. Explicit document beats implicit Window
+      fireEvent(outside, createPasteEvent({ files: [file3] }))
+      expect(onDocChange).toHaveBeenCalledTimes(1)
+      expect(onWindowChange).not.toHaveBeenCalled()
+
+      // 4. Disable document owner -> implicit Window handles outside paste
+      setEnableDoc(false)
+      flush()
+      fireEvent(outside, createPasteEvent({ files: [file4] }))
+      expect(onWindowChange).toHaveBeenCalledTimes(1)
+
+      // 5. Ordinary text and mixed rich text inside editable stay native
+      const plainText = createPasteEvent({ text: 'hello world' })
+      fireEvent(outsideTextarea, plainText)
+      expect(plainText.defaultPrevented).toBe(false)
+
+      const mixedRichText = createPasteEvent({
+        files: [file4],
+        text: 'Hello rich text',
+        html: '<p><strong>Hello</strong> rich text</p><img src="blob:1" />',
+      })
+      fireEvent(outsideTextarea, mixedRichText)
+      expect(mixedRichText.defaultPrevented).toBe(false)
+      expect(onWindowChange).toHaveBeenCalledTimes(1)
+
+      // Pure image inside editable outside attaches to lone implicit Window
+      const pureImageInTextarea = createPasteEvent({ files: [file5] })
+      fireEvent(outsideTextarea, pureImageInTextarea)
+      expect(pureImageInTextarea.defaultPrevented).toBe(true)
+      expect(onWindowChange).toHaveBeenCalledTimes(2)
+
+      // 6. Local vetoes prevent implicit Window from claiming
+      for (const mode of [
+        'preventDefault',
+        'preventBaseUIHandler',
+        'stopPropagation',
+        'cancel',
+      ] as const) {
+        setLocalVeto(mode)
+        flush()
+        fireEvent(localDz, createPasteEvent({ files: [file1] }))
+        expect(onWindowChange).toHaveBeenCalledTimes(2)
+      }
+    })
+
+    it('isolates implicit Window paste per frame (ownerDocument.defaultView) without cross-frame ambiguity', () => {
+      const onParentChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onIframeChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const parentFile = createTestFile('parent-win.png', 100, 'image/png')
+      const iframeFile = createTestFile('iframe-win.png', 100, 'image/png')
+
+      const parentRender = render(() => (
+        <div>
+          <div data-testid="parent-outside">Parent outside</div>
+          <FileField.Root multiple onValueChange={onParentChange}>
+            <FileField.Dropzone allowPaste data-testid="parent-dz">
+              Parent dropzone
+            </FileField.Dropzone>
+          </FileField.Root>
+        </div>
+      ))
+      flush()
+
+      const iframe = document.createElement('iframe')
+      document.body.append(iframe)
+      const iframeDoc = iframe.contentDocument!
+      const iframeHost = iframeDoc.createElement('div')
+      const iframeOutside = iframeDoc.createElement('div')
+      iframeDoc.body.append(iframeHost, iframeOutside)
+
+      const iframeRender = render(
+        () => (
+          <FileField.Root multiple onValueChange={onIframeChange}>
+            <FileField.Dropzone allowPaste data-testid="iframe-win-dz">
+              Iframe dropzone
+            </FileField.Dropzone>
+          </FileField.Root>
+        ),
+        { container: iframeHost },
+      )
+      flush()
+
+      // Parent window paste routes only to parent dropzone (no ambiguity with iframe dropzone)
+      fireEvent(screen.getByTestId('parent-outside'), createPasteEvent({ files: [parentFile] }))
+      expect(onParentChange).toHaveBeenCalledTimes(1)
+      expect(onIframeChange).not.toHaveBeenCalled()
+
+      // Iframe paste routes only to iframe dropzone via iframe.contentWindow
+      fireEvent(iframeOutside, createPasteEvent({ files: [iframeFile] }))
+      expect(onIframeChange).toHaveBeenCalledTimes(1)
+      expect(onParentChange).toHaveBeenCalledTimes(1)
+
+      iframeRender.unmount()
+      iframe.remove()
+      parentRender.unmount()
     })
 
     it('prefers nearest eligible local owner over document/overlapping pasteTarget and respects cancellation', () => {
@@ -1770,7 +2161,7 @@ describe('<FileField.Dropzone />', () => {
       )
     })
 
-    it('keeps drag, click, and paste independent and stays local to the Dropzone', () => {
+    it('keeps drag, click, and paste independent and stays local with pasteTarget={null}', () => {
       const onPasteOnlyChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
       const onNoPasteChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
       const file = createTestFile('indep.png', 120, 'image/png')
@@ -1779,7 +2170,13 @@ describe('<FileField.Dropzone />', () => {
         <div>
           <div data-testid="outside">Outside</div>
           <FileField.Root onValueChange={onPasteOnlyChange}>
-            <FileField.Dropzone allowPaste noClick noDrag data-testid="dz-paste-only">
+            <FileField.Dropzone
+              allowPaste
+              pasteTarget={null}
+              noClick
+              noDrag
+              data-testid="dz-paste-only"
+            >
               Paste only
             </FileField.Dropzone>
             <FileField.HiddenInput data-testid="input-paste-only" />
@@ -1802,7 +2199,7 @@ describe('<FileField.Dropzone />', () => {
       const pasteOnlyClickSpy = vi.spyOn(pasteOnlyInput, 'click')
       const noPasteClickSpy = vi.spyOn(noPasteInput, 'click')
 
-      // Pasting outside does not trigger either Dropzone (local scope, no document listener)
+      // Pasting outside does not trigger either Dropzone (pasteTarget={null} is local-only)
       const outsidePaste = createPasteEvent({ files: [file] })
       fireEvent(outside, outsidePaste)
       expect(outsidePaste.defaultPrevented).toBe(false)
