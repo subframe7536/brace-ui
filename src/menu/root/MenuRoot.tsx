@@ -31,7 +31,7 @@ import {
 import type { Point } from '../../internals/overlay/safe-polygon'
 import { acquireBodyScrollLock } from '../../internals/overlay/scroll-lock'
 import { REASONS } from '../../internals/reasons'
-import { createTransitionStatus, getFiniteAnimations } from '../../internals/transition-status'
+import { createTransitionStatus } from '../../internals/transition-status'
 import { createTypeahead } from '../../internals/typeahead'
 import type { Align, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
@@ -105,12 +105,6 @@ export interface MenuRootProps<Payload = unknown> {
    * @default true
    */
   modal?: boolean | undefined
-  /**
-   * Whether document scroll is prevented while the menu is open.
-   * Defaults to `true` when `modal` is `true`, and `false` otherwise.
-   * Nested menus and menus opened by hover never lock scroll.
-   */
-  preventScroll?: boolean | undefined
   /**
    * Event handler called when the menu is opened or closed.
    */
@@ -286,13 +280,7 @@ export function MenuRootInternal<Payload = unknown>(
     },
   })
 
-  const [unmountPrevented, setUnmountPreventedSignal] = createSignal(false)
-  let unmountPreventedSync = false
-  let exitCompletedWhilePrevented = false
-  function setUnmountPrevented(next: boolean): void {
-    unmountPreventedSync = next
-    setUnmountPreventedSignal(next)
-  }
+  const [unmountPrevented, setUnmountPrevented] = createSignal(false)
 
   // Keep Menubar's hasSubmenuOpen in sync when menu open is controlled externally.
   // Registered early so hasSubmenuOpen clears before focus-restoration effects run on close.
@@ -388,10 +376,7 @@ export function MenuRootInternal<Payload = unknown>(
   const transition = createTransitionStatus({
     open,
     onOpenChangeComplete(nextOpen) {
-      if (nextOpen) {
-        exitCompletedWhilePrevented = false
-      } else if (unmountPreventedSync || untrack(unmountPrevented)) {
-        exitCompletedWhilePrevented = true
+      if (!nextOpen && untrack(unmountPrevented)) {
         return
       }
       if (!nextOpen && hasFilter && untrack(query) !== '') {
@@ -684,7 +669,10 @@ export function MenuRootInternal<Payload = unknown>(
     // Wait a frame so the new position is applied and its transitions have started.
     const waitForAnimations = (): void => {
       const positioner = untrack(positionerElement)
-      const animations = positioner ? getFiniteAnimations(positioner) : []
+      const animations =
+        positioner && typeof positioner.getAnimations === 'function'
+          ? positioner.getAnimations()
+          : []
       if (animations.length === 0) {
         mark()
         return
@@ -697,8 +685,6 @@ export function MenuRootInternal<Payload = unknown>(
       queueMicrotask(waitForAnimations)
     }
   }
-
-  let lastPropagationAllowed = false
 
   function setOpen(
     nextOpen: boolean,
@@ -727,15 +713,10 @@ export function MenuRootInternal<Payload = unknown>(
       nextTriggerId !== untrack(resolvedActiveTriggerId)
 
     if (prevOpen === nextOpen && !isTriggerSwitch) {
-      if (!nextOpen) {
-        hover.cancelOpen()
-      }
       return false
     }
 
-    lastPropagationAllowed = false
     setOpenState(nextOpen, details)
-    lastPropagationAllowed = details.isPropagationAllowed
 
     if (details.isCanceled) {
       return false
@@ -916,12 +897,8 @@ export function MenuRootInternal<Payload = unknown>(
   )
 
   function unmount() {
-    const wasPrevented = unmountPreventedSync
-    if (wasPrevented) {
-      setUnmountPrevented(false)
-    }
-    if (!untrack(open) && wasPrevented && exitCompletedWhilePrevented) {
-      exitCompletedWhilePrevented = false
+    setUnmountPrevented(false)
+    if (!untrack(open)) {
       props.onOpenChangeComplete?.(false)
     }
   }
@@ -1063,7 +1040,6 @@ export function MenuRootInternal<Payload = unknown>(
       }
       return {
         isModal: modal(),
-        preventScroll: props.preventScroll,
         reason: openReason(),
         doc: resolvedOwnerDocument(),
       }
@@ -1073,11 +1049,10 @@ export function MenuRootInternal<Payload = unknown>(
         return
       }
 
-      const { isModal, preventScroll, reason, doc } = active
+      const { isModal, reason, doc } = active
       const popLayer = pushOverlayLayer(layerEntry)
-      const shouldLockScroll =
-        (preventScroll ?? isModal) && !untrack(nested) && reason !== REASONS.triggerHover
-      const releaseScrollLock = shouldLockScroll
+      const shouldApplyModal = isModal && !untrack(nested) && reason !== REASONS.triggerHover
+      const releaseScrollLock = shouldApplyModal
         ? acquireBodyScrollLock(untrack(popupElement) ?? untrack(triggerElement) ?? doc.body)
         : undefined
 
@@ -1130,8 +1105,10 @@ export function MenuRootInternal<Payload = unknown>(
           const closed = setOpen(false, REASONS.escapeKey, event, untrack(triggerElement))
           if (closed) {
             event.preventDefault()
-            if (!lastPropagationAllowed) {
-              event.stopPropagation()
+            event.stopPropagation()
+            const trig = untrack(triggerElement)
+            if (trig?.isConnected) {
+              trig.focus({ preventScroll: true })
             }
           }
         }
