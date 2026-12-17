@@ -528,14 +528,14 @@ export interface FileFieldDropzoneProps extends BaseUIComponentProps<
    * When `true`, pasting files from the clipboard adds them to the field on the dropzone itself
    * (and on `pasteTarget` when configured). Pure file/image pastes inside editable descendants also
    * attach as files, while mixed rich-text pastes with both text and HTML remain with the editor.
-   * Set to `false` to opt out of both local and `pasteTarget` paste handling.
-   * @default true
+   * Disabled by default; pass `allowPaste` explicitly to opt in (including alongside `pasteTarget`).
+   * @default false
    */
   allowPaste?: boolean | undefined
   /**
    * Additional element, accessor returning an element, CSS selector, or `'document'` (the
-   * dropzone's `ownerDocument`) to listen on for clipboard file pastes. Additive to local dropzone
-   * paste and disabled when `allowPaste` is `false`.
+   * dropzone's `ownerDocument`) to listen on for clipboard file pastes when `allowPaste` is `true`.
+   * Additive to local dropzone paste; has no effect unless `allowPaste` is also enabled.
    */
   pasteTarget?: FileFieldDropzonePasteTarget | undefined
   /**
@@ -567,7 +567,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
   const empty = (): boolean => root.state.empty
   const noClick = (): boolean => Boolean(props.noClick)
   const noDrag = (): boolean => Boolean(props.noDrag)
-  const allowPaste = (): boolean => props.allowPaste ?? true
+  const allowPaste = (): boolean => Boolean(props.allowPaste)
   const isNativeButton = (): boolean => Boolean(props.nativeButton)
 
   const setFieldFocused = useSetFieldFocused(disabled, dropzoneEl)

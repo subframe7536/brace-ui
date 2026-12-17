@@ -335,7 +335,7 @@ describe('<FileField.Dropzone />', () => {
       const second = render(() => (
         <FileField.Root>
           <FileField.Dropzone noClick data-testid="dz-noclick">
-            Drop and paste
+            Drop only
           </FileField.Dropzone>
           <FileField.HiddenInput data-testid="input-2" />
         </FileField.Root>
@@ -346,20 +346,35 @@ describe('<FileField.Dropzone />', () => {
       const input2 = screen.getByTestId('input-2') as HTMLInputElement
       const clickSpy2 = vi.spyOn(input2, 'click')
 
-      // noClick with default allowPaste (true) omits role="button" but stays keyboard focusable
+      // noClick with default allowPaste (false) omits both role="button" and tabindex
       expect(dzNoClick.getAttribute('role')).toBeNull()
-      expect(dzNoClick.getAttribute('tabindex')).toBe('0')
+      expect(dzNoClick.getAttribute('tabindex')).toBeNull()
 
       fireEvent.click(dzNoClick)
       expect(clickSpy2).not.toHaveBeenCalled()
       second.unmount()
+
+      const third = render(() => (
+        <FileField.Root>
+          <FileField.Dropzone noClick allowPaste data-testid="dz-noclick-paste">
+            Drop and paste
+          </FileField.Dropzone>
+          <FileField.HiddenInput data-testid="input-3" />
+        </FileField.Root>
+      ))
+      flush()
+
+      const dzNoClickPaste = screen.getByTestId('dz-noclick-paste')
+      expect(dzNoClickPaste.getAttribute('role')).toBeNull()
+      expect(dzNoClickPaste.getAttribute('tabindex')).toBe('0')
+      third.unmount()
 
       render(() => (
         <FileField.Root>
           <FileField.Dropzone noClick allowPaste={false} data-testid="dz-noclick-nopaste">
             Drop only
           </FileField.Dropzone>
-          <FileField.HiddenInput data-testid="input-3" />
+          <FileField.HiddenInput data-testid="input-4" />
         </FileField.Root>
       ))
       flush()
@@ -437,72 +452,79 @@ describe('<FileField.Dropzone />', () => {
   })
 
   describe('clipboard paste', () => {
-    it('enables file paste by default, supports explicit true, and opts out with allowPaste={false}', () => {
+    it('disables file paste by default (omitted/false), does not opt in via pasteTarget alone, and attaches when allowPaste is true', () => {
       const onDefaultChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
-      const onTrueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onTargetOnlyChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
       const onFalseChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
+      const onTrueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
       const fileA = createTestFile('default-clip.png', 256, 'image/png')
-      const fileB = createTestFile('explicit-clip.png', 256, 'image/png')
+      const fileB = createTestFile('target-only-clip.png', 256, 'image/png')
       const fileC = createTestFile('blocked-clip.png', 256, 'image/png')
+      const fileD = createTestFile('explicit-clip.png', 256, 'image/png')
 
-      // Default (allowPaste omitted) -> enabled
+      // Default (allowPaste omitted) -> disabled, native paste untouched
       const defaultRender = render(() => (
         <FileField.Root onValueChange={onDefaultChange}>
           <FileField.Dropzone noClick data-testid="dz-default">
-            Paste here
+            No paste by default
           </FileField.Dropzone>
-          <FileField.ItemList>
-            {(f) => (
-              <FileField.Item file={f}>
-                <FileField.ItemName />
-              </FileField.Item>
-            )}
-          </FileField.ItemList>
         </FileField.Root>
       ))
       flush()
 
       const dzDefault = screen.getByTestId('dz-default')
       expect(dzDefault.getAttribute('role')).toBeNull()
-      expect(dzDefault.getAttribute('tabindex')).toBe('0')
+      expect(dzDefault.getAttribute('tabindex')).toBeNull()
 
       const defaultPaste = createPasteEvent({ files: [fileA] })
       fireEvent(dzDefault, defaultPaste)
-      expect(defaultPaste.defaultPrevented).toBe(true)
-      expect(onDefaultChange).toHaveBeenCalledWith(
-        [fileA],
-        expect.objectContaining({ reason: 'paste' }),
-      )
-      expect(screen.getByText('default-clip.png')).toBeTruthy()
+      expect(defaultPaste.defaultPrevented).toBe(false)
+      expect(onDefaultChange).not.toHaveBeenCalled()
       defaultRender.unmount()
 
-      // Explicit allowPaste={true}
-      const trueRender = render(() => (
-        <FileField.Root onValueChange={onTrueChange}>
-          <FileField.Dropzone noClick allowPaste data-testid="dz-true">
-            Paste here
-          </FileField.Dropzone>
-        </FileField.Root>
+      // pasteTarget alone without allowPaste -> not opt-in (both local and external untouched)
+      const extTarget = document.createElement('div')
+      document.body.append(extTarget)
+      const targetOnlyRender = render(() => (
+        <div>
+          <FileField.Root onValueChange={onTargetOnlyChange}>
+            <FileField.Dropzone pasteTarget={extTarget} data-testid="dz-target-only">
+              Target only
+            </FileField.Dropzone>
+          </FileField.Root>
+          <FileField.Root onValueChange={onTargetOnlyChange}>
+            <FileField.Dropzone pasteTarget="document" data-testid="dz-doc-only">
+              Doc only
+            </FileField.Dropzone>
+          </FileField.Root>
+        </div>
       ))
       flush()
 
-      const dzTrue = screen.getByTestId('dz-true')
-      expect(dzTrue.getAttribute('role')).toBeNull()
-      expect(dzTrue.getAttribute('tabindex')).toBe('0')
+      const localTargetOnlyPaste = createPasteEvent({ files: [fileB] })
+      fireEvent(screen.getByTestId('dz-target-only'), localTargetOnlyPaste)
+      expect(localTargetOnlyPaste.defaultPrevented).toBe(false)
 
-      const truePaste = createPasteEvent({ files: [fileB] })
-      fireEvent(dzTrue, truePaste)
-      expect(truePaste.defaultPrevented).toBe(true)
-      expect(onTrueChange).toHaveBeenCalledWith(
-        [fileB],
-        expect.objectContaining({ reason: 'paste' }),
-      )
-      trueRender.unmount()
+      const extTargetOnlyPaste = createPasteEvent({ files: [fileB] })
+      fireEvent(extTarget, extTargetOnlyPaste)
+      expect(extTargetOnlyPaste.defaultPrevented).toBe(false)
 
-      // Explicit allowPaste={false} -> opts out
-      render(() => (
+      const docTargetOnlyPaste = createPasteEvent({ files: [fileB] })
+      fireEvent(document.body, docTargetOnlyPaste)
+      expect(docTargetOnlyPaste.defaultPrevented).toBe(false)
+      expect(onTargetOnlyChange).not.toHaveBeenCalled()
+      targetOnlyRender.unmount()
+      extTarget.remove()
+
+      // Explicit allowPaste={false} -> disabled locally and externally
+      const falseRender = render(() => (
         <FileField.Root onValueChange={onFalseChange}>
-          <FileField.Dropzone noClick allowPaste={false} data-testid="dz-false">
+          <FileField.Dropzone
+            noClick
+            allowPaste={false}
+            pasteTarget="document"
+            data-testid="dz-false"
+          >
             No paste
           </FileField.Dropzone>
         </FileField.Root>
@@ -516,19 +538,59 @@ describe('<FileField.Dropzone />', () => {
       const falsePaste = createPasteEvent({ files: [fileC] })
       fireEvent(dzFalse, falsePaste)
       expect(falsePaste.defaultPrevented).toBe(false)
+      const falseDocPaste = createPasteEvent({ files: [fileC] })
+      fireEvent(document.body, falseDocPaste)
+      expect(falseDocPaste.defaultPrevented).toBe(false)
       expect(onFalseChange).not.toHaveBeenCalled()
+      falseRender.unmount()
+
+      // Explicit allowPaste={true} -> enabled and focusable with noClick
+      render(() => (
+        <FileField.Root onValueChange={onTrueChange}>
+          <FileField.Dropzone noClick allowPaste data-testid="dz-true">
+            Paste here
+          </FileField.Dropzone>
+          <FileField.ItemList>
+            {(f) => (
+              <FileField.Item file={f}>
+                <FileField.ItemName />
+              </FileField.Item>
+            )}
+          </FileField.ItemList>
+        </FileField.Root>
+      ))
+      flush()
+
+      const dzTrue = screen.getByTestId('dz-true')
+      expect(dzTrue.getAttribute('role')).toBeNull()
+      expect(dzTrue.getAttribute('tabindex')).toBe('0')
+
+      const truePaste = createPasteEvent({ files: [fileD] })
+      fireEvent(dzTrue, truePaste)
+      expect(truePaste.defaultPrevented).toBe(true)
+      expect(onTrueChange).toHaveBeenCalledWith(
+        [fileD],
+        expect.objectContaining({ reason: 'paste' }),
+      )
+      expect(screen.getByText('explicit-clip.png')).toBeTruthy()
     })
 
-    it('reactively updates paste behavior and noClick focusability when allowPaste changes', () => {
+    it('reactively updates local/external paste behavior and noClick focusability when allowPaste changes', () => {
       const onValueChange = vi.fn<NonNullable<FileField.Root.Props['onValueChange']>>()
       const [allowPaste, setAllowPaste] = createSignal<boolean | undefined>(undefined)
       const file1 = createTestFile('first.png', 100, 'image/png')
       const file2 = createTestFile('second.png', 100, 'image/png')
       const file3 = createTestFile('third.png', 100, 'image/png')
+      const file4 = createTestFile('fourth.png', 100, 'image/png')
 
       render(() => (
         <FileField.Root multiple onValueChange={onValueChange}>
-          <FileField.Dropzone noClick allowPaste={allowPaste()} data-testid="dropzone">
+          <FileField.Dropzone
+            noClick
+            allowPaste={allowPaste()}
+            pasteTarget="document"
+            data-testid="dropzone"
+          >
             Reactive paste
           </FileField.Dropzone>
         </FileField.Root>
@@ -536,32 +598,55 @@ describe('<FileField.Dropzone />', () => {
       flush()
 
       const dropzone = screen.getByTestId('dropzone')
+      // Starts undefined -> disabled locally & externally, noClick not auto-focusable
+      expect(dropzone.getAttribute('tabindex')).toBeNull()
+      const initialBlocked = createPasteEvent({ files: [file1] })
+      fireEvent(dropzone, initialBlocked)
+      expect(initialBlocked.defaultPrevented).toBe(false)
+      const initialDocBlocked = createPasteEvent({ files: [file1] })
+      fireEvent(document.body, initialDocBlocked)
+      expect(initialDocBlocked.defaultPrevented).toBe(false)
+      expect(onValueChange).not.toHaveBeenCalled()
+
+      // Toggle on -> attaches locally & externally, noClick becomes focusable
+      setAllowPaste(true)
+      flush()
       expect(dropzone.getAttribute('tabindex')).toBe('0')
 
-      fireEvent(dropzone, createPasteEvent({ files: [file1] }))
+      const localEnabled = createPasteEvent({ files: [file1] })
+      fireEvent(dropzone, localEnabled)
+      expect(localEnabled.defaultPrevented).toBe(true)
       expect(onValueChange).toHaveBeenCalledTimes(1)
 
-      // Toggle off
+      const docEnabled = createPasteEvent({ files: [file2] })
+      fireEvent(document.body, docEnabled)
+      expect(docEnabled.defaultPrevented).toBe(true)
+      expect(onValueChange).toHaveBeenCalledTimes(2)
+
+      // Toggle off -> removes external listener and disables both paths
       setAllowPaste(false)
       flush()
       expect(dropzone.getAttribute('tabindex')).toBeNull()
 
-      const blocked = createPasteEvent({ files: [file2] })
+      const blocked = createPasteEvent({ files: [file3] })
       fireEvent(dropzone, blocked)
       expect(blocked.defaultPrevented).toBe(false)
-      expect(onValueChange).toHaveBeenCalledTimes(1)
+      const docBlocked = createPasteEvent({ files: [file3] })
+      fireEvent(document.body, docBlocked)
+      expect(docBlocked.defaultPrevented).toBe(false)
+      expect(onValueChange).toHaveBeenCalledTimes(2)
 
       // Toggle back on
       setAllowPaste(true)
       flush()
       expect(dropzone.getAttribute('tabindex')).toBe('0')
 
-      const resumed = createPasteEvent({ files: [file3] })
+      const resumed = createPasteEvent({ files: [file4] })
       fireEvent(dropzone, resumed)
       expect(resumed.defaultPrevented).toBe(true)
-      expect(onValueChange).toHaveBeenCalledTimes(2)
+      expect(onValueChange).toHaveBeenCalledTimes(3)
       expect(onValueChange).toHaveBeenLastCalledWith(
-        [file1, file3],
+        [file1, file2, file4],
         expect.objectContaining({ reason: 'paste' }),
       )
     })
@@ -572,7 +657,9 @@ describe('<FileField.Dropzone />', () => {
 
       render(() => (
         <FileField.Root onValueChange={onValueChange}>
-          <FileField.Dropzone data-testid="dropzone">Paste here</FileField.Dropzone>
+          <FileField.Dropzone allowPaste data-testid="dropzone">
+            Paste here
+          </FileField.Dropzone>
         </FileField.Root>
       ))
       flush()
@@ -616,7 +703,7 @@ describe('<FileField.Dropzone />', () => {
 
       render(() => (
         <FileField.Root multiple onValueChange={onValueChange}>
-          <FileField.Dropzone data-testid="dropzone">
+          <FileField.Dropzone allowPaste data-testid="dropzone">
             <input type="text" data-testid="inner-input" />
             <input type="button" value="Non-text" data-testid="inner-btn-input" />
             <textarea data-testid="inner-textarea" />
@@ -774,7 +861,7 @@ describe('<FileField.Dropzone />', () => {
       document.body.append(directEl)
       const elRender = render(() => (
         <FileField.Root multiple onValueChange={onElementChange}>
-          <FileField.Dropzone pasteTarget={directEl} data-testid="dz-el">
+          <FileField.Dropzone allowPaste pasteTarget={directEl} data-testid="dz-el">
             Dropzone
           </FileField.Dropzone>
         </FileField.Root>
@@ -804,7 +891,7 @@ describe('<FileField.Dropzone />', () => {
 
       const accRender = render(() => (
         <FileField.Root multiple onValueChange={onAccessorChange}>
-          <FileField.Dropzone pasteTarget={() => accessorEl()} data-testid="dz-acc">
+          <FileField.Dropzone allowPaste pasteTarget={() => accessorEl()} data-testid="dz-acc">
             Dropzone
           </FileField.Dropzone>
         </FileField.Root>
@@ -841,7 +928,7 @@ describe('<FileField.Dropzone />', () => {
       const [selector, setSelector] = createSignal<string>('#dynamic-composer')
       const selRender = render(() => (
         <FileField.Root multiple onValueChange={onSelectorChange}>
-          <FileField.Dropzone pasteTarget={selector()} data-testid="dz-sel">
+          <FileField.Dropzone allowPaste pasteTarget={selector()} data-testid="dz-sel">
             Dropzone
           </FileField.Dropzone>
         </FileField.Root>
@@ -887,7 +974,7 @@ describe('<FileField.Dropzone />', () => {
         <div>
           <div data-testid="outside-doc">Outside</div>
           <FileField.Root multiple onValueChange={onDocumentChange}>
-            <FileField.Dropzone pasteTarget="document" data-testid="dz-doc">
+            <FileField.Dropzone allowPaste pasteTarget="document" data-testid="dz-doc">
               Dropzone
             </FileField.Dropzone>
           </FileField.Root>
@@ -990,6 +1077,7 @@ describe('<FileField.Dropzone />', () => {
           </div>
           <FileField.Root multiple onValueChange={onDocZoneChange}>
             <FileField.Dropzone
+              allowPaste
               pasteTarget="document"
               data-testid="doc-dz"
               onPaste={(event) => {
@@ -1063,7 +1151,7 @@ describe('<FileField.Dropzone />', () => {
       const iframeRender = render(
         () => (
           <FileField.Root onValueChange={onIframeChange}>
-            <FileField.Dropzone pasteTarget="document" data-testid="iframe-dz">
+            <FileField.Dropzone allowPaste pasteTarget="document" data-testid="iframe-dz">
               Iframe dropzone
             </FileField.Dropzone>
           </FileField.Root>
@@ -1098,7 +1186,7 @@ describe('<FileField.Dropzone />', () => {
               <textarea id="shadow-textarea" />
             </div>
             <FileField.Root onValueChange={onShadowChange}>
-              <FileField.Dropzone pasteTarget="#shadow-composer">
+              <FileField.Dropzone allowPaste pasteTarget="#shadow-composer">
                 Shadow dropzone
               </FileField.Dropzone>
             </FileField.Root>
@@ -1134,7 +1222,9 @@ describe('<FileField.Dropzone />', () => {
 
         const rendered = render(() => (
           <FileField.Root multiple onValueChange={onValueChange}>
-            <FileField.Dropzone pasteTarget={movingTarget}>Dropzone</FileField.Dropzone>
+            <FileField.Dropzone allowPaste pasteTarget={movingTarget}>
+              Dropzone
+            </FileField.Dropzone>
           </FileField.Root>
         ))
         flush()
@@ -1209,12 +1299,14 @@ describe('<FileField.Dropzone />', () => {
               </FileField.Dropzone>
             </FileField.Root>
             <FileField.Root multiple onValueChange={onExternalChange}>
-              <FileField.Dropzone pasteTarget={() => innerTarget}>
+              <FileField.Dropzone allowPaste pasteTarget={() => innerTarget}>
                 External specific
               </FileField.Dropzone>
             </FileField.Root>
             <FileField.Root multiple onValueChange={onDocChange}>
-              <FileField.Dropzone pasteTarget="document">Document fallback</FileField.Dropzone>
+              <FileField.Dropzone allowPaste pasteTarget="document">
+                Document fallback
+              </FileField.Dropzone>
             </FileField.Root>
           </div>
         ))
@@ -1316,6 +1408,7 @@ describe('<FileField.Dropzone />', () => {
             }}
           >
             <FileField.Dropzone
+              allowPaste
               data-testid="outer-local-preallocated"
               onPaste={(event) => {
                 if (vetoMode === 'preventDefault') {
@@ -1331,12 +1424,14 @@ describe('<FileField.Dropzone />', () => {
             </FileField.Dropzone>
           </FileField.Root>
           <FileField.Root multiple onValueChange={onExternalChange}>
-            <FileField.Dropzone pasteTarget={preallocatedTarget}>
+            <FileField.Dropzone allowPaste pasteTarget={preallocatedTarget}>
               External specific
             </FileField.Dropzone>
           </FileField.Root>
           <FileField.Root multiple onValueChange={onDocChange}>
-            <FileField.Dropzone pasteTarget="document">Document fallback</FileField.Dropzone>
+            <FileField.Dropzone allowPaste pasteTarget="document">
+              Document fallback
+            </FileField.Dropzone>
           </FileField.Root>
         </div>
       ))
@@ -1454,6 +1549,7 @@ describe('<FileField.Dropzone />', () => {
               }}
             >
               <FileField.Dropzone
+                allowPaste
                 data-testid={`outer-local-disconnect-${mode}`}
                 onPaste={(event) => {
                   if (vetoMode === 'preventDefault') {
@@ -1469,10 +1565,14 @@ describe('<FileField.Dropzone />', () => {
               </FileField.Dropzone>
             </FileField.Root>
             <FileField.Root multiple onValueChange={onExternalChange}>
-              <FileField.Dropzone pasteTarget={innerTarget}>External specific</FileField.Dropzone>
+              <FileField.Dropzone allowPaste pasteTarget={innerTarget}>
+                External specific
+              </FileField.Dropzone>
             </FileField.Root>
             <FileField.Root multiple onValueChange={onDocChange}>
-              <FileField.Dropzone pasteTarget="document">Document fallback</FileField.Dropzone>
+              <FileField.Dropzone allowPaste pasteTarget="document">
+                Document fallback
+              </FileField.Dropzone>
             </FileField.Root>
           </div>
         ))
@@ -1582,6 +1682,7 @@ describe('<FileField.Dropzone />', () => {
           }}
         >
           <FileField.Dropzone
+            allowPaste
             data-testid="dropzone"
             onPaste={(event) => {
               if (mode === 'preventDefault') {
@@ -1644,7 +1745,9 @@ describe('<FileField.Dropzone />', () => {
           onValueChange={onValueChange}
           onReject={onReject}
         >
-          <FileField.Dropzone data-testid="dropzone">Paste images</FileField.Dropzone>
+          <FileField.Dropzone allowPaste data-testid="dropzone">
+            Paste images
+          </FileField.Dropzone>
           <FileField.HiddenInput data-testid="hidden-input" />
         </FileField.Root>
       ))
@@ -1676,7 +1779,7 @@ describe('<FileField.Dropzone />', () => {
         <div>
           <div data-testid="outside">Outside</div>
           <FileField.Root onValueChange={onPasteOnlyChange}>
-            <FileField.Dropzone noClick noDrag data-testid="dz-paste-only">
+            <FileField.Dropzone allowPaste noClick noDrag data-testid="dz-paste-only">
               Paste only
             </FileField.Dropzone>
             <FileField.HiddenInput data-testid="input-paste-only" />
@@ -1736,9 +1839,11 @@ describe('<FileField.Dropzone />', () => {
 
       render(() => (
         <FileField.Root multiple onValueChange={onOuterChange}>
-          <FileField.Dropzone data-testid="outer-dz">
+          <FileField.Dropzone allowPaste data-testid="outer-dz">
             <FileField.Root multiple onValueChange={onInnerChange}>
-              <FileField.Dropzone data-testid="inner-dz">Inner</FileField.Dropzone>
+              <FileField.Dropzone allowPaste data-testid="inner-dz">
+                Inner
+              </FileField.Dropzone>
             </FileField.Root>
           </FileField.Dropzone>
         </FileField.Root>

@@ -7,6 +7,7 @@ package: 'brace-ui/file-field'
 
 import { FileFieldDirectoryDemo } from './demos/directory'
 import { FileFieldDropzoneDemo } from './demos/dropzone'
+import { FileFieldPasteDemo } from './demos/paste'
 import { FileFieldSingleFieldDemo } from './demos/single-field'
 
 > **Note:** File Field is currently in preview. Its API may change before it becomes stable.
@@ -15,8 +16,8 @@ import { FileFieldSingleFieldDemo } from './demos/single-field'
 
 ## Usage guidelines
 
-- **Clipboard paste**: `FileField.Dropzone` accepts pasted files locally by default (`allowPaste={true}`). Pure file or image pastes—including HTML-only image payloads, filename-only payloads, and a lone `<img>` wrapped in boilerplate HTML with a URL-shaped `text/plain` payload—attach as files even inside editable descendants (`<input>`, `<textarea>`, `contenteditable`). Mixed rich-text pastes that carry both meaningful `text/plain` and `text/html` alongside a preview image remain with the editor, and ordinary text pastes without files are left untouched.
-- **External paste targets (`pasteTarget`)**: Pass `pasteTarget` to also listen on an `Element`, a reactive/lazy accessor `() => Element | null | undefined`, a CSS selector string, or `'document'` (the dropzone's `ownerDocument`). `pasteTarget` is additive to local dropzone paste, attaches no external listeners unless configured, and cleans up on change or unmount. When a paste occurs inside an eligible local dropzone, that nearest local dropzone takes precedence over overlapping or `'document'` `pasteTarget` listeners. Set `allowPaste={false}` to disable both local and `pasteTarget` paste.
+- **Clipboard paste (opt-in)**: `FileField.Dropzone` has clipboard paste disabled by default (`allowPaste={false}`). Pass `allowPaste` explicitly to opt in to local dropzone paste (and to enable `pasteTarget` when configured). Pure file or image pastes—including HTML-only image payloads, filename-only payloads, and a lone `<img>` wrapped in boilerplate HTML with a URL-shaped `text/plain` payload—attach as files even inside editable descendants (`<input>`, `<textarea>`, `contenteditable`). Mixed rich-text pastes that carry both meaningful `text/plain` and `text/html` alongside a preview image remain with the editor, and ordinary text pastes without files are left untouched.
+- **External paste targets (`pasteTarget`)**: Pass `pasteTarget` alongside `allowPaste` to also listen on an `Element`, a reactive/lazy accessor `() => Element | null | undefined`, a CSS selector string, or `'document'` (the dropzone's `ownerDocument`). `pasteTarget` alone does not opt in—when `allowPaste` is omitted or `false`, no external listeners are attached and native paste is left untouched. When enabled, `pasteTarget` is additive to local dropzone paste and cleans up on prop change, `allowPaste={false}`, or unmount. When a paste occurs inside an eligible local dropzone, that nearest local dropzone takes precedence over overlapping or `'document'` `pasteTarget` listeners.
 - **Clipboard scope and limitations**: Paste handling relies strictly on user-initiated `ClipboardEvent` data and never calls `navigator.clipboard.read()`. Because rich-text editors and browsers sometimes attach a preview image alongside formatted text, mixed `text/plain` + `text/html` payloads in editable targets are intentionally treated as text rather than hijacked; cross-origin `<iframe>` paste events cannot be observed from a parent document.
 - **Native form participation**: Include `FileField.HiddenInput` inside `FileField.Root` so selected files stay synchronized with a visually hidden `<input type="file">` for native `<form>` submission and `form.reset()`.
 - **Accessible labeling**: Wrap `FileField.Root` inside `Field.Root` with `Field.Label`, or pass an `id` to `FileField.Root` paired with a `<label for={id}>`.
@@ -53,6 +54,12 @@ export default () => (
 ```
 
 ## Examples
+
+### Clipboard paste
+
+Clipboard paste is opt-in (`allowPaste` defaults to `false`). Pass `allowPaste` explicitly on `FileField.Dropzone` (including alongside `pasteTarget`) to accept pasted files from the clipboard when the dropzone is focused.
+
+<Demo preview={<FileFieldPasteDemo />} title="FileFieldPaste.tsx" />
 
 ### Single-file trigger with Field validation
 
