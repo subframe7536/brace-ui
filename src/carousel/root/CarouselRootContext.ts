@@ -25,6 +25,8 @@ export interface CarouselScrollOptions {
   instant?: boolean | undefined
 }
 
+export type CarouselScrollDirection = 1 | -1
+
 export interface CarouselRootContextValue {
   index: Accessor<number>
   count: Accessor<number>
@@ -42,6 +44,8 @@ export interface CarouselRootContextValue {
   progress: Accessor<number>
   prefersReducedMotion: Accessor<boolean>
   slides: Accessor<ReadonlyArray<CarouselSlideRegistration>>
+  registeredSlides: Accessor<ReadonlyArray<CarouselSlideRegistration>>
+  setHiddenSlides: (slides: ReadonlySet<CarouselSlideRegistration>) => void
   registerSlide: (slide: CarouselSlideRegistration) => () => void
   getSlideIndex: (slide: CarouselSlideRegistration) => number
   isSlideInView: (index: number) => boolean
@@ -53,7 +57,13 @@ export interface CarouselRootContextValue {
     canScrollNext: boolean
   }) => void
   registerScrollToSlide: (
-    fn: ((index: number, options?: CarouselScrollOptions) => void) | undefined,
+    fn:
+      | ((
+          index: number,
+          options?: CarouselScrollOptions,
+          direction?: CarouselScrollDirection,
+        ) => void)
+      | undefined,
   ) => void
   scrollTo: (
     index: number,
@@ -74,7 +84,12 @@ export interface CarouselRootContextValue {
     trigger?: Element,
     options?: CarouselScrollOptions,
   ) => boolean
-  syncIndexFromScroll: (index: number, reason: 'scroll' | 'pointer', event?: Event) => boolean
+  syncIndexFromScroll: (
+    index: number,
+    reason: 'scroll' | 'pointer',
+    event?: Event,
+    direction?: CarouselScrollDirection,
+  ) => boolean
   play: () => void
   pause: () => void
   toggleAutoplay: () => void

@@ -19,7 +19,7 @@ export interface CarouselIndicatorGroupState extends Record<string, unknown> {
    */
   index: number
   /**
-   * The total number of registered slides.
+   * The total number of slides participating in navigation.
    */
   count: number
 }

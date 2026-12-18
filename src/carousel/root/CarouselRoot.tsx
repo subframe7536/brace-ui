@@ -25,6 +25,7 @@ import type {
   CarouselRootChangeEventDetails,
   CarouselRootChangeEventReason,
   CarouselRootContextValue,
+  CarouselScrollDirection,
   CarouselScrollOptions,
   CarouselSlideRegistration,
 } from './CarouselRootContext'
@@ -61,7 +62,7 @@ export interface CarouselRootState extends Record<string, unknown> {
    */
   index: number
   /**
-   * The total number of registered slides.
+   * The total number of slides participating in navigation.
    */
   count: number
   /**
@@ -199,13 +200,22 @@ function normalizePositiveInt(value: number | undefined, fallback: number): numb
   return Math.trunc(value)
 }
 
-function isEditableElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false
-  }
-  const tag = target.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
-}
+const navigationOwners = [
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable]:not([contenteditable="false"])',
+  '[role="slider"]',
+  '[role="spinbutton"]',
+  '[role="listbox"]',
+  '[role="grid"]',
+  '[role="tablist"]',
+  '[role="menu"]',
+  '[role="menubar"]',
+  '[role="radiogroup"]',
+  '[role="tree"]',
+  '[role="toolbar"]',
+].join(',')
 
 /**
  * Groups all parts of the carousel and manages slide navigation, scroll state,
@@ -226,7 +236,15 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
   const pauseOnFocus = (): boolean => props.pauseOnFocus ?? true
 
   const slidesCollection = createDomCollection<CarouselSlideRegistration>()
-  const count = createMemo(() => slidesCollection.items().length)
+  const [hiddenSlides, setHiddenSlides] = createSignal<ReadonlySet<CarouselSlideRegistration>>(
+    new Set(),
+  )
+  const slides = createMemo(() => {
+    const hidden = hiddenSlides()
+    const items = slidesCollection.items()
+    return hidden.size ? items.filter((item) => !hidden.has(item)) : items
+  })
+  const count = createMemo(() => slides().length)
 
   const [prefersReducedMotion, setPrefersReducedMotion] = createSignal(false)
 
@@ -290,7 +308,11 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
 
   let rootEl: HTMLDivElement | null = null
   let scrollToSlideImpl:
-    | ((targetIndex: number, options?: CarouselScrollOptions) => void)
+    | ((
+        targetIndex: number,
+        options?: CarouselScrollOptions,
+        direction?: CarouselScrollDirection,
+      ) => void)
     | undefined
   let pointerInteracting = false
   let cleanupPointerUp: (() => void) | undefined
@@ -355,6 +377,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
   let pendingControlledScroll: {
     target: number
     options?: CarouselScrollOptions | undefined
+    direction?: CarouselScrollDirection | undefined
   } | null = null
   let pendingControlledScrollSyncTarget: number | null = null
 
@@ -365,6 +388,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     trigger?: Element,
     scrollOptions?: CarouselScrollOptions,
     shouldScroll = true,
+    scrollDirection?: CarouselScrollDirection,
   ): boolean => {
     if (disabled() && reason !== 'imperative-action') {
       return false
@@ -409,12 +433,16 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       controlledReconcileToken += 1
       if (isControlled) {
         if (shouldScroll) {
-          pendingControlledScroll = { target: resolvedNext, options: scrollOptions }
+          pendingControlledScroll = {
+            target: resolvedNext,
+            options: scrollOptions,
+            direction: scrollDirection,
+          }
         }
       } else {
         lastSyncedIndex = resolvedNext
         if (shouldScroll) {
-          scrollToSlideImpl?.(resolvedNext, scrollOptions)
+          scrollToSlideImpl?.(resolvedNext, scrollOptions, scrollDirection)
         }
       }
     }
@@ -443,6 +471,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       trigger,
       options,
       true,
+      1,
     )
   }
 
@@ -460,6 +489,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       trigger,
       options,
       true,
+      -1,
     )
   }
 
@@ -467,6 +497,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     targetIndex,
     reason,
     event,
+    direction,
   ) => {
     if (disabled()) {
       scrollToSlideImpl?.(index(), { instant: true })
@@ -504,6 +535,9 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       // Only suppress the effect scroll for native scrollend, where the viewport
       // is already positioned at targetIndex (not for pointer drag release).
       pendingControlledScrollSyncTarget = reason === 'pointer' ? null : targetIndex
+      if (reason === 'pointer' && direction !== undefined) {
+        pendingControlledScroll = { target: targetIndex, direction }
+      }
       const token = ++controlledReconcileToken
       queueMicrotask(() => {
         if (disposed || token !== controlledReconcileToken) {
@@ -558,10 +592,10 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
         pendingControlledScrollSyncTarget = null
         const pending =
           pendingControlledScroll && pendingControlledScroll.target === currentIndex
-            ? pendingControlledScroll.options
+            ? pendingControlledScroll
             : undefined
         pendingControlledScroll = null
-        scrollToSlideImpl?.(currentIndex, pending)
+        scrollToSlideImpl?.(currentIndex, pending?.options, pending?.direction)
       }
     },
   )
@@ -640,7 +674,15 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
 
   const handleKeyDown = (event: KeyboardEvent): void => {
     pointerInteracting = false
-    if (disabled() || event.defaultPrevented || isEditableElement(event.target)) {
+    if (
+      disabled() ||
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      (event.target instanceof Element && event.target.closest(navigationOwners))
+    ) {
       return
     }
 
@@ -745,7 +787,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
 
   const slideIndexMap = createMemo(() => {
     const map = new Map<CarouselSlideRegistration, number>()
-    const items = slidesCollection.items()
+    const items = slides()
     for (let i = 0; i < items.length; i += 1) {
       map.set(items[i]!, i)
     }
@@ -768,7 +810,9 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     canScrollNext,
     progress,
     prefersReducedMotion,
-    slides: slidesCollection.items,
+    slides,
+    registeredSlides: slidesCollection.items,
+    setHiddenSlides,
     registerSlide: slidesCollection.registerItem,
     getSlideIndex: (slide) => slideIndexMap().get(slide) ?? -1,
     isSlideInView: (slideIdx) => {
