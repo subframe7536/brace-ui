@@ -16,7 +16,7 @@ import { CarouselVerticalDemo } from './demos/vertical'
 
 ## Usage guidelines
 
-- **Navigation**: Try the Loop and Right to left switches above with the same slides. Set `step` to move multiple pages with navigation controls or `draggable={false}` to disable user scrolling.
+- **Navigation**: Try the Loop and Right to left switches above with the same slides. Repeated arrow clicks extend the destination while the carousel is moving. A drag takes over from the visible slide. Set `step` to move multiple pages with navigation controls or `draggable={false}` to disable user scrolling.
 - **Label the carousel region**: `Carousel.Root` renders a `<div>` with `role="region"` and `aria-roledescription="carousel"`. Always provide an `aria-label` or `aria-labelledby` so assistive technologies can identify the carousel landmark.
 - **Native scrolling**: Touch and trackpad gestures use browser momentum and CSS Scroll Snap. The browser determines where a swipe lands. Mouse and pen drags track the pointer, then use native smooth scrolling on release.
 - **Layout**: `Carousel.Viewport` sets functional `overflow` and `scroll-snap-type` styles while `Carousel.Item` sets `scroll-snap-align`. Size slides with CSS (`w-full`, `w-1/2`, etc.) to show one or multiple slides per viewport.

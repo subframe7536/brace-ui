@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolveDragRotation, resolveDragTargetIndex } from './carouselMotion'
+import { resolveLoopRotation, resolveDragTargetIndex } from './carouselMotion'
 
 describe('carousel drag motion', () => {
   it.each([-3, 0, 4])(
     'preserves the same visible offset after %i laps with unequal widths',
     (laps) => {
       const track = { start: 0, sizes: [100, 150, 200, 110], gap: 10 }
-      expect(resolveDragRotation(track, 490, 0, 600 * laps + 375, 600)).toEqual({
+      expect(resolveLoopRotation(track, 490, 0, 600 * laps + 375, 600)).toEqual({
         first: 1,
         position: 265,
       })

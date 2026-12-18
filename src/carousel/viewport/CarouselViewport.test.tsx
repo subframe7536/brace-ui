@@ -665,6 +665,8 @@ describe('<Carousel.Viewport />', () => {
             <Carousel.Item data-testid="slide-3">Slide 4</Carousel.Item>
           </Carousel.Track>
         </Carousel.Viewport>
+        <Carousel.Next>Forward</Carousel.Next>
+        <Carousel.Previous>Back</Carousel.Previous>
       </Carousel.Root>
     ))
 
@@ -690,6 +692,85 @@ describe('<Carousel.Viewport />', () => {
 
     return { viewport, slides, onIndexChange, scrollTargets, setStep }
   }
+
+  it.each(['Forward', 'Back'])(
+    'preserves every step across laps on repeated %s clicks',
+    async (label) => {
+      const { viewport, slides } = await setupLoopDrag()
+      Object.defineProperty(viewport, 'getClientRects', {
+        value: () => [viewport.getBoundingClientRect()],
+      })
+      const button = screen.getByText(label)
+      const sign = label === 'Forward' ? 1 : -1
+      let frame: FrameRequestCallback | undefined
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+        frame = callback
+        return 1
+      })
+      // Simulate the browser applying each scroll position synchronously.
+      viewport.scrollTo = ((options: ScrollToOptions) => {
+        if (options.behavior === 'instant') {
+          viewport.scrollLeft = options.left ?? 0
+        }
+      }) as typeof viewport.scrollTo
+      let now = performance.now()
+      let distance = 0
+      const advance = () => {
+        const before = slides[0]!.getBoundingClientRect().left
+        const tick = frame
+        frame = undefined
+        now += 16
+        tick?.(now)
+        viewport.dispatchEvent(new Event('scrollend'))
+        const delta = sign * (before - slides[0]!.getBoundingClientRect().left)
+        const travel = delta - Math.round(delta / 1600) * 1600
+        expect(travel).toBeGreaterThanOrEqual(-0.01)
+        distance += travel
+      }
+      for (let i = 0; i < 11; i++) {
+        fireEvent.click(button)
+        if (i > 0) {
+          advance()
+        }
+      }
+      for (let i = 0; i < 150; i++) {
+        if (!frame) {
+          break
+        }
+        advance()
+      }
+      flush()
+      expect(frame).toBeUndefined()
+      expect(distance).toBeCloseTo(11 * 400)
+      expect(slides[sign === 1 ? 3 : 1]!.getBoundingClientRect().left).toBe(0)
+      expect(viewport.style.scrollSnapType).toBe('x mandatory')
+    },
+  )
+
+  it('discards queued arrow destinations when a pointer takes over', async () => {
+    const { viewport, slides } = await setupLoopDrag()
+    Object.defineProperty(viewport, 'getClientRects', {
+      value: () => [viewport.getBoundingClientRect()],
+    })
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame')
+    vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(42)
+    viewport.scrollTo = ((options: ScrollToOptions) => {
+      if (options.behavior === 'instant') {
+        viewport.scrollLeft = options.left ?? 0
+      }
+    }) as typeof viewport.scrollTo
+    fireEvent.click(screen.getByText('Forward'))
+    fireEvent.click(screen.getByText('Forward'))
+    fireEvent.click(screen.getByText('Forward'))
+    expect(slides[3]!.hasAttribute('data-active')).toBe(true)
+    const pointer = { pointerId: 1, pointerType: 'mouse', button: 0 }
+    fireEvent.pointerDown(viewport, { ...pointer, clientX: 200 })
+    expect(cancel).toHaveBeenCalledWith(42)
+    fireEvent.pointerMove(window, { ...pointer, clientX: 110 })
+    fireEvent.pointerUp(window, { ...pointer, clientX: 110 })
+    flush()
+    expect(slides[1]!.hasAttribute('data-active')).toBe(true)
+  })
 
   it('moves a loop immediately without reordering slides while the drag fits', async () => {
     const { viewport, slides } = await setupLoopDrag()

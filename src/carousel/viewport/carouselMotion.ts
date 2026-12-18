@@ -5,8 +5,8 @@ const SWIPE_VELOCITY_THRESHOLD = 0.3
 const SWIPE_MIN_DISTANCE_PX = 20
 const SWIPE_MAX_THRESHOLD_PX = 50
 
-/** Rebase a drag before the browser clamps it, preserving overshoot across any number of laps. */
-export function resolveDragRotation(
+/** Rebase a scroll position before the browser clamps it, preserving overshoot across any number of laps. */
+export function resolveLoopRotation(
   loopTrack: CarouselLoopTrack,
   maxScroll: number,
   first: number,

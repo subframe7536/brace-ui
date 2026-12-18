@@ -70,6 +70,7 @@ export function getTargetScrollOffset(
   orientation: Orientation,
   align: CarouselAlign,
   isRtl: boolean,
+  allowOverflow = false,
 ): number {
   const vpRect = viewport.getBoundingClientRect()
   const slideRect = slide.getBoundingClientRect()
@@ -82,7 +83,7 @@ export function getTargetScrollOffset(
     getSlideAnchorDelta(vpRect, slideRect, orientation, align, isRtl) +
     snapAdjustment(viewport, slide, orientation, align, isRtl)
   const position = getScrollPosition(viewport, orientation, isRtl) + delta
-  const target = clamp(position, 0, Math.max(0, maxScroll))
+  const target = allowOverflow ? position : clamp(position, 0, Math.max(0, maxScroll))
   return horizontal && isRtl ? -target : target
 }
 
