@@ -8,12 +8,19 @@ import { createTimeout } from '../../internals/timeout-manager'
 import type { BaseUIComponentProps, Orientation } from '../../internals/types'
 import { useCarouselRootContext } from '../root/CarouselRootContext'
 import type {
-  CarouselAlign,
   CarouselScrollDirection,
   CarouselScrollOptions,
   CarouselSlideRegistration,
 } from '../root/CarouselRootContext'
 
+import {
+  clamp,
+  getScrollPosition,
+  setScrollPosition,
+  readSlideBoxes,
+  getTargetScrollOffset,
+  getSlideAnchorDelta,
+} from './carouselLayout'
 import {
   canLoopTrack,
   clearSlideOrder,
@@ -24,76 +31,13 @@ import {
   placeSlides,
   writeSlideOrder,
 } from './carouselLoop'
-import type { CarouselLoopTrack, CarouselLoopView, CarouselSlideBox } from './carouselLoop'
+import type { CarouselLoopTrack, CarouselLoopView } from './carouselLoop'
+import { resolveDragTargetIndex, resolveDragRotation } from './carouselMotion'
 
 const SCROLL_END_FALLBACK_MS = 150
 const PROGRAMMATIC_SCROLL_FALLBACK_MS = 500
 const DRAG_THRESHOLD_PX = 4
-const SWIPE_VELOCITY_THRESHOLD = 0.3
-const SWIPE_MIN_DISTANCE_PX = 20
-const SWIPE_MAX_THRESHOLD_PX = 50
 const SCROLL_TOLERANCE_PX = 1
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
-}
-
-function getScrollPosition(
-  viewport: HTMLElement,
-  orientation: Orientation,
-  isRtl: boolean,
-): number {
-  if (orientation === 'horizontal') {
-    return isRtl ? Math.abs(viewport.scrollLeft) : viewport.scrollLeft
-  }
-  return viewport.scrollTop
-}
-
-function setScrollPosition(
-  viewport: HTMLElement,
-  position: number,
-  orientation: Orientation,
-  isRtl: boolean,
-): void {
-  if (orientation === 'horizontal') {
-    viewport.scrollLeft = isRtl ? -position : position
-  } else {
-    viewport.scrollTop = position
-  }
-}
-
-function readSlideBoxes(
-  viewport: HTMLDivElement,
-  elements: ReadonlyArray<HTMLElement | undefined>,
-  orientation: Orientation,
-  isRtl: boolean,
-): Array<CarouselSlideBox> | null {
-  const vpRect = viewport.getBoundingClientRect()
-  if (vpRect.width === 0 && vpRect.height === 0) {
-    return null
-  }
-  const scrollPos = getScrollPosition(viewport, orientation, isRtl)
-  const boxes: Array<CarouselSlideBox> = []
-  for (let i = 0; i < elements.length; i += 1) {
-    const el = elements[i]
-    if (!el) {
-      return null
-    }
-    const rect = el.getBoundingClientRect()
-    if (orientation === 'horizontal') {
-      boxes.push({
-        start: isRtl ? vpRect.right - rect.right + scrollPos : rect.left - vpRect.left + scrollPos,
-        size: rect.width,
-      })
-    } else {
-      boxes.push({
-        start: rect.top - vpRect.top + scrollPos,
-        size: rect.height,
-      })
-    }
-  }
-  return boxes
-}
 
 function isInteractiveElement(target: EventTarget | null, touch: boolean): boolean {
   if (!(target instanceof Element)) {
@@ -104,82 +48,6 @@ function isInteractiveElement(target: EventTarget | null, touch: boolean): boole
     target.closest('input, textarea, select, [contenteditable="true"], [role="slider"]') ||
     (!touch && target.closest('button, a[href], [role="button"]')),
   )
-}
-
-function getTargetScrollOffset(
-  viewport: HTMLElement,
-  slide: HTMLElement,
-  orientation: Orientation,
-  align: CarouselAlign,
-  isRtl: boolean,
-): number {
-  const vpRect = viewport.getBoundingClientRect()
-  const slideRect = slide.getBoundingClientRect()
-
-  if (orientation === 'horizontal') {
-    const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth)
-    if (isRtl) {
-      const slideStartFromRight = vpRect.right - slideRect.right + Math.abs(viewport.scrollLeft)
-      let offset = slideStartFromRight
-      if (align === 'center') {
-        offset = slideStartFromRight - (vpRect.width - slideRect.width) / 2
-      } else if (align === 'end') {
-        offset = slideStartFromRight - (vpRect.width - slideRect.width)
-      }
-      return -clamp(offset, 0, maxScroll)
-    }
-
-    const slideStart = slideRect.left - vpRect.left + viewport.scrollLeft
-    let offset = slideStart
-    if (align === 'center') {
-      offset = slideStart - (vpRect.width - slideRect.width) / 2
-    } else if (align === 'end') {
-      offset = slideStart - (vpRect.width - slideRect.width)
-    }
-    return clamp(offset, 0, maxScroll)
-  }
-
-  const maxScroll = Math.max(0, viewport.scrollHeight - viewport.clientHeight)
-  const slideStart = slideRect.top - vpRect.top + viewport.scrollTop
-  let offset = slideStart
-  if (align === 'center') {
-    offset = slideStart - (vpRect.height - slideRect.height) / 2
-  } else if (align === 'end') {
-    offset = slideStart - (vpRect.height - slideRect.height)
-  }
-  return clamp(offset, 0, maxScroll)
-}
-
-function getSlideAnchorDistance(
-  vpRect: DOMRect,
-  slideRect: DOMRect,
-  orientation: Orientation,
-  align: CarouselAlign,
-  isRtl: boolean,
-): number {
-  if (orientation === 'horizontal') {
-    if (align === 'center') {
-      const vpCenter = vpRect.left + vpRect.width / 2
-      const slideCenter = slideRect.left + slideRect.width / 2
-      return Math.abs(slideCenter - vpCenter)
-    }
-    if (align === 'end') {
-      return isRtl
-        ? Math.abs(slideRect.left - vpRect.left)
-        : Math.abs(slideRect.right - vpRect.right)
-    }
-    return isRtl ? Math.abs(slideRect.right - vpRect.right) : Math.abs(slideRect.left - vpRect.left)
-  }
-
-  if (align === 'center') {
-    const vpCenter = vpRect.top + vpRect.height / 2
-    const slideCenter = slideRect.top + slideRect.height / 2
-    return Math.abs(slideCenter - vpCenter)
-  }
-  if (align === 'end') {
-    return Math.abs(slideRect.bottom - vpRect.bottom)
-  }
-  return Math.abs(slideRect.top - vpRect.top)
 }
 
 export interface CarouselViewportState extends Record<string, unknown> {
@@ -461,19 +329,13 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       // Each successive first slide shifts the origin by one slide plus its gap.
       const elements = getSlideElements()
       const first = getLoopFirstIndex(elements)
-      const center = loopView.maxScroll / 2
-      let best = first
-      let next = position
-      let offset = position
-      for (let i = 0; i < loopTrack.sizes.length; i += 1) {
-        const index = (first + i) % loopTrack.sizes.length
-        const candidate = offset + Math.round((center - offset) / dragLoopLength) * dragLoopLength
-        if (Math.abs(candidate - center) < Math.abs(next - center) - 0.5) {
-          best = index
-          next = candidate
-        }
-        offset -= loopTrack.sizes[index]! + loopTrack.gap
-      }
+      const { first: best, position: next } = resolveDragRotation(
+        loopTrack,
+        loopView.maxScroll,
+        first,
+        position,
+        dragLoopLength,
+      )
       if (best !== first) {
         loopFirstEl = elements[best] ?? null
         if (best === 0) {
@@ -512,7 +374,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
         continue
       }
       const rect = el.getBoundingClientRect()
-      const dist = getSlideAnchorDistance(vpRect, rect, orientation, align, isRtl)
+      const dist = Math.abs(getSlideAnchorDelta(vpRect, rect, orientation, align, isRtl))
       if (dist < minDistance) {
         minDistance = dist
         closestIndex = i
@@ -712,83 +574,6 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     })
   }
 
-  function resolveDragTargetIndex(
-    viewport: HTMLDivElement,
-    delta: number,
-    elapsedMs: number,
-  ): number {
-    const currentIndex = untrack(root.index)
-    const closestIndex = findClosestSlideIndex(viewport)
-    const total = untrack(root.count)
-    if (total <= 1) {
-      return currentIndex
-    }
-
-    const isHorizontal = untrack(root.orientation) === 'horizontal'
-    const isRtl = isHorizontal && untrack(direction) === 'rtl'
-    const movingForward = isRtl ? delta > 0 : delta < 0
-    const moveStep = untrack(root.step)
-    const loop = untrack(root.loop)
-
-    const resolveOffsetTarget = (offsetSlides: number): number => {
-      const raw = dragStartIndex + offsetSlides
-      if (loop) {
-        return ((raw % total) + total) % total
-      }
-      return clamp(raw, 0, total - 1)
-    }
-
-    if (closestIndex !== null && closestIndex !== dragStartIndex) {
-      if (moveStep <= 1) {
-        return closestIndex
-      }
-      if (loop) {
-        const circularDist = movingForward
-          ? (closestIndex - dragStartIndex + total) % total
-          : (dragStartIndex - closestIndex + total) % total
-        if (circularDist > 0 && circularDist <= total / 2) {
-          const stepsMoved = Math.max(1, Math.round(circularDist / moveStep))
-          return resolveOffsetTarget((movingForward ? 1 : -1) * stepsMoved * moveStep)
-        }
-        return closestIndex
-      }
-      const slideDiff = closestIndex - dragStartIndex
-      const sameDirection = movingForward ? slideDiff > 0 : slideDiff < 0
-      if (sameDirection) {
-        const stepsMoved = Math.max(1, Math.round(Math.abs(slideDiff) / moveStep))
-        return resolveOffsetTarget((movingForward ? 1 : -1) * stepsMoved * moveStep)
-      }
-      return closestIndex
-    }
-
-    // Returning to the starting slide after a lap already satisfies the swipe.
-    if (
-      loop &&
-      dragLoopLength &&
-      Math.abs(delta) >= dragLoopLength / 2 &&
-      closestIndex === dragStartIndex
-    ) {
-      return closestIndex
-    }
-
-    const viewportSize = isHorizontal ? viewport.clientWidth : viewport.clientHeight
-    const swipeThreshold = Math.min(
-      SWIPE_MAX_THRESHOLD_PX,
-      viewportSize > 0 ? viewportSize * 0.15 : SWIPE_MAX_THRESHOLD_PX,
-    )
-    const absDelta = Math.abs(delta)
-    const velocity = absDelta / Math.max(1, elapsedMs)
-    const isSwipe =
-      absDelta >= swipeThreshold ||
-      (velocity >= SWIPE_VELOCITY_THRESHOLD && absDelta >= SWIPE_MIN_DISTANCE_PX)
-
-    if (!isSwipe) {
-      return closestIndex ?? currentIndex
-    }
-
-    return resolveOffsetTarget((movingForward ? 1 : -1) * moveStep)
-  }
-
   function cancelActiveDrag(): void {
     cleanupDragListeners?.()
     cleanupDragListeners = undefined
@@ -854,7 +639,19 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       const isRtl = isHorizontal && untrack(direction) === 'rtl'
       const dragDirection: CarouselScrollDirection | undefined =
         finalDelta === 0 ? undefined : (isRtl ? finalDelta > 0 : finalDelta < 0) ? 1 : -1
-      const targetIndex = resolveDragTargetIndex(viewport, finalDelta, elapsedMs)
+      const targetIndex = resolveDragTargetIndex({
+        currentIndex: untrack(root.index),
+        closestIndex: findClosestSlideIndex(viewport),
+        total: untrack(root.count),
+        moveStep: untrack(root.step),
+        loop: untrack(root.loop),
+        viewportSize: isHorizontal ? viewport.clientWidth : viewport.clientHeight,
+        dragStartIndex,
+        dragLoopLength,
+        isRtl,
+        delta: finalDelta,
+        elapsedMs,
+      })
       if (targetIndex !== untrack(root.index)) {
         const prevScrollToSeq = scrollToSlideSeq
         const accepted = root.syncIndexFromScroll(targetIndex, 'pointer', event, dragDirection)
