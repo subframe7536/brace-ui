@@ -647,7 +647,7 @@ describe('<Carousel.Viewport />', () => {
     expect(slides[3]!.getAttribute('data-active')).toBe('')
   })
 
-  it('rotates CSS order during continuous pointer drag across the loop boundary', async () => {
+  async function setupLoopDrag() {
     const onIndexChange = vi.fn<OnIndexChange>()
     render(() => (
       <Carousel.Root aria-label="Loop drag" loop onIndexChange={onIndexChange}>
@@ -682,6 +682,41 @@ describe('<Carousel.Viewport />', () => {
     await Promise.resolve()
     flush()
 
+    return { viewport, slides, onIndexChange, scrollTargets }
+  }
+
+  it.each(['mouse', 'touch'])(
+    'preserves overshoot and snaps to the nearest slide after a lap with %s',
+    async (pointerType) => {
+      const { viewport, slides, scrollTargets, onIndexChange } = await setupLoopDrag()
+      let position = viewport.scrollLeft
+      Object.defineProperty(viewport, 'scrollLeft', {
+        configurable: true,
+        get: () => position,
+        set: (value: number) => {
+          position = Math.max(0, Math.min(value, 1200))
+        },
+      })
+      const pointer = { pointerId: 1, pointerType, isPrimary: true }
+      fireEvent.pointerDown(viewport, { ...pointer, button: 0, clientX: 100 })
+      fireEvent.pointerMove(window, { ...pointer, clientX: -350 })
+      expect(slides[1]!.getBoundingClientRect().left).toBe(-50)
+      for (let distance = 500; distance <= 1550; distance += 50) {
+        fireEvent.pointerMove(window, { ...pointer, clientX: 100 - distance })
+        const index = Math.round(distance / 400) % 4
+        expect(slides[index]!.getBoundingClientRect().left).toBe(
+          Math.round(distance / 400) * 400 - distance,
+        )
+      }
+      fireEvent.pointerUp(window, { ...pointer, clientX: -1450 })
+      flush()
+      expect(scrollTargets[0]!.to - scrollTargets[0]!.from).toBe(50)
+      expect(onIndexChange).not.toHaveBeenCalled()
+    },
+  )
+
+  it('rotates CSS order during continuous pointer drag across the loop boundary', async () => {
+    const { viewport, slides, scrollTargets, onIndexChange } = await setupLoopDrag()
     // Drag backward (right) from Slide 1 (index 0) -> wraps to Slide 4 (index 3) in backward direction
     fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 100 })
     fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 200 })

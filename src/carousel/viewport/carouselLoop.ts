@@ -157,6 +157,7 @@ export function computeLoopRotation(
     }
   }
 
+  const length = track.sizes.reduce((sum, size) => sum + size + track.gap, 0)
   const candidates: Array<number> = [at.first]
   for (let i = 0; i < count; i += 1) {
     if (i !== at.first) {
@@ -166,17 +167,20 @@ export function computeLoopRotation(
 
   let best: { first: number; delta: number; room: number } | null = null
   for (const first of candidates) {
-    const boxes = first === at.first ? now : placeSlides(track, first)
-    const delta = boxes[anchor]!.start - now[anchor]!.start
+    // Slides before the new origin wrap once. Only the anchor and target are needed.
+    const origin = now[first]!.start
+    const shift = (box: CarouselSlideBox) =>
+      track.start - origin + (box.start < origin ? length : 0)
+    const delta = shift(now[anchor]!)
     const position = at.position + delta
     let room = Math.min(position, view.maxScroll - position)
 
     if (to !== undefined) {
-      const targetBox = boxes[to.index]
+      const targetBox = now[to.index]
       if (!targetBox) {
         continue
       }
-      const targetPos = getSlideAlignPosition(targetBox, view)
+      const targetPos = getSlideAlignPosition(targetBox, view) + shift(targetBox)
       if ((targetPos - position) * to.heading < -ROOM_TOLERANCE_PX) {
         continue
       }
