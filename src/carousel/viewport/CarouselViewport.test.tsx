@@ -713,7 +713,7 @@ describe('<Carousel.Viewport />', () => {
     fireEvent.pointerCancel(window, pointer)
   })
 
-  it.each(['mouse', 'touch'])(
+  it.each(['mouse', 'pen'])(
     'preserves overshoot and snaps to the nearest slide after a lap with %s',
     async (pointerType) => {
       const { viewport, slides, scrollTargets, onIndexChange } = await setupLoopDrag()
@@ -796,8 +796,8 @@ describe('<Carousel.Viewport />', () => {
     expect(onIndexChange).not.toHaveBeenCalled()
   })
 
-  it.each(['a', 'button'])('allows touch drags from <%s> without swallowing taps', async (tag) => {
-    const { slides, onIndexChange } = await setupLoopDrag()
+  it.each(['a', 'button'])('leaves touch scrolling from <%s> to the browser', async (tag) => {
+    const { viewport, slides, onIndexChange } = await setupLoopDrag()
     const target = document.createElement(tag)
     if (tag === 'a') {
       target.setAttribute('href', '#')
@@ -812,13 +812,17 @@ describe('<Carousel.Viewport />', () => {
     expect(click).toHaveBeenCalledTimes(1)
     fireEvent.pointerDown(target, { ...pointer, clientX: 200 })
     fireEvent.pointerMove(window, { ...pointer, clientX: 40 })
-    fireEvent.pointerUp(window, { ...pointer, clientX: 40 })
-    fireEvent.click(target)
-    expect(click).toHaveBeenCalledTimes(1)
-    expect(onIndexChange).toHaveBeenCalledWith(1, expect.objectContaining({ reason: 'pointer' }))
+    expect(viewport.style.touchAction).toBeFalsy()
+    expect(viewport.hasAttribute('data-dragging')).toBe(false)
+    expect(onIndexChange).not.toHaveBeenCalled()
+    fireEvent.pointerCancel(window, pointer)
+    viewport.scrollLeft += 400
+    fireEvent.scroll(viewport)
+    viewport.dispatchEvent(new Event('scrollend'))
+    expect(onIndexChange).toHaveBeenCalledWith(1, expect.objectContaining({ reason: 'scroll' }))
   })
 
-  it.each(['mouse', 'pen', 'touch'])(
+  it.each(['mouse', 'pen'])(
     'returns to the committed slide after %s cancellation',
     async (pointerType) => {
       const { viewport, slides, onIndexChange } = await setupLoopDrag()
@@ -855,7 +859,7 @@ describe('<Carousel.Viewport />', () => {
   })
 })
 
-it('keeps consecutive same-direction flicks advancing while the spring is unfinished', async () => {
+it('keeps consecutive same-direction flicks advancing during native smooth scrolling', async () => {
   const complete = vi.fn<(index: number) => void>()
   render(() => (
     <Carousel.Root loop onIndexChangeComplete={complete}>
@@ -876,20 +880,13 @@ it('keeps consecutive same-direction flicks advancing while the spring is unfini
   Object.defineProperty(viewport, 'getClientRects', {
     value: () => [viewport.getBoundingClientRect()],
   })
-  const frames = new Map<number, FrameRequestCallback>()
-  let id = 0
-  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-    frames.set(++id, cb)
-    return id
-  })
-  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((n) => {
-    frames.delete(n)
-  })
+  let target = 0
   viewport.scrollTo = ((options: ScrollToOptions) => {
-    viewport.scrollLeft = options.left ?? 0
+    expect(options.behavior).toBe('smooth')
+    target = options.left ?? 0
   }) as typeof viewport.scrollTo
   for (let i = 1; i <= 2; i++) {
-    const pointer = { pointerId: i, pointerType: 'touch', button: 0, isPrimary: true }
+    const pointer = { pointerId: i, pointerType: 'mouse', button: 0, isPrimary: true }
     fireEvent.pointerDown(viewport, { ...pointer, clientX: 300 })
     fireEvent.pointerMove(window, { ...pointer, clientX: 230 })
     fireEvent.pointerUp(window, { ...pointer, clientX: 230 })
@@ -898,9 +895,8 @@ it('keeps consecutive same-direction flicks advancing while the spring is unfini
     expect(slides[i]!.hasAttribute('data-active')).toBe(true)
   }
   expect(complete).not.toHaveBeenCalled()
-  for (const cb of frames.values()) {
-    cb(performance.now() + 600)
-  }
+  viewport.scrollLeft = target
+  viewport.dispatchEvent(new Event('scrollend'))
   flush()
   await Promise.resolve()
   expect(complete).toHaveBeenCalledTimes(1)

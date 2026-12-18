@@ -24,10 +24,3 @@ export function createDragSamples() {
     },
   }
 }
-
-/** Analytic critically damped spring in milliseconds. */
-export function springPosition(start: number, end: number, speed: number, ms: number) {
-  const d = start - end
-  const w = 0.024
-  return end + (d + (speed + w * d) * ms) * Math.exp(-w * ms)
-}

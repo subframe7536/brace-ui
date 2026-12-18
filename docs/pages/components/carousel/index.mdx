@@ -16,9 +16,10 @@ import { CarouselVerticalDemo } from './demos/vertical'
 
 ## Usage guidelines
 
-- **Navigation**: Try the Loop and Right to left switches above with the same slides. Set `step` to move multiple pages or `draggable={false}` to disable user scrolling.
+- **Navigation**: Try the Loop and Right to left switches above with the same slides. Set `step` to move multiple pages with navigation controls or `draggable={false}` to disable user scrolling.
 - **Label the carousel region**: `Carousel.Root` renders a `<div>` with `role="region"` and `aria-roledescription="carousel"`. Always provide an `aria-label` or `aria-labelledby` so assistive technologies can identify the carousel landmark.
-- **Native CSS Scroll Snap**: `Carousel.Viewport` sets functional `overflow` and `scroll-snap-type` styles while `Carousel.Item` sets `scroll-snap-align`. Size slides with CSS (`w-full`, `w-1/2`, etc.) to show one or multiple slides per viewport.
+- **Native scrolling**: Touch and trackpad gestures use browser momentum and CSS Scroll Snap. The browser determines where a swipe lands. Mouse and pen drags track the pointer, then use native smooth scrolling on release.
+- **Layout**: `Carousel.Viewport` sets functional `overflow` and `scroll-snap-type` styles while `Carousel.Item` sets `scroll-snap-align`. Size slides with CSS (`w-full`, `w-1/2`, etc.) to show one or multiple slides per viewport.
 - **Reduced motion**: When `prefers-reduced-motion: reduce` is active, autoplay is disabled by default and programmatic navigation uses instant scrolling instead of smooth scrolling.
 - **Keyboard & RTL**: Arrow keys (`ArrowLeft`/`ArrowRight` in horizontal mode, `ArrowUp`/`ArrowDown` in vertical mode) and `Home`/`End` navigate slides, automatically flipping horizontal arrow direction inside `<DirectionProvider direction="rtl">`.
 
