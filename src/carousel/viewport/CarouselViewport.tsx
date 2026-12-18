@@ -788,6 +788,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
         root.setDragging(false)
         const position = isHorizontal ? viewport.scrollLeft : viewport.scrollTop
         const to = position - (untrack(root.prefersReducedMotion) ? 0 : releaseSpeed * 140)
+        root.setScrolling(true)
         viewport.scrollTo?.({ [isHorizontal ? 'left' : 'top']: to, behavior: 'smooth' })
         scrollEndTimeout.start(SCROLL_END_FALLBACK_MS, () => handleScrollSettled(event))
         return
@@ -810,6 +811,10 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       pendingDragReason = false
     } else {
       root.setDragging(false)
+      if (viewport && interrupted) {
+        setHoldScrollSnapOff(false)
+        scrollEndTimeout.start(SCROLL_END_FALLBACK_MS, () => handleScrollSettled(event))
+      }
     }
   }
 
@@ -835,11 +840,11 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       const { sizes, gap } = loopTrack
       dragLoopLength = sizes.reduce((sum, size) => sum + size + gap, 0)
     }
+    interrupted = interruptScroll(true)
     activePointerId = event.pointerId
     dragStartPos = isHorizontal ? event.clientX : event.clientY
     dragStartScroll = isHorizontal ? viewport.scrollLeft : viewport.scrollTop
     samples.start(dragStartPos, event.timeStamp)
-    interrupted = isProgrammaticScroll
     dragStartTime = Date.now()
     dragStartIndex = untrack(root.index)
     lastDragDelta = 0
@@ -864,9 +869,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       if (!hasMovedBeyondThreshold) {
         const cross = (isHorizontal ? moveEvent.clientY : moveEvent.clientX) - crossStart
         if (Math.abs(cross) > Math.max(DRAG_THRESHOLD_PX, Math.abs(delta))) {
-          cleanupDragListeners?.()
-          cleanupDragListeners = undefined
-          activePointerId = null
+          stopDrag(moveEvent)
           return
         }
       }
@@ -874,9 +877,6 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       lastDragDelta = delta
       if (!hasMovedBeyondThreshold && Math.abs(delta) >= DRAG_THRESHOLD_PX) {
         hasMovedBeyondThreshold = true
-        if (interrupted) {
-          dragStartScroll = isHorizontal ? viewport.scrollLeft : viewport.scrollTop
-        }
         isProgrammaticScroll = false
         programmaticTargetOffset = null
         scrollEndTimeout.clear()
@@ -886,6 +886,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
         viewport.style.scrollBehavior = 'auto'
         viewport.style.userSelect = 'none'
         root.setDragging(true)
+        setHoldScrollSnapOff(false)
         try {
           viewport.setPointerCapture?.(moveEvent.pointerId)
         } catch {
@@ -979,19 +980,45 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     handleScrollSettled(event, true)
   }
 
-  const interrupt = () => {
-    if (!isProgrammaticScroll) {
-      return
+  function interruptScroll(holdSnap: boolean): boolean {
+    const viewport = currentViewport
+    if (!viewport || (!isProgrammaticScroll && !untrack(root.scrolling))) {
+      return false
     }
+    const horizontal = untrack(root.orientation) === 'horizontal'
+    const offset = horizontal ? viewport.scrollLeft : viewport.scrollTop
+    const atTarget = programmaticTargetOffset === offset
+    scrollEndTimeout.clear()
     isProgrammaticScroll = false
     programmaticTargetOffset = null
-    setHoldScrollSnapOff(false)
-    scrollEndTimeout.start(SCROLL_END_FALLBACK_MS, () => handleScrollSettled())
+    pendingDragReason = false
+    if (!atTarget) {
+      // A new instant scroll aborts native smooth scrolling. Without disabling snap
+      // first, the browser can round the current position to the previous target.
+      const snap = viewport.style.scrollSnapType
+      if (holdSnap) {
+        setHoldScrollSnapOff(true)
+      }
+      viewport.style.scrollSnapType = 'none'
+      viewport.scrollTo?.({
+        [horizontal ? 'left' : 'top']: offset,
+        behavior: 'instant',
+      })
+      if (!holdSnap) {
+        viewport.style.scrollSnapType = snap
+      }
+    }
+    return true
+  }
+  const interruptWheel = () => {
+    if (isProgrammaticScroll && interruptScroll(false)) {
+      scrollEndTimeout.start(SCROLL_END_FALLBACK_MS, () => handleScrollSettled())
+    }
   }
   const touchStart = () => {
-    if (!untrack(root.disabled) && untrack(root.draggable)) {
+    if (!heldTouch && !untrack(root.disabled) && untrack(root.draggable)) {
       heldTouch = true
-      interrupt()
+      interruptScroll(true)
     }
   }
   const touchEnd = (event: TouchEvent) => {
@@ -999,6 +1026,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       return
     }
     heldTouch = false
+    setHoldScrollSnapOff(false)
     if (untrack(root.scrolling)) {
       scrollEndTimeout.start(SCROLL_END_FALLBACK_MS, () => handleScrollSettled(event))
     }
@@ -1014,7 +1042,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       el.addEventListener('touchstart', touchStart, { passive: true })
       el.addEventListener('touchend', touchEnd)
       el.addEventListener('touchcancel', touchEnd)
-      el.addEventListener('wheel', interrupt, { passive: true })
+      el.addEventListener('wheel', interruptWheel, { passive: true })
       el.addEventListener('scrollend', handleNativeScrollEnd)
       // Suppress a drag-generated click before it reaches a descendant link or button.
       el.addEventListener('click', handleClickCapture, true)
@@ -1032,7 +1060,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
         el.removeEventListener('touchstart', touchStart)
         el.removeEventListener('touchend', touchEnd)
         el.removeEventListener('touchcancel', touchEnd)
-        el.removeEventListener('wheel', interrupt)
+        el.removeEventListener('wheel', interruptWheel)
         el.removeEventListener('scrollend', handleNativeScrollEnd)
         el.removeEventListener('click', handleClickCapture, true)
       }

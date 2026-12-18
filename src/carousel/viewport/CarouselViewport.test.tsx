@@ -796,6 +796,31 @@ describe('<Carousel.Viewport />', () => {
     expect(onIndexChange).not.toHaveBeenCalled()
   })
 
+  it.each(['touchend', 'touchcancel'])(
+    'holds an interrupted native scroll until %s',
+    async (end) => {
+      const { viewport, onIndexChange, scrollTargets } = await setupLoopDrag()
+      const start = viewport.scrollLeft
+      viewport.scrollLeft += 130
+      fireEvent.scroll(viewport)
+      flush()
+      scrollTargets.length = 0
+      fireEvent.touchStart(viewport)
+      flush()
+      expect(scrollTargets).toEqual([{ from: start + 130, to: start + 130 }])
+      expect(viewport.style.scrollSnapType).toBe('none')
+      viewport.scrollLeft = start + 400
+      viewport.dispatchEvent(new Event('scrollend'))
+      expect(onIndexChange).not.toHaveBeenCalled()
+      fireEvent(viewport, new TouchEvent(end, { touches: [] }))
+      flush()
+      expect(viewport.style.scrollSnapType).toBe('x mandatory')
+      viewport.dispatchEvent(new Event('scrollend'))
+      expect(onIndexChange).toHaveBeenCalledTimes(1)
+      expect(onIndexChange).toHaveBeenCalledWith(1, expect.objectContaining({ reason: 'scroll' }))
+    },
+  )
+
   it.each(['a', 'button'])('leaves touch scrolling from <%s> to the browser', async (tag) => {
     const { viewport, slides, onIndexChange } = await setupLoopDrag()
     const target = document.createElement(tag)
@@ -881,20 +906,35 @@ it('keeps consecutive same-direction flicks advancing during native smooth scrol
     value: () => [viewport.getBoundingClientRect()],
   })
   let target = 0
+  const calls: Array<ScrollToOptions> = []
   viewport.scrollTo = ((options: ScrollToOptions) => {
-    expect(options.behavior).toBe('smooth')
+    calls.push(options)
     target = options.left ?? 0
   }) as typeof viewport.scrollTo
-  for (let i = 1; i <= 2; i++) {
-    const pointer = { pointerId: i, pointerType: 'mouse', button: 0, isPrimary: true }
+  const down = (pointerId: number) => {
+    const pointer = { pointerId, pointerType: 'mouse', button: 0, isPrimary: true }
     fireEvent.pointerDown(viewport, { ...pointer, clientX: 300 })
-    fireEvent.pointerMove(window, { ...pointer, clientX: 230 })
-    fireEvent.pointerUp(window, { ...pointer, clientX: 230 })
-    viewport.dispatchEvent(new Event('scrollend'))
-    flush()
-    expect(slides[i]!.hasAttribute('data-active')).toBe(true)
+    return () => {
+      fireEvent.pointerMove(window, { ...pointer, clientX: 230 })
+      fireEvent.pointerUp(window, { ...pointer, clientX: 230 })
+      viewport.dispatchEvent(new Event('scrollend'))
+      flush()
+    }
   }
+  const firstRelease = down(1)
+  firstRelease()
+  expect(slides[1]!.hasAttribute('data-active')).toBe(true)
+
+  const position = viewport.scrollLeft
+  const secondRelease = down(2)
+  expect(calls.at(-1)).toEqual({ left: position, behavior: 'instant' })
+  expect(viewport.style.scrollSnapType).toBe('none')
+  viewport.dispatchEvent(new Event('scrollend'))
   expect(complete).not.toHaveBeenCalled()
+  secondRelease()
+  expect(slides[2]!.hasAttribute('data-active')).toBe(true)
+  expect(complete).not.toHaveBeenCalled()
+  expect(calls.map((call) => call.behavior)).toEqual(['smooth', 'instant', 'smooth'])
   viewport.scrollLeft = target
   viewport.dispatchEvent(new Event('scrollend'))
   flush()
