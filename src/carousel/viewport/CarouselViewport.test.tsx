@@ -698,11 +698,16 @@ describe('<Carousel.Viewport />', () => {
     })
     const position = viewport.scrollLeft
     const order = slides.map((slide) => slide.style.order)
+    const reads = slides.map((slide) => vi.spyOn(slide, 'getBoundingClientRect'))
     const pointer = { pointerId: 1, pointerType: 'mouse', button: 0 }
     fireEvent.pointerDown(viewport, { ...pointer, clientX: 150 })
     for (const x of [144, 135, 116, 151, 165]) {
       fireEvent.pointerMove(window, { ...pointer, clientX: x })
+      fireEvent.scroll(viewport)
       expect(viewport.scrollLeft).toBe(position + 150 - x)
+      for (const read of reads) {
+        expect(read).not.toHaveBeenCalled()
+      }
       expect(slides.map((slide) => slide.style.order)).toEqual(order)
     }
     fireEvent.pointerCancel(window, pointer)

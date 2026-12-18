@@ -212,27 +212,28 @@ export function computeLoopProgress(
   view: CarouselLoopView,
   first: number,
   position: number,
+  boxes: ReadonlyArray<CarouselSlideBox> = placeSlides(track, first),
 ): number {
-  const count = track.sizes.length
+  const count = boxes.length
   if (count <= 1) {
     return 0
   }
-  const boxes = placeSlides(track, first)
-  const visualOrder: Array<number> = []
-  for (let offset = 0; offset < count; offset += 1) {
-    visualOrder.push((first + offset) % count)
+  let index = first
+  let from = getSlideAlignPosition(boxes[index]!, view)
+  let fraction = 0
+  for (let offset = 1; offset < count; offset += 1) {
+    const next = (first + offset) % count
+    const to = getSlideAlignPosition(boxes[next]!, view)
+    if (to > position + ROOM_TOLERANCE_PX) {
+      if (to > from) {
+        fraction = Math.min(1, Math.max(0, (position - from) / (to - from)))
+      }
+      break
+    }
+    index = next
+    from = to
   }
-
-  const positions = visualOrder.map((idx) => getSlideAlignPosition(boxes[idx]!, view))
-  let slot = 0
-  while (slot < visualOrder.length - 1 && positions[slot + 1]! <= position + ROOM_TOLERANCE_PX) {
-    slot += 1
-  }
-
-  const from = positions[slot]!
-  const to = slot < visualOrder.length - 1 ? positions[slot + 1]! : from
-  const fraction = to > from ? Math.min(1, Math.max(0, (position - from) / (to - from))) : 0
-  const raw = (visualOrder[slot]! + fraction) / count
+  const raw = (index + fraction) / count
   return ((raw % 1) + 1) % 1
 }
 

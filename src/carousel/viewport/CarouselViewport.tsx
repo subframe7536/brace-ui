@@ -145,6 +145,10 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
 
   let loopTrack: CarouselLoopTrack | null = null
   let loopView: CarouselLoopView | null = null
+  // The track dimensions are stable across pointer and scroll events. Only
+  // rotations change the mapping from logical indices to measured positions.
+  let loopBoxes: ReturnType<typeof readSlideBoxes> = null
+  let loopFirst = 0
   let loopFirstEl: HTMLElement | null = null
   let loopOrdered = false
   let loopUnsupported = false
@@ -163,6 +167,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
   }
 
   function resetLoop(clearUnsupported = false): void {
+    loopBoxes = null
     loopTrack = null
     loopView = null
     loopFirstEl = null
@@ -193,6 +198,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     const scrollSize = isHorizontal ? viewport.scrollWidth : viewport.scrollHeight
     const maxScroll = Math.max(0, scrollSize - viewportSize)
     if (viewportSize <= 0 || maxScroll <= SCROLL_TOLERANCE_PX) {
+      loopBoxes = null
       loopTrack = null
       loopView = null
       return false
@@ -209,6 +215,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
 
     const boxes = readSlideBoxes(viewport, elements, orientation, isRtl)
     if (!boxes) {
+      loopBoxes = null
       loopTrack = null
       loopView = null
       return false
@@ -232,6 +239,8 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       return false
     }
 
+    loopBoxes = boxes
+    loopFirst = first
     loopTrack = track
     loopView = view
     loopFirstEl = elements[first] ?? null
@@ -254,7 +263,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     }
 
     const elements = getSlideElements()
-    const first = getLoopFirstIndex(elements)
+    const first = loopFirst
     const orientation = untrack(root.orientation)
     const isHorizontal = orientation === 'horizontal'
     const isRtl = isHorizontal && untrack(direction) === 'rtl'
@@ -305,18 +314,23 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     if (!untrack(root.loop) || untrack(root.disabled) || loopUnsupported) {
       return
     }
-    if (!measureLoop(viewport) || !loopTrack || !loopView) {
+    if (!loopTrack || !loopView) {
       return
     }
 
     const count = loopTrack.sizes.length
+    // Pointer release has already resolved its destination and direction.
+    if (scrollDirection && pendingDragReason) {
+      rotateLoop(viewport, { index: targetIndex, heading: scrollDirection }, { lazy: true })
+      return
+    }
     const currentClosest = findClosestSlideIndex(viewport) ?? untrack(root.index)
     const ahead = (targetIndex - currentClosest + count) % count
     let heading: CarouselScrollDirection
     if (ahead === 0) {
       const orientation = untrack(root.orientation)
       const isRtl = orientation === 'horizontal' && untrack(direction) === 'rtl'
-      const boxes = placeSlides(loopTrack, getLoopFirstIndex(getSlideElements()))
+      const boxes = loopBoxes ?? placeSlides(loopTrack, loopFirst)
       const targetPos = getSlideAlignPosition(boxes[targetIndex]!, loopView)
       const at = getScrollPosition(viewport, orientation, isRtl)
       heading = targetPos - at < 0 ? -1 : 1
@@ -332,9 +346,6 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       return
     }
     if (!untrack(root.loop) || untrack(root.disabled) || loopUnsupported) {
-      return
-    }
-    if (!measureLoop(viewport)) {
       return
     }
     const delta = rotateLoop(viewport)
@@ -365,6 +376,8 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
         dragLoopLength,
       )
       if (best !== first) {
+        loopBoxes = placeSlides(loopTrack, best)
+        loopFirst = best
         loopFirstEl = elements[best] ?? null
         if (best === 0) {
           clearSlideOrder(elements)
@@ -459,13 +472,8 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       const rawOffset = getScrollPosition(viewport, orientation, isRtl)
       const scrollFromStart = clamp(rawOffset, 0, maxScroll)
       const progressValue =
-        loopTrack && loopView && untrack(root.loop)
-          ? computeLoopProgress(
-              loopTrack,
-              loopView,
-              getLoopFirstIndex(getSlideElements()),
-              scrollFromStart,
-            )
+        loopTrack && loopView && loopBoxes && untrack(root.loop)
+          ? computeLoopProgress(loopTrack, loopView, loopFirst, scrollFromStart, loopBoxes)
           : clamp(scrollFromStart / maxScroll, 0, 1)
       root.setScrollMetrics({
         progress: progressValue,
@@ -480,20 +488,16 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       })
     }
 
-    const vpRect = viewport.getBoundingClientRect()
-    if (vpRect.width > 0 || vpRect.height > 0) {
-      const slides = untrack(root.slides)
+    const slides = untrack(root.slides)
+    const measured = loopBoxes ?? cachedBoxes
+    const boxes = measured?.length === slides.length ? measured : null
+    const vpRect = boxes ? null : viewport.getBoundingClientRect()
+    if (boxes || (vpRect && (vpRect.width > 0 || vpRect.height > 0))) {
       const visible = new Set<number>()
       const pages = untrack(root.pages)
       const page = untrack(root.page)
       let height = 0
       const progressWrites: Array<[HTMLElement, string]> = []
-      const boxes =
-        loopTrack && loopTrack.sizes.length === slides.length
-          ? placeSlides(loopTrack, getLoopFirstIndex(getSlideElements()))
-          : !untrack(root.loop) && cachedBoxes?.length === slides.length
-            ? cachedBoxes
-            : null
       const offset = getScrollPosition(viewport, orientation, isRtl)
       for (let i = 0; i < slides.length; i += 1) {
         const el = untrack(slides[i]!.element)
@@ -506,9 +510,9 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
           ? box.start - offset
           : isHorizontal
             ? isRtl
-              ? vpRect.right - rect!.right
-              : rect!.left - vpRect.left
-            : rect!.top - vpRect.top
+              ? vpRect!.right - rect!.right
+              : rect!.left - vpRect!.left
+            : rect!.top - vpRect!.top
         const span = box?.size ?? (isHorizontal ? rect!.width : rect!.height)
         const overlaps =
           start + span > SCROLL_TOLERANCE_PX && start < viewportSize - SCROLL_TOLERANCE_PX
@@ -891,7 +895,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
 
     const isHorizontal = root.orientation() === 'horizontal'
     dragLoopLength = 0
-    if (root.loop() && measureLoop(viewport) && loopTrack) {
+    if (root.loop() && (loopTrack || measureLoop(viewport)) && loopTrack) {
       const { sizes, gap } = loopTrack
       dragLoopLength = sizes.reduce((sum, size) => sum + size + gap, 0)
     }
@@ -1225,12 +1229,16 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       loopUnsupported = false
     }
     measurePages(el)
-    cachedBoxes = readSlideBoxes(
-      el,
-      getSlideElements(),
-      untrack(root.orientation),
-      untrack(direction) === 'rtl',
-    )
+    // Resize, registration and configuration changes invalidate both caches.
+    const looping = measureLoop(el)
+    cachedBoxes = looping
+      ? null
+      : readSlideBoxes(
+          el,
+          getSlideElements(),
+          untrack(root.orientation),
+          untrack(direction) === 'rtl',
+        )
     if (untrack(root.count)) {
       scrollToSlide(untrack(root.index), { instant: true })
     } else {
