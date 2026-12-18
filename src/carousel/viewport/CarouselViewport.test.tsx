@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { createSignal, flush, For } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Carousel } from '..'
@@ -151,6 +151,11 @@ describe('<Carousel.Viewport />', () => {
     expect(slides[1]!.getAttribute('data-active')).toBe('')
     expect(slides[1]!.getAttribute('data-in-view')).toBe('')
     expect(slides[0]!.getAttribute('data-in-view')).toBeNull()
+    expect(slides[0]!.getAttribute('aria-hidden')).toBe('true')
+    expect(slides[1]!.getAttribute('aria-hidden')).toBeNull()
+    expect(slides[0]!.style.getPropertyValue('--carousel-item-progress')).toBe('-1')
+    expect(slides[1]!.style.getPropertyValue('--carousel-item-progress')).toBe('0')
+    expect(slides[2]!.style.getPropertyValue('--carousel-item-progress')).toBe('1')
     expect(onIndexChange).toHaveBeenLastCalledWith(1, expect.objectContaining({ reason: 'scroll' }))
   })
 
@@ -826,4 +831,57 @@ describe('<Carousel.Viewport />', () => {
     flush()
     expect(slide.getAttribute('data-index')).toBe('1')
   })
+})
+
+it('keeps consecutive same-direction flicks advancing while the spring is unfinished', async () => {
+  const complete = vi.fn<(index: number) => void>()
+  render(() => (
+    <Carousel.Root loop onIndexChangeComplete={complete}>
+      <Carousel.Viewport data-testid="fast">
+        <Carousel.Track>
+          <For each={[0, 1, 2, 3]}>
+            {(i) => <Carousel.Item data-testid={`fast-${i}`}>{i}</Carousel.Item>}
+          </For>
+        </Carousel.Track>
+      </Carousel.Viewport>
+    </Carousel.Root>
+  ))
+  const viewport = screen.getByTestId('fast')
+  const slides = [0, 1, 2, 3].map((i) => screen.getByTestId(`fast-${i}`))
+  mockOrderedHorizontalLayout(viewport, slides, 400)
+  await Promise.resolve()
+  flush()
+  Object.defineProperty(viewport, 'getClientRects', {
+    value: () => [viewport.getBoundingClientRect()],
+  })
+  const frames = new Map<number, FrameRequestCallback>()
+  let id = 0
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+    frames.set(++id, cb)
+    return id
+  })
+  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((n) => {
+    frames.delete(n)
+  })
+  viewport.scrollTo = ((options: ScrollToOptions) => {
+    viewport.scrollLeft = options.left ?? 0
+  }) as typeof viewport.scrollTo
+  for (let i = 1; i <= 2; i++) {
+    const pointer = { pointerId: i, pointerType: 'touch', button: 0, isPrimary: true }
+    fireEvent.pointerDown(viewport, { ...pointer, clientX: 300 })
+    fireEvent.pointerMove(window, { ...pointer, clientX: 230 })
+    fireEvent.pointerUp(window, { ...pointer, clientX: 230 })
+    viewport.dispatchEvent(new Event('scrollend'))
+    flush()
+    expect(slides[i]!.hasAttribute('data-active')).toBe(true)
+  }
+  expect(complete).not.toHaveBeenCalled()
+  for (const cb of frames.values()) {
+    cb(performance.now() + 600)
+  }
+  flush()
+  await Promise.resolve()
+  expect(complete).toHaveBeenCalledTimes(1)
+  expect(complete).toHaveBeenCalledWith(2)
+  expect(slides[2]!.getBoundingClientRect().left).toBe(0)
 })

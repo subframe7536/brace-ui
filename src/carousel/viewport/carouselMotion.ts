@@ -41,6 +41,7 @@ interface DragRelease {
   dragLoopLength: number
   isRtl: boolean
   delta: number
+  velocity?: number
   elapsedMs: number
 }
 
@@ -56,6 +57,7 @@ export function resolveDragTargetIndex({
   dragLoopLength,
   isRtl,
   delta,
+  velocity: recentSpeed,
   elapsedMs,
 }: DragRelease): number {
   if (total <= 1) {
@@ -110,7 +112,7 @@ export function resolveDragTargetIndex({
     viewportSize > 0 ? viewportSize * 0.15 : SWIPE_MAX_THRESHOLD_PX,
   )
   const absDelta = Math.abs(delta)
-  const velocity = absDelta / Math.max(1, elapsedMs)
+  const velocity = recentSpeed ?? absDelta / Math.max(1, elapsedMs)
   const isSwipe =
     absDelta >= swipeThreshold ||
     (velocity >= SWIPE_VELOCITY_THRESHOLD && absDelta >= SWIPE_MIN_DISTANCE_PX)

@@ -22,3 +22,5 @@ export const canScrollPrev = 'data-can-scroll-prev'
  * Present when the carousel can scroll to a next slide.
  */
 export const canScrollNext = 'data-can-scroll-next'
+/** Present when the scrolling state is active. */
+export const scrolling = 'data-scrolling'

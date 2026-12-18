@@ -504,3 +504,97 @@ describe('<Carousel.Root />', () => {
     expect(root.style.getPropertyValue('--custom-count')).toBe('2')
   })
 })
+
+describe('carousel pages and playback', () => {
+  it('groups navigation, labels controls and exposes current metrics through actions', () => {
+    let api!: CarouselRootActions
+    renderCarousel({
+      slideCount: 5,
+      slidesPerPage: 2,
+      actionsRef: (value) => {
+        api = value
+      },
+    })
+    const track = screen.getByTestId('track')
+    expect(screen.getByRole('button', { name: 'Next' }).getAttribute('aria-controls')).toBe(
+      track.id,
+    )
+    expect(track.getAttribute('aria-live')).toBe('polite')
+    expect(api.getCount()).toBe(5)
+    expect(screen.getByRole('region').style.getPropertyValue('--carousel-page-count')).toBe('3')
+    expect(screen.getByTestId('slide-1').hasAttribute('data-active')).toBe(true)
+    expect(screen.getByTestId('slide-0').hasAttribute('data-first')).toBe(true)
+    expect(screen.getByTestId('slide-4').hasAttribute('data-last')).toBe(true)
+    expect(api.canScrollPrev()).toBe(false)
+    api.scrollNext()
+    flush()
+    expect(api.getIndex()).toBe(2)
+    expect(api.getProgress()).toBe(0.5)
+    api.scrollNext()
+    flush()
+    expect(api.getIndex()).toBe(4)
+    expect(api.canScrollNext()).toBe(false)
+    api.scrollPrev()
+    flush()
+    expect(api.getIndex()).toBe(2)
+  })
+  it('moves the single tab stop and selects the destination page', () => {
+    renderCarousel({ slidesPerPage: 2 })
+    const dots = screen.getByTestId('indicator-group').querySelectorAll('button')
+    expect([...dots].map((dot) => dot.tabIndex)).toEqual([0, -1, -1, -1])
+    dots[0]!.focus()
+    fireEvent.keyDown(dots[0]!, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(dots[1])
+    expect(screen.getByTestId('slide-2').hasAttribute('data-active')).toBe(true)
+  })
+  it('preserves the remaining interval while hovered', () => {
+    vi.useFakeTimers()
+    let api!: CarouselRootActions
+    renderCarousel({
+      defaultPlaying: true,
+      autoplayInterval: 1000,
+      actionsRef: (value) => {
+        api = value
+      },
+    })
+    const region = screen.getByRole('region')
+    expect(region.style.getPropertyValue('--carousel-interval')).toBe('1000ms')
+    vi.advanceTimersByTime(700)
+    fireEvent.mouseEnter(region)
+    expect(region.hasAttribute('data-paused')).toBe(true)
+    vi.advanceTimersByTime(1000)
+    fireEvent.mouseLeave(region)
+    vi.advanceTimersByTime(299)
+    flush()
+    expect(api.getIndex()).toBe(0)
+    vi.advanceTimersByTime(1)
+    flush()
+    expect(api.getIndex()).toBe(1)
+  })
+  it('does not override a controlled playback value', () => {
+    const changes = vi.fn<(value: boolean) => void>()
+    renderCarousel({
+      playing: false,
+      defaultPlaying: true,
+      onPlayingChange: changes,
+      showAutoplayTrigger: true,
+    })
+    const toggle = screen.getByRole('button', { name: 'Autoplay' })
+    fireEvent.click(toggle)
+    expect(changes).toHaveBeenCalledWith(true, expect.objectContaining({ reason: 'trigger-press' }))
+    expect(toggle.getAttribute('aria-pressed')).toBe('false')
+  })
+  it('supports cancellation of playback changes', () => {
+    let api!: CarouselRootActions
+    renderCarousel({
+      defaultPlaying: true,
+      actionsRef: (value) => {
+        api = value
+      },
+      onPlayingChange: (_, details) => details.cancel(),
+    })
+    api.pause()
+    flush()
+    expect(api.isPlaying()).toBe(true)
+  })
+})

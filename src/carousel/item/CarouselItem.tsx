@@ -40,6 +40,9 @@ export function CarouselItem(props: CarouselItemProps): JSX.Element {
 
   const [itemEl, setItemEl] = createSignal<HTMLDivElement | null>(null)
 
+  const [focused, setFocused] = createSignal(false)
+  const enter = () => setFocused(true)
+  const leave = () => setFocused(false)
   const registration: CarouselSlideRegistration = {
     element: () => itemEl() ?? undefined,
   }
@@ -50,20 +53,32 @@ export function CarouselItem(props: CarouselItemProps): JSX.Element {
       if (!el) {
         return
       }
-      return root.registerSlide(registration)
+      el.addEventListener('focusin', enter)
+      el.addEventListener('focusout', leave)
+      const unregister = root.registerSlide(registration)
+      return () => {
+        el.removeEventListener('focusin', enter)
+        el.removeEventListener('focusout', leave)
+        unregister()
+      }
     },
   )
 
   const itemIndex = createMemo(() => root.getSlideIndex(registration))
   const active = (): boolean => {
     const idx = itemIndex()
-    return idx >= 0 && idx === root.index()
+    if (idx < 0) {
+      return false
+    }
+    const page = root.page()
+    return idx >= (root.pages()[page] ?? 0) && idx < (root.pages()[page + 1] ?? root.count())
   }
   const inView = (): boolean => {
     const idx = itemIndex()
     return idx >= 0 && root.isSlideInView(idx)
   }
 
+  const hidden = () => !root.disabled() && !focused() && root.hasVisibility() && !inView()
   const ariaLabel = (): string | JSX.RemoveAttribute => {
     if (props['aria-label'] !== undefined) {
       return props['aria-label']
@@ -95,7 +110,11 @@ export function CarouselItem(props: CarouselItemProps): JSX.Element {
   }
 
   const baseStyle = (): JSX.CSSProperties => ({
-    'scroll-snap-align': root.align(),
+    'scroll-snap-align':
+      root.dragFree() || (root.slidesPerPage() !== undefined && !root.pages().includes(itemIndex()))
+        ? 'none'
+        : root.align(),
+    'scroll-snap-stop': root.skipSnaps() ? 'normal' : 'always',
     'flex-shrink': 0,
   })
 
@@ -106,6 +125,10 @@ export function CarouselItem(props: CarouselItemProps): JSX.Element {
       defaultTag="div"
       state={state}
       baseStyle={baseStyle()}
+      inert={hidden()}
+      aria-hidden={hidden() ? 'true' : undefined}
+      data-first={itemIndex() === 0 ? '' : undefined}
+      data-last={itemIndex() >= 0 && itemIndex() === root.count() - 1 ? '' : undefined}
       role="group"
       aria-roledescription="slide"
       aria-label={ariaLabel()}

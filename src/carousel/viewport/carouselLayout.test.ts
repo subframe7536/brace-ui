@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { getSlideAnchorDelta } from './carouselLayout'
+import { getSlideAnchorDelta, groupSlides } from './carouselLayout'
 
 it.each(['start', 'center', 'end'] as const)(
   'uses the same logical %s anchor on all axes',
@@ -18,3 +18,11 @@ it.each(['start', 'center', 'end'] as const)(
     )
   },
 )
+
+it('groups unequal widths and collapses clamped page destinations', () => {
+  expect(groupSlides([120, 160, 200, 80, 260], 10, 300, 'auto', 560, false, 'start')).toEqual([
+    0, 2, 4,
+  ])
+  expect(groupSlides([100, 100, 100, 100, 100], 0, 300, 1, 200, false, 'start')).toEqual([0, 1, 2])
+  expect(groupSlides([100, 100], 0, 300, 1, 0, true, 'start')).toEqual([0])
+})

@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web'
+import { createEffect } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, Orientation } from '../../internals/types'
@@ -28,6 +29,12 @@ export interface CarouselTrackProps extends BaseUIComponentProps<'div', Carousel
 export function CarouselTrack(props: CarouselTrackProps): JSX.Element {
   const root = useCarouselRootContext()
 
+  createEffect(
+    () => props.id,
+    (id) => {
+      root.setTrackId(typeof id === 'string' ? id : undefined)
+    },
+  )
   const state: CarouselTrackState = {
     get orientation() {
       return root.orientation()
@@ -49,6 +56,9 @@ export function CarouselTrack(props: CarouselTrackProps): JSX.Element {
     <Render
       defaultTag="div"
       state={state}
+      id={root.trackId()}
+      aria-live={root.playing() ? 'off' : 'polite'}
+      aria-atomic="false"
       baseStyle={baseStyle()}
       data-orientation={root.orientation()}
       data-disabled={root.disabled() ? '' : undefined}

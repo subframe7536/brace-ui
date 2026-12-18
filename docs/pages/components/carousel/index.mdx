@@ -5,6 +5,8 @@ section: Components
 package: 'brace-ui/carousel'
 ---
 
+import { CarouselPagingDemo } from './demos/paging'
+import { CarouselPlaybackDemo } from './demos/playback'
 import { CarouselAutoplayDemo } from './demos/autoplay'
 import { CarouselBasicDemo } from './demos/basic'
 import { CarouselLoopDemo } from './demos/loop'
@@ -56,11 +58,33 @@ Enable `loop` so navigation wraps seamlessly from the end of the carousel back t
 
 <Demo preview={<CarouselLoopDemo />} title="CarouselLoop.tsx" />
 
+### Responsive pages and free dragging
+
+Use `slidesPerPage="auto"` to group neighboring slides by available space, or pass a positive integer for fixed groups. The default is one slide per page. With grouping enabled, `step` counts pages and `Indicator.index` selects a zero-based page. `Root.index` and `actionsRef.scrollTo` still address slides. Navigation targets the first slide of each page. Hidden slides leave the index sequence.
+
+Enable `dragFree` to coast between snap points and `skipSnaps` to allow fast swipes across pages. Use `onIndexChange` to accept or cancel a request and `onIndexChangeComplete` for work that should run after the destination settles.
+
+<Demo preview={<CarouselPagingDemo />} title="ResponsivePages.tsx" />
+
+### Controlled playback and adaptive height
+
+Pass `playing` with `onPlayingChange` for controlled playback. Otherwise `defaultPlaying` sets the initial state and takes precedence over `autoplay`. A temporary pause keeps the remaining time. Hover, focus, dragging, animation, a hidden document or an offscreen carousel can pause playback. `data-paused` distinguishes this from an explicit stop.
+
+Use `--carousel-page-height` with a start-aligned track to fit the tallest item on the current page. Apply transforms to an inner element so measurement stays stable. The signed `--carousel-item-progress` ranges from -1 to 1 for parallax and perspective effects.
+
+<Demo preview={<CarouselPlaybackDemo />} title="ControlledPlayback.tsx" />
+
 ### Multi-step and draggable
 
 Set `step` to advance multiple slides per navigation or drag gesture, and toggle `draggable` to enable or disable pointer dragging. Combine `onIndexChange` with CSS transitions to animate the active indicator across steps.
 
 <Demo preview={<CarouselStepDemo />} title="CarouselStep.tsx" />
+
+### Reading carousel state
+
+Use `actionsRef` for imperative navigation with `scrollTo`, `scrollNext`, `scrollPrev`, `play` and `pause`. The same object provides `getIndex()`, `getCount()`, `getProgress()`, `canScrollNext()`, `canScrollPrev()` and `isPlaying()`. For reactive styling, the root state also exposes `page`, `pageCount`, `scrolling` and `paused`.
+
+Indicators share one tab stop. Arrow keys move focus and select a page. Home and End select the first and last page. Slides outside the viewport become inert once measured, except while they hold focus.
 
 ### Autoplay and progress
 
