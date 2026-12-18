@@ -11,7 +11,6 @@ export function CarouselVerticalDemo() {
     <Carousel.Root
       aria-label="Vertical chapters"
       orientation="vertical"
-      loop
       class="flex w-full max-w-md items-center gap-3"
     >
       <Carousel.Viewport class="h-40 flex-1 cursor-grab border border-neutral-950 bg-neutral-50 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden data-[dragging]:cursor-grabbing dark:border-white dark:bg-neutral-900">

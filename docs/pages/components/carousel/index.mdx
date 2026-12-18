@@ -5,6 +5,8 @@ section: Components
 package: 'brace-ui/carousel'
 ---
 
+import { CarouselHeightDemo } from './demos/height'
+import { CarouselFreeDemo } from './demos/free'
 import { CarouselPagingDemo } from './demos/paging'
 import { CarouselPlaybackDemo } from './demos/playback'
 import { CarouselBasicDemo } from './demos/basic'
@@ -16,12 +18,9 @@ import { CarouselVerticalDemo } from './demos/vertical'
 
 ## Usage guidelines
 
-- **Navigation**: Try the Loop and Right to left switches above with the same slides. Repeated arrow clicks extend the destination while the carousel is moving. A drag takes over from the visible slide. Set `step` to move multiple pages with navigation controls or `draggable={false}` to disable user scrolling.
-- **Label the carousel region**: `Carousel.Root` renders a `<div>` with `role="region"` and `aria-roledescription="carousel"`. Always provide an `aria-label` or `aria-labelledby` so assistive technologies can identify the carousel landmark.
-- **Native scrolling**: Touch and trackpad gestures use browser momentum and CSS Scroll Snap. The browser determines where a swipe lands. Mouse and pen drags track the pointer. In loop mode, another flick can extend an unfinished snap across the track boundary.
-- **Layout**: `Carousel.Viewport` sets functional `overflow` and `scroll-snap-type` styles while `Carousel.Item` sets `scroll-snap-align`. Size slides with CSS (`w-full`, `w-1/2`, etc.) to show one or multiple slides per viewport.
-- **Reduced motion**: When `prefers-reduced-motion: reduce` is active, autoplay is disabled by default and programmatic navigation uses instant scrolling instead of smooth scrolling.
-- **Keyboard & RTL**: Arrow keys (`ArrowLeft`/`ArrowRight` in horizontal mode, `ArrowUp`/`ArrowDown` in vertical mode) and `Home`/`End` navigate slides, automatically flipping horizontal arrow direction inside `<DirectionProvider direction="rtl">`.
+- Give `Carousel.Root` an accessible name with `aria-label` or `aria-labelledby`.
+- Size each `Carousel.Item` with CSS. Use `w-full` for one slide per view.
+- Provide a pause control when using autoplay.
 
 ## Anatomy
 
@@ -51,29 +50,29 @@ export default () => (
 
 ## Examples
 
-### Responsive pages and free dragging
+### Responsive pages
 
-Use `slidesPerPage="auto"` to group neighboring slides by available space, or pass a positive integer for fixed groups. The default is one slide per page. With grouping enabled, `step` counts pages and `Indicator.index` selects a zero-based page. `Root.index` and `actionsRef.scrollTo` still address slides. Navigation targets the first slide of each page. Hidden slides leave the index sequence.
-
-Enable `dragFree` to coast between snap points and `skipSnaps` to allow fast swipes across pages. Use `onIndexChange` to accept or cancel a request and `onIndexChangeComplete` for work that should run after the destination settles.
+Set `slidesPerPage="auto"` to group slides by available space.
 
 <Demo preview={<CarouselPagingDemo />} title="ResponsivePages.tsx" />
 
-### Controlled playback and adaptive height
+### Free dragging
 
-Pass `playing` with `onPlayingChange` for controlled playback. For uncontrolled playback, enable `autoplay` or set `defaultPlaying` to override it. A temporary pause keeps the remaining time. Hover, focus, dragging, animation, a hidden document or an offscreen carousel can pause playback. `data-paused` distinguishes this from an explicit stop.
+Use `dragFree` to stop between slides.
 
-The demo keeps playing while the pointer or focus stays on the playback control. The bar shows time until the next slide while playing and scroll position when stopped.
+<Demo preview={<CarouselFreeDemo />} title="FreeDragging.tsx" />
 
-Use `--carousel-page-height` with a start-aligned track to fit the tallest item on the current page. Apply transforms to an inner element so measurement stays stable. The signed `--carousel-item-progress` ranges from -1 to 1 for parallax and perspective effects.
+### Controlled playback
+
+Control autoplay with `playing` and `onPlayingChange`. The bar follows the scroll position using `--carousel-progress`.
 
 <Demo preview={<CarouselPlaybackDemo />} title="ControlledPlayback.tsx" />
 
-### Reading carousel state
+### Adaptive height
 
-Use `actionsRef` for imperative navigation with `scrollTo`, `scrollNext`, `scrollPrev`, `play` and `pause`. The same object provides `getIndex()`, `getCount()`, `getProgress()`, `canScrollNext()`, `canScrollPrev()` and `isPlaying()`. For reactive styling, the root state also exposes `page`, `pageCount`, `scrolling` and `paused`.
+Align items to the start of the track and size the viewport with `--carousel-page-height`.
 
-Indicators follow the nearest page during a drag or native scroll. This preview leaves the committed index and change callbacks untouched until release or scroll settlement. Indicators share one tab stop. Arrow keys move focus and select a page. Home and End select the first and last page. Slides outside the viewport become inert once measured, except while they hold focus.
+<Demo preview={<CarouselHeightDemo />} title="AdaptiveHeight.tsx" />
 
 ### Vertical orientation
 

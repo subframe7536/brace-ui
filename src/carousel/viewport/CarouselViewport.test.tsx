@@ -994,83 +994,105 @@ describe('<Carousel.Viewport />', () => {
   })
 })
 
-it('keeps consecutive loop flicks advancing before the previous snap completes', async () => {
-  const complete = vi.fn<(index: number) => void>()
-  render(() => (
-    <Carousel.Root loop onIndexChangeComplete={complete}>
-      <Carousel.Viewport data-testid="fast">
-        <Carousel.Track>
-          <For each={[0, 1, 2, 3]}>
-            {(i) => <Carousel.Item data-testid={`fast-${i}`}>{i}</Carousel.Item>}
-          </For>
-        </Carousel.Track>
-      </Carousel.Viewport>
-    </Carousel.Root>
-  ))
-  const viewport = screen.getByTestId('fast')
-  const slides = [0, 1, 2, 3].map((i) => screen.getByTestId(`fast-${i}`))
-  mockOrderedHorizontalLayout(viewport, slides, 400)
-  await Promise.resolve()
-  flush()
-  Object.defineProperty(viewport, 'getClientRects', {
-    value: () => [viewport.getBoundingClientRect()],
-  })
-  let frame: FrameRequestCallback | undefined
-  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-    frame = cb
-    return 1
-  })
-  const calls: Array<ScrollToOptions> = []
-  viewport.scrollTo = ((options: ScrollToOptions) => {
-    calls.push(options)
-    viewport.scrollLeft = options.left ?? 0
-  }) as typeof viewport.scrollTo
-  const down = (pointerId: number) => {
-    const pointer = { pointerId, pointerType: 'mouse', button: 0, isPrimary: true }
-    fireEvent.pointerDown(viewport, { ...pointer, clientX: 300 })
-    return () => {
-      fireEvent.pointerMove(window, { ...pointer, clientX: 230 })
-      fireEvent.pointerUp(window, { ...pointer, clientX: 230 })
-      viewport.dispatchEvent(new Event('scrollend'))
-      flush()
+it.each(['mouse', 'touch'])(
+  'keeps consecutive %s loop flicks advancing before the previous snap completes',
+  async (device) => {
+    const complete = vi.fn<(index: number) => void>()
+    render(() => (
+      <Carousel.Root loop onIndexChangeComplete={complete}>
+        <Carousel.Viewport data-testid="fast">
+          <Carousel.Track>
+            <For each={[0, 1, 2, 3]}>
+              {(i) => <Carousel.Item data-testid={`fast-${i}`}>{i}</Carousel.Item>}
+            </For>
+          </Carousel.Track>
+        </Carousel.Viewport>
+      </Carousel.Root>
+    ))
+    const viewport = screen.getByTestId('fast')
+    const slides = [0, 1, 2, 3].map((i) => screen.getByTestId(`fast-${i}`))
+    mockOrderedHorizontalLayout(viewport, slides, 400)
+    await Promise.resolve()
+    flush()
+    Object.defineProperty(viewport, 'getClientRects', {
+      value: () => [viewport.getBoundingClientRect()],
+    })
+    let frame: FrameRequestCallback | undefined
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frame = cb
+      return 1
+    })
+    const calls: Array<ScrollToOptions> = []
+    viewport.scrollTo = ((options: ScrollToOptions) => {
+      calls.push(options)
+      viewport.scrollLeft = options.left ?? 0
+    }) as typeof viewport.scrollTo
+    const down = (pointerId: number) => {
+      if (device === 'touch') {
+        fireEvent.touchStart(viewport, { touches: [{ clientX: 300, clientY: 50 }] })
+        return () => {
+          viewport.scrollLeft += 70
+          fireEvent.scroll(viewport)
+          fireEvent.touchEnd(viewport, {
+            touches: [],
+            changedTouches: [{ clientX: 230, clientY: 50 }],
+          })
+          viewport.dispatchEvent(new Event('scrollend'))
+          flush()
+        }
+      }
+      const pointer = { pointerId, pointerType: 'mouse', button: 0, isPrimary: true }
+      fireEvent.pointerDown(viewport, { ...pointer, clientX: 300 })
+      return () => {
+        fireEvent.pointerMove(window, { ...pointer, clientX: 230 })
+        fireEvent.pointerUp(window, { ...pointer, clientX: 230 })
+        viewport.dispatchEvent(new Event('scrollend'))
+        flush()
+      }
     }
-  }
-  const firstRelease = down(1)
-  firstRelease()
-  expect(slides[1]!.hasAttribute('data-active')).toBe(true)
+    const firstRelease = down(1)
+    firstRelease()
+    expect(slides[1]!.hasAttribute('data-active')).toBe(true)
 
-  const position = viewport.scrollLeft
-  const secondRelease = down(2)
-  expect(calls.at(-1)).toEqual({ left: position, behavior: 'instant' })
-  expect(viewport.style.scrollSnapType).toBe('none')
-  viewport.dispatchEvent(new Event('scrollend'))
-  expect(complete).not.toHaveBeenCalled()
-  secondRelease()
-  expect(slides[2]!.hasAttribute('data-active')).toBe(true)
-  expect(complete).not.toHaveBeenCalled()
-  // Queue a full extra lap without letting any animation frame run.
-  for (let id = 3; id <= 6; id++) {
-    down(id)()
-  }
-  let now = performance.now()
-  let distance = 6 * 70
-  for (let i = 0; i < 120; i++) {
-    if (!frame) {
-      break
+    const left = slides[0]!.getBoundingClientRect().left
+    const secondRelease = down(2)
+    expect(calls).toEqual([])
+    expect(slides[0]!.getBoundingClientRect().left).toBe(left)
+    expect(viewport.style.scrollSnapType).toBe('none')
+    viewport.dispatchEvent(new Event('scrollend'))
+    expect(complete).not.toHaveBeenCalled()
+    secondRelease()
+    expect(slides[2]!.hasAttribute('data-active')).toBe(true)
+    expect(complete).not.toHaveBeenCalled()
+    // Queue a full extra lap without letting any animation frame run.
+    for (let id = 3; id <= 6; id++) {
+      down(id)()
     }
-    const before = slides[0]!.getBoundingClientRect().left
-    const tick: FrameRequestCallback = frame
-    frame = undefined
-    now += 16
-    tick(now)
-    const delta = before - slides[0]!.getBoundingClientRect().left
-    distance += delta - Math.round(delta / 1600) * 1600
-  }
-  expect(distance).toBeCloseTo(6 * 400)
-  viewport.dispatchEvent(new Event('scrollend'))
-  flush()
-  await Promise.resolve()
-  expect(complete).toHaveBeenCalledTimes(1)
-  expect(complete).toHaveBeenCalledWith(2)
-  expect(slides[2]!.getBoundingClientRect().left).toBe(0)
-})
+    let now = performance.now()
+    // The compositor can finish panning after touchend, before the first frame.
+    const latePan = device === 'touch' ? 120 : 0
+    viewport.scrollLeft += latePan
+    let distance = 6 * 70 + latePan
+    for (let i = 0; i < 120; i++) {
+      if (!frame) {
+        break
+      }
+      const before = slides[0]!.getBoundingClientRect().left
+      const tick: FrameRequestCallback = frame
+      frame = undefined
+      now += 16
+      tick(now)
+      const delta = before - slides[0]!.getBoundingClientRect().left
+      const travel = delta - Math.round(delta / 1600) * 1600
+      expect(travel).toBeGreaterThanOrEqual(-0.01)
+      distance += travel
+    }
+    expect(distance).toBeCloseTo(6 * 400)
+    viewport.dispatchEvent(new Event('scrollend'))
+    flush()
+    await Promise.resolve()
+    expect(complete).toHaveBeenCalledTimes(1)
+    expect(complete).toHaveBeenCalledWith(2)
+    expect(slides[2]!.getBoundingClientRect().left).toBe(0)
+  },
+)

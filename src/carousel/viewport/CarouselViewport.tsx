@@ -616,13 +616,22 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     }
     const motion = { fromDrag: pendingDragReason, frame: 0, position, target, index }
     navigation = motion
-    let last = performance.now()
+    let last: number | undefined
     function tick(now: number) {
       if (motion !== navigation) {
         return
       }
-      const elapsed = clamp(now - last, 1, 40)
+      const elapsed = last === undefined ? 1000 / 60 : clamp(now - last, 1, 40)
       last = now
+      // Native panning may deliver its final movement after touchend. Start
+      // the next step there instead of writing an older position over it.
+      if (motion.fromDrag) {
+        const current = getScrollPosition(viewport, axis, rtl)
+        motion.position =
+          motion.target > motion.position
+            ? clamp(current, motion.position, motion.target)
+            : clamp(current, motion.target, motion.position)
+      }
       const remaining = motion.target - motion.position
       // Cap travel at one viewport per 75ms, then ease out near the destination.
       // The time-based fraction keeps the same decay across refresh rates.
@@ -849,6 +858,93 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     }
   }
 
+  function settleDrag(
+    viewport: HTMLDivElement,
+    finalDelta: number,
+    elapsedMs: number,
+    event?: Event,
+  ) {
+    pendingDragReason = true
+    const isHorizontal = untrack(root.orientation) === 'horizontal'
+    const isRtl = isHorizontal && untrack(direction) === 'rtl'
+
+    const closest = findClosestSlideIndex(viewport)
+    const starts = untrack(root.pages)
+    const pageOf = (n: number) =>
+      Math.max(
+        0,
+        starts.findLastIndex((start) => start <= n),
+      )
+    const grouped = untrack(root.slidesPerPage) !== undefined
+    const startPage = pageOf(dragStartIndex)
+    const horizontalSize = isHorizontal ? viewport.clientWidth : viewport.clientHeight
+    const reversed = Math.abs(releaseSpeed) > 0.4 && releaseSpeed * finalDelta < 0
+    const gesture = reversed ? releaseSpeed * 100 : finalDelta
+    const dragDirection: CarouselScrollDirection | undefined =
+      gesture === 0 ? undefined : (isRtl ? gesture > 0 : gesture < 0) ? 1 : -1
+    const projected = untrack(root.skipSnaps) ? gesture + releaseSpeed * 120 : gesture
+    const swipe =
+      Math.abs(gesture) >= Math.min(50, horizontalSize * 0.15) ||
+      (Math.abs(gesture) >= 20 && Math.abs(releaseSpeed) >= 0.3)
+    // During an unfinished smooth scroll, the nearest DOM slide may still be the
+    // previous one. Continue a flick from the accepted destination instead.
+    const targetPage = resolveDragTargetIndex({
+      currentIndex: startPage,
+      closestIndex:
+        (interrupted || reversed || grouped) && swipe
+          ? startPage
+          : closest === null
+            ? null
+            : pageOf(closest),
+      total: starts.length,
+      moveStep: untrack(root.step),
+      loop: untrack(root.loop),
+      viewportSize: isHorizontal ? viewport.clientWidth : viewport.clientHeight,
+      dragStartIndex: startPage,
+      dragLoopLength,
+      isRtl,
+      delta: gesture,
+      elapsedMs,
+      velocity: Math.abs(releaseSpeed),
+    })
+
+    let destination = targetPage
+    if (untrack(root.skipSnaps) && horizontalSize && swipe) {
+      const jump = Math.round((isRtl ? projected : -projected) / horizontalSize)
+      if (Math.abs(jump) > 1) {
+        destination = untrack(root.loop)
+          ? (((startPage + jump) % starts.length) + starts.length) % starts.length
+          : clamp(startPage + jump, 0, starts.length - 1)
+      }
+    }
+    const targetIndex = starts[destination] ?? dragStartIndex
+    if (untrack(root.dragFree)) {
+      root.setDragging(false)
+      const position = isHorizontal ? viewport.scrollLeft : viewport.scrollTop
+      const to = position - (untrack(root.prefersReducedMotion) ? 0 : releaseSpeed * 140)
+      root.setScrolling(true)
+      viewport.scrollTo?.({ [isHorizontal ? 'left' : 'top']: to, behavior: 'smooth' })
+      scrollEndTimeout.start(SCROLL_END_FALLBACK_MS, () => handleScrollSettled(event))
+      return
+    }
+    if (targetIndex !== untrack(root.index)) {
+      const prevScrollToSeq = scrollToSlideSeq
+      const accepted = root.syncIndexFromScroll(targetIndex, 'pointer', event, dragDirection)
+      if (accepted) {
+        scrollToSlide(targetIndex, undefined, dragDirection)
+      } else if (scrollToSlideSeq === prevScrollToSeq) {
+        // Controlled parent updates flush in the microtask; keep scroll-snap disabled
+        // until the reconciled or committed scrollToSlide runs so the browser does not
+        // instantaneously snap back before the smooth scroll starts.
+        setHoldScrollSnapOff(true)
+      }
+    } else {
+      scrollToSlide(untrack(root.index))
+    }
+    root.setDragging(false)
+    pendingDragReason = false
+  }
+
   function stopDrag(event?: PointerEvent): void {
     cleanupDragListeners?.()
     cleanupDragListeners = undefined
@@ -882,85 +978,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       suppressClickTimeout.start(0, () => {
         suppressNextClick = false
       })
-      pendingDragReason = true
-      const isHorizontal = untrack(root.orientation) === 'horizontal'
-      const isRtl = isHorizontal && untrack(direction) === 'rtl'
-
-      const closest = findClosestSlideIndex(viewport)
-      const starts = untrack(root.pages)
-      const pageOf = (n: number) =>
-        Math.max(
-          0,
-          starts.findLastIndex((start) => start <= n),
-        )
-      const grouped = untrack(root.slidesPerPage) !== undefined
-      const startPage = pageOf(dragStartIndex)
-      const horizontalSize = isHorizontal ? viewport.clientWidth : viewport.clientHeight
-      const reversed = Math.abs(releaseSpeed) > 0.4 && releaseSpeed * finalDelta < 0
-      const gesture = reversed ? releaseSpeed * 100 : finalDelta
-      const dragDirection: CarouselScrollDirection | undefined =
-        gesture === 0 ? undefined : (isRtl ? gesture > 0 : gesture < 0) ? 1 : -1
-      const projected = untrack(root.skipSnaps) ? gesture + releaseSpeed * 120 : gesture
-      const swipe =
-        Math.abs(gesture) >= Math.min(50, horizontalSize * 0.15) ||
-        (Math.abs(gesture) >= 20 && Math.abs(releaseSpeed) >= 0.3)
-      // During an unfinished smooth scroll, the nearest DOM slide may still be the
-      // previous one. Continue a flick from the accepted destination instead.
-      const targetPage = resolveDragTargetIndex({
-        currentIndex: startPage,
-        closestIndex:
-          (interrupted || reversed || grouped) && swipe
-            ? startPage
-            : closest === null
-              ? null
-              : pageOf(closest),
-        total: starts.length,
-        moveStep: untrack(root.step),
-        loop: untrack(root.loop),
-        viewportSize: isHorizontal ? viewport.clientWidth : viewport.clientHeight,
-        dragStartIndex: startPage,
-        dragLoopLength,
-        isRtl,
-        delta: gesture,
-        elapsedMs,
-        velocity: Math.abs(releaseSpeed),
-      })
-
-      let destination = targetPage
-      if (untrack(root.skipSnaps) && horizontalSize && swipe) {
-        const jump = Math.round((isRtl ? projected : -projected) / horizontalSize)
-        if (Math.abs(jump) > 1) {
-          destination = untrack(root.loop)
-            ? (((startPage + jump) % starts.length) + starts.length) % starts.length
-            : clamp(startPage + jump, 0, starts.length - 1)
-        }
-      }
-      const targetIndex = starts[destination] ?? dragStartIndex
-      if (untrack(root.dragFree)) {
-        root.setDragging(false)
-        const position = isHorizontal ? viewport.scrollLeft : viewport.scrollTop
-        const to = position - (untrack(root.prefersReducedMotion) ? 0 : releaseSpeed * 140)
-        root.setScrolling(true)
-        viewport.scrollTo?.({ [isHorizontal ? 'left' : 'top']: to, behavior: 'smooth' })
-        scrollEndTimeout.start(SCROLL_END_FALLBACK_MS, () => handleScrollSettled(event))
-        return
-      }
-      if (targetIndex !== untrack(root.index)) {
-        const prevScrollToSeq = scrollToSlideSeq
-        const accepted = root.syncIndexFromScroll(targetIndex, 'pointer', event, dragDirection)
-        if (accepted) {
-          scrollToSlide(targetIndex, undefined, dragDirection)
-        } else if (scrollToSlideSeq === prevScrollToSeq) {
-          // Controlled parent updates flush in the microtask; keep scroll-snap disabled
-          // until the reconciled or committed scrollToSlide runs so the browser does not
-          // instantaneously snap back before the smooth scroll starts.
-          setHoldScrollSnapOff(true)
-        }
-      } else {
-        scrollToSlide(untrack(root.index))
-      }
-      root.setDragging(false)
-      pendingDragReason = false
+      settleDrag(viewport, finalDelta, elapsedMs, event)
     } else {
       root.setDragging(false)
       if (viewport && interrupted) {
@@ -968,6 +986,19 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
         scrollEndTimeout.start(SCROLL_END_FALLBACK_MS, () => handleScrollSettled(event))
       }
     }
+  }
+
+  function beginDrag(viewport: HTMLDivElement) {
+    // A burst of arrow clicks can leave the selected page several laps ahead.
+    // A pointer takes over at the visible page, discarding that queued distance.
+    const visibleIndex = navigation && !navigation.fromDrag ? findClosestSlideIndex(viewport) : null
+    // Preserve the outstanding logical distance across successive same-direction
+    // flicks, including when the next gesture starts before the first frame.
+    remainingSnap = navigation?.fromDrag ? navigation.target - navigation.position : 0
+    interrupted = isProgrammaticScroll || !loopTrack ? interruptScroll(true) : false
+    scrollEndTimeout.clear()
+    dragStartTime = Date.now()
+    dragStartIndex = visibleIndex ?? untrack(root.index)
   }
 
   function handlePointerDown(event: PointerEvent): void {
@@ -991,19 +1022,11 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     if (root.loop() && (loopTrack || measureLoop(viewport)) && loopTrack) {
       dragLoopLength = loopLength()
     }
-    // A burst of arrow clicks can leave the selected page several laps ahead.
-    // A pointer takes over at the visible page, discarding that queued distance.
-    const visibleIndex = navigation && !navigation.fromDrag ? findClosestSlideIndex(viewport) : null
-    // Preserve the outstanding logical distance across successive same-direction
-    // flicks, including when the next gesture starts before the first frame.
-    remainingSnap = navigation?.fromDrag ? navigation.target - navigation.position : 0
-    interrupted = interruptScroll(true)
+    beginDrag(viewport)
     activePointerId = event.pointerId
     dragStartPos = isHorizontal ? event.clientX : event.clientY
     dragStartScroll = isHorizontal ? viewport.scrollLeft : viewport.scrollTop
     samples.start(dragStartPos, event.timeStamp)
-    dragStartTime = Date.now()
-    dragStartIndex = visibleIndex ?? untrack(root.index)
     lastDragDelta = 0
     hasMovedBeyondThreshold = false
     suppressNextClick = false
@@ -1145,13 +1168,17 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     }
     const horizontal = untrack(root.orientation) === 'horizontal'
     const offset = horizontal ? viewport.scrollLeft : viewport.scrollTop
-    const atTarget = !navigation && programmaticTargetOffset === offset
+    const stopNative = !navigation && programmaticTargetOffset !== offset
+    const animating = navigation !== null
     cancelNavigation()
+    if (animating && holdSnap) {
+      setHoldScrollSnapOff(true)
+    }
     scrollEndTimeout.clear()
     isProgrammaticScroll = false
     programmaticTargetOffset = null
     pendingDragReason = false
-    if (!atTarget) {
+    if (stopNative) {
       // A new instant scroll aborts native smooth scrolling. Without disabling snap
       // first, the browser can round the current position to the previous target.
       const snap = viewport.style.scrollSnapType
@@ -1174,12 +1201,27 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       scrollEndTimeout.start(SCROLL_END_FALLBACK_MS, () => handleScrollSettled())
     }
   }
-  const touchStart = () => {
+  let touchOrigin: Touch | undefined
+  const touchStart = (event: TouchEvent) => {
+    if (event.touches.length > 1) {
+      touchOrigin = undefined
+      return
+    }
     if (!heldTouch && !untrack(root.disabled) && untrack(root.draggable)) {
       heldTouch = true
-      // The browser interrupts its own touch momentum. Writing scrollTo here
-      // can swallow the next swipe. Make room on both sides before the new gesture.
-      if (isProgrammaticScroll || !loopTrack) {
+      const viewport = currentViewport
+      touchOrigin = loopTrack && !root.dragFree() ? event.touches[0] : undefined
+      if (touchOrigin && viewport) {
+        beginDrag(viewport)
+        // Keep native panning, but let just one snap controller choose the
+        // destination. Otherwise CSS can start snapping back between flicks.
+        setHoldScrollSnapOff(true)
+        viewport.style.scrollSnapType = 'none'
+        dragLoopLength = loopLength()
+        recenterLoop()
+        dragStartScroll =
+          root.orientation() === 'horizontal' ? viewport.scrollLeft : viewport.scrollTop
+      } else if (isProgrammaticScroll || !loopTrack) {
         interruptScroll(true)
       } else {
         scrollEndTimeout.clear()
@@ -1192,6 +1234,30 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       return
     }
     heldTouch = false
+    const start = touchOrigin
+    touchOrigin = undefined
+    const end = event.changedTouches[0]
+    const viewport = currentViewport
+    if (
+      start &&
+      end &&
+      viewport &&
+      event.type === 'touchend' &&
+      loopTrack &&
+      root.draggable() &&
+      !root.disabled()
+    ) {
+      const horizontal = root.orientation() === 'horizontal'
+      const dx = end.clientX - start.clientX
+      const dy = end.clientY - start.clientY
+      const delta = horizontal ? dx : dy
+      if (Math.abs(delta) >= Math.max(DRAG_THRESHOLD_PX, Math.abs(horizontal ? dy : dx))) {
+        const elapsed = Date.now() - dragStartTime
+        releaseSpeed = delta / Math.max(16, elapsed)
+        settleDrag(viewport, delta, elapsed, event)
+        return
+      }
+    }
     setHoldScrollSnapOff(false)
     if (untrack(root.scrolling)) {
       scrollEndTimeout.start(SCROLL_END_FALLBACK_MS, () => handleScrollSettled(event))
