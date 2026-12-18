@@ -28,6 +28,22 @@ export interface CarouselScrollOptions {
 export type CarouselScrollDirection = 1 | -1
 
 export interface CarouselRootContextValue {
+  hasVisibility: Accessor<boolean>
+  setPageHeight: (value: number) => void
+  setTrackId: (id: string | undefined) => void
+  trackId: Accessor<string>
+  pages: Accessor<Array<number>>
+  page: Accessor<number>
+  indicatorPage: Accessor<number>
+  setPreviewPage: (page: number | null) => void
+  slidesPerPage: Accessor<number | 'auto' | undefined>
+  setMeasuredPages: (pages: Array<number>) => void
+  dragFree: Accessor<boolean>
+  skipSnaps: Accessor<boolean>
+  scrolling: Accessor<boolean>
+  paused: Accessor<boolean>
+  setScrolling: (value: boolean) => void
+  complete: (index: number) => void
   index: Accessor<number>
   count: Accessor<number>
   orientation: Accessor<Orientation>
@@ -92,7 +108,7 @@ export interface CarouselRootContextValue {
   ) => boolean
   play: () => void
   pause: () => void
-  toggleAutoplay: () => void
+  toggleAutoplay: (event?: MouseEvent) => void
 }
 
 export const [CarouselRootProvider, useCarouselRootContext] =

@@ -18,6 +18,7 @@ import { composeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
 import { createTimeout } from '../../internals/timeout-manager'
 import type { BaseUIComponentProps, Orientation } from '../../internals/types'
+import { createId } from '../../internals/utils'
 
 import { CarouselRootProvider } from './CarouselRootContext'
 import type {
@@ -33,7 +34,21 @@ import * as CarouselRootCssVars from './CarouselRootCssVars'
 
 export type { CarouselAlign, CarouselRootChangeEventDetails, CarouselRootChangeEventReason }
 
+export type CarouselRootPlayingChangeEventDetails = CarouselRootChangeEventDetails
+
 export interface CarouselRootActions {
+  /** Read the active slide. */
+  getIndex: () => number
+  /** Read the number of navigable slides. */
+  getCount: () => number
+  /** Read normalized scroll progress. */
+  getProgress: () => number
+  /** Whether forward navigation is available. */
+  canScrollNext: () => boolean
+  /** Whether backward navigation is available. */
+  canScrollPrev: () => boolean
+  /** Whether autoplay is enabled, including temporary pauses. */
+  isPlaying: () => boolean
   /**
    * Scrolls the carousel to the slide at the given zero-based index.
    */
@@ -61,12 +76,20 @@ export interface CarouselRootState extends Record<string, unknown> {
    * The zero-based index of the currently active slide.
    */
   index: number
+  /** Current zero-based page. */
+  page: number
+  /** Number of navigation pages. */
+  pageCount: number
+  /** Whether the viewport is moving. */
+  scrolling: boolean
+  /** Whether autoplay is temporarily suspended. */
+  paused: boolean
   /**
    * The total number of slides participating in navigation.
    */
   count: number
   /**
-   * The number of slides moved per navigation step.
+   * The number of pages moved per navigation step.
    */
   step: number
   /**
@@ -103,6 +126,22 @@ export interface CarouselRootProps extends Omit<
   BaseUIComponentProps<'div', CarouselRootState>,
   'draggable'
 > {
+  /** Group slides into pages of a fixed size or as many as fit. */
+  slidesPerPage?: number | 'auto' | undefined
+  /** Let released drags coast without snapping to a slide. */
+  dragFree?: boolean | undefined
+  /** Allow fast gestures to pass intermediate snap points. */
+  skipSnaps?: boolean | undefined
+  /** Controlled autoplay state. */
+  playing?: boolean | undefined
+  /** Initial autoplay state. Takes precedence over autoplay. */
+  defaultPlaying?: boolean | undefined
+  /** Called when a playback change is requested. Cancel to reject it. */
+  onPlayingChange?:
+    | ((playing: boolean, details: CarouselRootPlayingChangeEventDetails) => void)
+    | undefined
+  /** Called once a changed slide reaches its resting position. */
+  onIndexChangeComplete?: ((index: number) => void) | undefined
   /**
    * The controlled zero-based index of the active slide.
    */
@@ -134,7 +173,7 @@ export interface CarouselRootProps extends Omit<
    */
   align?: CarouselAlign | undefined
   /**
-   * The number of slides to advance or retreat per navigation step.
+   * The number of pages to advance or retreat. Each page contains one slide by default.
    * @default 1
    */
   step?: number | undefined
@@ -165,8 +204,8 @@ export interface CarouselRootProps extends Omit<
    */
   pauseOnHover?: boolean | undefined
   /**
-   * Whether focus inside the carousel pauses autoplay.
-   * @default true
+   * Whether keyboard focus inside the carousel pauses autoplay.
+   * @default false
    */
   pauseOnFocus?: boolean | undefined
   /**
@@ -233,7 +272,6 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
   const disabled = (): boolean => Boolean(props.disabled)
   const autoplayInterval = createMemo(() => normalizePositiveInt(props.autoplayInterval, 4000))
   const pauseOnHover = (): boolean => props.pauseOnHover ?? true
-  const pauseOnFocus = (): boolean => props.pauseOnFocus ?? true
 
   const slidesCollection = createDomCollection<CarouselSlideRegistration>()
   const [hiddenSlides, setHiddenSlides] = createSignal<ReadonlySet<CarouselSlideRegistration>>(
@@ -283,6 +321,51 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     return Math.min(Math.max(0, rawIndex()), total - 1)
   })
 
+  const [pageHeight, setPageHeight] = createSignal(0)
+  const fallbackId = createId(undefined, 'carousel-track')
+  const [customId, setTrackId] = createSignal<string | undefined>(undefined)
+  const trackId = () => customId() ?? fallbackId()
+  const [scrolling, setScrolling] = createSignal(false)
+  const [measuredPages, setMeasuredPages] = createSignal<Array<number>>([], {
+    equals: (a, b) => a.length === b.length && a.every((n, i) => n === b[i]),
+  })
+  const slidesPerPage = () => props.slidesPerPage
+  const pages = createMemo(() => {
+    const size = slidesPerPage()
+    const measured = measuredPages()
+    if (size !== undefined && measured.length && measured.at(-1)! < count()) {
+      return measured
+    }
+    const stride = typeof size === 'number' ? normalizePositiveInt(size, 1) : 1
+    return Array.from({ length: Math.ceil(count() / stride) }, (_, i) => i * stride)
+  })
+  const pageOf = (n: number) =>
+    Math.max(
+      0,
+      pages().findLastIndex((start) => start <= n),
+    )
+  const page = createMemo(() => pageOf(index()))
+  const [previewPage, setPreviewPage] = createSignal<number | null>(null)
+  const advance = (current: number, by: number) => {
+    const starts = pages()
+    const n = pageOf(current) + by
+    return (
+      starts[
+        loop()
+          ? ((n % starts.length) + starts.length) % starts.length
+          : Math.min(starts.length - 1, Math.max(0, n))
+      ] ?? current
+    )
+  }
+  let completed = untrack(index)
+  const complete = (next: number) => {
+    queueMicrotask(() => {
+      if (!disposed && next === untrack(index) && next !== completed && !untrack(scrolling)) {
+        completed = next
+        untrack(() => props.onIndexChangeComplete?.(next))
+      }
+    })
+  }
   const [dragging, setDragging] = createSignal(() => {
     disabled()
     draggable()
@@ -290,10 +373,59 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
   })
   const [isHovered, setIsHovered] = createSignal(false)
   const [isFocused, setIsFocused] = createSignal(false)
-  const [playing, setPlaying] = createSignal(
-    () => Boolean(props.autoplay) && !prefersReducedMotion(),
+  const [requestedPlaying, requestPlaying] = createControllableValue<
+    boolean,
+    CarouselRootPlayingChangeEventDetails
+  >({
+    value: () => props.playing,
+    defaultValue: () => props.defaultPlaying ?? Boolean(props.autoplay),
+    onChange: (value, details) => props.onPlayingChange?.(value, details),
+  })
+  const [explicit, setExplicit] = createSignal(false)
+  const playing = createMemo(
+    () =>
+      requestedPlaying() && (props.playing !== undefined || explicit() || !prefersReducedMotion()),
   )
-  const [inViewIndices, setInViewIndices] = createSignal<ReadonlySet<number>>(new Set())
+  const [away, setAway] = createSignal(false)
+  const [background, setBackground] = createSignal(false)
+  const paused = createMemo(
+    () =>
+      playing() &&
+      (away() ||
+        background() ||
+        disabled() ||
+        dragging() ||
+        scrolling() ||
+        (pauseOnHover() && isHovered()) ||
+        (props.pauseOnFocus === true && isFocused())),
+  )
+  onSettled(() => {
+    if (!rootEl) {
+      return
+    }
+    const doc = rootEl.ownerDocument
+    const visibility = () => setBackground(doc.visibilityState === 'hidden')
+    visibility()
+    doc.addEventListener('visibilitychange', visibility)
+    const observer =
+      typeof IntersectionObserver === 'undefined'
+        ? undefined
+        : new IntersectionObserver((entries) => {
+            const last = entries.at(-1)
+            if (last) {
+              setAway(!last.isIntersecting)
+            }
+          })
+    observer?.observe(rootEl)
+    return () => {
+      observer?.disconnect()
+      doc.removeEventListener('visibilitychange', visibility)
+    }
+  })
+  const [inViewIndices, setInViewIndices] = createSignal<ReadonlySet<number>>(new Set(), {
+    equals: (previous, next) =>
+      previous.size === next.size && [...next].every((index) => previous.has(index)),
+  })
   const [scrollMetrics, setScrollMetricsState] = createSignal<{
     progress: number
     canScrollPrev: boolean
@@ -331,32 +463,38 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
 
   const canScrollPrev = createMemo(() => {
     const total = count()
-    if (total <= 1) {
+    if (total <= 1 || pages().length <= 1) {
       return false
     }
-    if (loop()) {
-      return true
-    }
     const metrics = scrollMetrics()
+    if (loop()) {
+      return (
+        step() % pages().length !== 0 &&
+        (!metrics.hasMeasured || metrics.canScrollPrev || metrics.canScrollNext)
+      )
+    }
     if (metrics.hasMeasured) {
       return metrics.canScrollPrev
     }
-    return index() > 0
+    return page() > 0
   })
 
   const canScrollNext = createMemo(() => {
     const total = count()
-    if (total <= 1) {
+    if (total <= 1 || pages().length <= 1) {
       return false
     }
-    if (loop()) {
-      return true
-    }
     const metrics = scrollMetrics()
-    if (metrics.hasMeasured) {
-      return index() < total - 1 && metrics.canScrollNext
+    if (loop()) {
+      return (
+        step() % pages().length !== 0 &&
+        (!metrics.hasMeasured || metrics.canScrollPrev || metrics.canScrollNext)
+      )
     }
-    return index() < total - 1
+    if (metrics.hasMeasured) {
+      return page() < pages().length - 1 && metrics.canScrollNext
+    }
+    return page() < pages().length - 1
   })
 
   const progress = createMemo(() => {
@@ -365,7 +503,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       return metrics.progress
     }
     const total = count()
-    if (total <= 1) {
+    if (total <= 1 || pages().length <= 1) {
       return 0
     }
     return Math.min(1, Math.max(0, index() / (total - 1)))
@@ -459,13 +597,12 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
 
   const scrollNext: CarouselRootContextValue['scrollNext'] = (reason, event, trigger, options) => {
     const total = count()
-    if (total <= 1) {
+    if (total <= 1 || pages().length <= 1) {
       return false
     }
     const moveStep = step()
-    const isLoop = loop()
     return commitIndex(
-      (current) => (!isLoop && current >= total - 1 ? current : current + moveStep),
+      (current) => untrack(() => advance(current, moveStep)),
       reason ?? 'imperative-action',
       event,
       trigger,
@@ -477,13 +614,12 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
 
   const scrollPrev: CarouselRootContextValue['scrollPrev'] = (reason, event, trigger, options) => {
     const total = count()
-    if (total <= 1) {
+    if (total <= 1 || pages().length <= 1) {
       return false
     }
     const moveStep = step()
-    const isLoop = loop()
     return commitIndex(
-      (current) => (!isLoop && current <= 0 ? current : current - moveStep),
+      (current) => untrack(() => advance(current, -moveStep)),
       reason ?? 'imperative-action',
       event,
       trigger,
@@ -554,26 +690,24 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     return accepted
   }
 
-  const play = (): void => {
-    // Explicit play intent clears focus-induced pause so clicking or activating
-    // AutoplayTrigger actually starts autoplay instead of staying paused.
-    setIsFocused(false)
-    setPlaying(true)
-  }
-
-  const pause = (): void => {
-    setPlaying(false)
-    autoplayTimeout.clear()
-  }
-
-  const toggleAutoplay = (): void => {
-    if (disabled()) {
-      return
+  function changePlayback(value: boolean, event?: MouseEvent) {
+    const details = createChangeEventDetails(
+      event ? 'trigger-press' : 'imperative-action',
+      event as never,
+      event?.currentTarget as Element | undefined,
+    ) as CarouselRootPlayingChangeEventDetails
+    if (requestPlaying(value, details) || (value && requestedPlaying())) {
+      if (value) {
+        setIsFocused(false)
+        setExplicit(true)
+      }
     }
-    if (playing()) {
-      pause()
-    } else {
-      play()
+  }
+  const play = () => changePlayback(true)
+  const pause = () => changePlayback(false)
+  const toggleAutoplay = (event?: MouseEvent) => {
+    if (!disabled()) {
+      changePlayback(!playing(), event)
     }
   }
 
@@ -606,50 +740,55 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     }
     const moved = scrollNext('autoplay')
     if (!moved && !untrack(loop)) {
-      setPlaying(false)
+      requestPlaying(
+        false,
+        createChangeEventDetails('autoplay') as CarouselRootPlayingChangeEventDetails,
+      )
     }
   }
 
-  // Autoplay scheduler
+  // Preserve the unused interval across temporary pauses. A new page gets a full interval.
+  let remaining = 0
+  let deadline = 0
+  let previousIndex = -1
+  let previousInterval = 0
   createEffect(
     () => ({
-      isDisabled: disabled(),
-      isPlaying: playing(),
-      pausedByHover: pauseOnHover() && isHovered(),
-      pausedByFocus: pauseOnFocus() && isFocused(),
-      isDragging: dragging(),
+      running: playing(),
+      suspended: paused(),
       interval: autoplayInterval(),
-      currentIndex: index(),
-      total: count(),
-      canAdvance: loop() || canScrollNext(),
+      current: index(),
+      available: canScrollNext(),
     }),
-    ({
-      isDisabled,
-      isPlaying,
-      pausedByHover,
-      pausedByFocus,
-      isDragging,
-      interval,
-      total,
-      canAdvance,
-    }) => {
+    ({ running, suspended, interval, current, available }) => {
       autoplayTimeout.clear()
-      if (
-        isDisabled ||
-        !isPlaying ||
-        pausedByHover ||
-        pausedByFocus ||
-        isDragging ||
-        total <= 1 ||
-        !canAdvance
-      ) {
+      if (!running || current !== previousIndex || interval !== previousInterval) {
+        remaining = interval
+      } else if (deadline) {
+        remaining = Math.max(0, deadline - Date.now())
+      }
+      previousIndex = current
+      previousInterval = interval
+      deadline = 0
+      if (!running || suspended || !available) {
         return
       }
-      autoplayTimeout.start(interval, handleAutoplayTick)
+      deadline = Date.now() + remaining
+      autoplayTimeout.start(remaining, () => {
+        deadline = 0
+        remaining = interval
+        untrack(handleAutoplayTick)
+      })
     },
   )
 
   const actions: CarouselRootActions = {
+    getCount: count,
+    getIndex: index,
+    getProgress: progress,
+    canScrollNext,
+    canScrollPrev,
+    isPlaying: playing,
     scrollTo(nextIndex, options) {
       scrollTo(nextIndex, 'imperative-action', undefined, undefined, options)
     },
@@ -689,6 +828,27 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     const isHorizontal = orientation() === 'horizontal'
     const isRtl = direction() === 'rtl'
     const trigger = event.target instanceof Element ? event.target : undefined
+    const source = trigger?.closest('[aria-roledescription="slide"]')
+    if (
+      source &&
+      ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)
+    ) {
+      queueMicrotask(() => {
+        if (disposed || !source.contains(source.ownerDocument.activeElement)) {
+          return
+        }
+        const target = untrack(() => slides()[index()]?.element())
+        if (!target || target === source) {
+          return
+        }
+        target.inert = false
+        target.removeAttribute('aria-hidden')
+        if (!target.hasAttribute('tabindex')) {
+          target.tabIndex = -1
+        }
+        target.focus({ preventScroll: true })
+      })
+    }
 
     if (isHorizontal) {
       if (event.key === 'ArrowRight') {
@@ -730,11 +890,14 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
 
     if (event.key === 'End') {
       event.preventDefault()
-      scrollTo(Math.max(0, count() - 1), 'keyboard', event, trigger)
+      scrollTo(pages().at(-1) ?? 0, 'keyboard', event, trigger)
     }
   }
 
   const handlePointerDown = (): void => {
+    if (!props.pauseOnFocus) {
+      return
+    }
     pointerInteracting = true
     cleanupPointerUp?.()
     const win = rootEl?.ownerDocument.defaultView
@@ -795,6 +958,22 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
   })
 
   const contextValue: CarouselRootContextValue = {
+    hasVisibility: () => inViewIndices().size > 0,
+    setPageHeight,
+    trackId,
+    setTrackId,
+    pages,
+    page,
+    indicatorPage: () => previewPage() ?? page(),
+    setPreviewPage,
+    slidesPerPage,
+    setMeasuredPages,
+    paused,
+    scrolling,
+    setScrolling,
+    complete,
+    dragFree: () => Boolean(props.dragFree),
+    skipSnaps: () => Boolean(props.skipSnaps),
     index,
     count,
     orientation,
@@ -844,6 +1023,18 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
   }
 
   const state: CarouselRootState = {
+    get page() {
+      return page()
+    },
+    get pageCount() {
+      return pages().length
+    },
+    get paused() {
+      return paused()
+    },
+    get scrolling() {
+      return scrolling()
+    },
     get index() {
       return index()
     },
@@ -878,6 +1069,10 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
 
   const cssVars = (): JSX.CSSProperties =>
     ({
+      [CarouselRootCssVars.carouselPageHeight]: pageHeight() ? `${pageHeight()}px` : undefined,
+      [CarouselRootCssVars.carouselPage]: String(page()),
+      [CarouselRootCssVars.carouselPageCount]: String(pages().length),
+      [CarouselRootCssVars.carouselInterval]: `${autoplayInterval()}ms`,
       [CarouselRootCssVars.carouselIndex]: String(index()),
       [CarouselRootCssVars.carouselCount]: String(count()),
       [CarouselRootCssVars.carouselStep]: String(step()),
@@ -888,6 +1083,13 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     props,
     'index',
     'defaultIndex',
+    'playing',
+    'defaultPlaying',
+    'slidesPerPage',
+    'skipSnaps',
+    'dragFree',
+    'onIndexChangeComplete',
+    'onPlayingChange',
     'onIndexChange',
     'orientation',
     'loop',
@@ -923,6 +1125,9 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
         data-orientation={orientation()}
         data-disabled={disabled() ? '' : undefined}
         data-dragging={dragging() ? '' : undefined}
+        data-paused={paused() ? '' : undefined}
+        data-loop={loop() ? '' : undefined}
+        data-scrolling={scrolling() ? '' : undefined}
         data-playing={playing() ? '' : undefined}
         data-can-scroll-prev={canScrollPrev() ? '' : undefined}
         data-can-scroll-next={canScrollNext() ? '' : undefined}
@@ -949,6 +1154,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
 export namespace CarouselRoot {
   export type State = CarouselRootState
   export type Props = CarouselRootProps
+  export type PlayingChangeEventDetails = CarouselRootPlayingChangeEventDetails
   export type Actions = CarouselRootActions
   export type ChangeEventReason = CarouselRootChangeEventReason
   export type ChangeEventDetails = CarouselRootChangeEventDetails

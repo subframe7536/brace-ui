@@ -58,7 +58,7 @@ export function CarouselAutoplayTrigger(props: CarouselAutoplayTriggerProps): JS
 
   const handleClick = (event: MouseEvent): void => {
     behavior.handleClick(event, () => {
-      root.toggleAutoplay()
+      root.toggleAutoplay(event)
     })
   }
 
@@ -95,6 +95,7 @@ export function CarouselAutoplayTrigger(props: CarouselAutoplayTriggerProps): JS
       disabled={behavior.disabled()}
       aria-disabled={behavior.ariaDisabled()}
       aria-pressed={isPlaying() ? 'true' : 'false'}
+      data-paused={root.paused() ? '' : undefined}
       data-playing={isPlaying() ? '' : undefined}
       data-orientation={root.orientation()}
       data-disabled={behavior.dataDisabled()}

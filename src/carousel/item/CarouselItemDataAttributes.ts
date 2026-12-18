@@ -18,3 +18,7 @@ export const inView = 'data-in-view'
  * The zero-based index of this slide within the carousel.
  */
 export const index = 'data-index'
+/** Present when the first state is active. */
+export const first = 'data-first'
+/** Present when the last state is active. */
+export const last = 'data-last'

@@ -89,6 +89,7 @@ export function CarouselNext(props: CarouselNextProps): JSX.Element {
     <Render
       defaultTag="button"
       state={state}
+      aria-controls={root.trackId()}
       type={behavior.type()}
       role={behavior.role()}
       disabled={behavior.disabled()}

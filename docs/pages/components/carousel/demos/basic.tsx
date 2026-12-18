@@ -1,31 +1,23 @@
 import { Carousel } from 'brace-ui/carousel'
 import { For } from 'solid-js'
 
-const SLIDES = [
-  { id: '01', title: 'Scroll Snap', subtitle: 'Native CSS scroll-snap alignment' },
-  { id: '02', title: 'Keyboard Ready', subtitle: 'Arrow keys, Home/End, and RTL' },
-  { id: '03', title: 'Pointer Drag', subtitle: 'Drag smoothly with mouse or pen' },
-  { id: '04', title: 'Zero Dependencies', subtitle: 'Pure headless SolidJS 2.0 primitive' },
-]
+const SLIDES = ['Spring', 'Summer', 'Autumn', 'Winter']
 
 const TRIGGER_CLASS =
   'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-none border border-neutral-950 bg-white text-neutral-950 select-none hover:not-data-[disabled]:bg-neutral-100 active:not-data-[disabled]:bg-neutral-200 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 data-[disabled]:cursor-not-allowed data-[disabled]:border-neutral-400 data-[disabled]:text-neutral-400 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:not-data-[disabled]:bg-neutral-800 dark:active:not-data-[disabled]:bg-neutral-700 dark:focus-visible:outline-white dark:data-[disabled]:border-neutral-600 dark:data-[disabled]:text-neutral-600'
 
 export function CarouselBasicDemo() {
   return (
-    <Carousel.Root aria-label="Feature highlights" class="w-full max-w-md space-y-3">
+    <Carousel.Root aria-label="Seasons" class="w-full max-w-md space-y-3">
       <Carousel.Viewport class="cursor-grab border border-neutral-950 bg-neutral-50 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden data-[dragging]:cursor-grabbing dark:border-white dark:bg-neutral-900">
         <Carousel.Track>
           <For each={SLIDES}>
-            {(slide) => (
-              <Carousel.Item class="flex h-44 w-full flex-col items-center justify-center gap-1 p-6 text-center select-none">
-                <span class="font-mono text-xs text-neutral-500 dark:text-neutral-400">
-                  {slide.id}
+            {(slide, index) => (
+              <Carousel.Item class="flex h-40 w-full flex-col items-center justify-center gap-1 select-none">
+                <span class="font-mono text-xs text-neutral-500">
+                  {index() + 1} / {SLIDES.length}
                 </span>
-                <span class="text-lg font-medium text-neutral-950 dark:text-white">
-                  {slide.title}
-                </span>
-                <span class="text-sm text-neutral-600 dark:text-neutral-300">{slide.subtitle}</span>
+                <span class="text-lg font-medium">{slide}</span>
               </Carousel.Item>
             )}
           </For>

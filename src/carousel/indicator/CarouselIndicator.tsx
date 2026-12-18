@@ -1,10 +1,11 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { createSignal, createEffect, omit } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { invokeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, NativeButtonProps, Orientation } from '../../internals/types'
+import { useIndicatorGroup } from '../indicator-group/CarouselIndicatorGroupContext'
 import { useCarouselRootContext } from '../root/CarouselRootContext'
 
 export interface CarouselIndicatorState extends Record<string, unknown> {
@@ -13,7 +14,7 @@ export interface CarouselIndicatorState extends Record<string, unknown> {
    */
   active: boolean
   /**
-   * The zero-based slide index targeted by this indicator.
+   * The zero-based page index targeted by this indicator.
    */
   index: number
   /**
@@ -29,7 +30,7 @@ export interface CarouselIndicatorState extends Record<string, unknown> {
 export interface CarouselIndicatorProps
   extends NativeButtonProps, BaseUIComponentProps<'button', CarouselIndicatorState> {
   /**
-   * The zero-based index of the slide this indicator activates.
+   * The zero-based index of the page this indicator activates.
    */
   index: number
   /**
@@ -45,14 +46,21 @@ export interface CarouselIndicatorProps
 }
 
 /**
- * A pagination dot button that navigates directly to the slide at `index`.
+ * A pagination dot button that navigates directly to the page at `index`.
  * Renders a `<button>` element.
  */
 export function CarouselIndicator(props: CarouselIndicatorProps): JSX.Element {
   const root = useCarouselRootContext()
 
-  const isDisabled = (): boolean => Boolean(props.disabled) || root.disabled()
-  const isActive = (): boolean => props.index === root.index()
+  const isDisabled = (): boolean =>
+    Boolean(props.disabled) ||
+    root.disabled() ||
+    (root.count() > 0 && !Object.hasOwn(root.pages(), props.index))
+  const group = useIndicatorGroup()
+  const [element, setElement] = createSignal<HTMLElement>()
+  const registration = { element, disabled: isDisabled, page: () => props.index }
+  createEffect(element, (el) => (el ? group?.registerItem(registration) : undefined))
+  const isActive = (): boolean => props.index === root.indicatorPage()
   const focusableWhenDisabled = (): boolean => Boolean(props.focusableWhenDisabled)
   const isNativeButton = (): boolean => props.nativeButton ?? true
 
@@ -65,7 +73,7 @@ export function CarouselIndicator(props: CarouselIndicatorProps): JSX.Element {
   })
 
   const handleClick = (event: MouseEvent): void => {
-    const targetIndex = props.index
+    const targetIndex = root.pages()[props.index] ?? props.index
     behavior.handleClick(event, (ev) => {
       root.scrollTo(
         targetIndex,
@@ -93,6 +101,7 @@ export function CarouselIndicator(props: CarouselIndicatorProps): JSX.Element {
 
   const rest = omit(
     props,
+    'ref',
     'index',
     'nativeButton',
     'disabled',
@@ -108,16 +117,23 @@ export function CarouselIndicator(props: CarouselIndicatorProps): JSX.Element {
     <Render
       defaultTag="button"
       state={state}
+      aria-controls={root.trackId()}
       type={behavior.type()}
       role={behavior.role()}
       disabled={behavior.disabled()}
       aria-disabled={behavior.ariaDisabled()}
       aria-current={isActive() ? 'true' : undefined}
       data-active={isActive() ? '' : undefined}
+      ref={[
+        props.ref,
+        (node: HTMLButtonElement) => {
+          setElement(node)
+        },
+      ]}
       data-index={props.index}
       data-orientation={root.orientation()}
       data-disabled={behavior.dataDisabled()}
-      tabindex={behavior.tabIndex()}
+      tabindex={group ? group.getItemTabIndex(registration) : behavior.tabIndex()}
       {...rest}
       onClick={(event) => {
         if (isDisabled()) {

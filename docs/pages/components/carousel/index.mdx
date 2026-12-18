@@ -5,10 +5,12 @@ section: Components
 package: 'brace-ui/carousel'
 ---
 
-import { CarouselAutoplayDemo } from './demos/autoplay'
-import { CarouselBasicDemo } from './demos/basic'
 import { CarouselLoopDemo } from './demos/loop'
-import { CarouselStepDemo } from './demos/step'
+import { CarouselHeightDemo } from './demos/height'
+import { CarouselFreeDemo } from './demos/free'
+import { CarouselPagingDemo } from './demos/paging'
+import { CarouselPlaybackDemo } from './demos/playback'
+import { CarouselBasicDemo } from './demos/basic'
 import { CarouselVerticalDemo } from './demos/vertical'
 
 > **Note:** Carousel is currently in preview. Its API may change before it becomes stable.
@@ -17,10 +19,12 @@ import { CarouselVerticalDemo } from './demos/vertical'
 
 ## Usage guidelines
 
-- **Label the carousel region**: `Carousel.Root` renders a `<div>` with `role="region"` and `aria-roledescription="carousel"`. Always provide an `aria-label` or `aria-labelledby` so assistive technologies can identify the carousel landmark.
-- **Native CSS Scroll Snap**: `Carousel.Viewport` sets functional `overflow` and `scroll-snap-type` styles while `Carousel.Item` sets `scroll-snap-align`. Size slides with CSS (`w-full`, `w-1/2`, etc.) to show one or multiple slides per viewport.
-- **Reduced motion**: When `prefers-reduced-motion: reduce` is active, autoplay is disabled by default and programmatic navigation uses instant scrolling instead of smooth scrolling.
-- **Keyboard & RTL**: Arrow keys (`ArrowLeft`/`ArrowRight` in horizontal mode, `ArrowUp`/`ArrowDown` in vertical mode) and `Home`/`End` navigate slides, automatically flipping horizontal arrow direction inside `<DirectionProvider direction="rtl">`.
+- Give `Carousel.Root` an accessible name with `aria-label` or `aria-labelledby`.
+- Size each `Carousel.Item` with CSS. Use `w-full` for one slide per view.
+- With `slidesPerPage`, `Carousel.Root.index` selects a slide and `Carousel.Indicator.index` selects a page. Both start at zero.
+- Use `loop` when the last slide should lead back to the first. Leave it off when the sequence has a clear end.
+- Use `onIndexChange` to update a controlled index. Use `onIndexChangeComplete` when the slide must be in place first.
+- Keep a visible play/pause button even with `pauseOnHover`. Touch and keyboard users need a way to stop autoplay too.
 
 ## Anatomy
 
@@ -52,27 +56,39 @@ export default () => (
 
 ### Loop
 
-Enable `loop` so navigation wraps seamlessly from the end of the carousel back to the first slide (and vice versa) while preserving scroll direction.
+Enable `loop` to scroll continuously in either direction.
 
-<Demo preview={<CarouselLoopDemo />} title="CarouselLoop.tsx" />
+<Demo preview={<CarouselLoopDemo />} title="Loop.tsx" />
 
-### Multi-step and draggable
+### Responsive pages
 
-Set `step` to advance multiple slides per navigation or drag gesture, and toggle `draggable` to enable or disable pointer dragging. Combine `onIndexChange` with CSS transitions to animate the active indicator across steps.
+Set `slidesPerPage="auto"` to group slides by available space.
 
-<Demo preview={<CarouselStepDemo />} title="CarouselStep.tsx" />
+<Demo preview={<CarouselPagingDemo />} title="SlidesPerPage.tsx" />
 
-### Autoplay and progress
+### Free dragging
 
-Enable `autoplay` and `loop` with `Carousel.AutoplayTrigger` to let users play or pause automatic slide progression. Use `--carousel-progress` (`0` to `1`) to drive a progress indicator.
+Use `dragFree` to stop between slides.
 
-<Demo preview={<CarouselAutoplayDemo />} title="CarouselAutoplay.tsx" />
+<Demo preview={<CarouselFreeDemo />} title="DragFree.tsx" />
 
-### Vertical orientation
+### Autoplay
+
+Use `autoplay` with `loop` to cycle through slides. Hover pauses playback by default. Set `pauseOnFocus` to pause on keyboard focus too.
+
+<Demo preview={<CarouselPlaybackDemo />} title="Autoplay.tsx" />
+
+### Adaptive height
+
+Align items to the start of the track and size the viewport with `--carousel-page-height`.
+
+<Demo preview={<CarouselHeightDemo />} title="PageHeight.tsx" />
+
+### Vertical
 
 Set `orientation="vertical"` to scroll slides vertically with `ArrowUp` and `ArrowDown` keyboard support.
 
-<Demo preview={<CarouselVerticalDemo />} title="CarouselVertical.tsx" />
+<Demo preview={<CarouselVerticalDemo />} title="Orientation.tsx" />
 
 ## API reference
 
