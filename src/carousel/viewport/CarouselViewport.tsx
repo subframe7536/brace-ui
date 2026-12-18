@@ -115,16 +115,6 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
   let remainingSnap = 0
   let releaseSpeed = 0
   let heldTouch = false
-  let moveFrame = 0
-  let pendingMove: (() => void) | undefined
-  function flushMove() {
-    if (moveFrame) {
-      cancelAnimationFrame(moveFrame)
-    }
-    moveFrame = 0
-    pendingMove?.()
-    pendingMove = undefined
-  }
   function finish(index: number) {
     root.setPreviewPage(null)
     root.setScrolling(false)
@@ -830,8 +820,6 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
   }
 
   function cancelActiveDrag(): void {
-    pendingMove = undefined
-    flushMove()
     cleanupDragListeners?.()
     cleanupDragListeners = undefined
 
@@ -1038,8 +1026,6 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     }
 
     const crossStart = isHorizontal ? event.clientY : event.clientX
-    const canSchedule =
-      viewport.getClientRects().length > 0 && typeof requestAnimationFrame === 'function'
     const onPointerMove = (moveEvent: PointerEvent): void => {
       if (moveEvent.pointerId !== activePointerId) {
         return
@@ -1075,21 +1061,8 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       }
       if (hasMovedBeyondThreshold) {
         moveEvent.preventDefault()
-        // Loop positions are already measured. Apply them in the input frame and
-        // defer visibility and progress reads to the coalesced scroll event.
-        if (dragLoopLength) {
-          moveDrag(viewport, delta, isHorizontal)
-          return
-        }
-        if (canSchedule) {
-          pendingMove = () => moveDrag(viewport, delta, isHorizontal)
-          if (!moveFrame) {
-            moveFrame = requestAnimationFrame(flushMove)
-          }
-          return
-        }
+        // The scroll event batches visibility and progress updates.
         moveDrag(viewport, delta, isHorizontal)
-        updateMetrics(viewport)
       }
     }
 
@@ -1103,7 +1076,6 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
         scrollToSlide(untrack(root.index))
         return
       }
-      flushMove()
       releaseSpeed = hasMovedBeyondThreshold ? samples.velocity(upEvent.timeStamp) : 0
       stopDrag(upEvent)
     }
@@ -1150,8 +1122,6 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     cancelNavigation()
     cleanupDragListeners?.()
     cleanupDragListeners = undefined
-    pendingMove = undefined
-    flushMove()
     resetLoop(true)
     root.registerScrollToSlide(undefined)
   })

@@ -339,6 +339,16 @@ describe('<Carousel.Root />', () => {
     expect(screen.getByTestId('rtl-0').getAttribute('data-active')).toBe('')
   })
 
+  it('keeps autoplay running on keyboard focus by default', () => {
+    vi.useFakeTimers()
+    renderCarousel({ autoplay: true, autoplayInterval: 1000 })
+    fireEvent.focusIn(screen.getByRole('button', { name: 'Next' }))
+    flush()
+    vi.advanceTimersByTime(1000)
+    flush()
+    expect(screen.getByTestId('slide-1').hasAttribute('data-active')).toBe(true)
+  })
+
   it('supports autoplay, AutoplayTrigger, pauseOnHover, and pauseOnFocus without pointer click conflict', () => {
     vi.useFakeTimers()
     const onIndexChange = vi.fn<OnIndexChange>()

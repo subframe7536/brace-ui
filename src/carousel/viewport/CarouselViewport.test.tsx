@@ -354,6 +354,11 @@ describe('<Carousel.Viewport />', () => {
     ]
     mockHorizontalLayout(viewport, slides, 400)
 
+    // A visible viewport should follow pointer input without waiting for a frame.
+    Object.defineProperty(viewport, 'getClientRects', {
+      value: () => [viewport.getBoundingClientRect()],
+    })
+
     const scrollToCalls: Array<{ options: ScrollToOptions; snapType: string }> = []
     viewport.scrollTo = vi.fn<(options?: ScrollToOptions | number) => void>((options) => {
       if (typeof options === 'object' && options !== null) {

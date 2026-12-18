@@ -1,28 +1,17 @@
 import { Carousel } from 'brace-ui/carousel'
-import type { CarouselRootActions } from 'brace-ui/carousel'
 import { For } from 'solid-js'
 
 const studies = ['Form', 'Light', 'Texture', 'Space']
+// Loop progress includes the last-to-first transition. Empty the bar during that step.
+const position = `(var(--carousel-progress, 0) * ${studies.length})`
 
 export function CarouselPlaybackDemo() {
-  let actions: CarouselRootActions | undefined
-
   return (
     <Carousel.Root
       aria-label="Studio studies"
-      actionsRef={(value) => {
-        actions = value
-      }}
       autoplay
       loop
       pauseOnHover
-      onIndexChange={(index, details) => {
-        if (details.reason === 'autoplay' && index === 0) {
-          details.cancel()
-          queueMicrotask(() => actions?.scrollTo(0, { instant: true }))
-        }
-      }}
-      pauseOnFocus={false}
       autoplayInterval={3500}
       class="w-full max-w-md space-y-3"
     >
@@ -41,7 +30,7 @@ export function CarouselPlaybackDemo() {
         <div
           class="h-full origin-left bg-neutral-900 dark:bg-white"
           style={{
-            transform: `scaleX(min(1, calc(var(--carousel-progress, 0) * ${studies.length / (studies.length - 1)})))`,
+            transform: `scaleX(min(${position} / ${studies.length - 1}, ${studies.length} - ${position}))`,
           }}
         />
       </div>

@@ -204,8 +204,8 @@ export interface CarouselRootProps extends Omit<
    */
   pauseOnHover?: boolean | undefined
   /**
-   * Whether focus inside the carousel pauses autoplay.
-   * @default true
+   * Whether keyboard focus inside the carousel pauses autoplay.
+   * @default false
    */
   pauseOnFocus?: boolean | undefined
   /**
@@ -272,7 +272,6 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
   const disabled = (): boolean => Boolean(props.disabled)
   const autoplayInterval = createMemo(() => normalizePositiveInt(props.autoplayInterval, 4000))
   const pauseOnHover = (): boolean => props.pauseOnHover ?? true
-  const pauseOnFocus = (): boolean => props.pauseOnFocus ?? true
 
   const slidesCollection = createDomCollection<CarouselSlideRegistration>()
   const [hiddenSlides, setHiddenSlides] = createSignal<ReadonlySet<CarouselSlideRegistration>>(
@@ -398,7 +397,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
         dragging() ||
         scrolling() ||
         (pauseOnHover() && isHovered()) ||
-        (pauseOnFocus() && isFocused())),
+        (props.pauseOnFocus === true && isFocused())),
   )
   onSettled(() => {
     if (!rootEl) {
@@ -896,6 +895,9 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
   }
 
   const handlePointerDown = (): void => {
+    if (!props.pauseOnFocus) {
+      return
+    }
     pointerInteracting = true
     cleanupPointerUp?.()
     const win = rootEl?.ownerDocument.defaultView

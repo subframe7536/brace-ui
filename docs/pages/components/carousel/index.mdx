@@ -54,37 +54,37 @@ export default () => (
 
 ## Examples
 
-### `loop`
+### Loop
 
-Move back from the first slide or forward from the last. Turn off `loop` to compare the boundaries.
+Enable `loop` to scroll continuously in either direction.
 
 <Demo preview={<CarouselLoopDemo />} title="Loop.tsx" />
 
-### `slidesPerPage`
+### Responsive pages
 
 Set `slidesPerPage="auto"` to group slides by available space.
 
 <Demo preview={<CarouselPagingDemo />} title="SlidesPerPage.tsx" />
 
-### `dragFree`
+### Free dragging
 
 Use `dragFree` to stop between slides.
 
 <Demo preview={<CarouselFreeDemo />} title="DragFree.tsx" />
 
-### `autoplay`
+### Autoplay
 
-Hover to pause playback with `pauseOnHover`. After the last slide, playback jumps to the first slide and continues.
+Use `autoplay` with `loop` to cycle through slides. Hover pauses playback by default. Set `pauseOnFocus` to pause on keyboard focus too.
 
 <Demo preview={<CarouselPlaybackDemo />} title="Autoplay.tsx" />
 
-### `--carousel-page-height`
+### Adaptive height
 
 Align items to the start of the track and size the viewport with `--carousel-page-height`.
 
 <Demo preview={<CarouselHeightDemo />} title="PageHeight.tsx" />
 
-### `orientation`
+### Vertical
 
 Set `orientation="vertical"` to scroll slides vertically with `ArrowUp` and `ArrowDown` keyboard support.
 
