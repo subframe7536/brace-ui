@@ -11,6 +11,7 @@ import type {
   CarouselAlign,
   CarouselScrollDirection,
   CarouselScrollOptions,
+  CarouselSlideRegistration,
 } from '../root/CarouselRootContext'
 
 import {
@@ -94,14 +95,14 @@ function readSlideBoxes(
   return boxes
 }
 
-function isInteractiveElement(target: EventTarget | null): boolean {
+function isInteractiveElement(target: EventTarget | null, touch: boolean): boolean {
   if (!(target instanceof Element)) {
     return false
   }
+  // Loop touch gestures own the scroll axis, including swipes on linked cards.
   return Boolean(
-    target.closest(
-      'button, a[href], input, textarea, select, [contenteditable="true"], [role="button"]',
-    ),
+    target.closest('input, textarea, select, [contenteditable="true"], [role="slider"]') ||
+    (!touch && target.closest('button, a[href], [role="button"]')),
   )
 }
 
@@ -882,7 +883,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       event.button !== 0 ||
       activePointerId !== null ||
       (event.pointerType === 'touch' && (!root.loop() || event.isPrimary === false)) ||
-      isInteractiveElement(event.target)
+      isInteractiveElement(event.target, event.pointerType === 'touch')
     ) {
       return
     }
@@ -951,11 +952,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       if (upEvent.pointerId !== activePointerId) {
         return
       }
-      if (
-        hasMovedBeyondThreshold &&
-        upEvent.type === 'pointercancel' &&
-        upEvent.pointerType === 'touch'
-      ) {
+      if (hasMovedBeyondThreshold && upEvent.type === 'pointercancel') {
         cancelActiveDrag()
         root.setDragging(false)
         scrollToSlide(untrack(root.index))
@@ -1013,7 +1010,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     handleScrollSettled(event, true)
   }
 
-  // Observe viewport size and scrollend events
+  // Listen before descendant click handlers and after native scrolling settles.
   createEffect(
     () => viewportEl(),
     (el) => {
@@ -1022,15 +1019,8 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       }
 
       el.addEventListener('scrollend', handleNativeScrollEnd)
-
-      let observer: ResizeObserver | undefined
-      if (typeof ResizeObserver !== 'undefined') {
-        observer = new ResizeObserver(() => {
-          recenterLoop(el)
-          updateMetrics(el)
-        })
-        observer.observe(el)
-      }
+      // Suppress a drag-generated click before it reaches a descendant link or button.
+      el.addEventListener('click', handleClickCapture, true)
 
       let canceled = false
       queueMicrotask(() => {
@@ -1042,19 +1032,101 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       return () => {
         canceled = true
         el.removeEventListener('scrollend', handleNativeScrollEnd)
-        observer?.disconnect()
+        el.removeEventListener('click', handleClickCapture, true)
       }
     },
   )
 
-  let hasAlignedInitialIndex = false
+  // Observe all registered slides, including those currently excluded from navigation.
+  let hidden = new Set<CarouselSlideRegistration>()
+  createEffect(
+    () => ({ el: viewportEl(), items: root.registeredSlides() }),
+    ({ el, items }) => {
+      if (!el) {
+        return
+      }
+      const refreshVisibility = () => {
+        // A hidden ancestor removes all layout boxes. Retain the last visible collection.
+        const rendered = el.getClientRects().length > 0
+        if (!rendered && el.checkVisibility?.() === false) {
+          return false
+        }
+        const next = new Set<CarouselSlideRegistration>()
+        for (const item of items) {
+          const node = untrack(item.element)
+          if (
+            node &&
+            (rendered
+              ? !node.getClientRects().length
+              : node.hidden ||
+                node.ownerDocument.defaultView?.getComputedStyle(node).display === 'none')
+          ) {
+            next.add(item)
+          }
+        }
+        if (next.size === hidden.size && [...next].every((item) => hidden.has(item))) {
+          return false
+        }
+        if (loopOrdered) {
+          clearSlideOrder(getSlideElements())
+        }
+        loopOrdered = false
+        hidden = next
+        root.setHiddenSlides(next)
+        return true
+      }
+      const resize =
+        typeof ResizeObserver === 'undefined'
+          ? undefined
+          : new ResizeObserver(() => {
+              if (!refreshVisibility() && !untrack(root.dragging) && !isProgrammaticScroll) {
+                alignLayout(el)
+              }
+            })
+      resize?.observe(el)
+      const mutation =
+        !resize && typeof MutationObserver !== 'undefined'
+          ? new MutationObserver(refreshVisibility)
+          : undefined
+      for (const item of items) {
+        const node = untrack(item.element)
+        if (node) {
+          resize?.observe(node)
+          mutation?.observe(node, {
+            attributes: true,
+            attributeFilter: ['hidden', 'style', 'class'],
+          })
+        }
+      }
+      refreshVisibility()
+      return () => {
+        resize?.disconnect()
+        mutation?.disconnect()
+      }
+    },
+  )
 
-  // Re-measure and perform initial alignment when viewport, slides, orientation, direction, or loop change
+  function alignLayout(el: HTMLDivElement): void {
+    if (!el.clientWidth && !el.clientHeight) {
+      return
+    }
+    if (!untrack(root.loop) || untrack(root.disabled) || !untrack(root.count)) {
+      resetLoop(true)
+    } else {
+      loopUnsupported = false
+    }
+    if (untrack(root.count)) {
+      scrollToSlide(untrack(root.index), { instant: true })
+    } else {
+      updateMetrics(el)
+    }
+  }
+
+  // Re-align even when the index is unchanged: the previous rotation may no longer fit.
   createEffect(
     () => ({
       el: viewportEl(),
       slides: root.slides(),
-      slidesCount: root.count(),
       orientation: root.orientation(),
       dir: direction(),
       loop: root.loop(),
@@ -1062,57 +1134,20 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       step: root.step(),
       disabled: root.disabled(),
     }),
-    ({ el, slides, loop: isLoop, disabled: isDisabled }) => {
-      let observer: ResizeObserver | undefined
-      if (el && typeof ResizeObserver !== 'undefined') {
-        observer = new ResizeObserver(() => {
-          recenterLoop(el)
-          updateMetrics(el)
-        })
-        for (const slide of slides) {
-          const slideEl = untrack(slide.element)
-          if (slideEl) {
-            observer.observe(slideEl)
-          }
-        }
-      }
-
+    ({ el }) => {
       let canceled = false
       queueMicrotask(() => {
         if (canceled || !el) {
           return
         }
-        if (!isLoop || isDisabled) {
-          const wasOrdered = loopOrdered || loopTrack !== null
-          resetLoop(true)
-          if (wasOrdered && slides.length > 0 && (el.clientWidth > 0 || el.clientHeight > 0)) {
-            scrollToSlide(untrack(root.index), { instant: true })
-            return
-          }
-        } else {
-          loopUnsupported = false
+        if (activePointerId !== null) {
+          cancelActiveDrag()
+          root.setDragging(false)
         }
-        if (!hasAlignedInitialIndex && slides.length > 0) {
-          const initialIdx = untrack(root.index)
-          const targetSlideEl = slides[initialIdx]
-            ? untrack(slides[initialIdx]!.element)
-            : undefined
-          if (targetSlideEl && (el.clientWidth > 0 || el.clientHeight > 0)) {
-            hasAlignedInitialIndex = true
-            if (initialIdx > 0) {
-              scrollToSlide(initialIdx, { instant: true })
-              return
-            }
-          }
-        }
-        if (isLoop && !isDisabled) {
-          recenterLoop(el)
-        }
-        updateMetrics(el)
+        alignLayout(el)
       })
       return () => {
         canceled = true
-        observer?.disconnect()
       }
     },
   )
@@ -1157,7 +1192,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     }
   }
 
-  const rest = omit(props, 'ref', 'onScroll', 'onPointerDown', 'onDragStart', 'onClick')
+  const rest = omit(props, 'ref', 'onScroll', 'onPointerDown', 'onDragStart')
 
   return (
     <Render
@@ -1180,7 +1215,6 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       onScroll={composeHandlers(props.onScroll, handleScroll)}
       onPointerDown={composeHandlers(props.onPointerDown, handlePointerDown)}
       onDragStart={composeHandlers(props.onDragStart, handleDragStart)}
-      onClick={composeHandlers(props.onClick, handleClickCapture)}
       {...rest}
     />
   )

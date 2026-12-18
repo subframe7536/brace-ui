@@ -44,6 +44,8 @@ export interface CarouselRootContextValue {
   progress: Accessor<number>
   prefersReducedMotion: Accessor<boolean>
   slides: Accessor<ReadonlyArray<CarouselSlideRegistration>>
+  registeredSlides: Accessor<ReadonlyArray<CarouselSlideRegistration>>
+  setHiddenSlides: (slides: ReadonlySet<CarouselSlideRegistration>) => void
   registerSlide: (slide: CarouselSlideRegistration) => () => void
   getSlideIndex: (slide: CarouselSlideRegistration) => number
   isSlideInView: (index: number) => boolean

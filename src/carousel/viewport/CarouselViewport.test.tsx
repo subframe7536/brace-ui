@@ -648,9 +648,10 @@ describe('<Carousel.Viewport />', () => {
   })
 
   async function setupLoopDrag() {
+    const [step, setStep] = createSignal(1)
     const onIndexChange = vi.fn<OnIndexChange>()
     render(() => (
-      <Carousel.Root aria-label="Loop drag" loop onIndexChange={onIndexChange}>
+      <Carousel.Root aria-label="Loop drag" step={step()} loop onIndexChange={onIndexChange}>
         <Carousel.Viewport data-testid="viewport">
           <Carousel.Track>
             <Carousel.Item data-testid="slide-0">Slide 1</Carousel.Item>
@@ -682,7 +683,7 @@ describe('<Carousel.Viewport />', () => {
     await Promise.resolve()
     flush()
 
-    return { viewport, slides, onIndexChange, scrollTargets }
+    return { viewport, slides, onIndexChange, scrollTargets, setStep }
   }
 
   it.each(['mouse', 'touch'])(
@@ -745,5 +746,84 @@ describe('<Carousel.Viewport />', () => {
       expect.objectContaining({ reason: 'pointer' }),
     )
     expect(scrollTargets[0]!.to).toBeGreaterThan(scrollTargets[0]!.from)
+  })
+
+  it('keeps the active slide aligned when a larger step disables seamless rotation', async () => {
+    const { slides, setStep, onIndexChange } = await setupLoopDrag()
+    setStep(2)
+    flush()
+    await Promise.resolve()
+    flush()
+    expect(slides[0]!.getBoundingClientRect().left).toBe(0)
+    expect(slides.every((slide) => !slide.style.order)).toBe(true)
+    expect(onIndexChange).not.toHaveBeenCalled()
+  })
+
+  it('leaves modified keys and nested composite navigation alone', async () => {
+    const { viewport, slides, onIndexChange } = await setupLoopDrag()
+    expect(fireEvent.keyDown(viewport, { key: 'ArrowLeft', altKey: true })).toBe(true)
+    const slider = document.createElement('div')
+    slider.setAttribute('role', 'slider')
+    slides[0]!.append(slider)
+    expect(fireEvent.keyDown(slider, { key: 'End' })).toBe(true)
+    expect(onIndexChange).not.toHaveBeenCalled()
+  })
+
+  it.each(['a', 'button'])('allows touch drags from <%s> without swallowing taps', async (tag) => {
+    const { slides, onIndexChange } = await setupLoopDrag()
+    const target = document.createElement(tag)
+    if (tag === 'a') {
+      target.setAttribute('href', '#')
+    }
+    slides[0]!.append(target)
+    const click = vi.fn<(event: Event) => void>((event) => event.preventDefault())
+    target.addEventListener('click', click)
+    const pointer = { pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0 }
+    fireEvent.pointerDown(target, { ...pointer, clientX: 200 })
+    fireEvent.pointerUp(window, { ...pointer, clientX: 200 })
+    fireEvent.click(target)
+    expect(click).toHaveBeenCalledTimes(1)
+    fireEvent.pointerDown(target, { ...pointer, clientX: 200 })
+    fireEvent.pointerMove(window, { ...pointer, clientX: 40 })
+    fireEvent.pointerUp(window, { ...pointer, clientX: 40 })
+    fireEvent.click(target)
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(onIndexChange).toHaveBeenCalledWith(1, expect.objectContaining({ reason: 'pointer' }))
+  })
+
+  it.each(['mouse', 'pen', 'touch'])(
+    'returns to the committed slide after %s cancellation',
+    async (pointerType) => {
+      const { viewport, slides, onIndexChange } = await setupLoopDrag()
+      const pointer = { pointerId: 1, pointerType, isPrimary: true }
+      fireEvent.pointerDown(viewport, { ...pointer, button: 0, clientX: 200 })
+      fireEvent.pointerMove(window, { ...pointer, clientX: 100 })
+      fireEvent.pointerCancel(window, { ...pointer, clientX: 100 })
+      expect(onIndexChange).not.toHaveBeenCalled()
+      expect(viewport.hasAttribute('data-dragging')).toBe(false)
+      expect(slides[0]!.getBoundingClientRect().left).toBe(0)
+    },
+  )
+
+  it.each(['hidden', 'display'])('skips and restores slides toggled by %s', async (mode) => {
+    const { viewport, slides } = await setupLoopDrag()
+    const slide = slides[1]!
+    if (mode === 'hidden') {
+      slide.hidden = true
+    } else {
+      slide.style.display = 'none'
+    }
+    await Promise.resolve()
+    flush()
+    await Promise.resolve()
+    flush()
+    expect(slide.hasAttribute('data-index')).toBe(false)
+    fireEvent.keyDown(viewport, { key: 'ArrowRight' })
+    expect(slides[2]!.hasAttribute('data-active')).toBe(true)
+    slide.hidden = false
+    slide.style.display = ''
+    await Promise.resolve()
+    flush()
+    expect(slide.getAttribute('data-index')).toBe('1')
   })
 })

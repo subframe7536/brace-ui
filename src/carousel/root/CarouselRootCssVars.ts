@@ -4,7 +4,7 @@
  */
 export const carouselIndex = '--carousel-index'
 /**
- * The total number of registered slides in the carousel.
+ * The total number of slides participating in navigation in the carousel.
  * @type {number}
  */
 export const carouselCount = '--carousel-count'
