@@ -60,7 +60,7 @@ export function CarouselIndicator(props: CarouselIndicatorProps): JSX.Element {
   const [element, setElement] = createSignal<HTMLElement>()
   const registration = { element, disabled: isDisabled, page: () => props.index }
   createEffect(element, (el) => (el ? group?.registerItem(registration) : undefined))
-  const isActive = (): boolean => props.index === root.page()
+  const isActive = (): boolean => props.index === root.indicatorPage()
   const focusableWhenDisabled = (): boolean => Boolean(props.focusableWhenDisabled)
   const isNativeButton = (): boolean => props.nativeButton ?? true
 

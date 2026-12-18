@@ -346,6 +346,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       pages().findLastIndex((start) => start <= n),
     )
   const page = createMemo(() => pageOf(index()))
+  const [previewPage, setPreviewPage] = createSignal<number | null>(null)
   const advance = (current: number, by: number) => {
     const starts = pages()
     const n = pageOf(current) + by
@@ -961,6 +962,8 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     setTrackId,
     pages,
     page,
+    indicatorPage: () => previewPage() ?? page(),
+    setPreviewPage,
     slidesPerPage,
     setMeasuredPages,
     paused,

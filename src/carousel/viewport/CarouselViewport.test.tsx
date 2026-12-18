@@ -665,6 +665,11 @@ describe('<Carousel.Viewport />', () => {
             <Carousel.Item data-testid="slide-3">Slide 4</Carousel.Item>
           </Carousel.Track>
         </Carousel.Viewport>
+        <Carousel.IndicatorGroup>
+          <For each={[0, 1, 2, 3]}>
+            {(i) => <Carousel.Indicator index={i} data-testid={`dot-${i}`} />}
+          </For>
+        </Carousel.IndicatorGroup>
         <Carousel.Next>Forward</Carousel.Next>
         <Carousel.Previous>Back</Carousel.Previous>
       </Carousel.Root>
@@ -878,29 +883,53 @@ describe('<Carousel.Viewport />', () => {
   })
 
   it.each(['touchend', 'touchcancel'])(
-    'holds an interrupted native scroll until %s',
+    'previews native loop scrolling before %s and makes room for another swipe',
     async (end) => {
-      const { viewport, onIndexChange, scrollTargets } = await setupLoopDrag()
+      const { viewport, slides, onIndexChange, scrollTargets } = await setupLoopDrag()
+      const first = screen.getByTestId('dot-0')
+      const second = screen.getByTestId('dot-1')
       const start = viewport.scrollLeft
-      viewport.scrollLeft += 130
+      fireEvent.touchStart(viewport)
+      viewport.scrollLeft = start + 260
       fireEvent.scroll(viewport)
       flush()
+      expect(first.hasAttribute('data-active')).toBe(false)
+      expect(second.getAttribute('aria-current')).toBe('true')
+      expect(slides[0]!.hasAttribute('data-active')).toBe(true)
+      fireEvent.touchEnd(viewport, { touches: [] })
       scrollTargets.length = 0
+      const left = slides[1]!.getBoundingClientRect().left
       fireEvent.touchStart(viewport)
       flush()
-      expect(scrollTargets).toEqual([{ from: start + 130, to: start + 130 }])
-      expect(viewport.style.scrollSnapType).toBe('none')
-      viewport.scrollLeft = start + 400
+      expect(scrollTargets).toEqual([])
+      expect(viewport.style.scrollSnapType).toBe('x mandatory')
+      expect(viewport.scrollLeft).toBeLessThan(start + 260)
+      expect(slides[1]!.getBoundingClientRect().left).toBe(left)
+      viewport.scrollLeft += left
       viewport.dispatchEvent(new Event('scrollend'))
       expect(onIndexChange).not.toHaveBeenCalled()
       fireEvent(viewport, new TouchEvent(end, { touches: [] }))
-      flush()
-      expect(viewport.style.scrollSnapType).toBe('x mandatory')
       viewport.dispatchEvent(new Event('scrollend'))
+      flush()
       expect(onIndexChange).toHaveBeenCalledTimes(1)
       expect(onIndexChange).toHaveBeenCalledWith(1, expect.objectContaining({ reason: 'scroll' }))
+      expect(second.hasAttribute('data-active')).toBe(true)
     },
   )
+
+  it('updates indicators while dragging and restores selection on cancellation', async () => {
+    const { viewport, onIndexChange } = await setupLoopDrag()
+    const pointer = { pointerId: 1, pointerType: 'mouse', button: 0 }
+    fireEvent.pointerDown(viewport, { ...pointer, clientX: 320 })
+    fireEvent.pointerMove(window, { ...pointer, clientX: 60 })
+    fireEvent.scroll(viewport)
+    flush()
+    expect(screen.getByTestId('dot-1').hasAttribute('data-active')).toBe(true)
+    fireEvent.pointerCancel(window, pointer)
+    flush()
+    expect(screen.getByTestId('dot-0').hasAttribute('data-active')).toBe(true)
+    expect(onIndexChange).not.toHaveBeenCalled()
+  })
 
   it.each(['a', 'button'])('leaves touch scrolling from <%s> to the browser', async (tag) => {
     const { viewport, slides, onIndexChange } = await setupLoopDrag()
@@ -965,7 +994,7 @@ describe('<Carousel.Viewport />', () => {
   })
 })
 
-it('keeps consecutive same-direction flicks advancing during native smooth scrolling', async () => {
+it('keeps consecutive loop flicks advancing before the previous snap completes', async () => {
   const complete = vi.fn<(index: number) => void>()
   render(() => (
     <Carousel.Root loop onIndexChangeComplete={complete}>
@@ -986,11 +1015,15 @@ it('keeps consecutive same-direction flicks advancing during native smooth scrol
   Object.defineProperty(viewport, 'getClientRects', {
     value: () => [viewport.getBoundingClientRect()],
   })
-  let target = 0
+  let frame: FrameRequestCallback | undefined
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+    frame = cb
+    return 1
+  })
   const calls: Array<ScrollToOptions> = []
   viewport.scrollTo = ((options: ScrollToOptions) => {
     calls.push(options)
-    target = options.left ?? 0
+    viewport.scrollLeft = options.left ?? 0
   }) as typeof viewport.scrollTo
   const down = (pointerId: number) => {
     const pointer = { pointerId, pointerType: 'mouse', button: 0, isPrimary: true }
@@ -1015,8 +1048,25 @@ it('keeps consecutive same-direction flicks advancing during native smooth scrol
   secondRelease()
   expect(slides[2]!.hasAttribute('data-active')).toBe(true)
   expect(complete).not.toHaveBeenCalled()
-  expect(calls.map((call) => call.behavior)).toEqual(['smooth', 'instant', 'smooth'])
-  viewport.scrollLeft = target
+  // Queue a full extra lap without letting any animation frame run.
+  for (let id = 3; id <= 6; id++) {
+    down(id)()
+  }
+  let now = performance.now()
+  let distance = 6 * 70
+  for (let i = 0; i < 120; i++) {
+    if (!frame) {
+      break
+    }
+    const before = slides[0]!.getBoundingClientRect().left
+    const tick: FrameRequestCallback = frame
+    frame = undefined
+    now += 16
+    tick(now)
+    const delta = before - slides[0]!.getBoundingClientRect().left
+    distance += delta - Math.round(delta / 1600) * 1600
+  }
+  expect(distance).toBeCloseTo(6 * 400)
   viewport.dispatchEvent(new Event('scrollend'))
   flush()
   await Promise.resolve()

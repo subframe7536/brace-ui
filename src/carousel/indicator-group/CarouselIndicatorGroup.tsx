@@ -50,7 +50,7 @@ export function CarouselIndicatorGroup(props: CarouselIndicatorGroupProps): JSX.
       return root.disabled()
     },
     get index() {
-      return root.page()
+      return root.indicatorPage()
     },
     get count() {
       return root.pages().length
@@ -62,7 +62,7 @@ export function CarouselIndicatorGroup(props: CarouselIndicatorGroupProps): JSX.
   const composite = createCompositeNavigation<IndicatorRegistration>({
     orientation: root.orientation,
     direction,
-    defaultActiveIndex: (items) => items.findIndex((item) => item.page() === root.page()),
+    defaultActiveIndex: (items) => items.findIndex((item) => item.page() === root.indicatorPage()),
   })
   const navigate = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.shiftKey || root.disabled()) {

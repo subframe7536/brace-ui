@@ -18,7 +18,7 @@ import { CarouselVerticalDemo } from './demos/vertical'
 
 - **Navigation**: Try the Loop and Right to left switches above with the same slides. Repeated arrow clicks extend the destination while the carousel is moving. A drag takes over from the visible slide. Set `step` to move multiple pages with navigation controls or `draggable={false}` to disable user scrolling.
 - **Label the carousel region**: `Carousel.Root` renders a `<div>` with `role="region"` and `aria-roledescription="carousel"`. Always provide an `aria-label` or `aria-labelledby` so assistive technologies can identify the carousel landmark.
-- **Native scrolling**: Touch and trackpad gestures use browser momentum and CSS Scroll Snap. The browser determines where a swipe lands. Mouse and pen drags track the pointer, then use native smooth scrolling on release.
+- **Native scrolling**: Touch and trackpad gestures use browser momentum and CSS Scroll Snap. The browser determines where a swipe lands. Mouse and pen drags track the pointer. In loop mode, another flick can extend an unfinished snap across the track boundary.
 - **Layout**: `Carousel.Viewport` sets functional `overflow` and `scroll-snap-type` styles while `Carousel.Item` sets `scroll-snap-align`. Size slides with CSS (`w-full`, `w-1/2`, etc.) to show one or multiple slides per viewport.
 - **Reduced motion**: When `prefers-reduced-motion: reduce` is active, autoplay is disabled by default and programmatic navigation uses instant scrolling instead of smooth scrolling.
 - **Keyboard & RTL**: Arrow keys (`ArrowLeft`/`ArrowRight` in horizontal mode, `ArrowUp`/`ArrowDown` in vertical mode) and `Home`/`End` navigate slides, automatically flipping horizontal arrow direction inside `<DirectionProvider direction="rtl">`.
@@ -73,7 +73,7 @@ Use `--carousel-page-height` with a start-aligned track to fit the tallest item 
 
 Use `actionsRef` for imperative navigation with `scrollTo`, `scrollNext`, `scrollPrev`, `play` and `pause`. The same object provides `getIndex()`, `getCount()`, `getProgress()`, `canScrollNext()`, `canScrollPrev()` and `isPlaying()`. For reactive styling, the root state also exposes `page`, `pageCount`, `scrolling` and `paused`.
 
-Indicators share one tab stop. Arrow keys move focus and select a page. Home and End select the first and last page. Slides outside the viewport become inert once measured, except while they hold focus.
+Indicators follow the nearest page during a drag or native scroll. This preview leaves the committed index and change callbacks untouched until release or scroll settlement. Indicators share one tab stop. Arrow keys move focus and select a page. Home and End select the first and last page. Slides outside the viewport become inert once measured, except while they hold focus.
 
 ### Vertical orientation
 

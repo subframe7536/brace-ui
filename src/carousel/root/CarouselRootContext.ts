@@ -34,6 +34,8 @@ export interface CarouselRootContextValue {
   trackId: Accessor<string>
   pages: Accessor<Array<number>>
   page: Accessor<number>
+  indicatorPage: Accessor<number>
+  setPreviewPage: (page: number | null) => void
   slidesPerPage: Accessor<number | 'auto' | undefined>
   setMeasuredPages: (pages: Array<number>) => void
   dragFree: Accessor<boolean>
