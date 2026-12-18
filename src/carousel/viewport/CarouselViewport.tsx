@@ -139,7 +139,6 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
   let dragStartTime = 0
   let dragStartIndex = 0
   let dragLoopLength = 0
-  let dragLoopMargin = 0
   let lastDragDelta = 0
   let hasMovedBeyondThreshold = false
   let cleanupDragListeners: (() => void) | undefined
@@ -352,7 +351,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       dragLoopLength &&
       loopTrack &&
       loopView &&
-      (position < dragLoopMargin || position > loopView.maxScroll - dragLoopMargin)
+      (position < 0 || position > loopView.maxScroll)
     ) {
       // Choose the equivalent offset nearest the middle before the browser clamps it.
       // Each successive first slide shifts the origin by one slide plus its gap.
@@ -895,7 +894,6 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     if (root.loop() && measureLoop(viewport) && loopTrack) {
       const { sizes, gap } = loopTrack
       dragLoopLength = sizes.reduce((sum, size) => sum + size + gap, 0)
-      dragLoopMargin = Math.max(...sizes) + gap
     }
     activePointerId = event.pointerId
     dragStartPos = isHorizontal ? event.clientX : event.clientY
@@ -957,6 +955,12 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       }
       if (hasMovedBeyondThreshold) {
         moveEvent.preventDefault()
+        // Loop positions are already measured. Apply them in the input frame and
+        // defer visibility and progress reads to the coalesced scroll event.
+        if (dragLoopLength) {
+          moveDrag(viewport, delta, isHorizontal)
+          return
+        }
         if (canSchedule) {
           pendingMove = () => moveDrag(viewport, delta, isHorizontal)
           if (!moveFrame) {
@@ -965,10 +969,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
           return
         }
         moveDrag(viewport, delta, isHorizontal)
-        // Native scroll events coalesce metric reads across pointer moves.
-        if (!dragLoopLength) {
-          updateMetrics(viewport)
-        }
+        updateMetrics(viewport)
       }
     }
 

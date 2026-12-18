@@ -691,6 +691,23 @@ describe('<Carousel.Viewport />', () => {
     return { viewport, slides, onIndexChange, scrollTargets, setStep }
   }
 
+  it('moves a loop immediately without reordering slides while the drag fits', async () => {
+    const { viewport, slides } = await setupLoopDrag()
+    Object.defineProperty(viewport, 'getClientRects', {
+      value: () => [viewport.getBoundingClientRect()],
+    })
+    const position = viewport.scrollLeft
+    const order = slides.map((slide) => slide.style.order)
+    const pointer = { pointerId: 1, pointerType: 'mouse', button: 0 }
+    fireEvent.pointerDown(viewport, { ...pointer, clientX: 150 })
+    for (const x of [144, 135, 116, 151, 165]) {
+      fireEvent.pointerMove(window, { ...pointer, clientX: x })
+      expect(viewport.scrollLeft).toBe(position + 150 - x)
+      expect(slides.map((slide) => slide.style.order)).toEqual(order)
+    }
+    fireEvent.pointerCancel(window, pointer)
+  })
+
   it.each(['mouse', 'touch'])(
     'preserves overshoot and snaps to the nearest slide after a lap with %s',
     async (pointerType) => {

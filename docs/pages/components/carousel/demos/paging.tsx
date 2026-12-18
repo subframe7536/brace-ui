@@ -1,4 +1,5 @@
 import { Carousel } from 'brace-ui/carousel'
+import { Switch } from 'brace-ui/switch'
 import { createSignal, For } from 'solid-js'
 
 const places = ['Lisbon', 'Kyoto', 'Malmö', 'Seoul', 'Cairo', 'Lima', 'Oslo']
@@ -34,12 +35,14 @@ export function CarouselPagingDemo() {
       <div class="flex flex-wrap items-center gap-3 text-sm">
         <Carousel.Previous class="border px-3 py-1 disabled:opacity-40">Previous</Carousel.Previous>
         <Carousel.Next class="border px-3 py-1 disabled:opacity-40">Next</Carousel.Next>
-        <label>
-          <input
-            type="checkbox"
+        <label class="inline-flex cursor-pointer items-center gap-2 text-sm">
+          <Switch.Root
             checked={free()}
-            onChange={(e) => setFree(e.currentTarget.checked)}
-          />{' '}
+            onCheckedChange={(value) => setFree(value)}
+            class="flex h-5 w-9 shrink-0 border border-neutral-950 bg-white p-0.5 transition-colors duration-150 ease-[ease] dark:border-white dark:bg-neutral-950 data-[checked]:bg-neutral-950 dark:data-[checked]:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
+          >
+            <Switch.Thumb class="size-3.5 bg-neutral-950 transition-[translate,background-color] duration-150 ease-[ease] data-[checked]:translate-x-4 data-[checked]:bg-white dark:bg-white dark:data-[checked]:bg-neutral-950" />
+          </Switch.Root>
           Free drag
         </label>
         <span>Settled on {places[last()]}</span>

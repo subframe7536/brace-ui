@@ -70,6 +70,8 @@ Enable `dragFree` to coast between snap points and `skipSnaps` to allow fast swi
 
 Pass `playing` with `onPlayingChange` for controlled playback. Otherwise `defaultPlaying` sets the initial state and takes precedence over `autoplay`. A temporary pause keeps the remaining time. Hover, focus, dragging, animation, a hidden document or an offscreen carousel can pause playback. `data-paused` distinguishes this from an explicit stop.
 
+The demo keeps playing while the pointer or focus stays on the playback control. The bar shows time until the next slide while playing and scroll position when stopped.
+
 Use `--carousel-page-height` with a start-aligned track to fit the tallest item on the current page. Apply transforms to an inner element so measurement stays stable. The signed `--carousel-item-progress` ranges from -1 to 1 for parallax and perspective effects.
 
 <Demo preview={<CarouselPlaybackDemo />} title="ControlledPlayback.tsx" />

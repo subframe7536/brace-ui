@@ -422,7 +422,10 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       doc.removeEventListener('visibilitychange', visibility)
     }
   })
-  const [inViewIndices, setInViewIndices] = createSignal<ReadonlySet<number>>(new Set())
+  const [inViewIndices, setInViewIndices] = createSignal<ReadonlySet<number>>(new Set(), {
+    equals: (previous, next) =>
+      previous.size === next.size && [...next].every((index) => previous.has(index)),
+  })
   const [scrollMetrics, setScrollMetricsState] = createSignal<{
     progress: number
     canScrollPrev: boolean

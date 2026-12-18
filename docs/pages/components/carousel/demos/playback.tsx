@@ -8,9 +8,11 @@ export function CarouselPlaybackDemo() {
       aria-label="Studio studies"
       loop
       playing={playing()}
-      onPlayingChange={setPlaying}
+      onPlayingChange={(value) => setPlaying(value)}
+      pauseOnHover={false}
+      pauseOnFocus={false}
       autoplayInterval={3500}
-      class="w-full max-w-md space-y-3"
+      class="carousel-studies w-full max-w-md space-y-3"
     >
       <Carousel.Viewport
         class="overflow-hidden [scrollbar-width:none]"
@@ -35,12 +37,28 @@ export function CarouselPlaybackDemo() {
           </For>
         </Carousel.Track>
       </Carousel.Viewport>
-      <div class="h-1 bg-neutral-300">
-        <div
-          class="h-full bg-neutral-800"
-          style={{ width: 'calc(var(--carousel-progress) * 100%)' }}
-        />
+      <div class="h-1 overflow-hidden bg-neutral-300" aria-hidden="true">
+        <div class="study-progress h-full origin-left bg-neutral-800" />
       </div>
+      <style>{`
+        .carousel-studies .study-progress {
+          transform: scaleX(var(--carousel-progress));
+        }
+        .carousel-studies[data-playing] .study-progress {
+          animation: study-interval var(--carousel-interval) linear forwards;
+        }
+        .carousel-studies[data-paused] .study-progress {
+          animation-play-state: paused;
+        }
+        .carousel-studies[data-playing]:is([data-scrolling], [data-dragging]) .study-progress {
+          animation: none;
+          transform: scaleX(0);
+        }
+        @keyframes study-interval {
+          from { transform: scaleX(0); }
+          to { transform: scaleX(1); }
+        }
+      `}</style>
       <div class="flex items-center justify-between">
         <Carousel.AutoplayTrigger class="border px-3 py-1" aria-label="Automatic playback">
           {playing() ? 'Pause' : 'Play'}
