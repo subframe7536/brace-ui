@@ -5,6 +5,7 @@ section: Components
 package: 'brace-ui/carousel'
 ---
 
+import { CarouselLoopDemo } from './demos/loop'
 import { CarouselHeightDemo } from './demos/height'
 import { CarouselFreeDemo } from './demos/free'
 import { CarouselPagingDemo } from './demos/paging'
@@ -20,7 +21,10 @@ import { CarouselVerticalDemo } from './demos/vertical'
 
 - Give `Carousel.Root` an accessible name with `aria-label` or `aria-labelledby`.
 - Size each `Carousel.Item` with CSS. Use `w-full` for one slide per view.
-- Provide a pause control when using autoplay.
+- With `slidesPerPage`, `Carousel.Root.index` selects a slide and `Carousel.Indicator.index` selects a page. Both start at zero.
+- Use `loop` when the last slide should lead back to the first. Leave it off when the sequence has a clear end.
+- Use `onIndexChange` to update a controlled index. Use `onIndexChangeComplete` when the slide must be in place first.
+- Keep a visible play/pause button even with `pauseOnHover`. Touch and keyboard users need a way to stop autoplay too.
 
 ## Anatomy
 
@@ -50,35 +54,41 @@ export default () => (
 
 ## Examples
 
-### Responsive pages
+### `loop`
+
+Move back from the first slide or forward from the last. Turn off `loop` to compare the boundaries.
+
+<Demo preview={<CarouselLoopDemo />} title="Loop.tsx" />
+
+### `slidesPerPage`
 
 Set `slidesPerPage="auto"` to group slides by available space.
 
-<Demo preview={<CarouselPagingDemo />} title="ResponsivePages.tsx" />
+<Demo preview={<CarouselPagingDemo />} title="SlidesPerPage.tsx" />
 
-### Free dragging
+### `dragFree`
 
 Use `dragFree` to stop between slides.
 
-<Demo preview={<CarouselFreeDemo />} title="FreeDragging.tsx" />
+<Demo preview={<CarouselFreeDemo />} title="DragFree.tsx" />
 
-### Controlled playback
+### `autoplay`
 
-Control autoplay with `playing` and `onPlayingChange`. The bar follows the scroll position using `--carousel-progress`.
+Hover to pause playback with `pauseOnHover`. After the last slide, playback jumps to the first slide and continues.
 
-<Demo preview={<CarouselPlaybackDemo />} title="ControlledPlayback.tsx" />
+<Demo preview={<CarouselPlaybackDemo />} title="Autoplay.tsx" />
 
-### Adaptive height
+### `--carousel-page-height`
 
 Align items to the start of the track and size the viewport with `--carousel-page-height`.
 
-<Demo preview={<CarouselHeightDemo />} title="AdaptiveHeight.tsx" />
+<Demo preview={<CarouselHeightDemo />} title="PageHeight.tsx" />
 
-### Vertical orientation
+### `orientation`
 
 Set `orientation="vertical"` to scroll slides vertically with `ArrowUp` and `ArrowDown` keyboard support.
 
-<Demo preview={<CarouselVerticalDemo />} title="CarouselVertical.tsx" />
+<Demo preview={<CarouselVerticalDemo />} title="Orientation.tsx" />
 
 ## API reference
 

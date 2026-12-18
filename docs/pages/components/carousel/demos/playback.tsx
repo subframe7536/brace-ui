@@ -1,11 +1,10 @@
 import { Carousel } from 'brace-ui/carousel'
 import type { CarouselRootActions } from 'brace-ui/carousel'
-import { createSignal, For } from 'solid-js'
+import { For } from 'solid-js'
 
 const studies = ['Form', 'Light', 'Texture', 'Space']
 
 export function CarouselPlaybackDemo() {
-  const [playing, setPlaying] = createSignal(false)
   let actions: CarouselRootActions | undefined
 
   return (
@@ -14,19 +13,15 @@ export function CarouselPlaybackDemo() {
       actionsRef={(value) => {
         actions = value
       }}
-      playing={playing()}
-      onPlayingChange={(next) => {
-        if (next && actions?.getIndex() === studies.length - 1) {
-          actions.scrollTo(0, { instant: true })
-        }
-        setPlaying(next)
-      }}
-      onIndexChangeComplete={(index) => {
-        if (index === studies.length - 1) {
-          setPlaying(false)
+      autoplay
+      loop
+      pauseOnHover
+      onIndexChange={(index, details) => {
+        if (details.reason === 'autoplay' && index === 0) {
+          details.cancel()
+          queueMicrotask(() => actions?.scrollTo(0, { instant: true }))
         }
       }}
-      pauseOnHover={false}
       pauseOnFocus={false}
       autoplayInterval={3500}
       class="w-full max-w-md space-y-3"
@@ -42,14 +37,17 @@ export function CarouselPlaybackDemo() {
           </For>
         </Carousel.Track>
       </Carousel.Viewport>
-      <div class="h-1 overflow-hidden bg-neutral-300" aria-hidden="true">
+      <div class="h-1.5 overflow-hidden bg-neutral-200 dark:bg-neutral-700" aria-hidden="true">
         <div
           class="h-full origin-left bg-neutral-900 dark:bg-white"
-          style={{ transform: 'scaleX(var(--carousel-progress, 0))' }}
+          style={{
+            transform: `scaleX(min(1, calc(var(--carousel-progress, 0) * ${studies.length / (studies.length - 1)})))`,
+          }}
         />
       </div>
-      <Carousel.AutoplayTrigger class="border px-3 py-1" aria-label="Automatic playback">
-        {playing() ? 'Pause' : 'Play'}
+      <Carousel.AutoplayTrigger class="group border px-3 py-1" aria-label="Automatic playback">
+        <span class="group-data-[playing]:hidden">Play</span>
+        <span class="hidden group-data-[playing]:inline">Pause</span>
       </Carousel.AutoplayTrigger>
     </Carousel.Root>
   )
