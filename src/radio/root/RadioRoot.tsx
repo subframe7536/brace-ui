@@ -163,8 +163,8 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
   })
 
   createEffect(
-    () => [inputElement(), checked(), disabled()] as const,
-    ([el, isChecked, isDisabled]) => {
+    () => [inputElement(), checked()] as const,
+    ([el, isChecked]) => {
       if (!el) {
         return
       }
@@ -174,19 +174,18 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
       if (el.checked !== isChecked) {
         el.checked = isChecked
       }
-      if (!groupContext) {
-        return
-      }
-      if (isDisabled && isChecked) {
-        groupContext.registerInputRef(null)
-        return
-      }
-      const unregister = groupContext.registerInputRef(el, checked)
-      return () => {
-        unregister?.()
-      }
     },
   )
+
+  createEffect(inputElement, (el) => {
+    if (!el || !groupContext) {
+      return
+    }
+    const unregister = groupContext.registerInputRef(el, checked, disabled)
+    return () => {
+      unregister?.()
+    }
+  })
 
   onCleanup(() => {
     radioEl = null

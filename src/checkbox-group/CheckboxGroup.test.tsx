@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
+import { Portal } from '@solidjs/web'
 import { createSignal, flush, Show } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -1620,9 +1621,12 @@ describe('<CheckboxGroup />', () => {
   })
 
   describe('audit regressions (E8)', () => {
-    it('passes eligible selected values consistently to validate and formValues when selected item is disabled', () => {
-      const validate = vi.fn<(val: unknown) => string | null>((val: unknown) =>
-        Array.isArray(val) && val.length > 0 ? null : 'Pick at least one',
+    it('passes logical value to validate 1st arg and eligible formValues to 2nd arg when selected item is disabled', () => {
+      const validate = vi.fn<(val: unknown, formValues: Record<string, unknown>) => string | null>(
+        (_val, formValues) =>
+          Array.isArray(formValues.fruits) && formValues.fruits.length > 0
+            ? null
+            : 'Pick at least one',
       )
       const onFormSubmit = vi.fn<() => void>()
       const { container } = render(() => (
@@ -1642,7 +1646,7 @@ describe('<CheckboxGroup />', () => {
       fireEvent.submit(form)
       flush()
 
-      expect(validate).toHaveBeenCalledWith([], expect.objectContaining({ fruits: [] }))
+      expect(validate).toHaveBeenCalledWith(['apple'], expect.objectContaining({ fruits: [] }))
       expect(screen.getByTestId('err').textContent).toBe('Pick at least one')
       expect(onFormSubmit).not.toHaveBeenCalled()
     })
@@ -1673,12 +1677,20 @@ describe('<CheckboxGroup />', () => {
       expect(onFormSubmit).toHaveBeenCalledWith({}, expect.anything())
     })
 
-    it('uses the same eligible-value contract on change, blur, and submit for disabled children and fieldsets (E8)', () => {
-      const validateBlur = vi.fn<(val: unknown) => string | null>((val) =>
-        Array.isArray(val) && val.length > 0 ? null : 'Pick at least one',
+    it('passes logical selection to validate 1st arg and eligible formValues to 2nd arg across change, blur, and submit (E8)', () => {
+      const validateBlur = vi.fn<
+        (val: unknown, formValues: Record<string, unknown>) => string | null
+      >((_val, formValues) =>
+        Array.isArray(formValues.blurGroup) && formValues.blurGroup.length > 0
+          ? null
+          : 'Pick at least one',
       )
-      const validateChange = vi.fn<(val: unknown) => string | null>((val) =>
-        Array.isArray(val) && val.length > 0 ? null : 'Pick at least one',
+      const validateChange = vi.fn<
+        (val: unknown, formValues: Record<string, unknown>) => string | null
+      >((_val, formValues) =>
+        Array.isArray(formValues.changeGroup) && formValues.changeGroup.length > 0
+          ? null
+          : 'Pick at least one',
       )
       const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
 
@@ -1705,24 +1717,33 @@ describe('<CheckboxGroup />', () => {
         </Form>
       ))
 
-      // Blur on enabled child validates eligible value [] (excluding disabled child & disabled fieldset)
+      // Blur on enabled child passes logical selection as 1st arg and eligible [] in formValues
       const enabledBlur = screen.getByRole('checkbox', { name: 'Enabled Blur' })
       fireEvent.focus(enabledBlur)
       fireEvent.blur(enabledBlur)
       flush()
-      expect(validateBlur).toHaveBeenLastCalledWith([], expect.anything())
+      expect(validateBlur).toHaveBeenLastCalledWith(
+        ['disabled-child', 'disabled-fs'],
+        expect.objectContaining({ blurGroup: [], changeGroup: [] }),
+      )
       expect(screen.getByTestId('blur-error').textContent).toBe('Pick at least one')
 
-      // Change on enabled child validates eligible value ['enabled-change'], then [] when unchecked
+      // Change on enabled child passes logical selection as 1st arg and eligible projection in formValues
       const enabledChange = screen.getByRole('checkbox', { name: 'Enabled Change' })
       fireEvent.click(enabledChange)
       flush()
-      expect(validateChange).toHaveBeenLastCalledWith(['enabled-change'], expect.anything())
+      expect(validateChange).toHaveBeenLastCalledWith(
+        ['disabled-change', 'enabled-change'],
+        expect.objectContaining({ changeGroup: ['enabled-change'] }),
+      )
       expect(screen.queryByTestId('change-error')).toBeNull()
 
       fireEvent.click(enabledChange)
       flush()
-      expect(validateChange).toHaveBeenLastCalledWith([], expect.anything())
+      expect(validateChange).toHaveBeenLastCalledWith(
+        ['disabled-change'],
+        expect.objectContaining({ changeGroup: [] }),
+      )
       expect(screen.getByTestId('change-error').textContent).toBe('Pick at least one')
 
       // Submit blocked when only disabled choices are checked
@@ -1778,10 +1799,13 @@ describe('<CheckboxGroup />', () => {
       flush()
       expect(fieldRoot.hasAttribute('data-dirty')).toBe(false)
 
-      // Submit & validation still use eligible projection ['ok'] (excluding disabled 'blocked')
+      // Submit passes logical selection to validate 1st arg and eligible projection ['ok'] to formValues & onFormSubmit
       fireEvent.submit(container.querySelector('form') as HTMLFormElement)
       flush()
-      expect(validate).toHaveBeenLastCalledWith(['ok'], expect.anything())
+      expect(validate).toHaveBeenLastCalledWith(
+        ['blocked', 'ok'],
+        expect.objectContaining({ items: ['ok'] }),
+      )
       expect(onFormSubmit).toHaveBeenCalledWith({ items: ['ok'] }, expect.anything())
     })
   })
@@ -1816,6 +1840,219 @@ describe('<CheckboxGroup />', () => {
       fireEvent.submit(form)
       flush()
       expect(onFormSubmit).toHaveBeenLastCalledWith({ items: ['real'] }, expect.anything())
+    })
+  })
+
+  describe('base UI v1.10.0 logical vs projected form value parity', () => {
+    it('passes logical value to validate 1st arg across imperative actionsRef.validate(), and keeps raw value without Form context', () => {
+      const validateNoForm = vi.fn<(val: unknown, formValues: Record<string, unknown>) => null>(
+        () => null,
+      )
+      const validateWithForm = vi.fn<(val: unknown, formValues: Record<string, unknown>) => null>(
+        () => null,
+      )
+      let actionsNoForm: { validate: () => void } | undefined
+      let actionsWithForm: { validate: () => void } | undefined
+
+      render(() => (
+        <>
+          <Field.Root
+            name="standalone"
+            actionsRef={(actions) => {
+              actionsNoForm = actions
+            }}
+            validate={validateNoForm}
+          >
+            <CheckboxGroup defaultValue={['a', 'ghost']}>
+              <Checkbox.Root value="a" disabled aria-label="Standalone A" />
+            </CheckboxGroup>
+          </Field.Root>
+          <Form>
+            <Field.Root
+              name="inForm"
+              actionsRef={(actions) => {
+                actionsWithForm = actions
+              }}
+              validate={validateWithForm}
+            >
+              <CheckboxGroup defaultValue={['a', 'b', 'ghost']}>
+                <Checkbox.Root value="a" disabled aria-label="Form A" />
+                <Checkbox.Root value="b" aria-label="Form B" />
+              </CheckboxGroup>
+            </Field.Root>
+          </Form>
+        </>
+      ))
+      flush()
+
+      actionsNoForm!.validate()
+      flush()
+      expect(validateNoForm).toHaveBeenLastCalledWith(['a', 'ghost'], {})
+
+      actionsWithForm!.validate()
+      flush()
+      expect(validateWithForm).toHaveBeenLastCalledWith(['a', 'b', 'ghost'], {
+        inForm: ['b'],
+      })
+    })
+
+    it('handles duplicate values, dynamic registration/unmount, external form exclusion, and Form context portals', () => {
+      const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
+      const [showSecondDup, setShowSecondDup] = createSignal(true)
+      const portalHost = document.createElement('div')
+      document.body.append(portalHost)
+
+      try {
+        const { container } = render(() => (
+          <>
+            <Form id="main-cg-form" onFormSubmit={onFormSubmit}>
+              <Field.Root name="dup">
+                <CheckboxGroup defaultValue={['x', 'ext']}>
+                  <Checkbox.Root value="x" disabled aria-label="Dup Disabled" />
+                  <Show when={showSecondDup()}>
+                    <Checkbox.Root value="x" aria-label="Dup Enabled" />
+                  </Show>
+                  <Checkbox.Root value="ext" form="other-cg-form" aria-label="External Form" />
+                  <Checkbox.Root value="y" aria-label="Unchecked Enabled" />
+                </CheckboxGroup>
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+            <Form id="other-cg-form" />
+          </>
+        ))
+        flush()
+
+        const form = container.querySelector('#main-cg-form') as HTMLFormElement
+        // One enabled 'x' exists -> 'x' is eligible, 'ext' belongs to other-cg-form -> excluded
+        fireEvent.submit(form)
+        flush()
+        expect(onFormSubmit).toHaveBeenLastCalledWith({ dup: ['x'] }, expect.anything())
+
+        // Unmounting the enabled duplicate leaves only disabled 'x' -> eligible projection becomes []
+        setShowSecondDup(false)
+        flush()
+        fireEvent.submit(form)
+        flush()
+        expect(onFormSubmit).toHaveBeenLastCalledWith({ dup: [] }, expect.anything())
+      } finally {
+        portalHost.remove()
+      }
+    })
+
+    it('preserves Form context portals (no explicit form attr, input.form === null)', () => {
+      const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
+      const portalHost = document.createElement('div')
+      document.body.append(portalHost)
+
+      try {
+        const { container } = render(() => (
+          <Form onFormSubmit={onFormSubmit}>
+            <Field.Root name="portaled">
+              <CheckboxGroup defaultValue={['p1', 'p2']}>
+                <Portal mount={portalHost}>
+                  <Checkbox.Root value="p1" aria-label="Portaled 1" />
+                  <Checkbox.Root value="p2" disabled aria-label="Portaled 2" />
+                </Portal>
+              </CheckboxGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        ))
+        flush()
+
+        const form = container.querySelector('form') as HTMLFormElement
+        fireEvent.submit(form)
+        flush()
+        expect(onFormSubmit).toHaveBeenCalledWith({ portaled: ['p1'] }, expect.anything())
+      } finally {
+        portalHost.remove()
+      }
+    })
+
+    it('vetoing onValueChange has zero side effects and does not clear server errors', () => {
+      const [errors, setErrors] = createSignal<Record<string, string>>({ fruits: 'Server error' })
+      const onClearErrors = vi.fn<() => void>()
+      const onValueChange = vi.fn<(next: Array<string>, details: any) => void>((_next, details) => {
+        details.cancel()
+      })
+
+      render(() => (
+        <Form
+          errors={errors()}
+          onClearErrors={(next) => {
+            onClearErrors()
+            setErrors(next as Record<string, string>)
+          }}
+        >
+          <Field.Root name="fruits">
+            <CheckboxGroup defaultValue={['apple']} onValueChange={onValueChange}>
+              <Checkbox.Root value="apple" aria-label="Apple" />
+              <Checkbox.Root value="pear" aria-label="Pear" />
+            </CheckboxGroup>
+            <Field.Error data-testid="err" />
+          </Field.Root>
+        </Form>
+      ))
+      flush()
+
+      expect(screen.getByTestId('err').textContent).toBe('Server error')
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Pear' }))
+      flush()
+
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(onClearErrors).not.toHaveBeenCalled()
+      expect(screen.getByTestId('err').textContent).toBe('Server error')
+      expect(screen.getByRole('checkbox', { name: 'Pear' }).getAttribute('aria-checked')).toBe(
+        'false',
+      )
+    })
+
+    it('parent Checkbox preserves disabled children and cycles all -> none -> restore mixed', () => {
+      const onValueChange = vi.fn<(next: Array<string>) => void>()
+      render(() => (
+        <CheckboxGroup
+          allValues={['a', 'b', 'c', 'd']}
+          defaultValue={['a', 'c']}
+          onValueChange={onValueChange}
+        >
+          <Checkbox.Root parent aria-label="All" />
+          <Checkbox.Root value="a" disabled aria-label="A" />
+          <Checkbox.Root value="b" disabled aria-label="B" />
+          <Checkbox.Root value="c" aria-label="C" />
+          <Checkbox.Root value="d" aria-label="D" />
+        </CheckboxGroup>
+      ))
+      flush()
+
+      const parent = screen.getByRole('checkbox', { name: 'All' })
+      const c = screen.getByRole('checkbox', { name: 'C' })
+      const d = screen.getByRole('checkbox', { name: 'D' })
+
+      // Initial: mixed (a disabled+checked, b disabled+unchecked, c checked, d unchecked)
+      expect(parent.getAttribute('aria-checked')).toBe('mixed')
+
+      // Click 1: select all enabled (preserving disabled a=checked, b=unchecked) -> ['a', 'c', 'd']
+      fireEvent.click(parent)
+      flush()
+      expect(c.getAttribute('aria-checked')).toBe('true')
+      expect(d.getAttribute('aria-checked')).toBe('true')
+      expect(onValueChange).toHaveBeenLastCalledWith(['a', 'c', 'd'], expect.anything())
+
+      // Click 2: uncheck all enabled (preserving disabled a=checked, b=unchecked) -> ['a']
+      fireEvent.click(parent)
+      flush()
+      expect(c.getAttribute('aria-checked')).toBe('false')
+      expect(d.getAttribute('aria-checked')).toBe('false')
+      expect(onValueChange).toHaveBeenLastCalledWith(['a'], expect.anything())
+
+      // Click 3: restore remembered mixed state -> ['a', 'c']
+      fireEvent.click(parent)
+      flush()
+      expect(parent.getAttribute('aria-checked')).toBe('mixed')
+      expect(c.getAttribute('aria-checked')).toBe('true')
+      expect(d.getAttribute('aria-checked')).toBe('false')
+      expect(onValueChange).toHaveBeenLastCalledWith(['a', 'c'], expect.anything())
     })
   })
 })
