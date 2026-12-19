@@ -132,7 +132,7 @@ export function createMenuItem(options: CreateMenuItemOptions): MenuItemBehavior
 
   function handleFocus(event: FocusEvent) {
     const menu = untrack(getMenu)
-    if (menu && !untrack(disabled) && !untrack(highlighted)) {
+    if (menu && !untrack(highlighted)) {
       menu.highlightItemById(untrack(id), REASONS.none, event, false)
     }
   }
@@ -176,6 +176,9 @@ export function createMenuItem(options: CreateMenuItemOptions): MenuItemBehavior
     menu.allowMouseUpTriggerState.allow = false
     if (!menu.virtualFocus()) {
       node.focus({ preventScroll: true })
+    }
+    if (!untrack(highlighted) && !node.matches(':disabled')) {
+      menu.highlightItemById(untrack(id), REASONS.none, event, false)
     }
     if (untrack(disabled)) {
       return

@@ -616,4 +616,63 @@ describe('<Menu.Trigger />', () => {
       vi.useRealTimers()
     }
   })
+
+  it('f05: drag-release onto disabled middle item syncs active index so ArrowDown goes to Three and ArrowUp goes to One', () => {
+    vi.useFakeTimers()
+    try {
+      const onDisabledClick = vi.fn<() => void>()
+      render(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>One</Menu.Item>
+                <Menu.Item disabled onClick={onDisabledClick}>
+                  Two
+                </Menu.Item>
+                <Menu.Item>Three</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+
+      const trigger = screen.getByRole('button', { name: 'Open' })
+      fireEvent.mouseDown(trigger, { button: 0 })
+      expect(screen.queryByRole('menu')).not.toBeNull()
+
+      vi.advanceTimersByTime(250)
+      const one = screen.getByRole('menuitem', { name: 'One' })
+      const two = screen.getByRole('menuitem', { name: 'Two' })
+      const three = screen.getByRole('menuitem', { name: 'Three' })
+
+      fireEvent.mouseUp(two, { button: 0 })
+      expect(document.activeElement).toBe(two)
+      expect(onDisabledClick).not.toHaveBeenCalled()
+      expect(screen.queryByRole('menu')).not.toBeNull()
+
+      fireEvent.keyDown(two, { key: 'ArrowDown' })
+      expect(document.activeElement).toBe(three)
+
+      // Close and test ArrowUp from drag-released disabled Two -> One
+      fireEvent.keyDown(three, { key: 'Escape' })
+      expect(screen.queryByRole('menu')).toBeNull()
+
+      fireEvent.mouseDown(trigger, { button: 0 })
+      vi.advanceTimersByTime(250)
+      const one2 = screen.getByRole('menuitem', { name: 'One' })
+      const two2 = screen.getByRole('menuitem', { name: 'Two' })
+
+      fireEvent.mouseUp(two2, { button: 0 })
+      expect(document.activeElement).toBe(two2)
+      expect(onDisabledClick).not.toHaveBeenCalled()
+
+      fireEvent.keyDown(two2, { key: 'ArrowUp' })
+      expect(document.activeElement).toBe(one2)
+      expect(one).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
