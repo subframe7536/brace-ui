@@ -1489,7 +1489,13 @@ export function AriaCombobox<
     return current ? flattenLeafItems<Item>(current) : EMPTY_ARRAY
   })
 
-  const filteredItems = createMemo<ReadonlyArray<Item> | ReadonlyArray<Group<Item>>>(() => {
+  const filteredItems = createMemo<ReadonlyArray<Item> | ReadonlyArray<Group<Item>>>((previous) => {
+    // A new selection can turn the previous label into a search query. Keep the
+    // visible results stable until the popup finishes exiting or reopens.
+    if (previous && single() && transition.transitionStatus() === 'ending') {
+      return previous
+    }
+
     if (props.filteredItems !== undefined && !shouldIgnoreExternalFiltering()) {
       return props.filteredItems
     }
@@ -1750,6 +1756,10 @@ export function AriaCombobox<
     reason: ComboboxHighlightEventReason = 'none',
     event?: Event,
   ) => {
+    // The exiting popup can move out from under the pointer.
+    if (reason === 'pointer' && untrack(transition.transitionStatus) === 'ending') {
+      return
+    }
     setActiveIndexSignal(index)
     indexHighlightProjection.setActive(index)
 
@@ -1908,6 +1918,7 @@ export function AriaCombobox<
           : undefined
       return {
         isOpen,
+        exiting: !isOpen && transition.mounted(),
         mode,
         q,
         logical,
@@ -1916,12 +1927,12 @@ export function AriaCombobox<
         list,
       }
     },
-    ({ isOpen, mode, logical, flat, expectedFlat, list, q }) => {
+    ({ isOpen, exiting, mode, logical, flat, expectedFlat, list, q }) => {
       if (!isOpen) {
         pendingOpenHighlight = null
         pendingInitialSelectionHighlight = false
         pendingQueryHighlight = undefined
-        if (untrack(activeIndex) !== null) {
+        if (!exiting && untrack(activeIndex) !== null) {
           setActiveIndex(null, 'none')
         }
         return

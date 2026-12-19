@@ -599,6 +599,54 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('listbox')).toBeNull()
     })
 
+    it.each([
+      [null, '', 'Apple', FRUITS],
+      ['Apple', '', 'Banana', FRUITS],
+      ['Apple', '', 'Apple', FRUITS],
+      [null, 'Ap', 'Apple', ['Apple', 'Apricot']],
+    ] as const)(
+      'keeps results during exit when changing %s with query "%s"',
+      (initial, query, choice, expected) => {
+        render(() => (
+          <Combobox.Root defaultOpen defaultValue={initial} items={FRUITS}>
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup
+                  data-testid="popup"
+                  ref={(node) => {
+                    node.getAnimations = () => []
+                  }}
+                >
+                  <Combobox.List>
+                    {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        ))
+        const input = screen.getByRole('combobox') as HTMLInputElement
+        if (query) {
+          fireEvent.input(input, { target: { value: query } })
+        }
+        const list = screen.getByRole('listbox')
+        const popup = screen.getByTestId('popup')
+        const results = () =>
+          Array.from(list.querySelectorAll('[role="option"]'), (item) => item.textContent)
+        expect(results()).toEqual(expected)
+        const option = screen.getByRole('option', { name: choice })
+        fireEvent.mouseMove(option)
+        expect(option.hasAttribute('data-highlighted')).toBe(true)
+        fireEvent.click(option)
+        expect(input.value).toBe(choice)
+        expect(popup.hasAttribute('data-ending-style')).toBe(true)
+        fireEvent.mouseLeave(list)
+        expect(option.hasAttribute('data-highlighted')).toBe(true)
+        expect(results()).toEqual(expected)
+      },
+    )
+
     it('allows reopening after closing a defaultOpen popup', () => {
       render(() => <TestCombobox defaultOpen />)
       flush()
