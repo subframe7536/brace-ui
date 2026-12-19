@@ -112,9 +112,13 @@ export interface FieldControlRegistration {
    */
   form?: string | undefined
   /**
-   * Optional lazy getter returning the current value for form submission.
+   * Optional lazy getter returning the current logical value for validation.
    */
   getValue?: (() => unknown) | undefined
+  /**
+   * Optional lazy getter returning the projected form value for form submission and `formValues`.
+   */
+  getFormValue?: (() => unknown) | undefined
   /**
    * Current control value.
    */
@@ -599,6 +603,7 @@ export interface UseRegisterFieldControlOptions {
   value: Accessor<unknown>
   getControlElement: () => HTMLElement | null
   getValue?: (() => unknown) | undefined
+  getFormValue?: (() => unknown) | undefined
   field?: FieldRootContextValue | undefined
   onCleanup?: (() => void) | undefined
 }
@@ -635,6 +640,7 @@ export function useRegisterFieldControl(options: UseRegisterFieldControlOptions)
         name,
         form,
         getValue: options.getValue,
+        getFormValue: options.getFormValue,
         value,
       })
     },

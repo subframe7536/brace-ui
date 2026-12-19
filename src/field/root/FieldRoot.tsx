@@ -215,7 +215,14 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
 
   let activeSource: symbol | null = null
   let capturedInit = false
-  const getValueForForm = () => (!reg ? undefined : reg.getValue ? reg.getValue() : reg.value)
+  const getValueForForm = () =>
+    !reg
+      ? undefined
+      : reg.getFormValue
+        ? reg.getFormValue()
+        : reg.getValue
+          ? reg.getValue()
+          : reg.value
   const validateFieldControl = () => {
     markedDirty = true
     void validation.commit(reg ? getRegValue(reg) : untrack(validityData).value)

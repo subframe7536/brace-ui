@@ -123,6 +123,29 @@ export interface RadioGroupProps<Value = any> extends Omit<
  *
  * Documentation: [Base UI Radio Group](https://base-ui.com/react/components/radio-group)
  */
+function invokeInputRef(
+  ref: JSX.Ref<HTMLInputElement> | undefined,
+  el: HTMLInputElement | null,
+): Array<() => void> {
+  const cleanups: Array<() => void> = []
+  const visit = (target: JSX.Ref<HTMLInputElement> | undefined) => {
+    if (Array.isArray(target)) {
+      for (const item of target) {
+        visit(item)
+      }
+      return
+    }
+    if (typeof target === 'function') {
+      const res = (target as (node: HTMLInputElement | null) => void | (() => void))(el)
+      if (typeof res === 'function') {
+        cleanups.push(res)
+      }
+    }
+  }
+  visit(ref)
+  return cleanups
+}
+
 export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Element {
   const field = useFieldRootContext(true)
   const labelable = useLabelableContext()
@@ -212,45 +235,106 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
   const id = createId(() => props.id, 'radio-group')
 
   let groupInputEl: HTMLInputElement | null = null
-  let firstEnabledInputEl: HTMLInputElement | null = null
+  let lastAppliedInputRef: JSX.Ref<HTMLInputElement> | undefined
+  let activeInputRefCleanups: Array<() => void> = []
   const registeredGroupInputs = new Map<HTMLInputElement, Accessor<boolean> | undefined>()
   const nativeInvalidInputs = new Set<HTMLInputElement>()
   const [groupInputsVersion, setGroupInputsVersion] = createSignal(0)
   const NATIVE_RADIO_MISSING_MSG = 'Please select one of these options.'
 
-  const setForwardedInput = (hiddenInput: HTMLInputElement | null): void => {
-    if (groupInputEl === hiddenInput) {
+  const detachInputRef = (
+    ref: JSX.Ref<HTMLInputElement> | undefined,
+    hadElement: boolean,
+  ): void => {
+    if (activeInputRefCleanups.length > 0) {
+      const cleanups = activeInputRefCleanups
+      activeInputRefCleanups = []
+      for (const cleanup of cleanups) {
+        cleanup()
+      }
       return
     }
-    groupInputEl = hiddenInput
-    assignRef(props.inputRef, hiddenInput as HTMLInputElement)
+    if (hadElement && ref !== undefined) {
+      assignRef(ref, null as unknown as HTMLInputElement)
+    }
   }
+
+  const setForwardedInput = (
+    hiddenInput: HTMLInputElement | null,
+    nextRef: JSX.Ref<HTMLInputElement> | undefined = untrack(() => props.inputRef),
+  ): void => {
+    const refChanged = nextRef !== lastAppliedInputRef
+    if (groupInputEl === hiddenInput && !refChanged) {
+      return
+    }
+
+    const prevEl = groupInputEl
+    const prevRef = lastAppliedInputRef
+
+    if (refChanged) {
+      detachInputRef(prevRef, prevEl !== null)
+      lastAppliedInputRef = nextRef
+      groupInputEl = hiddenInput
+      if (hiddenInput !== null && nextRef !== undefined) {
+        activeInputRefCleanups = invokeInputRef(nextRef, hiddenInput)
+      }
+      return
+    }
+
+    if (prevEl !== null && activeInputRefCleanups.length > 0) {
+      detachInputRef(prevRef, true)
+    }
+
+    groupInputEl = hiddenInput
+    if (hiddenInput === null) {
+      if (prevEl !== null && activeInputRefCleanups.length === 0 && nextRef !== undefined) {
+        assignRef(nextRef, null as unknown as HTMLInputElement)
+      }
+      return
+    }
+    if (nextRef !== undefined) {
+      activeInputRefCleanups = invokeInputRef(nextRef, hiddenInput)
+    }
+  }
+
+  const resolveRepresentativeInput = (): HTMLInputElement | null => {
+    let firstEnabled: HTMLInputElement | null = null
+    for (const [el, isCheckedAccessor] of registeredGroupInputs) {
+      if (el.disabled || el.matches(':disabled')) {
+        continue
+      }
+      firstEnabled ??= el
+      if (isCheckedAccessor ? untrack(isCheckedAccessor) : el.checked) {
+        return el
+      }
+    }
+    return firstEnabled
+  }
+
+  createEffect(
+    () => [props.inputRef, checkedValue(), disabled(), groupInputsVersion()] as const,
+    ([nextRef]) => {
+      setForwardedInput(resolveRepresentativeInput(), nextRef)
+    },
+  )
+
+  onCleanup(() => {
+    detachInputRef(lastAppliedInputRef, groupInputEl !== null)
+    groupInputEl = null
+    lastAppliedInputRef = undefined
+  })
 
   const registerInputRef = (
     input: HTMLInputElement | null,
     isChecked?: Accessor<boolean>,
   ): void | (() => void) => {
     if (!input) {
+      setGroupInputsVersion((v) => v + 1)
       return
     }
 
     registeredGroupInputs.set(input, isChecked)
     setGroupInputsVersion((v) => v + 1)
-
-    if (!input.disabled) {
-      if (!firstEnabledInputEl) {
-        firstEnabledInputEl = input
-      }
-
-      if (
-        input.checked ||
-        groupInputEl === undefined ||
-        groupInputEl === null ||
-        groupInputEl.disabled
-      ) {
-        setForwardedInput(input)
-      }
-    }
 
     return () => {
       registeredGroupInputs.delete(input)
@@ -262,21 +346,6 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
         input.setCustomValidity('')
       }
       setGroupInputsVersion((v) => v + 1)
-      if (firstEnabledInputEl === input) {
-        firstEnabledInputEl = null
-      }
-      if (groupInputEl === input) {
-        let fallback: HTMLInputElement | null = firstEnabledInputEl
-        if (!fallback) {
-          for (const el of field.validation.registeredInputs.keys()) {
-            if (el !== input && el instanceof HTMLInputElement && !el.disabled) {
-              fallback = el
-              break
-            }
-          }
-        }
-        setForwardedInput(fallback)
-      }
     }
   }
 
@@ -418,12 +487,9 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
   }
 
   const getFormValue = (): Value | null => {
-    const currentValue = untrack(checkedValue)
-    if (currentValue === undefined || currentValue === null) {
-      return null
-    }
+    const currentValue = untrack(checkedValue) ?? null
     const formElement = form.getElement()
-    if (field.validation.registeredInputs.size === 0) {
+    if (!formElement) {
       return currentValue
     }
 
@@ -445,27 +511,18 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     form: formAttr,
     value: () => checkedValue() ?? null,
     getControlElement: () => field.validation.getInputControl(),
-    getValue: getFormValue,
+    getValue: () => untrack(checkedValue) ?? null,
+    getFormValue,
   })
 
   createFieldValueSync({
     field,
     value: checkedValue,
     name,
-    getControlElement: () =>
-      groupInputEl ?? firstEnabledInputEl ?? field.validation.getInputControl(),
-    getValidationValue: getFormValue,
+    getControlElement: () => groupInputEl ?? field.validation.getInputControl(),
+    getValidationValue: () => untrack(checkedValue),
     isFilled: (currentValue) => currentValue !== undefined && currentValue !== null,
     isDirty: (nextValue, init) => !Object.is(nextValue, init),
-    onValueUpdated(nextValue) {
-      if (
-        (nextValue === undefined || nextValue === null) &&
-        firstEnabledInputEl &&
-        !firstEnabledInputEl.disabled
-      ) {
-        setForwardedInput(firstEnabledInputEl)
-      }
-    },
   })
 
   const [focusWithin, setFocusWithin] = createSignal(false)
@@ -520,7 +577,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
       field.setFocused(false)
 
       if (untrack(field.validationMode) === 'onBlur') {
-        void field.validation.commit(getFormValue())
+        void field.validation.commit(untrack(checkedValue))
       }
     }
   }

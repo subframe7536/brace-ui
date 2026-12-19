@@ -1543,8 +1543,9 @@ describe('<Form />', () => {
       expect(document.activeElement).not.toBe(foreignInput)
     })
 
-    it('does not clear Form A server error when clicking B-owned checkbox in mixed-owner CheckboxGroup leaves A projection unchanged (E1)', () => {
+    it('clears Form A server error on accepted logical CheckboxGroup change even when A projection is unchanged, while veto has no side effects', () => {
       const [errorsA, setErrorsA] = createSignal<FormErrors>({ choices: 'Server error A' })
+      const [veto, setVeto] = createSignal(true)
       const onClearA = vi.fn<() => void>()
       const submitA = vi.fn<() => void>()
 
@@ -1561,7 +1562,14 @@ describe('<Form />', () => {
             onFormSubmit={submitA}
           >
             <Field.Root name="choices">
-              <CheckboxGroup defaultValue={['a']}>
+              <CheckboxGroup
+                defaultValue={['a']}
+                onValueChange={(_next, details) => {
+                  if (veto()) {
+                    details.cancel()
+                  }
+                }}
+              >
                 <Checkbox.Root value="a" data-testid="cg-a" aria-label="Choice A" />
                 <Checkbox.Root value="b" form="cg-err-b" data-testid="cg-b" aria-label="Choice B" />
               </CheckboxGroup>
@@ -1575,21 +1583,24 @@ describe('<Form />', () => {
 
       expect(screen.getByTestId('cg-err-msg').textContent).toBe('Server error A')
 
-      // Clicking B (owned by Form B) leaves A's eligible projection ['a'] unchanged -> must NOT clear A's server error
+      // Vetoed click has zero side effects and does not clear server error
       fireEvent.click(screen.getByTestId('cg-b'))
       flush()
       expect(onClearA).not.toHaveBeenCalled()
       expect(screen.getByTestId('cg-err-msg').textContent).toBe('Server error A')
 
-      fireEvent.submit(screen.getByTestId('cg-err-a'))
+      // Accepted logical change (even though A's eligible projection stays ['a']) clears this field's server error
+      setVeto(false)
       flush()
-      expect(submitA).not.toHaveBeenCalled()
-
-      // Negative control: clicking A (owned by Form A) changes A's eligible projection -> clears A's server error
-      fireEvent.click(screen.getByTestId('cg-a'))
+      fireEvent.click(screen.getByTestId('cg-b'))
       flush()
       expect(onClearA).toHaveBeenCalledTimes(1)
       expect(screen.queryByTestId('cg-err-msg')).toBeNull()
+
+      // Submitting Form A still submits only Form A's eligible projection ['a']
+      fireEvent.submit(screen.getByTestId('cg-err-a'))
+      flush()
+      expect(submitA).toHaveBeenCalledWith({ choices: ['a'] }, expect.anything())
     })
   })
 })
