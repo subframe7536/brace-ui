@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { Accordion, AccordionTriggerDataAttributes } from '../index'
 
@@ -232,5 +232,61 @@ describe('<Accordion.Trigger />', () => {
     expect(() => render(() => <Accordion.Trigger>Orphan</Accordion.Trigger>)).toThrow(
       /brace-ui: AccordionRootContext is missing/,
     )
+  })
+
+  describe('disabled non-native button activation guard (F01)', () => {
+    it('blocks user onClick and keyboard activation when disabled while allowing cancellation when enabled', () => {
+      const onClick = vi.fn<(...args: Array<any>) => any>()
+      const onKeyDown = vi.fn<(...args: Array<any>) => any>()
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+
+      render(() => (
+        <Accordion.Root onValueChange={onValueChange}>
+          <Accordion.Item value="a" disabled>
+            <Accordion.Header>
+              <Accordion.Trigger
+                nativeButton={false}
+                render={(p) => <span {...p} />}
+                onClick={onClick}
+                onKeyDown={onKeyDown}
+              >
+                Disabled Trigger
+              </Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Panel>Panel A</Accordion.Panel>
+          </Accordion.Item>
+          <Accordion.Item value="b">
+            <Accordion.Header>
+              <Accordion.Trigger
+                nativeButton={false}
+                render={(p) => <span {...p} />}
+                onClick={(e) => {
+                  onClick(e)
+                  e.preventBaseUIHandler()
+                }}
+              >
+                Enabled Canceled Trigger
+              </Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Panel>Panel B</Accordion.Panel>
+          </Accordion.Item>
+        </Accordion.Root>
+      ))
+
+      const disabledTrigger = screen.getByRole('button', { name: 'Disabled Trigger' })
+      fireEvent.click(disabledTrigger)
+      disabledTrigger.click()
+      fireEvent.keyDown(disabledTrigger, { key: 'Enter' })
+      fireEvent.keyDown(disabledTrigger, { key: ' ' })
+      fireEvent.keyUp(disabledTrigger, { key: ' ' })
+      expect(onClick).not.toHaveBeenCalled()
+      expect(onKeyDown).not.toHaveBeenCalled()
+      expect(onValueChange).not.toHaveBeenCalled()
+
+      const enabledTrigger = screen.getByRole('button', { name: 'Enabled Canceled Trigger' })
+      fireEvent.click(enabledTrigger)
+      expect(onClick).toHaveBeenCalledTimes(1)
+      expect(onValueChange).not.toHaveBeenCalled()
+    })
   })
 })

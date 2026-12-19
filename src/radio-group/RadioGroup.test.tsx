@@ -2024,4 +2024,63 @@ describe('<RadioGroup />', () => {
       expect(form.checkValidity()).toBe(false)
     })
   })
+
+  describe('disabled checked radio with enabled sibling (F18)', () => {
+    it('places the roving tab stop on the enabled sibling for non-native and native radios and updates dynamically', () => {
+      const [disabledA, setDisabledA] = createSignal(true)
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+
+      render(() => (
+        <>
+          <RadioGroup defaultValue="a" onValueChange={onValueChange}>
+            <Radio.Root value="a" disabled={disabledA()} aria-label="NonNative A" />
+            <Radio.Root value="b" aria-label="NonNative B" />
+          </RadioGroup>
+          <RadioGroup defaultValue="x">
+            <Radio.Root
+              value="x"
+              disabled
+              nativeButton
+              render={(p) => <button {...p} />}
+              aria-label="Native X"
+            />
+            <Radio.Root
+              value="y"
+              nativeButton
+              render={(p) => <button {...p} />}
+              aria-label="Native Y"
+            />
+          </RadioGroup>
+        </>
+      ))
+      flush()
+
+      const nonNativeA = screen.getByRole('radio', { name: 'NonNative A' })
+      const nonNativeB = screen.getByRole('radio', { name: 'NonNative B' })
+      expect(nonNativeA.getAttribute('aria-checked')).toBe('true')
+      expect(nonNativeA.getAttribute('tabindex')).toBe('-1')
+      expect(nonNativeB.getAttribute('tabindex')).toBe('0')
+
+      // Focusing B via Tab does not change checked selection
+      nonNativeB.focus()
+      flush()
+      expect(document.activeElement).toBe(nonNativeB)
+      expect(nonNativeA.getAttribute('aria-checked')).toBe('true')
+      expect(nonNativeB.getAttribute('aria-checked')).toBe('false')
+      expect(onValueChange).not.toHaveBeenCalled()
+
+      const nativeX = screen.getByRole('radio', { name: 'Native X' }) as HTMLButtonElement
+      const nativeY = screen.getByRole('radio', { name: 'Native Y' }) as HTMLButtonElement
+      expect(nativeX.disabled).toBe(true)
+      expect(nativeX.getAttribute('tabindex')).toBe('-1')
+      expect(nativeY.getAttribute('tabindex')).toBe('0')
+
+      // Dynamically re-enabling A restores tab stop to checked A once focus leaves
+      nonNativeB.blur()
+      setDisabledA(false)
+      flush()
+      expect(nonNativeA.getAttribute('tabindex')).toBe('0')
+      expect(nonNativeB.getAttribute('tabindex')).toBe('-1')
+    })
+  })
 })

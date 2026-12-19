@@ -4080,4 +4080,59 @@ describe('escape focus delegation and allowPropagation (C6)', () => {
       window.removeEventListener('keydown', onWindowKeyDown)
     }
   })
+
+  describe('typeahead space handling (F06)', () => {
+    it('does not activate item or close menu when typing a query with a space, while standalone Space activates', () => {
+      vi.useFakeTimers()
+      try {
+        const onItemOne = vi.fn<(...args: Array<any>) => any>()
+        const onItemTwo = vi.fn<(...args: Array<any>) => any>()
+
+        render(() => (
+          <Menu.Root>
+            <Menu.Trigger>Open menu</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item onClick={onItemOne}>Item One</Menu.Item>
+                  <Menu.Item onClick={onItemTwo}>Item Two</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ))
+
+        fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+        flush()
+
+        const itemOne = screen.getByRole('menuitem', { name: 'Item One' })
+        const itemTwo = screen.getByRole('menuitem', { name: 'Item Two' })
+        itemOne.focus()
+        flush()
+
+        for (const key of ['I', 't', 'e', 'm', ' ', 'T']) {
+          const target = (document.activeElement as HTMLElement) ?? itemOne
+          fireEvent.keyDown(target, { key, bubbles: true })
+          fireEvent.keyUp(target, { key, bubbles: true })
+          flush()
+        }
+
+        expect(onItemOne).not.toHaveBeenCalled()
+        expect(onItemTwo).not.toHaveBeenCalled()
+        expect(screen.queryByRole('menu')).not.toBeNull()
+        expect(document.activeElement).toBe(itemTwo)
+
+        // After typeahead session expires, standalone Space activates the highlighted item
+        vi.advanceTimersByTime(1000)
+        fireEvent.keyDown(itemTwo, { key: ' ', bubbles: true })
+        fireEvent.keyUp(itemTwo, { key: ' ', bubbles: true })
+        flush()
+
+        expect(onItemTwo).toHaveBeenCalledTimes(1)
+        expect(screen.queryByRole('menu')).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
 })
