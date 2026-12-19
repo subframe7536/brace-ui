@@ -1024,11 +1024,16 @@ function isAtSwipeStartEdge(
       : normalizedOffset > 0 && max - Math.ceil(normalizedOffset) <= SCROLL_EDGE_TOLERANCE
   }
 
+  const dismissFromStartEdge = direction === 'down'
   const isColumnReverse = isFlexContainer && style?.flexDirection === 'column-reverse'
-  const normalizedOffset = isColumnReverse ? -offset : offset
-  return direction === (isColumnReverse ? 'up' : 'down')
-    ? normalizedOffset <= 0
-    : normalizedOffset > 0 && max - Math.ceil(normalizedOffset) <= SCROLL_EDGE_TOLERANCE
+  if (isColumnReverse) {
+    return dismissFromStartEdge
+      ? offset <= -max + SCROLL_EDGE_TOLERANCE
+      : offset >= -SCROLL_EDGE_TOLERANCE
+  }
+  return dismissFromStartEdge
+    ? offset <= SCROLL_EDGE_TOLERANCE
+    : offset >= max - SCROLL_EDGE_TOLERANCE
 }
 
 /**

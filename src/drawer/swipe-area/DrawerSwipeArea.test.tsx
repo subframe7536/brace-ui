@@ -1224,8 +1224,8 @@ describe('overlay review follow-up: vertical non-flex column-reverse and modal=f
       dx?: number
       dy?: number
     }) {
-      const onOpenChange = vi.fn<(open: boolean) => void>()
-      render(() => (
+      const onOpenChange = vi.fn<(open: boolean, details: { reason?: string }) => void>()
+      const { unmount } = render(() => (
         <Drawer.Root swipeDirection={config.swipeDirection} onOpenChange={onOpenChange}>
           <div
             data-testid="edge-scroller"
@@ -1236,7 +1236,11 @@ describe('overlay review follow-up: vertical non-flex column-reverse and modal=f
               'overflow-x': config.vertical ? 'hidden' : 'auto',
               'overflow-y': config.vertical ? 'auto' : 'hidden',
               display: config.reverse ? 'flex' : 'block',
-              'flex-direction': config.reverse ? 'row-reverse' : undefined,
+              'flex-direction': config.reverse
+                ? config.vertical
+                  ? 'column-reverse'
+                  : 'row-reverse'
+                : undefined,
             }}
           >
             <Drawer.SwipeArea data-testid="edge-swipe" style={{ width: '100%', height: '100%' }} />
@@ -1297,6 +1301,7 @@ describe('overlay review follow-up: vertical non-flex column-reverse and modal=f
         changedTouches: [{ clientX: 100 + dx, clientY: 100 + dy, identifier: 1 }],
       })
       flush()
+      unmount()
       return onOpenChange
     }
 
@@ -1338,30 +1343,95 @@ describe('overlay review follow-up: vertical non-flex column-reverse and modal=f
       expect(onOpenChange).not.toHaveBeenCalled()
     })
 
-    it('stays closed on vertical 1px overflow at scrollTop=0 when swiping up', () => {
-      const blocked = runScrollEdgeFlick({
-        dir: 'ltr',
-        vertical: true,
-        swipeDirection: 'down',
-        scrollHeight: 201,
-        clientHeight: 200,
-        scrollTop: 0,
-        dy: -40,
-      })
-      expect(blocked).not.toHaveBeenCalled()
-    })
-
-    it('opens on vertical 1px overflow at scrollTop=0 when swiping down', () => {
-      const opened = runScrollEdgeFlick({
+    it('preserves vertical 1px start-edge tolerance (opens at scrollTop 0 and 1, stays closed at 2)', () => {
+      const atZero = runScrollEdgeFlick({
         dir: 'ltr',
         vertical: true,
         swipeDirection: 'up',
-        scrollHeight: 201,
+        scrollHeight: 300,
         clientHeight: 200,
         scrollTop: 0,
-        dy: 40,
+        dy: 70,
       })
-      expect(opened).toHaveBeenCalledWith(true, expect.anything())
+      expect(atZero).toHaveBeenCalledWith(true, expect.objectContaining({ reason: 'swipe' }))
+
+      const atOne = runScrollEdgeFlick({
+        dir: 'ltr',
+        vertical: true,
+        swipeDirection: 'up',
+        scrollHeight: 300,
+        clientHeight: 200,
+        scrollTop: 1,
+        dy: 70,
+      })
+      expect(atOne).toHaveBeenCalledWith(true, expect.objectContaining({ reason: 'swipe' }))
+
+      const atTwo = runScrollEdgeFlick({
+        dir: 'ltr',
+        vertical: true,
+        swipeDirection: 'up',
+        scrollHeight: 300,
+        clientHeight: 200,
+        scrollTop: 2,
+        dy: 70,
+      })
+      expect(atTwo).not.toHaveBeenCalled()
+    })
+
+    it('preserves column-reverse vertical ±1px edge tolerance', () => {
+      const topWithinTolerance = runScrollEdgeFlick({
+        dir: 'ltr',
+        vertical: true,
+        reverse: true,
+        swipeDirection: 'up',
+        scrollHeight: 300,
+        clientHeight: 200,
+        scrollTop: -99,
+        dy: 70,
+      })
+      expect(topWithinTolerance).toHaveBeenCalledWith(
+        true,
+        expect.objectContaining({ reason: 'swipe' }),
+      )
+
+      const topBeyondTolerance = runScrollEdgeFlick({
+        dir: 'ltr',
+        vertical: true,
+        reverse: true,
+        swipeDirection: 'up',
+        scrollHeight: 300,
+        clientHeight: 200,
+        scrollTop: -98,
+        dy: 70,
+      })
+      expect(topBeyondTolerance).not.toHaveBeenCalled()
+
+      const bottomWithinTolerance = runScrollEdgeFlick({
+        dir: 'ltr',
+        vertical: true,
+        reverse: true,
+        swipeDirection: 'down',
+        scrollHeight: 300,
+        clientHeight: 200,
+        scrollTop: -1,
+        dy: -70,
+      })
+      expect(bottomWithinTolerance).toHaveBeenCalledWith(
+        true,
+        expect.objectContaining({ reason: 'swipe' }),
+      )
+
+      const bottomBeyondTolerance = runScrollEdgeFlick({
+        dir: 'ltr',
+        vertical: true,
+        reverse: true,
+        swipeDirection: 'down',
+        scrollHeight: 300,
+        clientHeight: 200,
+        scrollTop: -2,
+        dy: -70,
+      })
+      expect(bottomBeyondTolerance).not.toHaveBeenCalled()
     })
   })
 })
