@@ -720,5 +720,57 @@ describe('<ContextMenu.Trigger />', () => {
       flush()
       expect(screen.queryByRole('menu')).toBeNull()
     })
+
+    it('f10: closes ContextMenu on outside mouseup inside a same-origin iframe and cleans up on unmount', () => {
+      vi.useFakeTimers()
+      try {
+        const iframe = document.createElement('iframe')
+        document.body.append(iframe)
+        const iframeDoc = iframe.contentDocument!
+        const iframeContainer = iframeDoc.createElement('div')
+        iframeDoc.body.append(iframeContainer)
+        const onOpenChange = vi.fn<(open: boolean) => void>()
+
+        const { unmount } = render(
+          () => (
+            <ContextMenu.Root onOpenChange={(open) => onOpenChange(open)}>
+              <ContextMenu.Trigger>Iframe Area</ContextMenu.Trigger>
+              <ContextMenu.Portal container={iframeDoc.body}>
+                <ContextMenu.Positioner>
+                  <ContextMenu.Popup>
+                    <ContextMenu.Item>Copy</ContextMenu.Item>
+                  </ContextMenu.Popup>
+                </ContextMenu.Positioner>
+              </ContextMenu.Portal>
+            </ContextMenu.Root>
+          ),
+          { container: iframeContainer },
+        )
+        flush()
+
+        const trigger = iframeContainer.querySelector('div')!
+        fireEvent.contextMenu(trigger, { clientX: 40, clientY: 50 })
+        flush()
+        expect(iframeDoc.querySelector('[role="menu"]')).not.toBeNull()
+
+        vi.advanceTimersByTime(600)
+        fireEvent.mouseUp(iframeDoc.body)
+        flush()
+        expect(iframeDoc.querySelector('[role="menu"]')).toBeNull()
+
+        // Re-open and unmount before mouseup -> listener must be aborted cleanly
+        onOpenChange.mockClear()
+        fireEvent.contextMenu(trigger, { clientX: 40, clientY: 50 })
+        flush()
+        vi.advanceTimersByTime(600)
+        unmount()
+        fireEvent.mouseUp(iframeDoc.body)
+        flush()
+        expect(onOpenChange).toHaveBeenCalledTimes(1)
+        iframe.remove()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })

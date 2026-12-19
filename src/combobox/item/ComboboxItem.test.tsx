@@ -850,4 +850,87 @@ describe('anchor items (F08 link parity)', () => {
     expect(onValueChange).not.toHaveBeenCalled()
     expect(screen.queryByRole('listbox')).toBeNull()
   })
+
+  it('f08: preserves original keydown event for onValueChange, onInputValueChange, and onOpenChange on Enter in Combobox and Autocomplete', () => {
+    const comboEvents: Array<{ cb: string; type: string }> = []
+    const { unmount } = render(() => (
+      <Combobox.Root
+        items={['Apple', 'Banana']}
+        defaultOpen
+        onValueChange={(_v, details) => comboEvents.push({ cb: 'value', type: details.event.type })}
+        onInputValueChange={(_v, details) =>
+          comboEvents.push({ cb: 'input', type: details.event.type })
+        }
+        onOpenChange={(open, details) => {
+          if (!open) {
+            comboEvents.push({ cb: 'open', type: details.event.type })
+          }
+        }}
+      >
+        <Combobox.Input aria-label="Fruit" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const comboInput = screen.getByRole('combobox', { name: 'Fruit' })
+    comboInput.focus()
+    fireEvent.keyDown(comboInput, { key: 'ArrowDown' })
+    flush()
+    fireEvent.keyDown(comboInput, { key: 'Enter' })
+    flush()
+
+    expect(comboEvents).toEqual([
+      { cb: 'value', type: 'keydown' },
+      { cb: 'input', type: 'keydown' },
+      { cb: 'open', type: 'keydown' },
+    ])
+    unmount()
+
+    const acEvents: Array<{ cb: string; type: string }> = []
+    render(() => (
+      <Autocomplete.Root
+        items={['Apple', 'Banana']}
+        defaultOpen
+        onValueChange={(_v, details) => acEvents.push({ cb: 'value', type: details.event.type })}
+        onOpenChange={(open, details) => {
+          if (!open) {
+            acEvents.push({ cb: 'open', type: details.event.type })
+          }
+        }}
+      >
+        <Autocomplete.Input aria-label="Search" />
+        <Autocomplete.Portal>
+          <Autocomplete.Positioner>
+            <Autocomplete.Popup>
+              <Autocomplete.List>
+                {(item: string) => <Autocomplete.Item value={item}>{item}</Autocomplete.Item>}
+              </Autocomplete.List>
+            </Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ))
+    flush()
+
+    const acInput = screen.getByRole('combobox', { name: 'Search' })
+    acInput.focus()
+    fireEvent.keyDown(acInput, { key: 'ArrowDown' })
+    flush()
+    fireEvent.keyDown(acInput, { key: 'Enter' })
+    flush()
+
+    expect(acEvents).toEqual([
+      { cb: 'value', type: 'keydown' },
+      { cb: 'open', type: 'keydown' },
+    ])
+  })
 })

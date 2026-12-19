@@ -7986,4 +7986,56 @@ describe('audit regressions D6, D7, D9', () => {
     expect(new FormData(formEl).get('fruit')).toBe('Banana')
     expect(input.value).toBe('Ch')
   })
+
+  it('f09: avoids scanning disabled tail items on adjacent ArrowDown in virtualized lists', () => {
+    let reads = 0
+    const rawItems = Array.from({ length: 10_010 }, (_, idx) => ({
+      label: `Item ${idx}`,
+      disabled: idx >= 10,
+    }))
+    const proxyItems = new Proxy(rawItems, {
+      get(targetObj, prop, receiver) {
+        if (typeof prop === 'string' && /^\d+$/.test(prop)) {
+          reads += 1
+        }
+        return Reflect.get(targetObj, prop, receiver)
+      },
+    })
+
+    render(() => (
+      <Combobox.Root items={proxyItems} virtualized defaultOpen>
+        <Combobox.Input aria-label="Virtual" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: { label: string; disabled: boolean }, idx: number) => (
+                  <Show when={idx < 10} fallback={null}>
+                    <Combobox.Item value={item} index={idx} disabled={item.disabled}>
+                      {item.label}
+                    </Combobox.Item>
+                  </Show>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByRole('combobox', { name: 'Virtual' })
+    input.focus()
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+
+    reads = 0
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(reads).toBeLessThan(50)
+    expect(screen.getByRole('option', { name: 'Item 1' }).hasAttribute('data-highlighted')).toBe(
+      true,
+    )
+  })
 })

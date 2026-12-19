@@ -2184,19 +2184,16 @@ export function AriaCombobox<
           current >= 0 &&
           current < totalCount
         ) {
-          const boundary = logicalCollection.getNextEnabledIndex(
-            null,
-            linearDir === 'next' ? 'last' : 'first',
-            { loop: false },
-          )
-          if (boundary >= 0 && (linearDir === 'next' ? current >= boundary : current <= boundary)) {
+          nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, { loop: false })
+          if (nextIndex < 0) {
             setActiveIndex(null, 'keyboard', event)
             return
           }
+        } else {
+          nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, {
+            loop: shouldLoop,
+          })
         }
-        nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, {
-          loop: shouldLoop,
-        })
       }
 
       if (nextIndex >= 0) {
@@ -2233,13 +2230,14 @@ export function AriaCombobox<
       } else {
         const delta = linearDir === 'next' ? 1 : -1
         if (allowEscape && current !== null && current >= 0 && current < list.length) {
-          const boundary = findBoundaryEnabledIndex(list, delta > 0)
-          if (boundary !== -1 && (delta > 0 ? current >= boundary : current <= boundary)) {
+          nextIndex = findNextEnabledIndex(list, current, delta, false)
+          if (nextIndex < 0) {
             setActiveIndex(null, 'keyboard', event)
             return
           }
+        } else {
+          nextIndex = findNextEnabledIndex(list, current ?? -1, delta, shouldLoop)
         }
-        nextIndex = findNextEnabledIndex(list, current ?? -1, delta, shouldLoop)
       }
     }
 
@@ -2305,7 +2303,7 @@ export function AriaCombobox<
       }
       if (!details.isCanceled) {
         if (!untrack(inline)) {
-          setOpen(false, createChangeEventDetails('item-press', event))
+          setOpen(false, createChangeEventDetails('item-press', overrideEvent))
         }
         if (untrack(submitOnItemClick)) {
           flush()
@@ -2333,7 +2331,7 @@ export function AriaCombobox<
       }
       if (untrack(inputInsidePopup) || untrack(inline)) {
         if (untrack(fillInputOnItemPress)) {
-          const clearDetails = createChangeEventDetails('input-clear', event, undefined, {
+          const clearDetails = createChangeEventDetails('input-clear', overrideEvent, undefined, {
             isItemPress: true,
           })
           setInputValue('', clearDetails)
@@ -2351,7 +2349,7 @@ export function AriaCombobox<
           }
         }
       } else {
-        setOpen(false, createChangeEventDetails('item-press', event))
+        setOpen(false, createChangeEventDetails('item-press', overrideEvent))
       }
       return
     }
@@ -2365,10 +2363,10 @@ export function AriaCombobox<
         !untrack(inputInsidePopup)
       ) {
         const label = stringifyValueLabel(resolvedItemValue)
-        setInputValue(label, createChangeEventDetails('item-press', event))
+        setInputValue(label, createChangeEventDetails('item-press', overrideEvent))
       }
       if (!untrack(inline)) {
-        setOpen(false, createChangeEventDetails('item-press', event))
+        setOpen(false, createChangeEventDetails('item-press', overrideEvent))
       }
     }
   }
