@@ -1933,4 +1933,72 @@ describe('audit regression F12: modal Dialog ignores single-finger touch outside
     })
     expect(screen.queryByTestId('popup')).not.toBeNull()
   })
+
+  it('f12: non-modal Dialog stays open when holding one finger inside and dragging a second finger outside', () => {
+    render(() => (
+      <div>
+        <button data-testid="outside">Outside</button>
+        <Dialog.Root defaultOpen modal={false}>
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="popup">Non-modal Dialog</Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </div>
+    ))
+
+    const popup = screen.getByTestId('popup')
+    const outside = screen.getByTestId('outside')
+
+    // Finger 1 holds inside popup
+    fireEvent.pointerDown(popup, {
+      button: 0,
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 100,
+      clientY: 100,
+    })
+    // Finger 2 touches outside and drags 34px
+    fireEvent.pointerDown(outside, {
+      button: 0,
+      pointerId: 2,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 10,
+    })
+    fireEvent.pointerMove(outside, {
+      pointerId: 2,
+      pointerType: 'touch',
+      clientX: 44,
+      clientY: 10,
+    })
+    fireEvent.pointerUp(outside, {
+      pointerId: 2,
+      pointerType: 'touch',
+      clientX: 44,
+      clientY: 10,
+    })
+    fireEvent.pointerUp(popup, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 100,
+      clientY: 100,
+    })
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    // Subsequent single-finger outside drag > 10px still dismisses non-modal Dialog
+    fireEvent.pointerDown(outside, {
+      button: 0,
+      pointerId: 3,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 10,
+    })
+    fireEvent.pointerMove(outside, {
+      pointerId: 3,
+      pointerType: 'touch',
+      clientX: 44,
+      clientY: 10,
+    })
+    expect(screen.queryByTestId('popup')).toBeNull()
+  })
 })

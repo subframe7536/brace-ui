@@ -50,6 +50,7 @@ export interface OutsidePressHandlers {
 
 export function createOutsidePressHandlers(options: OutsidePressOptions): OutsidePressHandlers {
   const pendingPointers = new Map<number, PendingPointer>()
+  const activeTouchPointers = new Set<number>()
   const clickCaptureEligible = new WeakMap<Event, boolean>()
   let lifecycle: OutsidePressLifecycle = 'active'
   let gesture: OutsidePressGestureState = IDLE_GESTURE
@@ -94,6 +95,7 @@ export function createOutsidePressHandlers(options: OutsidePressOptions): Outsid
         clearTimeout(pending.timeoutId)
       }
       pendingPointers.clear()
+      activeTouchPointers.clear()
     },
     pointerdown: (event) => {
       if (lifecycle === 'disposed') {
@@ -103,6 +105,18 @@ export function createOutsidePressHandlers(options: OutsidePressOptions): Outsid
       const target = getEventTarget(event)
       if (!isNode(target)) {
         return
+      }
+
+      const isTouchOrPen = event.pointerType === 'touch' || event.pointerType === 'pen'
+      if (isTouchOrPen) {
+        activeTouchPointers.add(event.pointerId)
+        if (activeTouchPointers.size > 1) {
+          for (const [id, entry] of pendingPointers.entries()) {
+            if (entry.status === 'valid') {
+              pendingPointers.set(id, { status: 'invalid', timeoutId: entry.timeoutId })
+            }
+          }
+        }
       }
 
       if (options.isInside(target)) {
@@ -124,7 +138,7 @@ export function createOutsidePressHandlers(options: OutsidePressOptions): Outsid
         return
       }
 
-      if (event.pointerType !== 'touch' && event.pointerType !== 'pen') {
+      if (!isTouchOrPen) {
         options.onPress(event)
         return
       }
@@ -135,17 +149,18 @@ export function createOutsidePressHandlers(options: OutsidePressOptions): Outsid
           pendingPointers.delete(event.pointerId)
         }
       }, 1000)
-      const pending: PendingPointer = event.defaultPrevented
-        ? { status: 'invalid', timeoutId }
-        : {
-            status: 'valid',
-            event,
-            startX: event.clientX,
-            startY: event.clientY,
-            timeoutId,
-          }
+      const pending: PendingPointer =
+        event.defaultPrevented || activeTouchPointers.size > 1
+          ? { status: 'invalid', timeoutId }
+          : {
+              status: 'valid',
+              event,
+              startX: event.clientX,
+              startY: event.clientY,
+              timeoutId,
+            }
       pendingPointers.set(event.pointerId, pending)
-      if (pendingPointers.size > 1) {
+      if (pendingPointers.size > 1 || activeTouchPointers.size > 1) {
         for (const [id, entry] of pendingPointers.entries()) {
           if (entry.status === 'valid') {
             pendingPointers.set(id, { status: 'invalid', timeoutId: entry.timeoutId })
@@ -162,6 +177,7 @@ export function createOutsidePressHandlers(options: OutsidePressOptions): Outsid
       if (
         pending?.status !== 'valid' ||
         pendingPointers.size !== 1 ||
+        activeTouchPointers.size !== 1 ||
         resolvePressEvent(event.pointerType) !== 'sloppy'
       ) {
         return
@@ -188,6 +204,8 @@ export function createOutsidePressHandlers(options: OutsidePressOptions): Outsid
         return
       }
 
+      activeTouchPointers.delete(event.pointerId)
+
       const target = getEventTarget(event)
       if (gesture.kind === 'pressed-inside') {
         if (isNode(target) && !options.isInside(target)) {
@@ -200,12 +218,22 @@ export function createOutsidePressHandlers(options: OutsidePressOptions): Outsid
         } else {
           transitionGesture(IDLE_GESTURE)
         }
+      } else if (gesture.kind === 'awaiting-intentional-click') {
+        if (isNode(target) && options.isInside(target)) {
+          const timeoutId = setTimeout(() => {
+            if (gesture.kind === 'suppressing-click' && gesture.timeoutId === timeoutId) {
+              gesture = IDLE_GESTURE
+            }
+          }, 0)
+          transitionGesture({ kind: 'suppressing-click', timeoutId })
+        }
       }
 
       const pending = clearPointer(event)
       if (
         pending?.status === 'valid' &&
         pendingPointers.size === 0 &&
+        activeTouchPointers.size === 0 &&
         resolvePressEvent(event.pointerType) === 'sloppy' &&
         options.isEnabled()
       ) {
@@ -217,6 +245,7 @@ export function createOutsidePressHandlers(options: OutsidePressOptions): Outsid
         return
       }
 
+      activeTouchPointers.delete(event.pointerId)
       transitionGesture(IDLE_GESTURE)
       clearPointer(event)
     },

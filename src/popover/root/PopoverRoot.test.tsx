@@ -3709,3 +3709,93 @@ describe('interaction-aware initialFocus and finalFocus (C2)', () => {
     })
   })
 })
+
+describe('audit regression F12 & F13: Popover multi-touch outside drag and modal cross-boundary drag', () => {
+  it('f12: non-modal Popover stays open when holding one finger inside and dragging a second finger outside', () => {
+    render(() => (
+      <div>
+        <button data-testid="outside">Outside</button>
+        <Popover.Root defaultOpen modal={false}>
+          <Popover.Trigger>Toggle</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup">Popover body</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </div>
+    ))
+
+    const popup = screen.getByTestId('popup')
+    const outside = screen.getByTestId('outside')
+
+    fireEvent.pointerDown(popup, {
+      button: 0,
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 120,
+      clientY: 120,
+    })
+    fireEvent.pointerDown(outside, {
+      button: 0,
+      pointerId: 2,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 10,
+    })
+    fireEvent.pointerMove(outside, {
+      pointerId: 2,
+      pointerType: 'touch',
+      clientX: 44,
+      clientY: 10,
+    })
+    fireEvent.pointerUp(outside, {
+      pointerId: 2,
+      pointerType: 'touch',
+      clientX: 44,
+      clientY: 10,
+    })
+    fireEvent.pointerUp(popup, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 120,
+      clientY: 120,
+    })
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+  })
+
+  it('f13: modal Popover stays open on backdrop-to-popup drag and popup-to-backdrop drag, while closing on normal click', () => {
+    render(() => (
+      <Popover.Root defaultOpen modal>
+        <Popover.Trigger>Toggle</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Backdrop data-testid="backdrop" />
+          <Popover.Positioner>
+            <Popover.Popup data-testid="popup">Modal Popover</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ))
+
+    const backdrop = screen.getByTestId('backdrop')
+    const popup = screen.getByTestId('popup')
+
+    // Outside (backdrop) -> Inside (popup) -> click on common ancestor
+    fireEvent.pointerDown(backdrop, { button: 0, pointerId: 1, pointerType: 'mouse' })
+    fireEvent.pointerUp(popup, { button: 0, pointerId: 1, pointerType: 'mouse' })
+    fireEvent.click(document.body, { button: 0, detail: 1 })
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    // Inside (popup) -> Outside (backdrop) -> click on common ancestor
+    fireEvent.pointerDown(popup, { button: 0, pointerId: 2, pointerType: 'mouse' })
+    fireEvent.pointerUp(backdrop, { button: 0, pointerId: 2, pointerType: 'mouse' })
+    fireEvent.click(document.body, { button: 0, detail: 1 })
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    // Normal full primary click on backdrop closes
+    fireEvent.pointerDown(backdrop, { button: 0, pointerId: 3, pointerType: 'mouse' })
+    fireEvent.pointerUp(backdrop, { button: 0, pointerId: 3, pointerType: 'mouse' })
+    fireEvent.click(backdrop, { button: 0, detail: 1 })
+    expect(screen.queryByTestId('popup')).toBeNull()
+  })
+})
