@@ -1357,4 +1357,54 @@ describe('interaction-aware finalFocus (D5)', () => {
 
     expect(finalFocusTypes).toEqual(['mouse'])
   })
+
+  describe('readOnly keyboard selection guard (F07)', () => {
+    it('does not change value or close on Enter or Space when readOnly while keeping arrow cycling and Escape', () => {
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+
+      render(() => (
+        <Select.Root
+          readOnly
+          defaultOpen
+          defaultValue="a"
+          onValueChange={onValueChange}
+          onOpenChange={onOpenChange}
+        >
+          <Select.Trigger data-testid="trigger">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup data-testid="popup">
+                <Select.Item value="a">Apple</Select.Item>
+                <Select.Item value="b">Banana</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ))
+      flush()
+
+      const popup = screen.getByTestId('popup')
+      fireEvent.keyDown(popup, { key: 'ArrowDown' })
+      flush()
+      fireEvent.keyDown(popup, { key: 'Enter' })
+      flush()
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(popup.hasAttribute('data-open')).toBe(true)
+
+      fireEvent.keyDown(popup, { key: ' ' })
+      flush()
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(popup.hasAttribute('data-open')).toBe(true)
+
+      fireEvent.keyDown(popup, { key: 'Escape' })
+      flush()
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+      expect(onOpenChange.mock.calls[0]![0]).toBe(false)
+    })
+  })
 })

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { createSignal, flush, Show } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Checkbox } from '../checkbox'
@@ -1783,6 +1783,39 @@ describe('<CheckboxGroup />', () => {
       flush()
       expect(validate).toHaveBeenLastCalledWith(['ok'], expect.anything())
       expect(onFormSubmit).toHaveBeenCalledWith({ items: ['ok'] }, expect.anything())
+    })
+  })
+
+  describe('named group with no registered eligible inputs (F19)', () => {
+    it('submits empty array instead of non-existent defaultValue when no eligible checkbox inputs are registered', () => {
+      const onFormSubmit = vi.fn<(...args: Array<any>) => any>()
+      const [showCheckbox, setShowCheckbox] = createSignal(false)
+
+      const { container } = render(() => (
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="items">
+            <CheckboxGroup defaultValue={['ghost', 'real']}>
+              <Show when={showCheckbox()}>
+                <Checkbox.Root value="real" aria-label="Real" />
+              </Show>
+            </CheckboxGroup>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+      flush()
+
+      const form = container.querySelector('form') as HTMLFormElement
+      fireEvent.submit(form)
+      flush()
+      expect(onFormSubmit).toHaveBeenLastCalledWith({ items: [] }, expect.anything())
+
+      // Mounting 'real' submits only the real eligible input, never 'ghost'
+      setShowCheckbox(true)
+      flush()
+      fireEvent.submit(form)
+      flush()
+      expect(onFormSubmit).toHaveBeenLastCalledWith({ items: ['real'] }, expect.anything())
     })
   })
 })

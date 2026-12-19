@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { flush } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
+import { DirectionProvider } from '../../direction-provider'
 import { NavigationMenu } from '../index'
 
 describe('<NavigationMenu.Content />', () => {
@@ -251,5 +252,111 @@ describe('<NavigationMenu.Content />', () => {
 
     fireEvent.keyDown(link2, { key: 'ArrowUp' })
     expect(document.activeElement).toBe(link1)
+  })
+
+  describe('text input caret preservation (F11)', () => {
+    it('does not steal focus on arrow keys when caret can move or text is selected, and moves at boundaries', () => {
+      render(() => (
+        <NavigationMenu.Root defaultValue="item-1">
+          <NavigationMenu.List>
+            <NavigationMenu.Item value="item-1">
+              <NavigationMenu.Trigger>Item 1</NavigationMenu.Trigger>
+              <NavigationMenu.Content>
+                <NavigationMenu.Link href="#before">Before Link</NavigationMenu.Link>
+                <input type="text" defaultValue="abc" aria-label="Search" />
+                <NavigationMenu.Link href="#after">After Link</NavigationMenu.Link>
+              </NavigationMenu.Content>
+            </NavigationMenu.Item>
+          </NavigationMenu.List>
+          <NavigationMenu.Portal>
+            <NavigationMenu.Positioner>
+              <NavigationMenu.Popup>
+                <NavigationMenu.Viewport />
+              </NavigationMenu.Popup>
+            </NavigationMenu.Positioner>
+          </NavigationMenu.Portal>
+        </NavigationMenu.Root>
+      ))
+      flush()
+
+      const input = screen.getByRole('textbox', { name: 'Search' }) as HTMLInputElement
+      const beforeLink = screen.getByRole('link', { name: 'Before Link' })
+      const afterLink = screen.getByRole('link', { name: 'After Link' })
+
+      // Caret in middle: neither ArrowLeft nor ArrowRight steals focus
+      input.focus()
+      input.setSelectionRange(1, 1)
+      fireEvent.keyDown(input, { key: 'ArrowRight' })
+      expect(document.activeElement).toBe(input)
+      fireEvent.keyDown(input, { key: 'ArrowLeft' })
+      expect(document.activeElement).toBe(input)
+
+      // Active text selection: arrow keys do not steal focus
+      input.setSelectionRange(0, 3)
+      fireEvent.keyDown(input, { key: 'ArrowRight' })
+      expect(document.activeElement).toBe(input)
+      fireEvent.keyDown(input, { key: 'ArrowLeft' })
+      expect(document.activeElement).toBe(input)
+
+      // Caret at end: ArrowRight leaves input to composite link, ArrowLeft stays in input
+      input.setSelectionRange(3, 3)
+      fireEvent.keyDown(input, { key: 'ArrowLeft' })
+      expect(document.activeElement).toBe(input)
+      fireEvent.keyDown(input, { key: 'ArrowRight' })
+      expect(document.activeElement).toBe(beforeLink)
+
+      // Caret at start: ArrowLeft leaves input to previous composite link, ArrowRight stays in input
+      afterLink.focus()
+      input.focus()
+      input.setSelectionRange(0, 0)
+      fireEvent.keyDown(input, { key: 'ArrowRight' })
+      expect(document.activeElement).toBe(input)
+      fireEvent.keyDown(input, { key: 'ArrowLeft' })
+      expect(document.activeElement).toBe(beforeLink)
+    })
+
+    it('preserves caret movement in textarea and respects RTL direction boundaries', () => {
+      render(() => (
+        <DirectionProvider direction="rtl">
+          <NavigationMenu.Root defaultValue="item-1">
+            <NavigationMenu.List>
+              <NavigationMenu.Item value="item-1">
+                <NavigationMenu.Trigger>Item 1</NavigationMenu.Trigger>
+                <NavigationMenu.Content>
+                  <NavigationMenu.Link href="#first">First Link</NavigationMenu.Link>
+                  <textarea defaultValue="hello" aria-label="Notes" />
+                </NavigationMenu.Content>
+              </NavigationMenu.Item>
+            </NavigationMenu.List>
+            <NavigationMenu.Portal>
+              <NavigationMenu.Positioner>
+                <NavigationMenu.Popup>
+                  <NavigationMenu.Viewport />
+                </NavigationMenu.Popup>
+              </NavigationMenu.Positioner>
+            </NavigationMenu.Portal>
+          </NavigationMenu.Root>
+        </DirectionProvider>
+      ))
+      flush()
+
+      const textarea = screen.getByRole('textbox', { name: 'Notes' }) as HTMLTextAreaElement
+      const firstLink = screen.getByRole('link', { name: 'First Link' })
+
+      // In RTL, ArrowLeft is forward and ArrowRight is backward
+      textarea.focus()
+      textarea.setSelectionRange(0, 0)
+      fireEvent.keyDown(textarea, { key: 'ArrowLeft' })
+      expect(document.activeElement).toBe(textarea)
+      fireEvent.keyDown(textarea, { key: 'ArrowDown' })
+      expect(document.activeElement).toBe(textarea)
+
+      // At end of text in RTL, ArrowLeft (forward) can leave to composite link
+      textarea.setSelectionRange(5, 5)
+      fireEvent.keyDown(textarea, { key: 'ArrowRight' })
+      expect(document.activeElement).toBe(textarea)
+      fireEvent.keyDown(textarea, { key: 'ArrowLeft' })
+      expect(document.activeElement).toBe(firstLink)
+    })
   })
 })

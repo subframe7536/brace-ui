@@ -834,3 +834,22 @@ export function resolveFieldAriaProps<TInvalid = JSX.AriaAttributes['aria-invali
 
   return { ariaInvalid, ariaDescribedBy }
 }
+
+export interface FieldControlOwnerContextValue {
+  state: (FieldRootState & Record<string, unknown>) | undefined
+}
+
+const DEFAULT_FIELD_CONTROL_OWNER: FieldControlOwnerContextValue = { state: undefined }
+
+const [FieldControlOwnerProvider, useFieldControlOwnerContextRaw] =
+  createContextProvider<FieldControlOwnerContextValue>('FieldControlOwnerContext', {
+    defaultValue: DEFAULT_FIELD_CONTROL_OWNER,
+  })
+
+export { FieldControlOwnerProvider }
+
+export function useFieldControlOwnerContext():
+  | (FieldRootState & Record<string, unknown>)
+  | undefined {
+  return useFieldControlOwnerContextRaw().state
+}

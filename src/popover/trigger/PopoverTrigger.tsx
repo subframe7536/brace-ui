@@ -239,8 +239,11 @@ export function PopoverTrigger<Payload = unknown>(
 
     // If opened by hover on this trigger and stickIfOpen is active, clicking sticks it open as trigger-press.
     if (currentOpen && activeId === id && untrack(ctx.stickIfOpen)) {
-      ctx.setStickIfOpen(false)
-      ctx.setOpen(true, ctx.createEventDetails(REASONS.triggerPress, event, target))
+      const details = ctx.createEventDetails(REASONS.triggerPress, event, target)
+      ctx.setOpen(true, details)
+      if (!details.isCanceled) {
+        ctx.setStickIfOpen(false)
+      }
       return
     }
 
@@ -249,12 +252,16 @@ export function PopoverTrigger<Payload = unknown>(
       return
     }
 
+    const details = ctx.createEventDetails(REASONS.triggerPress, event, target)
+    ctx.setOpen(true, details)
+    if (details.isCanceled) {
+      return
+    }
     ctx.setActiveTriggerId(id)
     ctx.setTriggerElement(target)
     ctx.setActiveHoverConfig({ openOnHover: openOnHover(), closeDelay: closeDelay() })
     ctx.setPayload(props.payload)
     ctx.setStickIfOpen(false)
-    ctx.setOpen(true, ctx.createEventDetails(REASONS.triggerPress, event, target))
   }
 
   return (

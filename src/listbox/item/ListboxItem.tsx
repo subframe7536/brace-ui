@@ -294,10 +294,14 @@ export function ListboxItem(props: ListboxItemProps): JSX.Element {
           })
         }}
         onClick={(event) => {
+          if (!domContains(event.currentTarget, event.target)) {
+            return
+          }
+          if (untrack(disabled)) {
+            event.preventDefault()
+            return
+          }
           invokeHandlers(event, props.onClick, (e) => {
-            if (!domContains(e.currentTarget, e.target)) {
-              return
-            }
             if (repeatedPress) {
               return
             }

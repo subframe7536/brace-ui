@@ -119,7 +119,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
 
   const getFormValueFor = (rawValue: ReadonlyArray<string>): Array<string> => {
     const formElement = form.getElement()
-    if (field.validation.registeredInputs.size === 0) {
+    if (!formElement) {
       return [...rawValue]
     }
 
@@ -132,7 +132,26 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
 
     return rawValue.filter((inputValue) => eligibleValues.has(inputValue))
   }
-  const getFormValue = (): Array<string> => getFormValueFor(untrack(value))
+  const getFormValue = (): Array<string> => {
+    const rawValue = untrack(value)
+    const formElement = form.getElement()
+    if (!formElement) {
+      return [...rawValue]
+    }
+
+    const successfulValues = new Set<string>()
+    for (const [input, registration] of field.validation.registeredInputs) {
+      if (
+        registration.value !== undefined &&
+        input.checked &&
+        isEligibleInput(input, formElement)
+      ) {
+        successfulValues.add(registration.value)
+      }
+    }
+
+    return rawValue.filter((inputValue) => successfulValues.has(inputValue))
+  }
 
   useRegisterFieldControl({
     field,
