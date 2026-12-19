@@ -476,6 +476,9 @@ export function createDialogPopupBehavior(
         },
         true,
       )
+      const releaseClickCapture = options.attachOutsideClickListener
+        ? attachEventListener(doc, 'click', outsidePress.clickCapture, true)
+        : undefined
       const releaseClick = options.attachOutsideClickListener
         ? attachEventListener(doc, 'click', outsidePress.click, false)
         : undefined
@@ -540,6 +543,7 @@ export function createDialogPopupBehavior(
         releasePointerMove()
         releasePointerUp()
         releasePointerCancel()
+        releaseClickCapture?.()
         releaseClick?.()
         releaseFocusIn()
         outsidePress.dispose()
