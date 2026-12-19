@@ -1896,3 +1896,41 @@ describe('overlay review follow-ups (Dialog)', () => {
     expect(document.activeElement).not.toBe(trigger)
   })
 })
+
+describe('audit regression F12: modal Dialog ignores single-finger touch outside drag', () => {
+  it('stays open on single-finger touch outside drag > 10px', () => {
+    render(() => (
+      <div>
+        <button>Outside</button>
+        <Dialog.Root defaultOpen modal>
+          <Dialog.Portal>
+            <Dialog.Backdrop data-testid="backdrop" />
+            <Dialog.Popup data-testid="popup">Modal Dialog</Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </div>
+    ))
+
+    const backdrop = screen.getByTestId('backdrop')
+    fireEvent.pointerDown(backdrop, {
+      button: 0,
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 10,
+    })
+    fireEvent.pointerMove(backdrop, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 80,
+      clientY: 80,
+    })
+    fireEvent.pointerUp(backdrop, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 80,
+      clientY: 80,
+    })
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+  })
+})

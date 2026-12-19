@@ -93,6 +93,24 @@ export function TooltipTrigger<Payload = unknown>(
   const [triggerEl, setTriggerEl] = createSignal<HTMLElement | undefined>(undefined)
 
   let lastPointerType: string | undefined
+  let isNestedTriggerHovered = false
+  let nestedTriggerOpenTimer: number | undefined
+
+  function clearNestedTriggerOpenTimer(): void {
+    if (nestedTriggerOpenTimer !== undefined) {
+      clearTimeout(nestedTriggerOpenTimer)
+      nestedTriggerOpenTimer = undefined
+    }
+  }
+
+  function isEnabledNestedTriggerTarget(target: EventTarget | null): boolean {
+    const el = untrack(triggerEl)
+    if (!el || !(target instanceof Element)) {
+      return false
+    }
+    const nearestTrigger = target.closest(`[${TOOLTIP_TRIGGER_IDENTIFIER}]`)
+    return nearestTrigger !== null && nearestTrigger !== el && containsComposed(el, nearestTrigger)
+  }
 
   const disabled = createMemo(() => Boolean(props.disabled) || Boolean(resolvedCtx()?.disabled()))
   const closeOnClick = createMemo(() => props.closeOnClick ?? true)
@@ -229,6 +247,7 @@ export function TooltipTrigger<Payload = unknown>(
   )
 
   onCleanup(() => {
+    clearNestedTriggerOpenTimer()
     const ctx = untrack(resolvedCtx)
     if (ctx && untrack(ctx.activeTriggerId) === untrack(triggerId)) {
       ctx.cancelPendingOpen()
@@ -295,6 +314,7 @@ export function TooltipTrigger<Payload = unknown>(
     }
     ctx.setCloseOnClick(untrack(closeOnClick))
     if (untrack(closeOnClick)) {
+      clearNestedTriggerOpenTimer()
       ctx.cancelPendingOpen()
       if (untrack(isOpenedByThisTrigger)) {
         ctx.setOpen(
@@ -311,6 +331,7 @@ export function TooltipTrigger<Payload = unknown>(
       return
     }
     if (untrack(closeOnClick)) {
+      clearNestedTriggerOpenTimer()
       ctx.cancelPendingOpen()
       if (untrack(isOpenedByThisTrigger)) {
         ctx.setOpen(
@@ -321,8 +342,64 @@ export function TooltipTrigger<Payload = unknown>(
     }
   }
 
+  const handleMouseOver = (event: MouseEvent) => {
+    const wasNestedTriggerHovered = isNestedTriggerHovered
+    const target = event.target instanceof Element ? event.target : null
+    const nestedTriggerHovered = isEnabledNestedTriggerTarget(target)
+    const el = untrack(triggerEl)
+    const ctx = untrack(resolvedCtx)
+
+    isNestedTriggerHovered = nestedTriggerHovered
+    if (nestedTriggerHovered) {
+      ctx?.cancelPendingOpen()
+      clearNestedTriggerOpenTimer()
+      if (
+        ctx &&
+        untrack(isOpenedByThisTrigger) &&
+        untrack(ctx.lastOpenChangeReason) === REASONS.triggerHover
+      ) {
+        ctx.setOpen(false, createOverlayChangeEventDetails(REASONS.triggerHover, event))
+      }
+      return
+    }
+
+    if (
+      wasNestedTriggerHovered &&
+      el &&
+      target &&
+      containsComposed(el, target) &&
+      !untrack(disabled) &&
+      ctx &&
+      !untrack(ctx.open) &&
+      !isTouchPointer()
+    ) {
+      const open = () => {
+        if (
+          !isNestedTriggerHovered &&
+          !untrack(disabled) &&
+          untrack(triggerEl)?.isConnected &&
+          !untrack(ctx.open)
+        ) {
+          activateAndOpen(REASONS.triggerHover, event)
+        }
+      }
+      const openDelay = getOpenDelay()
+      if (openDelay <= 0) {
+        clearNestedTriggerOpenTimer()
+        open()
+      } else {
+        clearNestedTriggerOpenTimer()
+        const win = el.ownerDocument.defaultView ?? window
+        nestedTriggerOpenTimer = win.setTimeout(() => {
+          nestedTriggerOpenTimer = undefined
+          open()
+        }, openDelay)
+      }
+    }
+  }
+
   const handleMouseEnter = (event: MouseEvent) => {
-    if (untrack(disabled) || isTouchPointer()) {
+    if (untrack(disabled) || isTouchPointer() || isEnabledNestedTriggerTarget(event.target)) {
       return
     }
     const ctx = untrack(resolvedCtx)
@@ -352,7 +429,7 @@ export function TooltipTrigger<Payload = unknown>(
       activateAndOpen(REASONS.triggerHover, event)
     } else {
       ctx.scheduleOpen(openDelay, () => {
-        if (!untrack(disabled) && untrack(triggerEl)?.isConnected) {
+        if (!isNestedTriggerHovered && !untrack(disabled) && untrack(triggerEl)?.isConnected) {
           activateAndOpen(REASONS.triggerHover, event)
         }
       })
@@ -370,6 +447,8 @@ export function TooltipTrigger<Payload = unknown>(
   }
 
   const handleMouseLeave = (event: MouseEvent) => {
+    isNestedTriggerHovered = false
+    clearNestedTriggerOpenTimer()
     lastPointerType = undefined
     const ctx = untrack(resolvedCtx)
     if (!ctx) {
@@ -415,8 +494,25 @@ export function TooltipTrigger<Payload = unknown>(
   }
 
   const handleFocus = (event: FocusEvent) => {
-    if (untrack(disabled)) {
+    if (untrack(disabled) || isEnabledNestedTriggerTarget(event.target)) {
       return
+    }
+    if (isTouchPointer()) {
+      return
+    }
+    if (lastPointerType === 'mouse' || lastPointerType === 'pen') {
+      const target = event.target instanceof Element ? event.target : untrack(triggerEl)
+      let isFocusVisible = false
+      if (target) {
+        try {
+          isFocusVisible = target.matches(':focus-visible')
+        } catch {
+          isFocusVisible = false
+        }
+      }
+      if (!isFocusVisible) {
+        return
+      }
     }
     const ctx = untrack(resolvedCtx)
     if (!ctx) {
@@ -427,6 +523,7 @@ export function TooltipTrigger<Payload = unknown>(
   }
 
   const handleBlur = (event: FocusEvent) => {
+    lastPointerType = undefined
     const ctx = untrack(resolvedCtx)
     if (!ctx || !untrack(isOpenedByThisTrigger)) {
       return
@@ -452,6 +549,7 @@ export function TooltipTrigger<Payload = unknown>(
     'aria-describedby',
     'onPointerEnter',
     'onPointerDown',
+    'onMouseOver',
     'onMouseEnter',
     'onMouseMove',
     'onMouseLeave',
@@ -490,6 +588,7 @@ export function TooltipTrigger<Payload = unknown>(
       ref={[props.ref, (node) => setTriggerEl(node)]}
       onPointerEnter={composeHandlers(props.onPointerEnter, handlePointerEnter)}
       onPointerDown={composeHandlers(props.onPointerDown, handlePointerDown)}
+      onMouseOver={composeHandlers(props.onMouseOver, handleMouseOver)}
       onMouseEnter={composeHandlers(props.onMouseEnter, handleMouseEnter)}
       onMouseMove={composeHandlers(props.onMouseMove, handleMouseMove)}
       onMouseLeave={composeHandlers(props.onMouseLeave, handleMouseLeave)}

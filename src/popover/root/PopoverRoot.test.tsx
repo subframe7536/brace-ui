@@ -511,6 +511,8 @@ describe('<Popover.Root />', () => {
 
       const outside = screen.getByRole('button', { name: 'Outside' })
       fireEvent.pointerDown(outside, { button: 0, pointerType: 'mouse' })
+      fireEvent.pointerUp(outside, { button: 0, pointerType: 'mouse' })
+      fireEvent.click(outside, { button: 0, detail: 1 })
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(reasons.at(-1)).toBe(REASONS.outsidePress)
     })
@@ -1838,10 +1840,16 @@ describe('<Popover.Root />', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Inner Trigger' }))
       expect(screen.getByTestId('inner-popup')).toBeTruthy()
 
-      fireEvent.pointerDown(screen.getByRole('button', { name: 'Outer Button' }), {
+      const outerButton = screen.getByRole('button', { name: 'Outer Button' })
+      fireEvent.pointerDown(outerButton, {
         button: 0,
         pointerType: 'mouse',
       })
+      fireEvent.pointerUp(outerButton, {
+        button: 0,
+        pointerType: 'mouse',
+      })
+      fireEvent.click(outerButton, { button: 0, detail: 1 })
       expect(screen.queryByTestId('inner-popup')).toBeNull()
       expect(screen.getByTestId('outer-popup')).toBeTruthy()
     })
@@ -2518,10 +2526,16 @@ describe('<Popover.Root />', () => {
       fireEvent.mouseEnter(screen.getByRole('button', { name: 'Hover' }))
       expect(screen.getByRole('dialog')).toBeTruthy()
 
-      fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside' }), {
+      const outsideHoverBtn = screen.getByRole('button', { name: 'Outside' })
+      fireEvent.pointerDown(outsideHoverBtn, {
         button: 0,
         pointerType: 'mouse',
       })
+      fireEvent.pointerUp(outsideHoverBtn, {
+        button: 0,
+        pointerType: 'mouse',
+      })
+      fireEvent.click(outsideHoverBtn, { button: 0, detail: 1 })
       expect(screen.queryByRole('dialog')).toBeNull()
     })
 
@@ -2654,7 +2668,7 @@ describe('<Popover.Root />', () => {
       expect(() => render(() => <Popover.Root />)).not.toThrow()
     })
 
-    it('supports touch outside press without immediate dismissal on pointermove', () => {
+    it('dismisses non-modal popover on single-finger touch outside drag > 10px (F12)', () => {
       render(() => (
         <div>
           <button>Outside</button>
@@ -2669,10 +2683,147 @@ describe('<Popover.Root />', () => {
       ))
 
       const outside = screen.getByRole('button', { name: 'Outside' })
-      fireEvent.pointerDown(outside, { button: 0, pointerType: 'touch', clientX: 10, clientY: 10 })
-      fireEvent.pointerMove(outside, { pointerType: 'touch', clientX: 100, clientY: 100 })
-      fireEvent.pointerUp(outside, { pointerType: 'touch', clientX: 100, clientY: 100 })
-      expect(screen.getByRole('dialog')).toBeTruthy()
+      fireEvent.pointerDown(outside, {
+        button: 0,
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 10,
+        clientY: 10,
+      })
+      fireEvent.pointerMove(outside, {
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 30,
+        clientY: 10,
+      })
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('dismisses non-modal popover on 5-10px touch drag upon pointerup and ignores multi-finger touch (F12)', () => {
+      const { unmount } = render(() => (
+        <div>
+          <button>Outside</button>
+          <Popover.Root defaultOpen>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>Touch Popover 2</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </div>
+      ))
+
+      const outside = screen.getByRole('button', { name: 'Outside' })
+      fireEvent.pointerDown(outside, {
+        button: 0,
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 10,
+        clientY: 10,
+      })
+      fireEvent.pointerMove(outside, {
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 18,
+        clientY: 10,
+      })
+      expect(screen.queryByRole('dialog')).not.toBeNull()
+      fireEvent.pointerUp(outside, {
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 18,
+        clientY: 10,
+      })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      unmount()
+
+      render(() => (
+        <div>
+          <button>Outside Multi</button>
+          <Popover.Root defaultOpen>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>Multi Touch Popover</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </div>
+      ))
+      const outsideMulti = screen.getByRole('button', { name: 'Outside Multi' })
+      fireEvent.pointerDown(outsideMulti, {
+        button: 0,
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 10,
+        clientY: 10,
+      })
+      fireEvent.pointerDown(outsideMulti, {
+        button: 0,
+        pointerId: 2,
+        pointerType: 'touch',
+        clientX: 40,
+        clientY: 40,
+      })
+      fireEvent.pointerMove(outsideMulti, {
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 80,
+        clientY: 80,
+      })
+      fireEvent.pointerUp(outsideMulti, {
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 80,
+        clientY: 80,
+      })
+      fireEvent.pointerUp(outsideMulti, {
+        pointerId: 2,
+        pointerType: 'touch',
+        clientX: 40,
+        clientY: 40,
+      })
+      expect(screen.queryByRole('dialog')).not.toBeNull()
+    })
+
+    it('closes modal Popover backdrop on full click rather than pointerdown, while modal="trap-focus" stays sloppy (F13)', () => {
+      const { unmount } = render(() => (
+        <Popover.Root defaultOpen modal>
+          <Popover.Portal>
+            <Popover.Backdrop data-testid="modal-backdrop" />
+            <Popover.Positioner>
+              <Popover.Popup>Modal Popover</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ))
+
+      const backdrop = screen.getByTestId('modal-backdrop')
+      fireEvent.pointerDown(backdrop, { button: 0, pointerType: 'mouse' })
+      expect(screen.queryByRole('dialog')).not.toBeNull()
+      fireEvent.pointerUp(backdrop, { button: 0, pointerType: 'mouse' })
+      expect(screen.queryByRole('dialog')).not.toBeNull()
+      fireEvent.click(backdrop, { button: 0, detail: 1 })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      unmount()
+
+      render(() => (
+        <div>
+          <button>Outside Trap</button>
+          <Popover.Root defaultOpen modal="trap-focus">
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>Trap Focus Popover</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </div>
+      ))
+
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside Trap' }), {
+        button: 0,
+        pointerType: 'mouse',
+      })
+      expect(screen.queryByRole('dialog')).toBeNull()
     })
 
     it('dismisses on clean touch tap outside', () => {

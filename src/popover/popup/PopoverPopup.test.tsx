@@ -307,6 +307,8 @@ describe('<Popover.Popup />', () => {
     // Simulate clicking outside focusable button: pointerdown dismisses and outsideButton receives focus.
     fireEvent.pointerDown(outsideButton, { button: 0, pointerType: 'mouse' })
     outsideButton.focus()
+    fireEvent.pointerUp(outsideButton, { button: 0, pointerType: 'mouse' })
+    fireEvent.click(outsideButton, { button: 0, detail: 1 })
     flush()
 
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -357,7 +359,10 @@ describe('<Popover.Popup />', () => {
     // 1. Non-focusable outside target -> restores focus to trigger.
     fireEvent.click(trigger)
     flush()
-    fireEvent.pointerDown(screen.getByTestId('non-focusable'), { button: 0, pointerType: 'mouse' })
+    const nonFocusable = screen.getByTestId('non-focusable')
+    fireEvent.pointerDown(nonFocusable, { button: 0, pointerType: 'mouse' })
+    fireEvent.pointerUp(nonFocusable, { button: 0, pointerType: 'mouse' })
+    fireEvent.click(nonFocusable, { button: 0, detail: 1 })
     flush()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(trigger)
@@ -365,17 +370,26 @@ describe('<Popover.Popup />', () => {
     // 2. Button inside <fieldset disabled> -> not focusable -> restores focus to trigger.
     fireEvent.click(trigger)
     flush()
-    fireEvent.pointerDown(screen.getByTestId('disabled-fieldset-btn'), {
+    const disabledFieldsetBtn = screen.getByTestId('disabled-fieldset-btn')
+    fireEvent.pointerDown(disabledFieldsetBtn, {
       button: 0,
       pointerType: 'mouse',
     })
+    fireEvent.pointerUp(disabledFieldsetBtn, {
+      button: 0,
+      pointerType: 'mouse',
+    })
+    fireEvent.click(disabledFieldsetBtn, { button: 0, detail: 1 })
     flush()
     expect(document.activeElement).toBe(trigger)
 
     // 3. Button inside [inert] -> not focusable -> restores focus to trigger.
     fireEvent.click(trigger)
     flush()
-    fireEvent.pointerDown(screen.getByTestId('inert-btn'), { button: 0, pointerType: 'mouse' })
+    const inertBtn = screen.getByTestId('inert-btn')
+    fireEvent.pointerDown(inertBtn, { button: 0, pointerType: 'mouse' })
+    fireEvent.pointerUp(inertBtn, { button: 0, pointerType: 'mouse' })
+    fireEvent.click(inertBtn, { button: 0, detail: 1 })
     flush()
     expect(document.activeElement).toBe(trigger)
 
@@ -384,6 +398,8 @@ describe('<Popover.Popup />', () => {
     flush()
     const summary = screen.getByTestId('outside-summary')
     fireEvent.pointerDown(summary, { button: 0, pointerType: 'mouse' })
+    fireEvent.pointerUp(summary, { button: 0, pointerType: 'mouse' })
+    fireEvent.click(summary, { button: 0, detail: 1 })
     flush()
     expect(document.activeElement).not.toBe(trigger)
 
@@ -392,6 +408,8 @@ describe('<Popover.Popup />', () => {
     flush()
     const programmatic = screen.getByTestId('programmatic-focusable')
     fireEvent.pointerDown(programmatic, { button: 0, pointerType: 'mouse' })
+    fireEvent.pointerUp(programmatic, { button: 0, pointerType: 'mouse' })
+    fireEvent.click(programmatic, { button: 0, detail: 1 })
     flush()
     expect(document.activeElement).not.toBe(trigger)
 
@@ -406,6 +424,18 @@ describe('<Popover.Popup />', () => {
     flush()
     shadowBtn.dispatchEvent(
       new MouseEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, button: 0 }),
+    )
+    shadowBtn.dispatchEvent(
+      new MouseEvent('pointerup', { bubbles: true, composed: true, cancelable: true, button: 0 }),
+    )
+    shadowBtn.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        button: 0,
+        detail: 1,
+      }),
     )
     flush()
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -427,6 +457,8 @@ describe('<Popover.Popup />', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open B' }))
     flush()
     fireEvent.pointerDown(summary, { button: 0, pointerType: 'mouse' })
+    fireEvent.pointerUp(summary, { button: 0, pointerType: 'mouse' })
+    fireEvent.click(summary, { button: 0, detail: 1 })
     flush()
     expect(document.activeElement).toBe(customFinalFocusEl)
   })

@@ -7,6 +7,7 @@ import { attachEventListener } from '../event-listener'
 import { REASONS } from '../reasons'
 
 import { createOutsidePressHandlers } from './outside-press'
+import type { OutsidePressMode } from './outside-press'
 import { isInsideOverlayLayer, isTopOverlay, pushOverlayLayer } from './overlay-stack'
 import type { OverlayStackEntry } from './overlay-stack'
 
@@ -65,6 +66,7 @@ export interface CreateOverlayDismissalOptions<
    * @default true
    */
   outsidePressCapture?: boolean
+  pressEvent?: OutsidePressMode | (() => OutsidePressMode)
   isOutsidePressEnabled?: () => boolean
   isInside?: (target: Node) => boolean
   createDetails?: (
@@ -243,6 +245,7 @@ export function createOverlayDismissal<
         const handlers = createOutsidePressHandlers({
           isEnabled: isOutsidePressEnabled,
           isInside,
+          ...(options.pressEvent ? { pressEvent: options.pressEvent } : {}),
           onPress: (event) => {
             const details = makeDetails(REASONS.outsidePress, event)
             options.onDismiss(REASONS.outsidePress, event, details)
@@ -254,6 +257,7 @@ export function createOverlayDismissal<
           attachEventListener(doc, 'pointermove', handlers.pointermove, outsidePressCapture),
           attachEventListener(doc, 'pointerup', handlers.pointerup, outsidePressCapture),
           attachEventListener(doc, 'pointercancel', handlers.pointercancel, outsidePressCapture),
+          attachEventListener(doc, 'click', handlers.clickCapture, true),
           attachEventListener(doc, 'click', handlers.click, false),
           () => handlers.dispose(),
         )

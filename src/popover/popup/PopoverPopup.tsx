@@ -328,6 +328,10 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
     open: ctx.open,
     enabled: () => Boolean(el()),
     layerEntry: ctx.layerEntry,
+    pressEvent: () => ({
+      mouse: ctx.modal() === 'trap-focus' ? 'sloppy' : 'intentional',
+      touch: 'sloppy',
+    }),
     // If another trigger is pressed, don't close the popup; that trigger switches it instead.
     isInside: (target) =>
       isInsideOverlayLayer(ctx.layerEntry, target) || ctx.isInsideAnyTrigger(target),

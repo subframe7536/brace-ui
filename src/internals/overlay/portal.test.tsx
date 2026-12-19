@@ -50,6 +50,8 @@ describe('overlay Portal owner-document fallback', () => {
     expect(document.body.querySelector('[data-testid="iframe-popup"]')).toBeNull()
 
     fireEvent.pointerDown(outsideEl, { button: 0, pointerType: 'mouse' })
+    fireEvent.pointerUp(outsideEl, { button: 0, pointerType: 'mouse' })
+    fireEvent.click(outsideEl, { button: 0, detail: 1 })
     flush()
     expect(doc.body.querySelector('[data-testid="iframe-popup"]')).toBeNull()
     iframe.remove()

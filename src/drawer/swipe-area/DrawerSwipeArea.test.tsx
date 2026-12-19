@@ -948,6 +948,7 @@ describe('drawer.SwipeArea', () => {
       fireEvent.pointerUp(document.body, { button: 0, pointerId: 2, pointerType: 'mouse' })
       fireEvent.pointerDown(document.body, { button: 0, pointerId: 3, pointerType: 'mouse' })
       fireEvent.pointerUp(document.body, { button: 0, pointerId: 3, pointerType: 'mouse' })
+      fireEvent.click(document.body, { button: 0, detail: 1 })
       expect(popup.hasAttribute('data-open')).toBe(false)
     })
   })
@@ -1059,6 +1060,7 @@ describe('drawer.SwipeArea', () => {
       // Outside press should work again since guard was restored on unmount
       fireEvent.pointerDown(document.body, { button: 0, pointerId: 2, pointerType: 'mouse' })
       fireEvent.pointerUp(document.body, { button: 0, pointerId: 2, pointerType: 'mouse' })
+      fireEvent.click(document.body, { button: 0, detail: 1 })
       expect(popup.hasAttribute('data-open')).toBe(false)
     })
   })

@@ -187,3 +187,100 @@ describe('<Tooltip.Trigger />', () => {
     expect(refEl).toBe(trigger)
   })
 })
+
+describe('audit regression F15: Tooltip nested trigger hover and non-focus-visible pointer focus', () => {
+  it('closes hover-opened parent tooltip when hovering nested child trigger, reopens on return, and preserves focus-opened parent', () => {
+    render(() => (
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          delay={0}
+          data-testid="outer-trigger"
+          render={(p) => <div {...p} role="button" tabindex={0} />}
+        >
+          Outer Area
+          <Tooltip.Root>
+            <Tooltip.Trigger delay={0} data-testid="inner-trigger">
+              Inner Button
+            </Tooltip.Trigger>
+            <Tooltip.Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Popup data-testid="inner-popup">Inner Tip</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Positioner>
+            <Tooltip.Popup data-testid="outer-popup">Outer Tip</Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    ))
+
+    const outerTrigger = screen.getByTestId('outer-trigger')
+    const innerTrigger = screen.getByTestId('inner-trigger')
+
+    fireEvent.pointerEnter(outerTrigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(outerTrigger)
+    fireEvent.mouseOver(outerTrigger)
+    expect(screen.queryByTestId('outer-popup')).not.toBeNull()
+
+    fireEvent.mouseOver(innerTrigger)
+    fireEvent.pointerEnter(innerTrigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(innerTrigger)
+    expect(screen.queryByTestId('outer-popup')).toBeNull()
+    expect(screen.queryByTestId('inner-popup')).not.toBeNull()
+
+    fireEvent.mouseLeave(innerTrigger, { relatedTarget: outerTrigger })
+    fireEvent.mouseOver(outerTrigger)
+    expect(screen.queryByTestId('inner-popup')).toBeNull()
+    expect(screen.queryByTestId('outer-popup')).not.toBeNull()
+
+    fireEvent.mouseLeave(outerTrigger)
+    expect(screen.queryByTestId('outer-popup')).toBeNull()
+
+    // Focus-opened parent tooltip must NOT be clobbered when hovering nested child
+    fireEvent.focus(outerTrigger)
+    expect(screen.queryByTestId('outer-popup')).not.toBeNull()
+    fireEvent.mouseOver(innerTrigger)
+    expect(screen.queryByTestId('outer-popup')).not.toBeNull()
+
+    // Focusing nested child must NOT open parent tooltip
+    fireEvent.blur(outerTrigger)
+    expect(screen.queryByTestId('outer-popup')).toBeNull()
+    fireEvent.focus(innerTrigger)
+    expect(screen.queryByTestId('outer-popup')).toBeNull()
+    expect(screen.queryByTestId('inner-popup')).not.toBeNull()
+  })
+
+  it('does not open on mouse/pen pointer focus without :focus-visible, but opens on keyboard :focus-visible focus', () => {
+    render(() => (
+      <Tooltip.Root>
+        <Tooltip.Trigger delay={0} data-testid="trigger">
+          Info
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Positioner>
+            <Tooltip.Popup data-testid="popup">Helpful tip</Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    ))
+
+    const trigger = screen.getByTestId('trigger')
+    const origMatches = trigger.matches.bind(trigger)
+    let focusVisible = false
+    vi.spyOn(trigger, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible' ? focusVisible : origMatches(selector),
+    )
+
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+    fireEvent.focus(trigger)
+    expect(screen.queryByTestId('popup')).toBeNull()
+
+    fireEvent.blur(trigger)
+    focusVisible = true
+    fireEvent.focus(trigger)
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+  })
+})

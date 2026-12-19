@@ -6,6 +6,7 @@ import type { FocusTarget } from '../../dialog/popup/DialogPopup'
 import { useDialogPortalContext } from '../../dialog/portal/DialogPortalContext'
 import { useDialogContext } from '../../dialog/root/DialogRootContext'
 import { composeHandlers } from '../../internals/events'
+import { isInsideOverlayLayer } from '../../internals/overlay/overlay-stack'
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -147,7 +148,20 @@ export function DrawerPopup(props: DrawerPopupProps): JSX.Element {
     initialFocus: () => props.initialFocus,
     finalFocus: () => props.finalFocus,
     defaultInitialFocus: 'popup',
+    outsidePressEvent: () => {
+      if (ctx.backdropElement() || ctx.modal() === true) {
+        return 'intentional'
+      }
+      return {
+        mouse: ctx.modal() === 'trap-focus' ? 'sloppy' : 'intentional',
+        touch: 'sloppy',
+      }
+    },
     isOutsidePressEnabled: () => drawerCtx.isOutsidePressEnabled(),
+    isInside: (target) =>
+      isInsideOverlayLayer(ctx.layerEntry, target) || ctx.hasMatchingTrigger(target),
+    isSuppressedOutsidePress: (event) => ctx.isSuppressedOutsideClick(event),
+    attachOutsideClickListener: true,
   })
   const [popupHeight, setPopupHeight] = createSignal(0)
   let popupHeightRef = 0

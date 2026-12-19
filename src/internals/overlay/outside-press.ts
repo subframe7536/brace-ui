@@ -44,11 +44,13 @@ export interface OutsidePressHandlers {
   pointermove: (event: PointerEvent) => void
   pointerup: (event: PointerEvent) => void
   pointercancel: (event: PointerEvent) => void
+  clickCapture: (event: MouseEvent) => void
   click: (event: MouseEvent) => void
 }
 
 export function createOutsidePressHandlers(options: OutsidePressOptions): OutsidePressHandlers {
   const pendingPointers = new Map<number, PendingPointer>()
+  const clickCaptureEligible = new WeakMap<Event, boolean>()
   let lifecycle: OutsidePressLifecycle = 'active'
   let gesture: OutsidePressGestureState = IDLE_GESTURE
   let lastPointerType = ''
@@ -158,14 +160,27 @@ export function createOutsidePressHandlers(options: OutsidePressOptions): Outsid
 
       const pending = pendingPointers.get(event.pointerId)
       if (
-        pending?.status === 'valid' &&
-        (Math.abs(event.clientX - pending.startX) > 5 ||
-          Math.abs(event.clientY - pending.startY) > 5)
+        pending?.status !== 'valid' ||
+        pendingPointers.size !== 1 ||
+        resolvePressEvent(event.pointerType) !== 'sloppy'
       ) {
-        pendingPointers.set(event.pointerId, {
-          status: 'invalid',
-          timeoutId: pending.timeoutId,
-        })
+        return
+      }
+
+      const target = getEventTarget(event)
+      if (isNode(target) && options.isInside(target)) {
+        return
+      }
+
+      const deltaX = Math.abs(event.clientX - pending.startX)
+      const deltaY = Math.abs(event.clientY - pending.startY)
+      const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY)
+
+      if (distance > 10) {
+        clearPointer(event)
+        if (options.isEnabled()) {
+          options.onPress(event)
+        }
       }
     },
     pointerup: (event) => {
@@ -205,8 +220,20 @@ export function createOutsidePressHandlers(options: OutsidePressOptions): Outsid
       transitionGesture(IDLE_GESTURE)
       clearPointer(event)
     },
+    clickCapture: (event) => {
+      if (lifecycle === 'disposed') {
+        return
+      }
+      const target = getEventTarget(event)
+      const eligible = isNode(target) && options.isEnabled() && !options.isInside(target)
+      clickCaptureEligible.set(event, eligible)
+    },
     click: (event) => {
       if (lifecycle === 'disposed' || resolvePressEvent(lastPointerType) !== 'intentional') {
+        return
+      }
+
+      if (clickCaptureEligible.get(event) === false) {
         return
       }
 
