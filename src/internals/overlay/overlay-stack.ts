@@ -7,6 +7,7 @@ export interface OverlayStackEntry {
   contentElement: Accessor<HTMLElement | undefined>
   triggerElement: Accessor<HTMLElement | undefined>
   ownerDocument?: Document | Accessor<Document | undefined>
+  parent?: OverlayStackEntry | undefined
 }
 
 const overlayStacks = new WeakMap<Document, Array<OverlayStackEntry>>()
@@ -36,9 +37,40 @@ function getOverlayStack(entry: OverlayStackEntry): Array<OverlayStackEntry> {
   return stack
 }
 
-export function pushOverlayLayer(entry: OverlayStackEntry): () => void {
+function isDescendantEntry(candidate: OverlayStackEntry, ancestor: OverlayStackEntry): boolean {
+  const seen = new Set<OverlayStackEntry>()
+  let current = candidate.parent
+  while (current && !seen.has(current)) {
+    if (current === ancestor) {
+      return true
+    }
+    seen.add(current)
+    current = current.parent
+  }
+  return false
+}
+
+export interface PushOverlayLayerOptions {
+  insertBeforeDescendants?: boolean
+}
+
+export function pushOverlayLayer(
+  entry: OverlayStackEntry,
+  options?: PushOverlayLayerOptions,
+): () => void {
   const overlayStack = getOverlayStack(entry)
-  overlayStack.push(entry)
+  const existingIndex = overlayStack.indexOf(entry)
+  if (existingIndex !== -1) {
+    overlayStack.splice(existingIndex, 1)
+  }
+  const firstDescendantIndex = options?.insertBeforeDescendants
+    ? overlayStack.findIndex((existing) => isDescendantEntry(existing, entry))
+    : -1
+  if (firstDescendantIndex !== -1) {
+    overlayStack.splice(firstDescendantIndex, 0, entry)
+  } else {
+    overlayStack.push(entry)
+  }
 
   return () => {
     const index = overlayStack.indexOf(entry)

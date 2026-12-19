@@ -37,8 +37,10 @@ export interface DialogContextValue<Payload = unknown> {
   openReason?: Accessor<string | undefined>
   openEvent?: Accessor<Event | undefined>
   resolveInteractionType?: (targetOpen: boolean) => InteractionType
+  ownerDocument?: Accessor<Document | undefined>
+  syncOwnerDocument?: () => void
   portalDocument?: Accessor<Document | undefined>
-  setPortalDocument?: (doc: Document | undefined) => void
+  registerPortalDocument?: (getter: Accessor<Document | undefined>) => () => void
   mounted: Accessor<boolean>
   transitionStatus: Accessor<TransitionStatus>
   transition: TransitionStatusController

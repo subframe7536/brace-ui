@@ -8,6 +8,8 @@ import { attachEventListener } from '../../internals/event-listener'
 import {
   createImeEscapeGuard,
   createOverlayChangeEventDetails,
+  isOverlayEscapeHandled,
+  markOverlayEscapeHandled,
 } from '../../internals/overlay/dismissal'
 import {
   getActiveElement,
@@ -90,7 +92,6 @@ export function createDialogPopupBehavior(
 ): DialogPopupBehavior {
   const { ctx } = options
   const [el, setElSignal] = createSignal<HTMLElement>()
-  const [docTick, setDocTick] = createSignal(0)
   const transitionRef = ctx.transition.createElementRef()
   const popupRef = createElementSetterRef(ctx.setPopupElement)
   const setEl = (node: HTMLElement | undefined): void => {
@@ -100,7 +101,7 @@ export function createDialogPopupBehavior(
       if (!node.isConnected) {
         queueMicrotask(() => {
           if (untrack(el) === node && node.isConnected) {
-            setDocTick((n) => n + 1)
+            ctx.syncOwnerDocument?.()
           }
         })
       }
@@ -108,6 +109,7 @@ export function createDialogPopupBehavior(
     setElSignal(node)
   }
   const resolvePopupDocument = (node: HTMLElement): Document =>
+    ctx.ownerDocument?.() ??
     (node.isConnected ? node.ownerDocument : undefined) ??
     ctx.portalDocument?.() ??
     node.ownerDocument
@@ -129,18 +131,31 @@ export function createDialogPopupBehavior(
 
   // Register overlay layer before focus management so opening a nested or sibling dialog
   // updates the top-layer stack before focus moves into the new popup.
+  let registeredDoc: Document | null = null
   createEffect(
     () => {
-      docTick()
       const isOpen = ctx.open()
       const node = el()
-      return isOpen && node ? resolvePopupDocument(node) : null
+      return {
+        isOpen,
+        doc: isOpen && node ? resolvePopupDocument(node) : null,
+      }
     },
-    (doc) => {
+    ({ isOpen, doc }) => {
+      if (!isOpen) {
+        registeredDoc = null
+        return
+      }
       if (!doc) {
         return
       }
-      return untrack(() => pushOverlayLayer(ctx.layerEntry))
+      const isDocumentMigration = registeredDoc !== null && registeredDoc !== doc
+      registeredDoc = doc
+      return untrack(() =>
+        pushOverlayLayer(ctx.layerEntry, {
+          insertBeforeDescendants: isDocumentMigration,
+        }),
+      )
     },
   )
 
@@ -304,7 +319,6 @@ export function createDialogPopupBehavior(
   // Escape key & outside-press dismissal
   createEffect(
     () => {
-      docTick()
       const isOpen = ctx.open()
       const node = el()
       return {
@@ -324,7 +338,12 @@ export function createDialogPopupBehavior(
 
       const imeGuard = createImeEscapeGuard(doc)
       const releaseKeyDown = attachEventListener(doc, 'keydown', (event) => {
-        if (event.key !== 'Escape' || event.defaultPrevented || imeGuard.isImeEscape(event)) {
+        if (
+          event.key !== 'Escape' ||
+          event.defaultPrevented ||
+          isOverlayEscapeHandled(event) ||
+          imeGuard.isImeEscape(event)
+        ) {
           return
         }
         if (!isTopOverlay(ctx.layerEntry)) {
@@ -342,6 +361,7 @@ export function createDialogPopupBehavior(
           dismissedByEscape = false
         }
         if (!details.isCanceled && !details.isPropagationAllowed) {
+          markOverlayEscapeHandled(event)
           event.stopPropagation()
         }
       })

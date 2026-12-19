@@ -1,6 +1,7 @@
 import { fireEvent, render } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
-import { describe, expect, it } from 'vitest'
+import { attribution } from 'solid-js/attribution'
+import { describe, expect, it, vi } from 'vitest'
 
 import { Combobox } from '../../combobox'
 import { Dialog } from '../../dialog'
@@ -528,5 +529,683 @@ describe('overlay Portal owner-document fallback', () => {
     sRes.unmount()
 
     iframe.remove()
+  })
+
+  it('keeps initially-open nested iframe Dialog and Drawer open on child click, closes only top layer per Escape, and cleans up old-document listeners and stack entries', async () => {
+    const { iframe, doc, host } = createIframeHost()
+    const [parentOpen, setParentOpen] = createSignal(true)
+    const [childOpen, setChildOpen] = createSignal(true)
+    let childClicks = 0
+
+    // Track keydown listeners added/removed on the main document to verify old-document cleanup.
+    const mainKeydownListeners = new Set<EventListenerOrEventListenerObject>()
+    const origAdd = document.addEventListener.bind(document)
+    const origRemove = document.removeEventListener.bind(document)
+    document.addEventListener = ((
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions,
+    ) => {
+      if (type === 'keydown' && listener) {
+        mainKeydownListeners.add(listener)
+      }
+      return origAdd(type, listener, options)
+    }) as typeof document.addEventListener
+    document.removeEventListener = ((
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | EventListenerOptions,
+    ) => {
+      if (type === 'keydown' && listener) {
+        mainKeydownListeners.delete(listener)
+      }
+      return origRemove(type, listener, options)
+    }) as typeof document.removeEventListener
+
+    try {
+      const res = render(
+        () => (
+          <Dialog.Root open={parentOpen()} onOpenChange={setParentOpen}>
+            <Dialog.Portal container={doc.body}>
+              <Dialog.Popup data-testid="nested-iframe-parent">
+                <div>Parent Dialog</div>
+                <Drawer.Root open={childOpen()} onOpenChange={setChildOpen}>
+                  <Drawer.Trigger>Open Child Drawer</Drawer.Trigger>
+                  <Drawer.Portal>
+                    <Drawer.Viewport>
+                      <Drawer.Popup data-testid="nested-iframe-child">
+                        <button
+                          type="button"
+                          data-testid="nested-iframe-child-btn"
+                          onClick={() => {
+                            childClicks += 1
+                          }}
+                        >
+                          Child Action
+                        </button>
+                      </Drawer.Popup>
+                    </Drawer.Viewport>
+                  </Drawer.Portal>
+                </Drawer.Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        ),
+        { container: host },
+      )
+      flush()
+      await Promise.resolve()
+      flush()
+
+      const parentPopup = doc.body.querySelector('[data-testid="nested-iframe-parent"]')
+      const childPopup = doc.body.querySelector('[data-testid="nested-iframe-child"]')
+      const childBtn = doc.body.querySelector('[data-testid="nested-iframe-child-btn"]')
+      expect(parentPopup).not.toBeNull()
+      expect(childPopup).not.toBeNull()
+      expect(childBtn).not.toBeNull()
+      expect(parentPopup?.ownerDocument).toBe(doc)
+      expect(childPopup?.ownerDocument).toBe(doc)
+
+      // Old main-document listeners must be cleaned up once child connects into iframe document.
+      expect(mainKeydownListeners.size).toBe(0)
+
+      // Main-document Escape must not dismiss either iframe layer.
+      fireEvent.keyDown(document, { key: 'Escape' })
+      flush()
+      expect(parentOpen()).toBe(true)
+      expect(childOpen()).toBe(true)
+
+      // Opening a separate main-document Dialog verifies the child Drawer did not leak onto document's overlay stack.
+      const [mainOpen, setMainOpen] = createSignal(true)
+      const mainRes = render(() => (
+        <Dialog.Root open={mainOpen()} onOpenChange={setMainOpen}>
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="main-doc-isolation-dialog">Main Dialog</Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ))
+      flush()
+      expect(
+        document.body.querySelector('[data-testid="main-doc-isolation-dialog"]'),
+      ).not.toBeNull()
+      fireEvent.keyDown(document, { key: 'Escape' })
+      flush()
+      expect(mainOpen()).toBe(false)
+      expect(document.body.querySelector('[data-testid="main-doc-isolation-dialog"]')).toBeNull()
+      expect(parentOpen()).toBe(true)
+      expect(childOpen()).toBe(true)
+      mainRes.unmount()
+
+      // Clicking inside child Drawer must invoke callback and keep BOTH layers open.
+      fireEvent.pointerDown(childBtn!, { button: 0, pointerType: 'mouse' })
+      fireEvent.pointerUp(childBtn!, { button: 0, pointerType: 'mouse' })
+      fireEvent.click(childBtn!)
+      flush()
+      expect(childClicks).toBe(1)
+      expect(childOpen()).toBe(true)
+      expect(parentOpen()).toBe(true)
+      expect(doc.body.querySelector('[data-testid="nested-iframe-child"]')).not.toBeNull()
+      expect(doc.body.querySelector('[data-testid="nested-iframe-parent"]')).not.toBeNull()
+
+      // First Escape closes only the top child Drawer.
+      fireEvent.keyDown(doc, { key: 'Escape' })
+      flush()
+      expect(childOpen()).toBe(false)
+      expect(parentOpen()).toBe(true)
+      expect(doc.body.querySelector('[data-testid="nested-iframe-child"]')).toBeNull()
+      expect(doc.body.querySelector('[data-testid="nested-iframe-parent"]')).not.toBeNull()
+
+      // Second Escape closes the parent Dialog.
+      fireEvent.keyDown(doc, { key: 'Escape' })
+      flush()
+      expect(parentOpen()).toBe(false)
+      expect(doc.body.querySelector('[data-testid="nested-iframe-parent"]')).toBeNull()
+
+      res.unmount()
+      expect(mainKeydownListeners.size).toBe(0)
+    } finally {
+      document.addEventListener = origAdd
+      document.removeEventListener = origRemove
+      iframe.remove()
+    }
+  })
+
+  it('matches same-document and explicit iframe child-container controls for initially-open nested Dialog and Drawer', async () => {
+    // Control 1: same-document
+    const [sameParentOpen, setSameParentOpen] = createSignal(true)
+    const [sameChildOpen, setSameChildOpen] = createSignal(true)
+    let sameClicks = 0
+    const sameRes = render(() => (
+      <Dialog.Root open={sameParentOpen()} onOpenChange={setSameParentOpen}>
+        <Dialog.Portal>
+          <Dialog.Popup data-testid="same-doc-parent">
+            <Drawer.Root open={sameChildOpen()} onOpenChange={setSameChildOpen}>
+              <Drawer.Trigger>Open</Drawer.Trigger>
+              <Drawer.Portal>
+                <Drawer.Viewport>
+                  <Drawer.Popup data-testid="same-doc-child">
+                    <button
+                      type="button"
+                      data-testid="same-doc-child-btn"
+                      onClick={() => {
+                        sameClicks += 1
+                      }}
+                    >
+                      Action
+                    </button>
+                  </Drawer.Popup>
+                </Drawer.Viewport>
+              </Drawer.Portal>
+            </Drawer.Root>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+    flush()
+    await Promise.resolve()
+    flush()
+
+    const sameBtn = document.body.querySelector('[data-testid="same-doc-child-btn"]')
+    expect(sameBtn).not.toBeNull()
+    fireEvent.pointerDown(sameBtn!, { button: 0, pointerType: 'mouse' })
+    fireEvent.pointerUp(sameBtn!, { button: 0, pointerType: 'mouse' })
+    fireEvent.click(sameBtn!)
+    flush()
+    expect(sameClicks).toBe(1)
+    expect(sameParentOpen()).toBe(true)
+    expect(sameChildOpen()).toBe(true)
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    expect(sameChildOpen()).toBe(false)
+    expect(sameParentOpen()).toBe(true)
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    expect(sameParentOpen()).toBe(false)
+    sameRes.unmount()
+
+    // Control 2: explicit iframe container on both parent and child
+    const { iframe, doc, host } = createIframeHost()
+    const [expParentOpen, setExpParentOpen] = createSignal(true)
+    const [expChildOpen, setExpChildOpen] = createSignal(true)
+    let expClicks = 0
+    const expRes = render(
+      () => (
+        <Dialog.Root open={expParentOpen()} onOpenChange={setExpParentOpen}>
+          <Dialog.Portal container={doc.body}>
+            <Dialog.Popup data-testid="explicit-iframe-parent">
+              <Drawer.Root open={expChildOpen()} onOpenChange={setExpChildOpen}>
+                <Drawer.Trigger>Open</Drawer.Trigger>
+                <Drawer.Portal container={doc.body}>
+                  <Drawer.Viewport>
+                    <Drawer.Popup data-testid="explicit-iframe-child">
+                      <button
+                        type="button"
+                        data-testid="explicit-iframe-child-btn"
+                        onClick={() => {
+                          expClicks += 1
+                        }}
+                      >
+                        Action
+                      </button>
+                    </Drawer.Popup>
+                  </Drawer.Viewport>
+                </Drawer.Portal>
+              </Drawer.Root>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ),
+      { container: host },
+    )
+    flush()
+    await Promise.resolve()
+    flush()
+
+    const expBtn = doc.body.querySelector('[data-testid="explicit-iframe-child-btn"]')
+    expect(expBtn).not.toBeNull()
+    fireEvent.pointerDown(expBtn!, { button: 0, pointerType: 'mouse' })
+    fireEvent.pointerUp(expBtn!, { button: 0, pointerType: 'mouse' })
+    fireEvent.click(expBtn!)
+    flush()
+    expect(expClicks).toBe(1)
+    expect(expParentOpen()).toBe(true)
+    expect(expChildOpen()).toBe(true)
+
+    fireEvent.keyDown(doc, { key: 'Escape' })
+    flush()
+    expect(expChildOpen()).toBe(false)
+    expect(expParentOpen()).toBe(true)
+
+    fireEvent.keyDown(doc, { key: 'Escape' })
+    flush()
+    expect(expParentOpen()).toBe(false)
+    expRes.unmount()
+    iframe.remove()
+  })
+
+  it('keeps parent below logical child when parent Dialog migrates from iframe A to iframe B where child Drawer is already open', async () => {
+    const iframeA = createIframeHost()
+    const iframeB = createIframeHost()
+    const [parentOpen, setParentOpen] = createSignal(true)
+    const [childOpen, setChildOpen] = createSignal(true)
+    const [parentContainer, setParentContainer] = createSignal<Element>(iframeA.doc.body)
+    let childClicks = 0
+
+    try {
+      const res = render(() => (
+        <Dialog.Root open={parentOpen()} onOpenChange={setParentOpen}>
+          <Dialog.Portal container={parentContainer()}>
+            <Dialog.Popup data-testid="migrate-parent-dialog">
+              <div>Parent Dialog</div>
+              <Drawer.Root open={childOpen()} onOpenChange={setChildOpen}>
+                <Drawer.Trigger>Open Child Drawer</Drawer.Trigger>
+                <Drawer.Portal container={iframeB.doc.body}>
+                  <Drawer.Viewport>
+                    <Drawer.Popup data-testid="migrate-child-drawer">
+                      <button
+                        type="button"
+                        data-testid="migrate-child-btn"
+                        onClick={() => {
+                          childClicks += 1
+                        }}
+                      >
+                        Child Action
+                      </button>
+                    </Drawer.Popup>
+                  </Drawer.Viewport>
+                </Drawer.Portal>
+              </Drawer.Root>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ))
+      flush()
+      await Promise.resolve()
+      flush()
+
+      expect(iframeA.doc.body.querySelector('[data-testid="migrate-parent-dialog"]')).not.toBeNull()
+      expect(iframeB.doc.body.querySelector('[data-testid="migrate-child-drawer"]')).not.toBeNull()
+
+      // Migrate only the parent Dialog from iframe A to iframe B while both stay open.
+      setParentContainer(iframeB.doc.body)
+      flush()
+      await Promise.resolve()
+      flush()
+
+      expect(iframeB.doc.body.querySelector('[data-testid="migrate-parent-dialog"]')).not.toBeNull()
+      expect(iframeB.doc.body.querySelector('[data-testid="migrate-child-drawer"]')).not.toBeNull()
+      expect(iframeA.doc.body.querySelector('[data-testid="migrate-parent-dialog"]')).toBeNull()
+
+      // Old iframe A Escape must not dismiss either layer.
+      fireEvent.keyDown(iframeA.doc, { key: 'Escape' })
+      flush()
+      expect(parentOpen()).toBe(true)
+      expect(childOpen()).toBe(true)
+
+      // Clicking inside child Drawer must invoke callback and keep BOTH layers open.
+      const childBtn = iframeB.doc.body.querySelector('[data-testid="migrate-child-btn"]')
+      expect(childBtn).not.toBeNull()
+      fireEvent.pointerDown(childBtn!, { button: 0, pointerType: 'mouse' })
+      fireEvent.pointerUp(childBtn!, { button: 0, pointerType: 'mouse' })
+      fireEvent.click(childBtn!)
+      flush()
+      expect(childClicks).toBe(1)
+      expect(parentOpen()).toBe(true)
+      expect(childOpen()).toBe(true)
+
+      // First Escape on iframe B closes only the child Drawer; second Escape closes the parent Dialog.
+      fireEvent.keyDown(iframeB.doc, { key: 'Escape' })
+      flush()
+      expect(childOpen()).toBe(false)
+      expect(parentOpen()).toBe(true)
+
+      fireEvent.keyDown(iframeB.doc, { key: 'Escape' })
+      flush()
+      expect(parentOpen()).toBe(false)
+      res.unmount()
+    } finally {
+      iframeA.iframe.remove()
+      iframeB.iframe.remove()
+    }
+  })
+
+  it('closes child before parent on immediate Escape after parent migration and when Drawer/Dialog roles are swapped', async () => {
+    const iframeA = createIframeHost()
+    const iframeB = createIframeHost()
+
+    try {
+      // Fresh fixture: immediate Escape right after parent Dialog migrates A -> B (no prior click).
+      const [pOpen1, setPOpen1] = createSignal(true)
+      const [cOpen1, setCOpen1] = createSignal(true)
+      const [pContainer1, setPContainer1] = createSignal<Element>(iframeA.doc.body)
+      const res1 = render(() => (
+        <Dialog.Root open={pOpen1()} onOpenChange={setPOpen1}>
+          <Dialog.Portal container={pContainer1()}>
+            <Dialog.Popup data-testid="fresh-esc-parent">
+              <Drawer.Root
+                open={cOpen1()}
+                onOpenChange={(next) => {
+                  setCOpen1(next)
+                  flush()
+                }}
+              >
+                <Drawer.Portal container={iframeB.doc.body}>
+                  <Drawer.Viewport>
+                    <Drawer.Popup data-testid="fresh-esc-child">Child</Drawer.Popup>
+                  </Drawer.Viewport>
+                </Drawer.Portal>
+              </Drawer.Root>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ))
+      flush()
+      await Promise.resolve()
+      flush()
+
+      setPContainer1(iframeB.doc.body)
+      flush()
+      await Promise.resolve()
+      flush()
+
+      fireEvent.keyDown(iframeB.doc, { key: 'Escape' })
+      flush()
+      expect(cOpen1()).toBe(false)
+      expect(pOpen1()).toBe(true)
+
+      fireEvent.keyDown(iframeB.doc, { key: 'Escape' })
+      flush()
+      expect(pOpen1()).toBe(false)
+      res1.unmount()
+
+      // Swapped roles: Parent Drawer (A -> B) with Child Dialog (B).
+      const [pOpen2, setPOpen2] = createSignal(true)
+      const [cOpen2, setCOpen2] = createSignal(true)
+      const [pContainer2, setPContainer2] = createSignal<Element>(iframeA.doc.body)
+      let dialogClicks = 0
+      const res2 = render(() => (
+        <Drawer.Root open={pOpen2()} onOpenChange={setPOpen2}>
+          <Drawer.Portal container={pContainer2()}>
+            <Drawer.Viewport>
+              <Drawer.Popup data-testid="swapped-parent-drawer">
+                <Dialog.Root open={cOpen2()} onOpenChange={setCOpen2}>
+                  <Dialog.Portal container={iframeB.doc.body}>
+                    <Dialog.Popup data-testid="swapped-child-dialog">
+                      <button
+                        type="button"
+                        data-testid="swapped-child-btn"
+                        onClick={() => {
+                          dialogClicks += 1
+                        }}
+                      >
+                        Dialog Action
+                      </button>
+                    </Dialog.Popup>
+                  </Dialog.Portal>
+                </Dialog.Root>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ))
+      flush()
+      await Promise.resolve()
+      flush()
+
+      setPContainer2(iframeB.doc.body)
+      flush()
+      await Promise.resolve()
+      flush()
+
+      const btn = iframeB.doc.body.querySelector('[data-testid="swapped-child-btn"]')
+      expect(btn).not.toBeNull()
+      fireEvent.pointerDown(btn!, { button: 0, pointerType: 'mouse' })
+      fireEvent.pointerUp(btn!, { button: 0, pointerType: 'mouse' })
+      fireEvent.click(btn!)
+      flush()
+      expect(dialogClicks).toBe(1)
+      expect(pOpen2()).toBe(true)
+      expect(cOpen2()).toBe(true)
+
+      fireEvent.keyDown(iframeB.doc, { key: 'Escape' })
+      flush()
+      expect(cOpen2()).toBe(false)
+      expect(pOpen2()).toBe(true)
+
+      fireEvent.keyDown(iframeB.doc, { key: 'Escape' })
+      flush()
+      expect(pOpen2()).toBe(false)
+      res2.unmount()
+    } finally {
+      iframeA.iframe.remove()
+      iframeB.iframe.remove()
+    }
+  })
+
+  it('preserves 3-layer hierarchy, unrelated layer relative order, and simultaneous dual-layer migration across documents', async () => {
+    const iframeA = createIframeHost()
+    const iframeB = createIframeHost()
+
+    try {
+      // 3-layer nesting (Grandparent in A, Parent in B, Child in B) plus an unrelated top layer in B.
+      const [gpOpen, setGpOpen] = createSignal(true)
+      const [pOpen, setPOpen] = createSignal(true)
+      const [cOpen, setCOpen] = createSignal(true)
+      const [unrelatedOpen, setUnrelatedOpen] = createSignal(false)
+      const [gpContainer, setGpContainer] = createSignal<Element>(iframeA.doc.body)
+
+      const res = render(() => (
+        <div>
+          <Dialog.Root open={gpOpen()} onOpenChange={setGpOpen}>
+            <Dialog.Portal container={gpContainer()}>
+              <Dialog.Popup data-testid="gp-dialog">
+                <Dialog.Root open={pOpen()} onOpenChange={setPOpen}>
+                  <Dialog.Portal container={iframeB.doc.body}>
+                    <Dialog.Popup data-testid="p-dialog">
+                      <Drawer.Root open={cOpen()} onOpenChange={setCOpen}>
+                        <Drawer.Portal container={iframeB.doc.body}>
+                          <Drawer.Viewport>
+                            <Drawer.Popup data-testid="c-drawer">Child</Drawer.Popup>
+                          </Drawer.Viewport>
+                        </Drawer.Portal>
+                      </Drawer.Root>
+                    </Dialog.Popup>
+                  </Dialog.Portal>
+                </Dialog.Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+
+          <Dialog.Root open={unrelatedOpen()} onOpenChange={setUnrelatedOpen}>
+            <Dialog.Portal container={iframeB.doc.body}>
+              <Dialog.Popup data-testid="unrelated-top-dialog">Unrelated</Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </div>
+      ))
+      flush()
+      await Promise.resolve()
+      flush()
+
+      // Open unrelated dialog in iframe B AFTER child so stack in B is [Parent, Child, Unrelated].
+      setUnrelatedOpen(true)
+      flush()
+      await Promise.resolve()
+      flush()
+
+      // Migrate Grandparent from A -> B. Stack in B should become [Grandparent, Parent, Child, Unrelated].
+      setGpContainer(iframeB.doc.body)
+      flush()
+      await Promise.resolve()
+      flush()
+
+      // Escape order: Unrelated -> Child -> Parent -> Grandparent.
+      fireEvent.keyDown(iframeB.doc, { key: 'Escape' })
+      flush()
+      expect(unrelatedOpen()).toBe(false)
+      expect(cOpen()).toBe(true)
+      expect(pOpen()).toBe(true)
+      expect(gpOpen()).toBe(true)
+
+      fireEvent.keyDown(iframeB.doc, { key: 'Escape' })
+      flush()
+      expect(cOpen()).toBe(false)
+      expect(pOpen()).toBe(true)
+      expect(gpOpen()).toBe(true)
+
+      fireEvent.keyDown(iframeB.doc, { key: 'Escape' })
+      flush()
+      expect(pOpen()).toBe(false)
+      expect(gpOpen()).toBe(true)
+
+      fireEvent.keyDown(iframeB.doc, { key: 'Escape' })
+      flush()
+      expect(gpOpen()).toBe(false)
+      res.unmount()
+
+      // Simultaneous dual-layer migration: both Parent and Child switch A -> B together.
+      const [simParentOpen, setSimParentOpen] = createSignal(true)
+      const [simChildOpen, setSimChildOpen] = createSignal(true)
+      const [sharedContainer, setSharedContainer] = createSignal<Element>(iframeA.doc.body)
+      let simClicks = 0
+      const simRes = render(() => (
+        <Dialog.Root open={simParentOpen()} onOpenChange={setSimParentOpen}>
+          <Dialog.Portal container={sharedContainer()}>
+            <Dialog.Popup data-testid="sim-parent">
+              <Drawer.Root open={simChildOpen()} onOpenChange={setSimChildOpen}>
+                <Drawer.Portal container={sharedContainer()}>
+                  <Drawer.Viewport>
+                    <Drawer.Popup data-testid="sim-child">
+                      <button
+                        type="button"
+                        data-testid="sim-child-btn"
+                        onClick={() => {
+                          simClicks += 1
+                        }}
+                      >
+                        Sim Child
+                      </button>
+                    </Drawer.Popup>
+                  </Drawer.Viewport>
+                </Drawer.Portal>
+              </Drawer.Root>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ))
+      flush()
+      await Promise.resolve()
+      flush()
+
+      setSharedContainer(iframeB.doc.body)
+      flush()
+      await Promise.resolve()
+      flush()
+
+      // Old iframe A Escape must not dismiss either layer.
+      fireEvent.keyDown(iframeA.doc, { key: 'Escape' })
+      flush()
+      expect(simParentOpen()).toBe(true)
+      expect(simChildOpen()).toBe(true)
+
+      const simBtn = iframeB.doc.body.querySelector('[data-testid="sim-child-btn"]')
+      expect(simBtn).not.toBeNull()
+      fireEvent.pointerDown(simBtn!, { button: 0, pointerType: 'mouse' })
+      fireEvent.pointerUp(simBtn!, { button: 0, pointerType: 'mouse' })
+      fireEvent.click(simBtn!)
+      flush()
+      expect(simClicks).toBe(1)
+      expect(simParentOpen()).toBe(true)
+      expect(simChildOpen()).toBe(true)
+
+      fireEvent.keyDown(iframeB.doc, { key: 'Escape' })
+      flush()
+      expect(simChildOpen()).toBe(false)
+      expect(simParentOpen()).toBe(true)
+
+      fireEvent.keyDown(iframeB.doc, { key: 'Escape' })
+      flush()
+      expect(simParentOpen()).toBe(false)
+      simRes.unmount()
+    } finally {
+      iframeA.iframe.remove()
+      iframeB.iframe.remove()
+    }
+  })
+
+  it('does not emit Solid EFFECT_RELAY_TEAR diagnostics for initially-open or cross-document migrating Dialog/Drawer portals', async () => {
+    const iframeA = createIframeHost()
+    const iframeB = createIframeHost()
+    const messages: Array<string> = []
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args) => {
+      messages.push(args.map(String).join(' '))
+    })
+    const infoSpy = vi.spyOn(console, 'info').mockImplementation((...args) => {
+      messages.push(args.map(String).join(' '))
+    })
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      messages.push(args.map(String).join(' '))
+    })
+    attribution.enable()
+
+    try {
+      const [parentOpen, setParentOpen] = createSignal(true)
+      const [childOpen, setChildOpen] = createSignal(true)
+      const [container, setContainer] = createSignal<Element>(iframeA.doc.body)
+
+      const res = render(
+        () => (
+          <Dialog.Root open={parentOpen()} onOpenChange={setParentOpen}>
+            <Dialog.Portal container={container()}>
+              <Dialog.Popup data-testid="diag-parent">
+                <Drawer.Root open={childOpen()} onOpenChange={setChildOpen}>
+                  <Drawer.Trigger>Open</Drawer.Trigger>
+                  <Drawer.Portal>
+                    <Drawer.Viewport>
+                      <Drawer.Popup data-testid="diag-child">Child</Drawer.Popup>
+                    </Drawer.Viewport>
+                  </Drawer.Portal>
+                </Drawer.Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        ),
+        { container: iframeA.host },
+      )
+      flush()
+      await Promise.resolve()
+      flush()
+
+      setContainer(iframeB.doc.body)
+      flush()
+      await Promise.resolve()
+      flush()
+
+      setContainer(iframeA.doc.body)
+      flush()
+      await Promise.resolve()
+      flush()
+
+      setChildOpen(false)
+      flush()
+      setChildOpen(true)
+      flush()
+      await Promise.resolve()
+      flush()
+
+      res.unmount()
+
+      const relayTears = messages.filter((msg) => msg.includes('EFFECT_RELAY_TEAR'))
+      expect(relayTears).toEqual([])
+    } finally {
+      attribution.disable()
+      warnSpy.mockRestore()
+      infoSpy.mockRestore()
+      logSpy.mockRestore()
+      iframeA.iframe.remove()
+      iframeB.iframe.remove()
+    }
   })
 })

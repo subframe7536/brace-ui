@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, flush, untrack } from 'solid-js'
+import type { Accessor } from 'solid-js'
 
 import { createControllableValue } from '../../internals/controllable-value'
 import { createOverlayChangeEventDetails } from '../../internals/overlay/dismissal'
@@ -124,7 +125,10 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
 
   const [openReason, setOpenReason] = createSignal<string | undefined>(undefined)
   const [openEvent, setOpenEvent] = createSignal<Event | undefined>(undefined)
-  const [portalDocument, setPortalDocument] = createSignal<Document | undefined>(undefined)
+  const [portalDocumentAccessor, setPortalDocumentAccessor] = createSignal<
+    Accessor<Document | undefined> | undefined
+  >(undefined)
+  const portalDocument = createMemo(() => portalDocumentAccessor()?.())
   let pendingTransitionReason: {
     target: boolean
     reason: string
@@ -297,18 +301,48 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
 
   const nested = createMemo(() => parentDialog !== undefined)
 
+  const [ownerDocTick, setOwnerDocTick] = createSignal(0)
+  const syncOwnerDocument = (): void => {
+    setOwnerDocTick((n) => n + 1)
+  }
+  const registerPortalDocument = (getter: Accessor<Document | undefined>): (() => void) => {
+    setPortalDocumentAccessor(() => getter)
+    return () => {
+      setPortalDocumentAccessor((current) => (current === getter ? undefined : current))
+    }
+  }
+
   const resolvedOwnerDocument = createMemo(() => {
+    ownerDocTick()
+    const portalDoc = portalDocument()
     const popup = popupElement()
     if (popup && popup.isConnected) {
       return popup.ownerDocument
     }
-    return portalDocument() ?? popup?.ownerDocument
+    return portalDoc ?? popup?.ownerDocument
+  })
+
+  createEffect(portalDocument, (doc) => {
+    if (!doc) {
+      return
+    }
+    queueMicrotask(() => {
+      const popup = untrack(popupElement)
+      if (
+        popup?.isConnected &&
+        popup.ownerDocument === doc &&
+        untrack(resolvedOwnerDocument) !== doc
+      ) {
+        syncOwnerDocument()
+      }
+    })
   })
 
   const layerEntry: OverlayStackEntry = {
     contentElement: popupElement,
     triggerElement,
     ownerDocument: resolvedOwnerDocument,
+    parent: parentDialog?.layerEntry,
   }
 
   function registerNestedOpen(): () => void {
@@ -423,8 +457,10 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     openReason,
     openEvent,
     resolveInteractionType,
+    ownerDocument: resolvedOwnerDocument,
+    syncOwnerDocument,
     portalDocument,
-    setPortalDocument,
+    registerPortalDocument,
     mounted,
     transitionStatus: transition.transitionStatus,
     transition,
