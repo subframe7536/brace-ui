@@ -8,6 +8,8 @@ import { attachEventListener } from '../../internals/event-listener'
 import {
   createImeEscapeGuard,
   createOverlayChangeEventDetails,
+  isOverlayEscapeHandled,
+  markOverlayEscapeHandled,
 } from '../../internals/overlay/dismissal'
 import {
   getActiveElement,
@@ -129,17 +131,31 @@ export function createDialogPopupBehavior(
 
   // Register overlay layer before focus management so opening a nested or sibling dialog
   // updates the top-layer stack before focus moves into the new popup.
+  let registeredDoc: Document | null = null
   createEffect(
     () => {
       const isOpen = ctx.open()
       const node = el()
-      return isOpen && node ? resolvePopupDocument(node) : null
+      return {
+        isOpen,
+        doc: isOpen && node ? resolvePopupDocument(node) : null,
+      }
     },
-    (doc) => {
+    ({ isOpen, doc }) => {
+      if (!isOpen) {
+        registeredDoc = null
+        return
+      }
       if (!doc) {
         return
       }
-      return untrack(() => pushOverlayLayer(ctx.layerEntry))
+      const isDocumentMigration = registeredDoc !== null && registeredDoc !== doc
+      registeredDoc = doc
+      return untrack(() =>
+        pushOverlayLayer(ctx.layerEntry, {
+          insertBeforeDescendants: isDocumentMigration,
+        }),
+      )
     },
   )
 
@@ -322,7 +338,12 @@ export function createDialogPopupBehavior(
 
       const imeGuard = createImeEscapeGuard(doc)
       const releaseKeyDown = attachEventListener(doc, 'keydown', (event) => {
-        if (event.key !== 'Escape' || event.defaultPrevented || imeGuard.isImeEscape(event)) {
+        if (
+          event.key !== 'Escape' ||
+          event.defaultPrevented ||
+          isOverlayEscapeHandled(event) ||
+          imeGuard.isImeEscape(event)
+        ) {
           return
         }
         if (!isTopOverlay(ctx.layerEntry)) {
@@ -340,6 +361,7 @@ export function createDialogPopupBehavior(
           dismissedByEscape = false
         }
         if (!details.isCanceled && !details.isPropagationAllowed) {
+          markOverlayEscapeHandled(event)
           event.stopPropagation()
         }
       })

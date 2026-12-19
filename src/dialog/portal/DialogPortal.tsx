@@ -36,14 +36,11 @@ export function DialogPortal(props: DialogPortalProps): JSX.Element {
   const rest = omit(props, 'container', 'keepMounted', 'ref', 'children')
   const mount = createMemo(() => resolvePortalMount(props.container, ctx.triggerElement()))
 
+  const portalDocument = createMemo(() => (shouldRender() ? mount()?.ownerDocument : undefined))
+
   createEffect(
-    () => (shouldRender() ? mount()?.ownerDocument : undefined),
-    (doc) => {
-      ctx.setPortalDocument?.(doc)
-      return () => {
-        ctx.setPortalDocument?.(undefined)
-      }
-    },
+    () => undefined,
+    () => ctx.registerPortalDocument?.(portalDocument),
   )
 
   return (

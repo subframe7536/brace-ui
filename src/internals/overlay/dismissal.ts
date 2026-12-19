@@ -10,6 +10,16 @@ import { createOutsidePressHandlers } from './outside-press'
 import { isInsideOverlayLayer, isTopOverlay, pushOverlayLayer } from './overlay-stack'
 import type { OverlayStackEntry } from './overlay-stack'
 
+const handledOverlayEscapeEvents = new WeakSet<Event>()
+
+export function isOverlayEscapeHandled(event: Event): boolean {
+  return handledOverlayEscapeEvents.has(event)
+}
+
+export function markOverlayEscapeHandled(event: Event): void {
+  handledOverlayEscapeEvents.add(event)
+}
+
 export type OverlayChangeEventDetails<R extends string = string> = BaseUIChangeEventDetails<R> & {
   /** Prevents the popup from unmounting until the `unmount` action is called. */
   preventUnmountOnClose: () => void
@@ -208,7 +218,12 @@ export function createOverlayDismissal<
         cleanups.push(
           () => imeGuard.dispose(),
           attachEventListener(doc, 'keydown', (event) => {
-            if (event.key !== 'Escape' || event.defaultPrevented || imeGuard.isImeEscape(event)) {
+            if (
+              event.key !== 'Escape' ||
+              event.defaultPrevented ||
+              isOverlayEscapeHandled(event) ||
+              imeGuard.isImeEscape(event)
+            ) {
               return
             }
             if (!isTopOverlay(layerEntry)) {
@@ -217,6 +232,7 @@ export function createOverlayDismissal<
             const details = makeDetails(REASONS.escapeKey, event)
             options.onDismiss(REASONS.escapeKey, event, details)
             if (!details.isCanceled && !details.isPropagationAllowed) {
+              markOverlayEscapeHandled(event)
               event.stopPropagation()
             }
           }),

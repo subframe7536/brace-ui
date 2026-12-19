@@ -40,7 +40,7 @@ export interface DialogContextValue<Payload = unknown> {
   ownerDocument?: Accessor<Document | undefined>
   syncOwnerDocument?: () => void
   portalDocument?: Accessor<Document | undefined>
-  setPortalDocument?: (doc: Document | undefined) => void
+  registerPortalDocument?: (getter: Accessor<Document | undefined>) => () => void
   mounted: Accessor<boolean>
   transitionStatus: Accessor<TransitionStatus>
   transition: TransitionStatusController
