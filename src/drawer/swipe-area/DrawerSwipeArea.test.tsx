@@ -1208,4 +1208,160 @@ describe('overlay review follow-up: vertical non-flex column-reverse and modal=f
       vi.useRealTimers()
     }
   })
+
+  describe('reversed and fractional horizontal scroll edges (#6559)', () => {
+    function runScrollEdgeFlick(config: {
+      dir: 'ltr' | 'rtl'
+      reverse?: boolean
+      swipeDirection: 'left' | 'right' | 'up' | 'down'
+      vertical?: boolean
+      scrollWidth?: number
+      clientWidth?: number
+      scrollLeft?: number
+      scrollHeight?: number
+      clientHeight?: number
+      scrollTop?: number
+      dx?: number
+      dy?: number
+    }) {
+      const onOpenChange = vi.fn<(open: boolean) => void>()
+      render(() => (
+        <Drawer.Root swipeDirection={config.swipeDirection} onOpenChange={onOpenChange}>
+          <div
+            data-testid="edge-scroller"
+            dir={config.dir}
+            style={{
+              width: '200px',
+              height: '200px',
+              'overflow-x': config.vertical ? 'hidden' : 'auto',
+              'overflow-y': config.vertical ? 'auto' : 'hidden',
+              display: config.reverse ? 'flex' : 'block',
+              'flex-direction': config.reverse ? 'row-reverse' : undefined,
+            }}
+          >
+            <Drawer.SwipeArea data-testid="edge-swipe" style={{ width: '100%', height: '100%' }} />
+          </div>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup>Drawer</Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ))
+      flush()
+
+      const scroller = screen.getByTestId('edge-scroller')
+      if (config.vertical) {
+        Object.defineProperty(scroller, 'scrollHeight', {
+          value: config.scrollHeight ?? 201,
+          configurable: true,
+        })
+        Object.defineProperty(scroller, 'clientHeight', {
+          value: config.clientHeight ?? 200,
+          configurable: true,
+        })
+        Object.defineProperty(scroller, 'scrollTop', {
+          value: config.scrollTop ?? 0,
+          writable: true,
+          configurable: true,
+        })
+      } else {
+        Object.defineProperty(scroller, 'scrollWidth', {
+          value: config.scrollWidth ?? 1000,
+          configurable: true,
+        })
+        Object.defineProperty(scroller, 'clientWidth', {
+          value: config.clientWidth ?? 200,
+          configurable: true,
+        })
+        Object.defineProperty(scroller, 'scrollLeft', {
+          value: config.scrollLeft ?? 0,
+          writable: true,
+          configurable: true,
+        })
+      }
+
+      const area = screen.getByTestId('edge-swipe')
+      const dx = config.dx ?? 0
+      const dy = config.dy ?? 0
+      fireEvent.touchStart(area, {
+        touches: [{ clientX: 100, clientY: 100, identifier: 1 }],
+      })
+      fireEvent.touchMove(area, {
+        touches: [{ clientX: 100 + dx * 0.5, clientY: 100 + dy * 0.5, identifier: 1 }],
+      })
+      fireEvent.touchMove(area, {
+        touches: [{ clientX: 100 + dx, clientY: 100 + dy, identifier: 1 }],
+      })
+      fireEvent.touchEnd(area, {
+        changedTouches: [{ clientX: 100 + dx, clientY: 100 + dy, identifier: 1 }],
+      })
+      flush()
+      return onOpenChange
+    }
+
+    it('stays closed at RTL scrollLeft=0 with 1px overflow when swiping from the opposite edge', () => {
+      const onOpenChange = runScrollEdgeFlick({
+        dir: 'rtl',
+        swipeDirection: 'left',
+        scrollWidth: 201,
+        clientWidth: 200,
+        scrollLeft: 0,
+        dx: 40,
+      })
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+
+    it('opens at a fractional far edge of a reversed RTL flex row (zoom clamp ~798.4 / 800)', () => {
+      const onOpenChange = runScrollEdgeFlick({
+        dir: 'rtl',
+        reverse: true,
+        swipeDirection: 'right',
+        scrollWidth: 1000,
+        clientWidth: 200,
+        scrollLeft: 798.4,
+        dx: -40,
+      })
+      expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
+    })
+
+    it('stays closed 2px before the far edge of a reversed RTL flex row', () => {
+      const onOpenChange = runScrollEdgeFlick({
+        dir: 'rtl',
+        reverse: true,
+        swipeDirection: 'right',
+        scrollWidth: 1000,
+        clientWidth: 200,
+        scrollLeft: 798,
+        dx: -40,
+      })
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+
+    it('stays closed on vertical 1px overflow at scrollTop=0 when swiping up', () => {
+      const blocked = runScrollEdgeFlick({
+        dir: 'ltr',
+        vertical: true,
+        swipeDirection: 'down',
+        scrollHeight: 201,
+        clientHeight: 200,
+        scrollTop: 0,
+        dy: -40,
+      })
+      expect(blocked).not.toHaveBeenCalled()
+    })
+
+    it('opens on vertical 1px overflow at scrollTop=0 when swiping down', () => {
+      const opened = runScrollEdgeFlick({
+        dir: 'ltr',
+        vertical: true,
+        swipeDirection: 'up',
+        scrollHeight: 201,
+        clientHeight: 200,
+        scrollTop: 0,
+        dy: 40,
+      })
+      expect(opened).toHaveBeenCalledWith(true, expect.anything())
+    })
+  })
 })
