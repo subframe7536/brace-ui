@@ -2311,5 +2311,181 @@ describe('<RadioGroup />', () => {
       expect((currentInput as HTMLInputElement | null)?.value).toBe('b')
       expect((currentInput as HTMLInputElement | null)?.getAttribute('form')).toBe('ext-rg-form')
     })
+
+    it('keeps inputRef on first enabled DOM item A after controlled selecting A then clearing value', () => {
+      const [val, setVal] = createSignal<string | undefined>('a')
+      let currentInput: HTMLInputElement | null = null
+
+      render(() => (
+        <RadioGroup
+          value={val()}
+          onValueChange={(next) => setVal(next)}
+          inputRef={(el) => {
+            currentInput = el
+          }}
+        >
+          <Radio.Root value="a" aria-label="A" />
+          <Radio.Root value="b" aria-label="B" />
+        </RadioGroup>
+      ))
+      flush()
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('a')
+
+      setVal(undefined)
+      flush()
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('a')
+    })
+
+    it('switches inputRef from A to B when an ancestor native fieldset dynamically disables A', async () => {
+      let currentInput: HTMLInputElement | null = null
+      let fsA: HTMLFieldSetElement | undefined
+
+      render(() => (
+        <RadioGroup
+          inputRef={(el) => {
+            currentInput = el
+          }}
+        >
+          <fieldset ref={(el) => (fsA = el)}>
+            <Radio.Root value="a" aria-label="A" />
+          </fieldset>
+          <Radio.Root value="b" aria-label="B" />
+        </RadioGroup>
+      ))
+      flush()
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('a')
+
+      fsA!.disabled = true
+      await Promise.resolve()
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('b')
+
+      fsA!.disabled = false
+      await Promise.resolve()
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('a')
+    })
+
+    it('unbinds mixed inputRef array slots independently on all-disabled, ref swap, and unmount', () => {
+      const cleanup1 = vi.fn<() => void>()
+      const ref1Calls: Array<HTMLInputElement | null> = []
+      const ref1 = (el: HTMLInputElement | null) => {
+        ref1Calls.push(el)
+        if (el) {
+          return cleanup1
+        }
+      }
+      const ref2Calls: Array<HTMLInputElement | null> = []
+      const ref2 = (el: HTMLInputElement | null) => {
+        ref2Calls.push(el)
+      }
+      const cleanup3 = vi.fn<() => void>()
+      const ref3Calls: Array<HTMLInputElement | null> = []
+      const ref3 = (el: HTMLInputElement | null) => {
+        ref3Calls.push(el)
+        if (el) {
+          return cleanup3
+        }
+      }
+      const ref4Calls: Array<HTMLInputElement | null> = []
+      const ref4 = (el: HTMLInputElement | null) => {
+        ref4Calls.push(el)
+      }
+
+      const [allDisabled, setAllDisabled] = createSignal(false)
+      const [useSecondSet, setUseSecondSet] = createSignal(false)
+
+      const { unmount } = render(() => (
+        <RadioGroup
+          defaultValue="a"
+          disabled={allDisabled()}
+          inputRef={useSecondSet() ? ([ref3, ref4] as any) : ([ref1, ref2] as any)}
+        >
+          <Radio.Root value="a" aria-label="A" />
+          <Radio.Root value="b" aria-label="B" />
+        </RadioGroup>
+      ))
+      flush()
+
+      expect(ref1Calls).toHaveLength(1)
+      expect(ref1Calls[0]?.value).toBe('a')
+      expect(ref2Calls).toHaveLength(1)
+      expect(ref2Calls[0]?.value).toBe('a')
+
+      // All-disabled: slot 1 runs cleanup only (never called with null), slot 2 receives null
+      setAllDisabled(true)
+      flush()
+      expect(cleanup1).toHaveBeenCalledTimes(1)
+      expect(ref1Calls).toHaveLength(1)
+      expect(ref2Calls).toHaveLength(2)
+      expect(ref2Calls[1]).toBeNull()
+
+      // Re-enable -> rebinds both slots
+      setAllDisabled(false)
+      flush()
+      expect(ref1Calls).toHaveLength(2)
+      expect(ref1Calls[1]?.value).toBe('a')
+      expect(ref2Calls).toHaveLength(3)
+      expect(ref2Calls[2]?.value).toBe('a')
+
+      // Swap ref array -> old slot 1 runs cleanup only, old slot 2 gets null; new slots bind
+      setUseSecondSet(true)
+      flush()
+      expect(cleanup1).toHaveBeenCalledTimes(2)
+      expect(ref1Calls).toHaveLength(2)
+      expect(ref2Calls).toHaveLength(4)
+      expect(ref2Calls[3]).toBeNull()
+      expect(ref3Calls).toHaveLength(1)
+      expect(ref3Calls[0]?.value).toBe('a')
+      expect(ref4Calls).toHaveLength(1)
+      expect(ref4Calls[0]?.value).toBe('a')
+
+      // Unmount -> slot 3 runs cleanup only, slot 4 gets null
+      unmount()
+      flush()
+      expect(cleanup3).toHaveBeenCalledTimes(1)
+      expect(ref3Calls).toHaveLength(1)
+      expect(ref4Calls).toHaveLength(2)
+      expect(ref4Calls[1]).toBeNull()
+    })
+
+    it('projects actual eligible input.checked when a same-name native radio unchecks the registered radio', () => {
+      const validatorSpy = vi.fn<(value: unknown, formValues: Record<string, unknown>) => null>(
+        () => null,
+      )
+      const onFormSubmit = vi.fn<(formValues: Record<string, unknown>) => void>()
+
+      render(() => (
+        <Form onFormSubmit={(values) => onFormSubmit(values)}>
+          <Field.Root name="choice" validate={validatorSpy}>
+            <RadioGroup defaultValue="a" name="choice">
+              <Radio.Root value="a" aria-label="A" />
+              <Radio.Root value="b" aria-label="B" />
+            </RadioGroup>
+          </Field.Root>
+          <input type="radio" name="choice" value="native" aria-label="Native" />
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+      flush()
+
+      const nativeRadio = screen.getByLabelText('Native') as HTMLInputElement
+      nativeRadio.click()
+      flush()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+      flush()
+
+      expect(validatorSpy).toHaveBeenCalled()
+      const lastCall = validatorSpy.mock.calls.at(-1)
+      // 1st arg reads logical selection ('a'), 2nd arg reads projected form value (null)
+      expect(lastCall?.[0]).toBe('a')
+      expect(lastCall?.[1]?.choice).toBeNull()
+      expect(onFormSubmit).toHaveBeenCalledWith(expect.objectContaining({ choice: null }))
+    })
   })
 })

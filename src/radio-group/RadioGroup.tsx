@@ -18,6 +18,7 @@ import {
 import type { FieldRootState } from '../internals/field-root-context'
 import { useFormContext } from '../internals/form-context'
 import { useLabelableContext, useLabelableId } from '../internals/labelable-provider'
+import { compareDomPosition } from '../internals/overlay/dom'
 import type { REASONS } from '../internals/reasons'
 import { Render } from '../internals/render'
 import type { BaseUIComponentProps, ElementPropsOf } from '../internals/types'
@@ -123,11 +124,17 @@ export interface RadioGroupProps<Value = any> extends Omit<
  *
  * Documentation: [Base UI Radio Group](https://base-ui.com/react/components/radio-group)
  */
-function invokeInputRef(
+type InputRefCallback = (node: HTMLInputElement | null) => void | (() => void)
+
+interface BoundInputRefSlot {
+  fn: InputRefCallback
+  cleanup: (() => void) | undefined
+}
+
+function flattenInputRefCallbacks(
   ref: JSX.Ref<HTMLInputElement> | undefined,
-  el: HTMLInputElement | null,
-): Array<() => void> {
-  const cleanups: Array<() => void> = []
+): Array<InputRefCallback> {
+  const callbacks: Array<InputRefCallback> = []
   const visit = (target: JSX.Ref<HTMLInputElement> | undefined) => {
     if (Array.isArray(target)) {
       for (const item of target) {
@@ -136,14 +143,26 @@ function invokeInputRef(
       return
     }
     if (typeof target === 'function') {
-      const res = (target as (node: HTMLInputElement | null) => void | (() => void))(el)
-      if (typeof res === 'function') {
-        cleanups.push(res)
-      }
+      callbacks.push(target as InputRefCallback)
     }
   }
   visit(ref)
-  return cleanups
+  return callbacks
+}
+
+function sameInputRefCallbacks(
+  a: ReadonlyArray<InputRefCallback>,
+  b: ReadonlyArray<InputRefCallback>,
+): boolean {
+  if (a.length !== b.length) {
+    return false
+  }
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) {
+      return false
+    }
+  }
+  return true
 }
 
 export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Element {
@@ -235,105 +254,176 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
   const id = createId(() => props.id, 'radio-group')
 
   let groupInputEl: HTMLInputElement | null = null
-  let lastAppliedInputRef: JSX.Ref<HTMLInputElement> | undefined
-  let activeInputRefCleanups: Array<() => void> = []
-  const registeredGroupInputs = new Map<HTMLInputElement, Accessor<boolean> | undefined>()
+  let lastAppliedCallbacks: Array<InputRefCallback> = []
+  let boundInputRefSlots: Array<BoundInputRefSlot> = []
+  const registeredGroupInputs = new Map<
+    HTMLInputElement,
+    { isChecked?: Accessor<boolean>; isDisabled?: Accessor<boolean> }
+  >()
   const nativeInvalidInputs = new Set<HTMLInputElement>()
   const [groupInputsVersion, setGroupInputsVersion] = createSignal(0)
   const NATIVE_RADIO_MISSING_MSG = 'Please select one of these options.'
 
-  const detachInputRef = (
-    ref: JSX.Ref<HTMLInputElement> | undefined,
-    hadElement: boolean,
-  ): void => {
-    if (activeInputRefCleanups.length > 0) {
-      const cleanups = activeInputRefCleanups
-      activeInputRefCleanups = []
-      for (const cleanup of cleanups) {
-        cleanup()
-      }
+  const detachBoundSlots = (): void => {
+    if (boundInputRefSlots.length === 0) {
       return
     }
-    if (hadElement && ref !== undefined) {
-      assignRef(ref, null as unknown as HTMLInputElement)
+    const slots = boundInputRefSlots
+    boundInputRefSlots = []
+    for (const slot of slots) {
+      if (slot.cleanup) {
+        slot.cleanup()
+      } else {
+        slot.fn(null)
+      }
     }
+  }
+
+  const bindSlots = (
+    callbacks: ReadonlyArray<InputRefCallback>,
+    el: HTMLInputElement,
+  ): Array<BoundInputRefSlot> => {
+    const slots: Array<BoundInputRefSlot> = []
+    for (const fn of callbacks) {
+      const res = fn(el)
+      slots.push({
+        fn,
+        cleanup: typeof res === 'function' ? res : undefined,
+      })
+    }
+    return slots
   }
 
   const setForwardedInput = (
     hiddenInput: HTMLInputElement | null,
     nextRef: JSX.Ref<HTMLInputElement> | undefined = untrack(() => props.inputRef),
   ): void => {
-    const refChanged = nextRef !== lastAppliedInputRef
+    const nextCallbacks = flattenInputRefCallbacks(nextRef)
+    const refChanged = !sameInputRefCallbacks(lastAppliedCallbacks, nextCallbacks)
     if (groupInputEl === hiddenInput && !refChanged) {
       return
     }
 
-    const prevEl = groupInputEl
-    const prevRef = lastAppliedInputRef
-
-    if (refChanged) {
-      detachInputRef(prevRef, prevEl !== null)
-      lastAppliedInputRef = nextRef
-      groupInputEl = hiddenInput
-      if (hiddenInput !== null && nextRef !== undefined) {
-        activeInputRefCleanups = invokeInputRef(nextRef, hiddenInput)
-      }
-      return
-    }
-
-    if (prevEl !== null && activeInputRefCleanups.length > 0) {
-      detachInputRef(prevRef, true)
-    }
-
+    detachBoundSlots()
+    lastAppliedCallbacks = nextCallbacks
     groupInputEl = hiddenInput
-    if (hiddenInput === null) {
-      if (prevEl !== null && activeInputRefCleanups.length === 0 && nextRef !== undefined) {
-        assignRef(nextRef, null as unknown as HTMLInputElement)
-      }
-      return
-    }
-    if (nextRef !== undefined) {
-      activeInputRefCleanups = invokeInputRef(nextRef, hiddenInput)
+
+    if (hiddenInput !== null && nextCallbacks.length > 0) {
+      boundInputRefSlots = bindSlots(nextCallbacks, hiddenInput)
     }
   }
 
   const resolveRepresentativeInput = (): HTMLInputElement | null => {
-    let firstEnabled: HTMLInputElement | null = null
-    for (const [el, isCheckedAccessor] of registeredGroupInputs) {
-      if (el.disabled || el.matches(':disabled')) {
+    const enabledEntries: Array<{
+      el: HTMLInputElement
+      isChecked?: Accessor<boolean>
+    }> = []
+    for (const [el, entry] of registeredGroupInputs) {
+      if (
+        (entry.isDisabled && untrack(entry.isDisabled)) ||
+        el.disabled ||
+        el.matches(':disabled')
+      ) {
         continue
       }
-      firstEnabled ??= el
-      if (isCheckedAccessor ? untrack(isCheckedAccessor) : el.checked) {
-        return el
+      enabledEntries.push({ el, isChecked: entry.isChecked })
+    }
+    if (enabledEntries.length === 0) {
+      return null
+    }
+    enabledEntries.sort((a, b) => compareDomPosition(a.el, b.el))
+    for (const entry of enabledEntries) {
+      if (entry.isChecked ? untrack(entry.isChecked) : entry.el.checked) {
+        return entry.el
       }
     }
-    return firstEnabled
+    return enabledEntries[0]!.el
+  }
+
+  let inputRefObserver: MutationObserver | null = null
+  let inputRefObservedNodes = new Set<Element>()
+
+  const disconnectInputRefObserver = (): void => {
+    inputRefObserver?.disconnect()
+    inputRefObservedNodes.clear()
+  }
+
+  const syncInputRefObserver = (): void => {
+    if (typeof MutationObserver === 'undefined') {
+      return
+    }
+    if (registeredGroupInputs.size === 0 || lastAppliedCallbacks.length === 0) {
+      disconnectInputRefObserver()
+      return
+    }
+    const nextObserved = new Set<Element>()
+    for (const el of registeredGroupInputs.keys()) {
+      nextObserved.add(el)
+      let parent: Element | null = el.parentElement
+      while (parent) {
+        if (parent.tagName === 'FIELDSET') {
+          nextObserved.add(parent)
+        }
+        parent = parent.parentElement
+      }
+    }
+    if (
+      nextObserved.size === inputRefObservedNodes.size &&
+      [...nextObserved].every((node) => inputRefObservedNodes.has(node))
+    ) {
+      return
+    }
+    if (!inputRefObserver) {
+      inputRefObserver = new MutationObserver(() => {
+        setForwardedInput(resolveRepresentativeInput())
+      })
+    } else {
+      inputRefObserver.disconnect()
+    }
+    inputRefObservedNodes = nextObserved
+    for (const node of nextObserved) {
+      inputRefObserver.observe(node, {
+        attributes: true,
+        attributeFilter: ['disabled'],
+      })
+    }
   }
 
   createEffect(
-    () => [props.inputRef, checkedValue(), disabled(), groupInputsVersion()] as const,
-    ([nextRef]) => {
+    () => {
+      const nextRef = props.inputRef
+      checkedValue()
+      disabled()
+      groupInputsVersion()
+      for (const entry of registeredGroupInputs.values()) {
+        entry.isDisabled?.()
+      }
+      return nextRef
+    },
+    (nextRef) => {
       setForwardedInput(resolveRepresentativeInput(), nextRef)
+      syncInputRefObserver()
     },
   )
 
   onCleanup(() => {
-    detachInputRef(lastAppliedInputRef, groupInputEl !== null)
+    disconnectInputRefObserver()
+    detachBoundSlots()
     groupInputEl = null
-    lastAppliedInputRef = undefined
+    lastAppliedCallbacks = []
   })
 
   const registerInputRef = (
     input: HTMLInputElement | null,
     isChecked?: Accessor<boolean>,
+    isDisabled?: Accessor<boolean>,
   ): void | (() => void) => {
     if (!input) {
       setGroupInputsVersion((v) => v + 1)
       return
     }
 
-    registeredGroupInputs.set(input, isChecked)
+    registeredGroupInputs.set(input, { isChecked, isDisabled })
     setGroupInputsVersion((v) => v + 1)
 
     return () => {
@@ -447,7 +537,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
         HTMLFormElement | null,
         { hasEligibleChecked: boolean; enabledInputs: Array<HTMLInputElement> }
       >()
-      for (const [el, isChecked] of registeredGroupInputs) {
+      for (const [el, entry] of registeredGroupInputs) {
         const ownerForm = el.form
         let bucket = byForm.get(ownerForm)
         if (!bucket) {
@@ -456,7 +546,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
         }
         if (isEligibleInput(el, ownerForm)) {
           bucket.enabledInputs.push(el)
-          if (isChecked ? untrack(isChecked) : el.checked) {
+          if (entry.isChecked ? untrack(entry.isChecked) : el.checked) {
             bucket.hasEligibleChecked = true
           }
         }
@@ -493,9 +583,8 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
       return currentValue
     }
 
-    for (const [input, reg] of field.validation.registeredInputs) {
-      const matches = reg.isChecked ? untrack(reg.isChecked) : input.checked
-      if (matches && isEligibleInput(input, formElement)) {
+    for (const [input] of field.validation.registeredInputs) {
+      if (input.checked && isEligibleInput(input, formElement)) {
         return currentValue
       }
     }
