@@ -174,6 +174,7 @@ export interface MenuRootContextValue<Payload = unknown> {
   cancelHoverTimers: () => void
   handlePopupKeyDown: (event: KeyboardEvent) => void
   handleTypeaheadKeyDown: (event: KeyboardEvent) => boolean
+  typeaheadSpaceState: { consumed: boolean }
   consumeTypeaheadSpaceKeyDown: (event: KeyboardEvent) => boolean
   consumeTypeaheadSpaceKeyUp: (event: KeyboardEvent) => boolean
   registerSubmenu: (entry: {

@@ -475,7 +475,10 @@ export function MenuRootInternal<Payload = unknown>(
   >()
 
   const itemCollection = createDomCollection<MenuItemEntry>()
-  let spaceConsumedByTypeahead = false
+  const isChildSubmenu = Boolean(untrack(() => props.isSubmenu) && parentMenuCtx)
+  const typeaheadSpaceState = isChildSubmenu
+    ? parentMenuCtx!.typeaheadSpaceState
+    : { consumed: false }
   const [highlightedIndex, setHighlightedIndexRaw] = createSignal<number | null>(null)
   const typeahead = createPopupTypeahead({
     open,
@@ -1167,18 +1170,20 @@ export function MenuRootInternal<Payload = unknown>(
 
       const releaseKeyUp = attachEventListener(doc, 'keyup', (event: KeyboardEvent) => {
         if (event.key === ' ') {
-          spaceConsumedByTypeahead = false
+          typeaheadSpaceState.consumed = false
         }
       })
       const win = doc.defaultView
       const releaseWindowBlur = win
         ? attachEventListener(win, 'blur', () => {
-            spaceConsumedByTypeahead = false
+            typeaheadSpaceState.consumed = false
           })
         : undefined
 
       return () => {
-        spaceConsumedByTypeahead = false
+        if (!isChildSubmenu) {
+          typeaheadSpaceState.consumed = false
+        }
         popLayer()
         releaseOutsidePointer()
         imeGuard.dispose()
@@ -1193,11 +1198,14 @@ export function MenuRootInternal<Payload = unknown>(
     if (event.key !== ' ') {
       return false
     }
-    if (typeahead.isTyping || (event.repeat && spaceConsumedByTypeahead)) {
-      spaceConsumedByTypeahead = true
+    if (typeahead.isTyping || (event.repeat && typeaheadSpaceState.consumed)) {
+      typeaheadSpaceState.consumed = true
+      if (event.repeat) {
+        event.preventDefault()
+      }
       return true
     }
-    spaceConsumedByTypeahead = false
+    typeaheadSpaceState.consumed = false
     return false
   }
 
@@ -1205,11 +1213,11 @@ export function MenuRootInternal<Payload = unknown>(
     if (event.key !== ' ') {
       return false
     }
-    if (spaceConsumedByTypeahead || typeahead.isTyping) {
-      spaceConsumedByTypeahead = false
+    if (typeaheadSpaceState.consumed || typeahead.isTyping) {
+      typeaheadSpaceState.consumed = false
       return true
     }
-    spaceConsumedByTypeahead = false
+    typeaheadSpaceState.consumed = false
     return false
   }
 
@@ -1221,7 +1229,7 @@ export function MenuRootInternal<Payload = unknown>(
     const matched = typeahead.handleKeyDown(event)
     if (matched) {
       if (event.key === ' ' && (wasTyping || typeahead.isTyping)) {
-        spaceConsumedByTypeahead = true
+        typeaheadSpaceState.consumed = true
       }
       event.preventDefault()
     }
@@ -1409,6 +1417,7 @@ export function MenuRootInternal<Payload = unknown>(
     cancelHoverTimers,
     handlePopupKeyDown,
     handleTypeaheadKeyDown,
+    typeaheadSpaceState,
     consumeTypeaheadSpaceKeyDown,
     consumeTypeaheadSpaceKeyUp,
     registerSubmenu,

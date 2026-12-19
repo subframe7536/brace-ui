@@ -4313,5 +4313,163 @@ describe('escape focus delegation and allowPropagation (C6)', () => {
         vi.useRealTimers()
       }
     })
+
+    it('preserves held-Space typeahead suppression across parent-to-submenu focus transfer, repeat, close/reopen, and isolates independent menu trees', async () => {
+      vi.useFakeTimers()
+      try {
+        const onParentItem = vi.fn<(...args: Array<any>) => any>()
+        const onSubItem = vi.fn<(...args: Array<any>) => any>()
+        const onOtherMenuItem = vi.fn<(...args: Array<any>) => any>()
+
+        render(() => (
+          <>
+            <Menu.Root>
+              <Menu.Trigger>Open parent menu</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item onClick={onParentItem}>Item</Menu.Item>
+                    <Menu.SubmenuRoot>
+                      <Menu.SubmenuTrigger>Item Two</Menu.SubmenuTrigger>
+                      <Menu.Portal>
+                        <Menu.Positioner>
+                          <Menu.Popup>
+                            <Menu.Item onClick={onSubItem}>Sub Action</Menu.Item>
+                          </Menu.Popup>
+                        </Menu.Positioner>
+                      </Menu.Portal>
+                    </Menu.SubmenuRoot>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+
+            <Menu.Root>
+              <Menu.Trigger>Open other menu</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item onClick={onOtherMenuItem}>Other Action</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </>
+        ))
+
+        const parentTrigger = screen.getByRole('button', { name: 'Open parent menu' })
+        fireEvent.click(parentTrigger)
+        flush()
+
+        const item = screen.getByRole('menuitem', { name: 'Item' })
+        const itemTwo = screen.getByRole('menuitem', { name: 'Item Two' })
+        item.focus()
+        flush()
+
+        // Type "item" (matches Item Two when starting from Item, then ArrowUp focuses Item)
+        for (const key of ['i', 't', 'e', 'm']) {
+          fireEvent.keyDown(document.activeElement as HTMLElement, { key, bubbles: true })
+          fireEvent.keyUp(document.activeElement as HTMLElement, { key, bubbles: true })
+          flush()
+        }
+        if (document.activeElement !== item) {
+          fireEvent.keyDown(document.activeElement as HTMLElement, {
+            key: 'ArrowUp',
+            bubbles: true,
+          })
+          fireEvent.keyUp(document.activeElement as HTMLElement, { key: 'ArrowUp', bubbles: true })
+          flush()
+        }
+        expect(document.activeElement).toBe(item)
+
+        fireEvent.keyDown(item, { key: ' ', bubbles: true })
+        flush()
+        expect(document.activeElement).toBe(itemTwo)
+
+        // Keep Space held, press ArrowRight to enter submenu and focus Sub Action
+        fireEvent.keyDown(itemTwo, { key: 'ArrowRight', bubbles: true })
+        fireEvent.keyUp(itemTwo, { key: 'ArrowRight', bubbles: true })
+        await Promise.resolve()
+        vi.advanceTimersByTime(50)
+        await Promise.resolve()
+        flush()
+
+        const subAction = screen.getByRole('menuitem', { name: 'Sub Action' })
+        expect(document.activeElement).toBe(subAction)
+
+        // Hold Space past 500ms timeout (with auto-repeat) and release on Sub Action
+        vi.advanceTimersByTime(650)
+        fireEvent.keyDown(subAction, { key: ' ', repeat: true, bubbles: true })
+        fireEvent.keyUp(subAction, { key: ' ', bubbles: true })
+        flush()
+
+        expect(onParentItem).not.toHaveBeenCalled()
+        expect(onSubItem).not.toHaveBeenCalled()
+        expect(screen.getAllByRole('menu')).toHaveLength(2)
+
+        // Next standalone Space on Sub Action activates and closes both levels
+        fireEvent.keyDown(subAction, { key: ' ', bubbles: true })
+        fireEvent.keyUp(subAction, { key: ' ', bubbles: true })
+        flush()
+
+        expect(onSubItem).toHaveBeenCalledTimes(1)
+        expect(screen.queryAllByRole('menu')).toHaveLength(0)
+
+        // Close/reopen cleanup: start held Space typeahead, close via Escape without keyup, reopen
+        fireEvent.click(parentTrigger)
+        flush()
+        const reopenedItem = screen.getByRole('menuitem', { name: 'Item' })
+        reopenedItem.focus()
+        flush()
+        for (const key of ['i', 't', 'e', 'm']) {
+          fireEvent.keyDown(document.activeElement as HTMLElement, { key, bubbles: true })
+          fireEvent.keyUp(document.activeElement as HTMLElement, { key, bubbles: true })
+          flush()
+        }
+        fireEvent.keyDown(reopenedItem, { key: ' ', bubbles: true })
+        flush()
+        fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape', bubbles: true })
+        flush()
+        expect(screen.queryAllByRole('menu')).toHaveLength(0)
+
+        // Reopen and press standalone Space immediately -> must activate Item
+        fireEvent.click(parentTrigger)
+        flush()
+        const freshItem = screen.getByRole('menuitem', { name: 'Item' })
+        freshItem.focus()
+        flush()
+        fireEvent.keyDown(freshItem, { key: ' ', bubbles: true })
+        fireEvent.keyUp(freshItem, { key: ' ', bubbles: true })
+        flush()
+        expect(onParentItem).toHaveBeenCalledTimes(1)
+
+        // Independent menu tree isolation: active held-Space in Menu A does not suppress Menu B
+        fireEvent.click(parentTrigger)
+        flush()
+        const menuAItem = screen.getByRole('menuitem', { name: 'Item' })
+        menuAItem.focus()
+        flush()
+        for (const key of ['i', 't', 'e', 'm']) {
+          fireEvent.keyDown(document.activeElement as HTMLElement, { key, bubbles: true })
+          fireEvent.keyUp(document.activeElement as HTMLElement, { key, bubbles: true })
+          flush()
+        }
+        fireEvent.keyDown(menuAItem, { key: ' ', bubbles: true })
+        flush()
+
+        const otherTrigger = screen.getByRole('button', { name: 'Open other menu' })
+        fireEvent.click(otherTrigger)
+        flush()
+        const otherAction = screen.getByRole('menuitem', { name: 'Other Action' })
+        otherAction.focus()
+        flush()
+        fireEvent.keyDown(otherAction, { key: ' ', bubbles: true })
+        fireEvent.keyUp(otherAction, { key: ' ', bubbles: true })
+        flush()
+        expect(onOtherMenuItem).toHaveBeenCalledTimes(1)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })
