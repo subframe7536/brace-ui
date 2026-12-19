@@ -8,6 +8,7 @@ import {
 } from '../internals/composite'
 import { useDirection } from '../internals/direction-context'
 import { composeHandlers } from '../internals/events'
+import { getActiveElement, isHTMLElement } from '../internals/overlay/dom'
 import { REASONS } from '../internals/reasons'
 import { Render } from '../internals/render'
 import type { BaseUIComponentProps } from '../internals/types'
@@ -220,8 +221,16 @@ export function Menubar(props: MenubarProps): JSX.Element {
       return
     }
 
-    const activeEl =
-      document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+    const container = untrack(contentElement)
+    const rootNode = container?.getRootNode()
+    let active: Element | null =
+      rootNode && rootNode.nodeType === 11 && 'activeElement' in rootNode
+        ? (rootNode as ShadowRoot).activeElement
+        : getActiveElement(container?.ownerDocument ?? document)
+    while (active?.shadowRoot?.activeElement) {
+      active = active.shadowRoot.activeElement
+    }
+    const activeEl = isHTMLElement(active) ? active : undefined
     const isTriggerFocused = Boolean(activeEl && triggerMap.has(activeEl))
     if (!isTriggerFocused) {
       return

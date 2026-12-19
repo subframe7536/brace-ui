@@ -888,4 +888,70 @@ describe('vertical Menubar RTL keyboard and logical default side (C12)', () => {
       )
     })
   })
+
+  it('f10: ArrowRight navigates from File to Edit inside a ShadowRoot and inside a same-origin iframe', () => {
+    // 1. ShadowRoot
+    const host = document.createElement('div')
+    document.body.append(host)
+    const shadow = host.attachShadow({ mode: 'open' })
+    const shadowContainer = document.createElement('div')
+    shadow.append(shadowContainer)
+
+    const { unmount: unmountShadow } = render(
+      () => (
+        <Menubar>
+          <Menu.Root>
+            <Menu.Trigger>File</Menu.Trigger>
+          </Menu.Root>
+          <Menu.Root>
+            <Menu.Trigger>Edit</Menu.Trigger>
+          </Menu.Root>
+        </Menubar>
+      ),
+      { container: shadowContainer },
+    )
+    flush()
+
+    const shadowTriggers = shadowContainer.querySelectorAll<HTMLElement>('[role="menuitem"]')
+    expect(shadowTriggers).toHaveLength(2)
+    shadowTriggers[0]!.focus()
+    expect(shadow.activeElement).toBe(shadowTriggers[0])
+    fireEvent.keyDown(shadowTriggers[0]!, { key: 'ArrowRight' })
+    flush()
+    expect(shadow.activeElement).toBe(shadowTriggers[1])
+    unmountShadow()
+    host.remove()
+
+    // 2. Same-origin iframe
+    const iframe = document.createElement('iframe')
+    document.body.append(iframe)
+    const iframeDoc = iframe.contentDocument!
+    const iframeContainer = iframeDoc.createElement('div')
+    iframeDoc.body.append(iframeContainer)
+
+    const { unmount: unmountIframe } = render(
+      () => (
+        <Menubar>
+          <Menu.Root>
+            <Menu.Trigger>File</Menu.Trigger>
+          </Menu.Root>
+          <Menu.Root>
+            <Menu.Trigger>Edit</Menu.Trigger>
+          </Menu.Root>
+        </Menubar>
+      ),
+      { container: iframeContainer },
+    )
+    flush()
+
+    const iframeTriggers = iframeContainer.querySelectorAll<HTMLElement>('[role="menuitem"]')
+    expect(iframeTriggers).toHaveLength(2)
+    iframeTriggers[0]!.focus()
+    expect(iframeDoc.activeElement).toBe(iframeTriggers[0])
+    fireEvent.keyDown(iframeTriggers[0]!, { key: 'ArrowRight' })
+    flush()
+    expect(iframeDoc.activeElement).toBe(iframeTriggers[1])
+    unmountIframe()
+    iframe.remove()
+  })
 })

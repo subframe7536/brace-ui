@@ -4,6 +4,7 @@ import { createEffect, createSignal, omit, onCleanup, untrack } from 'solid-js'
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
+import { isElement, isNode } from '../../internals/overlay/dom'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import { createRenderedId } from '../../internals/rendered-id'
@@ -136,7 +137,7 @@ export function TabsTab(props: TabsTabProps): JSX.Element {
   })
 
   const activate = (event: Event): void => {
-    const trigger = event.currentTarget instanceof Element ? event.currentTarget : undefined
+    const trigger = isElement(event.currentTarget) ? event.currentTarget : undefined
     root.onValueChange(
       untrack(() => props.value),
       createChangeEventDetails(REASONS.none, event, trigger, {
@@ -179,10 +180,9 @@ export function TabsTab(props: TabsTabProps): JSX.Element {
     isPressing = true
     isMainButton = event.button === 0
 
-    const doc =
-      event.currentTarget instanceof Node
-        ? (event.currentTarget.ownerDocument ?? document)
-        : document
+    const doc = isNode(event.currentTarget)
+      ? (event.currentTarget.ownerDocument ?? document)
+      : document
 
     cleanupPointerListeners?.()
 

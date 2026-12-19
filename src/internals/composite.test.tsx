@@ -264,3 +264,117 @@ describe('composite navigation', () => {
     container.remove()
   })
 })
+
+describe('shadowRoot and same-origin iframe parity (F10)', () => {
+  it('navigates composite items inside a ShadowRoot', () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const shadow = host.attachShadow({ mode: 'open' })
+    const mount = document.createElement('div')
+    shadow.append(mount)
+
+    function ShadowToolbar() {
+      const nav = createCompositeNavigation({
+        orientation: () => 'horizontal',
+        loop: () => true,
+      })
+
+      function Item(props: { label: string }) {
+        const [el, setEl] = createSignal<HTMLElement>()
+        const item = { element: el }
+
+        createEffect(
+          () => el(),
+          (node) => {
+            if (!node) {
+              return
+            }
+            return nav.registerItem(item)
+          },
+        )
+
+        return (
+          <button ref={setEl} type="button" tabindex={nav.getItemTabIndex(item)}>
+            {props.label}
+          </button>
+        )
+      }
+
+      return (
+        <div role="toolbar" onKeyDown={(e) => nav.handleKeyDown(e)}>
+          <Item label="One" />
+          <Item label="Two" />
+        </div>
+      )
+    }
+
+    const { unmount } = render(() => <ShadowToolbar />, { container: mount })
+    flush()
+
+    const buttons = shadow.querySelectorAll('button')
+    expect(buttons).toHaveLength(2)
+    buttons[0]!.focus()
+    expect(shadow.activeElement).toBe(buttons[0])
+
+    fireEvent.keyDown(buttons[0]!, { key: 'ArrowRight' })
+    flush()
+    expect(shadow.activeElement).toBe(buttons[1])
+
+    unmount()
+    host.remove()
+  })
+
+  it('navigates composite items inside a same-origin iframe using its ownerDocument', () => {
+    const iframe = document.createElement('iframe')
+    document.body.append(iframe)
+    const iframeDoc = iframe.contentDocument!
+    const toolbar = iframeDoc.createElement('div')
+    const btn1 = iframeDoc.createElement('button')
+    btn1.textContent = 'First'
+    const btn2 = iframeDoc.createElement('button')
+    btn2.textContent = 'Second'
+    toolbar.append(btn1)
+    toolbar.append(btn2)
+    iframeDoc.body.append(toolbar)
+
+    let navRef: ReturnType<typeof createCompositeNavigation> | undefined
+    const { unmount } = render(() => {
+      navRef = createCompositeNavigation({
+        orientation: () => 'horizontal',
+        loop: () => true,
+      })
+      return <div />
+    })
+    flush()
+
+    const unregister1 = navRef!.registerItem({ element: () => btn1 })
+    const unregister2 = navRef!.registerItem({ element: () => btn2 })
+    flush()
+
+    btn1.focus()
+    expect(iframeDoc.activeElement).toBe(btn1)
+
+    const onKeyDown = (e: Event) => {
+      navRef!.handleKeyDown(e as unknown as KeyboardEvent)
+    }
+    toolbar.addEventListener('keydown', onKeyDown)
+    const keyEvt = new (iframe.contentWindow as unknown as typeof globalThis).KeyboardEvent(
+      'keydown',
+      {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true,
+      },
+    )
+    btn1.dispatchEvent(keyEvt)
+    flush()
+
+    expect(iframeDoc.activeElement).toBe(btn2)
+    toolbar.removeEventListener('keydown', onKeyDown)
+
+    unregister1()
+    unregister2()
+    unmount()
+    iframe.remove()
+  })
+})
