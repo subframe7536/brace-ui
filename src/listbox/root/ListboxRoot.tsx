@@ -8,7 +8,7 @@ import type {
 } from '../../internals/event-details'
 import { REASONS } from '../../internals/reasons'
 import { createId } from '../../internals/utils'
-import { getItemText } from '../utils/dom'
+import { getActiveElement, getItemText, getOwnerDocument } from '../utils/dom'
 import { resolveItemReference } from '../utils/itemReference'
 import { ListFocus } from '../utils/listFocus'
 import type { ListKeyCommand } from '../utils/listKeyCommand'
@@ -452,6 +452,38 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     bumpCollectionVersion()
   }
 
+  function replaceItemElement(
+    prevElement: HTMLElement,
+    nextElement: HTMLElement,
+    item: RenderedItem,
+  ): void {
+    const prevIdx = untrack(() => latest(indexMap)).get(prevElement) ?? -1
+    const activeEl = getActiveElement(prevElement)
+    const doc = getOwnerDocument(nextElement)
+    const listEl = currentListElement
+    const heldFocus =
+      !untrack(disabled) &&
+      currentItemFocused &&
+      (activeEl === prevElement ||
+        (prevIdx !== -1 &&
+          currentActiveIndex === prevIdx &&
+          (activeEl === null ||
+            activeEl === doc.body ||
+            activeEl === doc.documentElement ||
+            activeEl === listEl)))
+
+    registeredMap.delete(prevElement)
+    registeredMap.set(nextElement, {
+      value: item.value,
+      disabled: item.disabled,
+      label: item.label,
+    })
+    if (heldFocus) {
+      focus.holdFocusForReplacement(item.value, prevIdx)
+    }
+    bumpCollectionVersion()
+  }
+
   function unregisterItem(element: HTMLElement): void {
     if (registeredMap.delete(element)) {
       bumpCollectionVersion()
@@ -554,6 +586,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
       finishPreventedKeyDownFn()
     },
     registerItem,
+    replaceItemElement,
     unregisterItem,
     itemPropsChanged,
     itemMounted: (element, value) => {

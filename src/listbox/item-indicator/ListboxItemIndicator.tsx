@@ -30,15 +30,10 @@ export interface ListboxItemIndicatorProps extends BaseUIComponentProps<
   keepMounted?: boolean | undefined
 }
 
-/**
- * Indicates whether the listbox item is selected.
- * Renders a `<span>` element.
- */
-export function ListboxItemIndicator(props: ListboxItemIndicatorProps): JSX.Element {
+function ListboxItemIndicatorInner(props: ListboxItemIndicatorProps): JSX.Element {
   const itemCtx = useListboxItemContext()
   const transition = createTransitionStatus({ open: itemCtx.selected })
   const transitionRef = transition.createElementRef()
-  const shouldRender = () => Boolean(props.keepMounted) || transition.mounted()
 
   const state: ListboxItemIndicatorState = {
     get selected() {
@@ -52,19 +47,32 @@ export function ListboxItemIndicator(props: ListboxItemIndicatorProps): JSX.Elem
   const rest = omit(props, 'keepMounted', 'children', 'ref')
 
   return (
+    <Render
+      defaultTag="span"
+      state={state}
+      aria-hidden="true"
+      data-selected={itemCtx.selected()}
+      data-starting-style={transition.transitionStatus() === 'starting'}
+      data-ending-style={transition.transitionStatus() === 'ending'}
+      ref={[props.ref, transitionRef]}
+      {...rest}
+    >
+      {props.children !== undefined ? props.children : '✔️'}
+    </Render>
+  )
+}
+
+/**
+ * Indicates whether the listbox item is selected.
+ * Renders a `<span>` element.
+ */
+export function ListboxItemIndicator(props: ListboxItemIndicatorProps): JSX.Element {
+  const itemCtx = useListboxItemContext()
+  const shouldRender = () => Boolean(props.keepMounted) || itemCtx.selected()
+
+  return (
     <Show when={shouldRender()}>
-      <Render
-        defaultTag="span"
-        state={state}
-        aria-hidden="true"
-        data-selected={itemCtx.selected()}
-        data-starting-style={transition.transitionStatus() === 'starting'}
-        data-ending-style={transition.transitionStatus() === 'ending'}
-        ref={[props.ref, transitionRef]}
-        {...rest}
-      >
-        {props.children ?? '✓'}
-      </Render>
+      <ListboxItemIndicatorInner {...props} />
     </Show>
   )
 }

@@ -225,13 +225,18 @@ export function ListboxItem(props: ListboxItemProps): JSX.Element {
         ref={[
           props.ref,
           (el: HTMLElement) => {
-            setItemEl(el)
+            const prevEl = untrack(itemEl)
             latestMetadata = {
               value: untrack(() => props.value),
               disabled: untrack(ownDisabled),
               label: untrack(() => props.label),
             }
-            ctx.registerItem(el, latestMetadata)
+            setItemEl(el)
+            if (prevEl && prevEl !== el) {
+              ctx.replaceItemElement(prevEl, el, latestMetadata)
+            } else {
+              ctx.registerItem(el, latestMetadata)
+            }
           },
         ]}
         onFocus={(event) => {

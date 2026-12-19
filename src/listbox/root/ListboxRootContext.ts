@@ -35,6 +35,11 @@ export interface ListboxRootContextValue {
   readonly setFinishPreventedKeyDown: (fn: () => void) => void
   readonly finishPreventedKeyDown: () => void
   readonly registerItem: (element: HTMLElement, item: RenderedItem) => void
+  readonly replaceItemElement: (
+    prevElement: HTMLElement,
+    nextElement: HTMLElement,
+    item: RenderedItem,
+  ) => void
   readonly unregisterItem: (element: HTMLElement) => void
   readonly itemPropsChanged: (
     element: HTMLElement,

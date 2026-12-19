@@ -246,9 +246,16 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
           const input = untrack(filterCtx.inputElement)
           if (input) {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              if (event.isComposing || event.keyCode === 229) {
+                return
+              }
               event.preventDefault()
-              filterCtx.setKeyboardModality(true)
+              event.stopPropagation()
               input.focus({ preventScroll: true })
+              if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
+                return
+              }
+              filterCtx.setKeyboardModality(true)
               const list = untrack(ctx.items)
               const currentId = untrack(ctx.highlightedId)
               const currentIndex = list.findIndex((item) => item.id === currentId)
@@ -274,6 +281,8 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
               return
             }
             if (
+              !event.isComposing &&
+              event.keyCode !== 229 &&
               event.key.length === 1 &&
               !event.ctrlKey &&
               !event.metaKey &&

@@ -4,10 +4,10 @@ import { createEffect, createSignal, omit, untrack } from 'solid-js'
 import { useDirection } from '../../internals/direction-context'
 import { ensureBaseUIEvent, invokeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
-import { createTypeahead } from '../../internals/typeahead'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { useListboxRootContext } from '../root/ListboxRootContext'
-import { domContains, getActiveElement, isMacPlatform } from '../utils/dom'
+import { domContains, getActiveElement, isMacPlatform, isWithinOwnListbox } from '../utils/dom'
+import { createListboxTypeahead } from '../utils/listboxTypeahead'
 import { resolveListKeyCommand } from '../utils/listKeyCommand'
 
 const KEYS_THAT_KEEP_TYPING = new Set(['Shift', 'CapsLock', 'AltGraph', 'Dead'])
@@ -35,28 +35,13 @@ export function ListboxList(props: ListboxListProps): JSX.Element {
   const [listEl, setListEl] = createSignal<HTMLDivElement | null>(null, { ownedWrite: true })
 
   let matchedItem: HTMLElement | null = null
-  let currentTypeaheadEvent: KeyboardEvent | null = null
 
-  const typeahead = createTypeahead<number>({
-    items: () => {
-      const count = ctx.getCount()
-      const indices: Array<number> = []
-      for (let i = 0; i < count; i += 1) {
-        indices.push(i)
-      }
-      return indices
-    },
-    getText: (index) => ctx.getLabelAt(index) ?? '',
-    // Upstream Listbox typeahead matches disabled items too (it moves focus to them,
-    // and with activateOnFocus clears selection).
-    isDisabled: () => false,
-    getActiveIndex: () => ctx.getActiveIndex() ?? -1,
-    timeoutMs: 500,
-    onMatch(index) {
-      const event = currentTypeaheadEvent
-      if (!event) {
-        return
-      }
+  const typeahead = createListboxTypeahead({
+    getLabel: (index) => ctx.getLabelAt(index),
+    getCount: () => ctx.getCount(),
+    getActiveIndex: () => ctx.getActiveIndex(),
+    resetMs: 500,
+    onMatch(index, event) {
       event.preventDefault()
       matchedItem = ctx.getElementAt(index) ?? null
       const details = ctx.navigateToItem(index, event)
@@ -73,18 +58,18 @@ export function ListboxList(props: ListboxListProps): JSX.Element {
       !event.ctrlKey &&
       !event.metaKey &&
       !event.altKey &&
-      (event.key !== ' ' || (!event.shiftKey && typeahead.isTyping))
+      (event.key !== ' ' || (!event.shiftKey && typeahead.isTyping()))
     )
   }
 
   ctx.setFinishPreventedKeyDown(() => {
     ctx.setPointerPressed(false)
-    typeahead.reset()
+    typeahead.endSession()
   })
 
   createEffect(ctx.disabled, (isDisabled) => {
     if (isDisabled) {
-      typeahead.reset()
+      typeahead.endSession()
     }
   })
 
@@ -111,7 +96,7 @@ export function ListboxList(props: ListboxListProps): JSX.Element {
         !untrack(ctx.disabled) &&
         event.key === ' ' &&
         isTypeaheadKey(event) &&
-        domContains(node, event.target)
+        isWithinOwnListbox(node, event.target, event)
       ) {
         event.preventDefault()
       }
@@ -139,7 +124,7 @@ export function ListboxList(props: ListboxListProps): JSX.Element {
     event: KeyboardEvent & { currentTarget: HTMLDivElement; target: Element },
   ) {
     const baseEvent = ensureBaseUIEvent(event)
-    if (untrack(ctx.disabled) || !domContains(event.currentTarget, event.target)) {
+    if (untrack(ctx.disabled) || !isWithinOwnListbox(event.currentTarget, event.target, event)) {
       return
     }
 
@@ -148,14 +133,9 @@ export function ListboxList(props: ListboxListProps): JSX.Element {
     const prevented = baseEvent.baseUIHandlerPrevented === true
 
     if (!prevented && isTypeaheadKey(event)) {
-      currentTypeaheadEvent = event
-      try {
-        typeahead.handleKeyDown(event)
-      } finally {
-        currentTypeaheadEvent = null
-      }
+      typeahead.handleKeyDown(event)
     } else if (prevented || !KEYS_THAT_KEEP_TYPING.has(event.key)) {
-      typeahead.reset()
+      typeahead.endSession()
     }
 
     const command = resolveListKeyCommand(event, {
@@ -219,21 +199,21 @@ export function ListboxList(props: ListboxListProps): JSX.Element {
           if (e.target === e.currentTarget) {
             ctx.focusList()
           }
-          if (e.target !== matchedItem && domContains(e.currentTarget, e.target)) {
-            typeahead.reset()
+          if (e.target !== matchedItem && isWithinOwnListbox(e.currentTarget, e.target, e)) {
+            typeahead.endSession()
           }
         })
       }}
       onFocusOut={(event) => {
         invokeHandlers(event, props.onFocusOut, (e) => {
           if (
-            !domContains(e.currentTarget, e.target) ||
+            !isWithinOwnListbox(e.currentTarget, e.target, e) ||
             domContains(e.currentTarget, e.relatedTarget)
           ) {
             return
           }
           ctx.setPointerPressed(false)
-          typeahead.reset()
+          typeahead.endSession()
           ctx.leaveList(
             {
               unhighlight: e.target === e.currentTarget,
@@ -245,28 +225,28 @@ export function ListboxList(props: ListboxListProps): JSX.Element {
       }}
       onClick={(event) => {
         invokeHandlers(event, props.onClick, (e) => {
-          if (domContains(e.currentTarget, e.target)) {
-            typeahead.reset()
+          if (isWithinOwnListbox(e.currentTarget, e.target, e)) {
+            typeahead.endSession()
           }
         })
       }}
       onPointerDown={(event) => {
         invokeHandlers(event, props.onPointerDown, (e) => {
-          if (domContains(e.currentTarget, e.target)) {
+          if (isWithinOwnListbox(e.currentTarget, e.target, e)) {
             ctx.setPointerPressed(true)
           }
         })
       }}
       onPointerUp={(event) => {
         invokeHandlers(event, props.onPointerUp, (e) => {
-          if (domContains(e.currentTarget, e.target)) {
+          if (isWithinOwnListbox(e.currentTarget, e.target, e)) {
             ctx.setPointerPressed(false)
           }
         })
       }}
       onPointerCancel={(event) => {
         invokeHandlers(event, props.onPointerCancel, (e) => {
-          if (domContains(e.currentTarget, e.target)) {
+          if (isWithinOwnListbox(e.currentTarget, e.target, e)) {
             ctx.setPointerPressed(false)
           }
         })

@@ -148,6 +148,22 @@ export class ListFocus<E = Event> {
     }
   }
 
+  /** Holds focus on the list while a mounted item swaps its underlying DOM element. */
+  holdFocusForReplacement(value: unknown, lastIndex: number): void {
+    const listElement = this.controller.getListElement()
+    if (!listElement || this.controller.getDisabled() || !this.controller.getItemFocused()) {
+      return
+    }
+    this.pending = {
+      item: { index: lastIndex, value },
+      lastIndex,
+    }
+    listElement.focus({ preventScroll: true })
+    if (getActiveElement(listElement) !== listElement) {
+      this.pending = null
+    }
+  }
+
   /** An item received focus, however it got there. */
   itemFocused(): void {
     this.pending = null
@@ -212,8 +228,10 @@ export class ListFocus<E = Event> {
           this.moveTo(neighborIndex, undefined)
           return
         }
-      } else if (pendingIndex !== controller.getActiveIndex()) {
-        controller.setActiveIndex(pendingIndex)
+      } else {
+        if (pendingIndex !== controller.getActiveIndex()) {
+          controller.setActiveIndex(pendingIndex)
+        }
         this.itemMounted(this.getElement(pendingIndex) ?? null, pending.item.value)
         return
       }
