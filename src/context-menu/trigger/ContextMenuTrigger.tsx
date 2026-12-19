@@ -49,6 +49,7 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
 
   function handleLongPress(x: number, y: number, event: MouseEvent | TouchEvent) {
     const isTouchEvent = event.type.startsWith('touch')
+    ctxMenu.setInitialCursorPoint({ x, y })
     ctxMenu.setAnchor(createVirtualAnchor(x, y, isTouchEvent ? 10 : 0))
 
     allowMouseUp = false
@@ -63,6 +64,7 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
     if (untrack(menuCtx.disabled)) {
       return
     }
+    menuCtx.allowMouseUpTriggerState.allow = true
     event.preventDefault()
     event.stopPropagation()
     handleLongPress(event.clientX, event.clientY, event)
@@ -70,10 +72,12 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
     mouseUpAbortController?.abort()
     const controller = new AbortController()
     mouseUpAbortController = controller
+    const doc = untrack(el)?.ownerDocument ?? document
 
-    document.addEventListener(
+    doc.addEventListener(
       'mouseup',
       (mouseEvent) => {
+        menuCtx.allowMouseUpTriggerState.allow = false
         if (!allowMouseUp) {
           return
         }
@@ -106,6 +110,7 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
       cancelLongPress()
       return
     }
+    menuCtx.allowMouseUpTriggerState.allow = false
     if (event.touches.length !== 1) {
       cancelLongPress()
       return

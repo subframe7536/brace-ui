@@ -530,4 +530,54 @@ describe('<Menu.Trigger />', () => {
       expect(screen.getByRole('menu')).toBeTruthy()
     })
   })
+
+  it('f05: opens on primary mousedown, ignores short (<200ms) release on item, and executes once on >200ms drag-release with modifiers', () => {
+    vi.useFakeTimers()
+    try {
+      const onItemClick = vi.fn<(e: MouseEvent) => void>()
+      render(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item onClick={onItemClick}>Copy</Menu.Item>
+              </Menu.Popup>
+            </ContextMenu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+
+      const trigger = screen.getByRole('button', { name: 'Open' })
+
+      // 1. Primary mousedown opens menu immediately; paired click does not immediately close it
+      fireEvent.mouseDown(trigger, { button: 0 })
+      expect(screen.queryByRole('menu')).not.toBeNull()
+      fireEvent.click(trigger, { detail: 1 })
+      expect(screen.queryByRole('menu')).not.toBeNull()
+
+      // Short release (<200ms) on item does NOT execute it
+      vi.advanceTimersByTime(100)
+      fireEvent.mouseUp(screen.getByRole('menuitem', { name: 'Copy' }), { button: 0 })
+      expect(onItemClick).not.toHaveBeenCalled()
+      expect(screen.queryByRole('menu')).not.toBeNull()
+
+      // Close menu via Escape, then reopen via mousedown and hold >200ms before releasing on item
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+      expect(screen.queryByRole('menu')).toBeNull()
+
+      fireEvent.mouseDown(trigger, { button: 0 })
+      expect(screen.queryByRole('menu')).not.toBeNull()
+      vi.advanceTimersByTime(250)
+
+      const item = screen.getByRole('menuitem', { name: 'Copy' })
+      fireEvent.mouseUp(item, { button: 0, metaKey: true, shiftKey: true })
+      expect(onItemClick).toHaveBeenCalledTimes(1)
+      expect(onItemClick.mock.calls[0]?.[0]?.metaKey).toBe(true)
+      expect(onItemClick.mock.calls[0]?.[0]?.shiftKey).toBe(true)
+      expect(screen.queryByRole('menu')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

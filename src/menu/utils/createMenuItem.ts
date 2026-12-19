@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 import type { Accessor, Setter } from 'solid-js'
 
+import { useOptionalContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext'
 import { REASONS } from '../../internals/reasons'
 import { createId } from '../../internals/utils'
 import { useOptionalMenuGroupContext } from '../group/MenuGroupContext'
@@ -31,6 +32,15 @@ export interface MenuItemBehavior {
   handlePointerMove: (event: PointerEvent) => void
   handlePointerLeave: (event: PointerEvent) => void
   handleFocus: (event: FocusEvent) => void
+  handleMouseUp: (event: MouseEvent) => void
+}
+
+function isMacPlatform(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false
+  }
+  const platform = navigator.platform || navigator.userAgent || ''
+  return /mac/i.test(platform)
 }
 
 /**
@@ -45,6 +55,7 @@ export function createMenuItem(options: CreateMenuItemOptions): MenuItemBehavior
   const staticMenu = untrack(getMenu)
   const filterCtx = staticMenu?.filterContext ?? null
   const groupCtx = useOptionalMenuGroupContext()
+  const contextMenuCtx = useOptionalContextMenuRootContext()
 
   const id = createId(options.id, options.idPrefix)
   const [el, setEl] = createSignal<HTMLElement>()
@@ -126,6 +137,67 @@ export function createMenuItem(options: CreateMenuItemOptions): MenuItemBehavior
     }
   }
 
+  function handleMouseUp(event: MouseEvent) {
+    if (untrack(disabled) || options.extraEntry?.isSubmenuTrigger) {
+      return
+    }
+    const menu = untrack(getMenu)
+    const node = untrack(el)
+    if (!menu || !node) {
+      return
+    }
+
+    if (contextMenuCtx) {
+      const initialCursorPoint = contextMenuCtx.getInitialCursorPoint()
+      contextMenuCtx.setInitialCursorPoint(null)
+      if (
+        initialCursorPoint &&
+        Math.abs(event.clientX - initialCursorPoint.x) <= 1 &&
+        Math.abs(event.clientY - initialCursorPoint.y) <= 1
+      ) {
+        return
+      }
+      // On non-macOS platforms, this mouseup belongs to the right-click gesture
+      // that opened the context menu, so it must not activate an item.
+      if (!isMacPlatform() && event.button === 2) {
+        return
+      }
+      if (event.button !== 2) {
+        return
+      }
+    } else if (event.button !== 0) {
+      return
+    }
+
+    if (!menu.allowMouseUpTriggerState.allow) {
+      return
+    }
+
+    menu.allowMouseUpTriggerState.allow = false
+    if (!menu.virtualFocus()) {
+      node.focus({ preventScroll: true })
+    }
+    node.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        detail: 1,
+        view: node.ownerDocument.defaultView,
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+        button: event.button,
+        buttons: event.buttons,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        screenX: event.screenX,
+        screenY: event.screenY,
+      }),
+    )
+  }
+
   return {
     id,
     el,
@@ -136,5 +208,6 @@ export function createMenuItem(options: CreateMenuItemOptions): MenuItemBehavior
     handlePointerMove,
     handlePointerLeave,
     handleFocus,
+    handleMouseUp,
   }
 }

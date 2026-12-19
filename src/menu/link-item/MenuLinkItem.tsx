@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { omit } from 'solid-js'
 
+import { createButtonBehavior } from '../../internals/button-behavior'
 import { composeHandlers } from '../../internals/events'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
@@ -37,13 +38,27 @@ export interface MenuLinkItemProps extends BaseUIComponentProps<'a', MenuLinkIte
 export function MenuLinkItem(props: MenuLinkItemProps): JSX.Element {
   const ctx = useMenuRootContext()
 
-  const { id, setEl, highlighted, isVisible, handlePointerMove, handlePointerLeave, handleFocus } =
-    createMenuItem({
-      menuContext: ctx,
-      idPrefix: 'menu-link-item',
-      id: () => props.id,
-      label: () => props.label,
-    })
+  const {
+    id,
+    setEl,
+    highlighted,
+    isVisible,
+    handlePointerMove,
+    handlePointerLeave,
+    handleFocus,
+    handleMouseUp,
+  } = createMenuItem({
+    menuContext: ctx,
+    idPrefix: 'menu-link-item',
+    id: () => props.id,
+    label: () => props.label,
+  })
+
+  const button = createButtonBehavior({
+    disabled: () => false,
+    nativeButton: () => false,
+    composite: () => true,
+  })
 
   function handleClick(event: MouseEvent) {
     if (props.closeOnClick) {
@@ -64,9 +79,12 @@ export function MenuLinkItem(props: MenuLinkItemProps): JSX.Element {
     'closeOnClick',
     'ref',
     'onClick',
+    'onKeyDown',
+    'onKeyUp',
     'onPointerMove',
     'onPointerLeave',
     'onFocus',
+    'onMouseUp',
   )
 
   return (
@@ -81,9 +99,23 @@ export function MenuLinkItem(props: MenuLinkItemProps): JSX.Element {
       {...rest}
       ref={[props.ref, (node) => setEl(node)]}
       onClick={composeHandlers(props.onClick, handleClick)}
+      onKeyDown={composeHandlers(props.onKeyDown, (event) => {
+        if (ctx.consumeTypeaheadSpaceKeyDown(event)) {
+          return
+        }
+        button.handleKeyDown(event)
+      })}
+      onKeyUp={composeHandlers(props.onKeyUp, (event) => {
+        if (ctx.consumeTypeaheadSpaceKeyUp(event)) {
+          event.preventDefault()
+          return
+        }
+        button.handleKeyUp(event)
+      })}
       onPointerMove={composeHandlers(props.onPointerMove, handlePointerMove)}
       onPointerLeave={composeHandlers(props.onPointerLeave, handlePointerLeave)}
       onFocus={composeHandlers(props.onFocus, handleFocus)}
+      onMouseUp={composeHandlers(props.onMouseUp, handleMouseUp)}
     />
   )
 }

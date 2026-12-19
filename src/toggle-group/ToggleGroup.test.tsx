@@ -529,4 +529,45 @@ describe('<ToggleGroup />', () => {
       expect(group.getAttribute('data-state-multi')).toBe('true')
     })
   })
+
+  it('f03: regular buttons inside ToggleGroup do not join roving focus', () => {
+    render(() => (
+      <ToggleGroup>
+        <Toggle value="a" data-testid="toggle-a">
+          A
+        </Toggle>
+        <button type="button" data-testid="plain-btn">
+          Plain Action
+        </button>
+        <Toggle value="b" data-testid="toggle-b">
+          B
+        </Toggle>
+      </ToggleGroup>
+    ))
+    flush()
+
+    const toggleA = screen.getByTestId('toggle-a')
+    const plainBtn = screen.getByTestId('plain-btn')
+    const toggleB = screen.getByTestId('toggle-b')
+
+    expect(toggleA.getAttribute('tabindex')).toBe('0')
+    expect(toggleB.getAttribute('tabindex')).toBe('-1')
+    // Plain button is untouched by ToggleGroup roving tabindex
+    expect(plainBtn.hasAttribute('tabindex')).toBe(false)
+
+    // ArrowRight moves directly from Toggle A to Toggle B, skipping Plain Action
+    toggleA.focus()
+    fireEvent.keyDown(toggleA, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(toggleB)
+    expect(toggleB.getAttribute('tabindex')).toBe('0')
+    expect(toggleA.getAttribute('tabindex')).toBe('-1')
+    expect(plainBtn.hasAttribute('tabindex')).toBe(false)
+
+    // Focusing Plain Action and pressing ArrowRight does not hijack focus into toggles
+    plainBtn.focus()
+    fireEvent.keyDown(plainBtn, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(plainBtn)
+  })
 })
