@@ -434,13 +434,7 @@ export function createDetachedOverlayRoot<
     if (!didChange && details.isCanceled) {
       return
     }
-    if (
-      !options.notifyOnTriggerSwitchWhileOpen &&
-      !didChange &&
-      nextOpen &&
-      wasOpen &&
-      isControlled
-    ) {
+    if (!didChange && nextOpen && wasOpen && isControlled) {
       untrack(() => options.onOpenChange?.(nextOpen, details))
       if (details.isCanceled) {
         return

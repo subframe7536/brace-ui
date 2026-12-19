@@ -116,7 +116,6 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
     ctx.setTriggerElement(node)
   })
 
-  let spaceConsumedByTypeahead = false
   const button = createButtonBehavior({
     disabled,
     nativeButton,
@@ -239,22 +238,16 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
         )
       }}
       onKeyDown={composeHandlers(props.onKeyDown, (event) => {
-        if (event.key === ' ' && Boolean(parentMenu()?.isTypeaheadTyping())) {
-          spaceConsumedByTypeahead = true
+        if (parentMenu()?.consumeTypeaheadSpaceKeyDown(event)) {
           return
         }
-        spaceConsumedByTypeahead = false
         button.handleKeyDown(event)
       })}
       onKeyUp={composeHandlers(props.onKeyUp, (event) => {
-        if (
-          event.key === ' ' &&
-          (spaceConsumedByTypeahead || Boolean(parentMenu()?.isTypeaheadTyping()))
-        ) {
-          spaceConsumedByTypeahead = false
+        if (parentMenu()?.consumeTypeaheadSpaceKeyUp(event)) {
+          event.preventDefault()
           return
         }
-        spaceConsumedByTypeahead = false
         button.handleKeyUp(event)
       })}
       onPointerEnter={composeHandlers(props.onPointerEnter, handlePointerEnter)}

@@ -475,6 +475,7 @@ export function MenuRootInternal<Payload = unknown>(
   >()
 
   const itemCollection = createDomCollection<MenuItemEntry>()
+  let spaceConsumedByTypeahead = false
   const [highlightedIndex, setHighlightedIndexRaw] = createSignal<number | null>(null)
   const typeahead = createPopupTypeahead({
     open,
@@ -1164,21 +1165,64 @@ export function MenuRootInternal<Payload = unknown>(
         }
       })
 
+      const releaseKeyUp = attachEventListener(doc, 'keyup', (event: KeyboardEvent) => {
+        if (event.key === ' ') {
+          spaceConsumedByTypeahead = false
+        }
+      })
+      const win = doc.defaultView
+      const releaseWindowBlur = win
+        ? attachEventListener(win, 'blur', () => {
+            spaceConsumedByTypeahead = false
+          })
+        : undefined
+
       return () => {
+        spaceConsumedByTypeahead = false
         popLayer()
         releaseOutsidePointer()
         imeGuard.dispose()
         releaseKeyDown()
+        releaseKeyUp()
+        releaseWindowBlur?.()
       }
     },
   )
+
+  function consumeTypeaheadSpaceKeyDown(event: KeyboardEvent): boolean {
+    if (event.key !== ' ') {
+      return false
+    }
+    if (typeahead.isTyping || (event.repeat && spaceConsumedByTypeahead)) {
+      spaceConsumedByTypeahead = true
+      return true
+    }
+    spaceConsumedByTypeahead = false
+    return false
+  }
+
+  function consumeTypeaheadSpaceKeyUp(event: KeyboardEvent): boolean {
+    if (event.key !== ' ') {
+      return false
+    }
+    if (spaceConsumedByTypeahead || typeahead.isTyping) {
+      spaceConsumedByTypeahead = false
+      return true
+    }
+    spaceConsumedByTypeahead = false
+    return false
+  }
 
   function handleTypeaheadKeyDown(event: KeyboardEvent): boolean {
     if (hasFilter || untrack(disabled)) {
       return false
     }
+    const wasTyping = typeahead.isTyping
     const matched = typeahead.handleKeyDown(event)
     if (matched) {
+      if (event.key === ' ' && (wasTyping || typeahead.isTyping)) {
+        spaceConsumedByTypeahead = true
+      }
       event.preventDefault()
     }
     return matched
@@ -1365,7 +1409,8 @@ export function MenuRootInternal<Payload = unknown>(
     cancelHoverTimers,
     handlePopupKeyDown,
     handleTypeaheadKeyDown,
-    isTypeaheadTyping: () => typeahead.isTyping,
+    consumeTypeaheadSpaceKeyDown,
+    consumeTypeaheadSpaceKeyUp,
     registerSubmenu,
     closeOtherSubmenus,
     closeAllSubmenus,

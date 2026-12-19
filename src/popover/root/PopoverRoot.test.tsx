@@ -3431,5 +3431,130 @@ describe('interaction-aware initialFocus and finalFocus (C2)', () => {
       expect(trigA.getAttribute('aria-expanded')).toBe('false')
       expect(trigB.getAttribute('aria-expanded')).toBe('true')
     })
+
+    it('notifies cancelable trigger-press within 500ms on controlled same-trigger hover-open without losing sticky on veto', () => {
+      vi.useFakeTimers()
+      try {
+        const handle = Popover.createHandle<string>()
+        const [open, setOpen] = createSignal(false)
+        let vetoSameTriggerPress = true
+        const vetoSwitchToB = true
+        const calls: Array<[boolean, string, string | undefined]> = []
+        const onOpenChange = vi.fn<(...args: Array<any>) => any>(
+          (nextOpen: boolean, details: PopoverRootChangeEventDetails) => {
+            calls.push([nextOpen, details.reason, details.trigger?.id])
+            if (
+              nextOpen &&
+              details.reason === 'trigger-press' &&
+              details.trigger?.id === 'ctrl-a' &&
+              vetoSameTriggerPress
+            ) {
+              details.cancel()
+              return
+            }
+            if (nextOpen && details.trigger?.id === 'ctrl-b' && vetoSwitchToB) {
+              details.cancel()
+              return
+            }
+            setOpen(nextOpen)
+          },
+        )
+
+        render(() => (
+          <>
+            <Popover.Trigger
+              handle={handle}
+              id="ctrl-a"
+              payload="Payload A"
+              openOnHover
+              delay={0}
+              closeDelay={0}
+            >
+              Ctrl A
+            </Popover.Trigger>
+            <Popover.Trigger
+              handle={handle}
+              id="ctrl-b"
+              payload="Payload B"
+              openOnHover
+              delay={0}
+              closeDelay={0}
+            >
+              Ctrl B
+            </Popover.Trigger>
+            <Popover.Root handle={handle} open={open()} onOpenChange={onOpenChange}>
+              {({ payload }) => (
+                <Popover.Portal>
+                  <Popover.Positioner>
+                    <Popover.Popup data-testid="ctrl-sticky-popup">{payload}</Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              )}
+            </Popover.Root>
+          </>
+        ))
+        flush()
+
+        const trigA = screen.getByRole('button', { name: 'Ctrl A' })
+        const trigB = screen.getByRole('button', { name: 'Ctrl B' })
+
+        // Hover open A
+        fireEvent.mouseEnter(trigA)
+        vi.advanceTimersByTime(10)
+        flush()
+        expect(screen.getByTestId('ctrl-sticky-popup').textContent).toBe('Payload A')
+        expect(calls).toEqual([[true, 'trigger-hover', 'ctrl-a']])
+
+        // Click A within 200ms while vetoing: must notify [true, 'trigger-press', 'ctrl-a'] and NOT consume sticky
+        vi.advanceTimersByTime(200)
+        fireEvent.click(trigA)
+        flush()
+        expect(calls).toEqual([
+          [true, 'trigger-hover', 'ctrl-a'],
+          [true, 'trigger-press', 'ctrl-a'],
+        ])
+        expect(screen.queryByTestId('ctrl-sticky-popup')).not.toBeNull()
+
+        // Second click within 500ms (still sticky because prior press was vetoed): notifies [true, 'trigger-press', 'ctrl-a'] again
+        vetoSameTriggerPress = false
+        vi.advanceTimersByTime(100)
+        fireEvent.click(trigA)
+        flush()
+        expect(calls).toEqual([
+          [true, 'trigger-hover', 'ctrl-a'],
+          [true, 'trigger-press', 'ctrl-a'],
+          [true, 'trigger-press', 'ctrl-a'],
+        ])
+        expect(screen.queryByTestId('ctrl-sticky-popup')).not.toBeNull()
+
+        // Attempt A -> B switch while vetoed: notifies once, preserves A, payload A, and ARIA
+        fireEvent.click(trigB)
+        flush()
+        expect(calls.at(-1)).toEqual([true, 'trigger-press', 'ctrl-b'])
+        expect(screen.getByTestId('ctrl-sticky-popup').textContent).toBe('Payload A')
+        expect(trigA.getAttribute('aria-expanded')).toBe('true')
+        expect(trigB.getAttribute('aria-expanded')).toBe('false')
+
+        // Now sticky was consumed by the accepted press on A, so clicking A closes
+        fireEvent.click(trigA)
+        flush()
+        expect(calls.at(-1)).toEqual([false, 'trigger-press', 'ctrl-a'])
+        expect(screen.queryByTestId('ctrl-sticky-popup')).toBeNull()
+
+        // Hover open A again, wait > 500ms -> clicking A closes immediately
+        fireEvent.mouseEnter(trigA)
+        vi.advanceTimersByTime(10)
+        flush()
+        expect(screen.queryByTestId('ctrl-sticky-popup')).not.toBeNull()
+
+        vi.advanceTimersByTime(550)
+        fireEvent.click(trigA)
+        flush()
+        expect(calls.at(-1)).toEqual([false, 'trigger-press', 'ctrl-a'])
+        expect(screen.queryByTestId('ctrl-sticky-popup')).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })

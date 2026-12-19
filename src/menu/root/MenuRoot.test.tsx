@@ -4134,5 +4134,184 @@ describe('escape focus delegation and allowPropagation (C6)', () => {
         vi.useRealTimers()
       }
     })
+
+    it('does not activate newly focused item when Space is held past typeahead timeout across focus transfer', () => {
+      vi.useFakeTimers()
+      try {
+        const onItem = vi.fn<(...args: Array<any>) => any>()
+        const onItemTwo = vi.fn<(...args: Array<any>) => any>()
+
+        render(() => (
+          <Menu.Root>
+            <Menu.Trigger>Open menu</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item onClick={onItem}>Item</Menu.Item>
+                  <Menu.Item onClick={onItemTwo}>Item Two</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ))
+
+        fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+        flush()
+
+        const item = screen.getByRole('menuitem', { name: 'Item' })
+        const itemTwo = screen.getByRole('menuitem', { name: 'Item Two' })
+        item.focus()
+        flush()
+
+        for (const key of ['i', 't', 'e', 'm']) {
+          const target = (document.activeElement as HTMLElement) ?? item
+          fireEvent.keyDown(target, { key, bubbles: true })
+          fireEvent.keyUp(target, { key, bubbles: true })
+          flush()
+        }
+        expect(document.activeElement).toBe(item)
+
+        // Press Space keydown on Item -> typeahead moves focus to Item Two
+        fireEvent.keyDown(item, { key: ' ', bubbles: true })
+        flush()
+        expect(document.activeElement).toBe(itemTwo)
+
+        // Hold Space past 500ms typeahead timeout (including a key repeat) then release on Item Two
+        vi.advanceTimersByTime(650)
+        fireEvent.keyDown(itemTwo, { key: ' ', repeat: true, bubbles: true })
+        fireEvent.keyUp(itemTwo, { key: ' ', bubbles: true })
+        flush()
+
+        expect(onItem).not.toHaveBeenCalled()
+        expect(onItemTwo).not.toHaveBeenCalled()
+        expect(screen.queryByRole('menu')).not.toBeNull()
+
+        // Subsequent standalone Space still activates Item Two
+        fireEvent.keyDown(itemTwo, { key: ' ', bubbles: true })
+        fireEvent.keyUp(itemTwo, { key: ' ', bubbles: true })
+        flush()
+        expect(onItemTwo).toHaveBeenCalledTimes(1)
+        expect(screen.queryByRole('menu')).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('preserves held-Space typeahead suppression across checkbox, radio, and submenu items and cleans up after outside keyup', () => {
+      vi.useFakeTimers()
+      try {
+        const onCheckboxChange = vi.fn<(...args: Array<any>) => any>()
+        const onRadioChange = vi.fn<(...args: Array<any>) => any>()
+        const onSubOpenChange = vi.fn<(...args: Array<any>) => any>()
+
+        render(() => (
+          <Menu.Root>
+            <Menu.Trigger>Open mixed menu</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.CheckboxItem onCheckedChange={onCheckboxChange}>Alpha</Menu.CheckboxItem>
+                  <Menu.CheckboxItem onCheckedChange={onCheckboxChange}>
+                    Alpha Two
+                  </Menu.CheckboxItem>
+                  <Menu.RadioGroup value="r1" onValueChange={onRadioChange}>
+                    <Menu.RadioItem value="r1">Beta</Menu.RadioItem>
+                    <Menu.RadioItem value="r2">Beta Two</Menu.RadioItem>
+                  </Menu.RadioGroup>
+                  <Menu.Item>Gamma</Menu.Item>
+                  <Menu.SubmenuRoot onOpenChange={onSubOpenChange}>
+                    <Menu.SubmenuTrigger>Gamma Two</Menu.SubmenuTrigger>
+                    <Menu.Portal>
+                      <Menu.Positioner>
+                        <Menu.Popup>
+                          <Menu.Item>Sub Item</Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.SubmenuRoot>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ))
+
+        fireEvent.click(screen.getByRole('button', { name: 'Open mixed menu' }))
+        flush()
+
+        const alpha = screen.getByRole('menuitemcheckbox', { name: 'Alpha' })
+        const alphaTwo = screen.getByRole('menuitemcheckbox', { name: 'Alpha Two' })
+        const beta = screen.getByRole('menuitemradio', { name: 'Beta' })
+        const betaTwo = screen.getByRole('menuitemradio', { name: 'Beta Two' })
+        const gamma = screen.getByRole('menuitem', { name: 'Gamma' })
+        const gammaTwo = screen.getByRole('menuitem', { name: 'Gamma Two' })
+
+        // 1. CheckboxItem: type "alpha", Space keydown moves to Alpha Two, hold 650ms, keyup
+        alpha.focus()
+        for (const key of ['a', 'l', 'p', 'h', 'a']) {
+          fireEvent.keyDown(document.activeElement as HTMLElement, { key, bubbles: true })
+          fireEvent.keyUp(document.activeElement as HTMLElement, { key, bubbles: true })
+          flush()
+        }
+        fireEvent.keyDown(alpha, { key: ' ', bubbles: true })
+        flush()
+        expect(document.activeElement).toBe(alphaTwo)
+        vi.advanceTimersByTime(650)
+        fireEvent.keyUp(alphaTwo, { key: ' ', bubbles: true })
+        flush()
+        expect(onCheckboxChange).not.toHaveBeenCalled()
+
+        // 2. RadioItem: type "beta", Space keydown moves to Beta Two, hold 650ms, keyup
+        beta.focus()
+        for (const key of ['b', 'e', 't', 'a']) {
+          fireEvent.keyDown(document.activeElement as HTMLElement, { key, bubbles: true })
+          fireEvent.keyUp(document.activeElement as HTMLElement, { key, bubbles: true })
+          flush()
+        }
+        fireEvent.keyDown(beta, { key: ' ', bubbles: true })
+        flush()
+        expect(document.activeElement).toBe(betaTwo)
+        vi.advanceTimersByTime(650)
+        fireEvent.keyUp(betaTwo, { key: ' ', bubbles: true })
+        flush()
+        expect(onRadioChange).not.toHaveBeenCalled()
+
+        // 3. SubmenuTrigger: type "gamma", Space keydown moves to Gamma Two, hold 650ms, keyup
+        gamma.focus()
+        for (const key of ['g', 'a', 'm', 'm', 'a']) {
+          fireEvent.keyDown(document.activeElement as HTMLElement, { key, bubbles: true })
+          fireEvent.keyUp(document.activeElement as HTMLElement, { key, bubbles: true })
+          flush()
+        }
+        fireEvent.keyDown(gamma, { key: ' ', bubbles: true })
+        flush()
+        expect(document.activeElement).toBe(gammaTwo)
+        vi.advanceTimersByTime(650)
+        fireEvent.keyUp(gammaTwo, { key: ' ', bubbles: true })
+        flush()
+        expect(onSubOpenChange).not.toHaveBeenCalled()
+
+        // 4. Clean-up: if Space keyup happens on document outside items, next standalone Space activates
+        gamma.focus()
+        for (const key of ['g', 'a', 'm', 'm', 'a']) {
+          fireEvent.keyDown(document.activeElement as HTMLElement, { key, bubbles: true })
+          fireEvent.keyUp(document.activeElement as HTMLElement, { key, bubbles: true })
+          flush()
+        }
+        fireEvent.keyDown(gamma, { key: ' ', bubbles: true })
+        flush()
+        vi.advanceTimersByTime(650)
+        fireEvent.keyUp(document.body, { key: ' ', bubbles: true })
+        flush()
+
+        // Standalone Space on Beta Two now selects it normally
+        betaTwo.focus()
+        fireEvent.keyDown(betaTwo, { key: ' ', bubbles: true })
+        fireEvent.keyUp(betaTwo, { key: ' ', bubbles: true })
+        flush()
+        expect(onRadioChange).toHaveBeenCalledWith('r2', expect.anything())
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })
