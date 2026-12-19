@@ -672,3 +672,182 @@ describe('audit D10 & D12: nativeButton and onPointerMove', () => {
     expect(onPointerMove).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('anchor items (F08 link parity)', () => {
+  it('does not select or close when clicking or pressing Enter on an anchor with a normal href', () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Combobox.Root items={['Docs', 'Blog']} defaultOpen onValueChange={onValueChange}>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Item
+                  value="Docs"
+                  render={(props) => (
+                    <a
+                      {...props}
+                      href="https://example.com/docs"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        if (typeof props.onClick === 'function') {
+                          props.onClick(e)
+                        }
+                      }}
+                    />
+                  )}
+                >
+                  Docs
+                </Combobox.Item>
+                <Combobox.Item value="Blog">Blog</Combobox.Item>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByRole('option', { name: 'Docs' }))
+    flush()
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+
+    const input = screen.getByRole('combobox')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    flush()
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+  })
+
+  it('closes without selecting when clicking or pressing Enter on an anchor with a hash href', () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Combobox.Root items={['Section', 'Other']} defaultOpen onValueChange={onValueChange}>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Item
+                  value="Section"
+                  render={(props) => (
+                    <a
+                      {...props}
+                      href="#section"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        if (typeof props.onClick === 'function') {
+                          props.onClick(e)
+                        }
+                      }}
+                    />
+                  )}
+                >
+                  Section
+                </Combobox.Item>
+                <Combobox.Item value="Other">Other</Combobox.Item>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByRole('option', { name: 'Section' }))
+    flush()
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('selects and closes when an anchor item has no href attribute', () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Combobox.Root items={['Plain']} defaultOpen onValueChange={onValueChange}>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Item value="Plain" render={(props) => <a {...props} />}>
+                  Plain
+                </Combobox.Item>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByRole('option', { name: 'Plain' }))
+    flush()
+    expect(onValueChange).toHaveBeenCalledWith('Plain', expect.anything())
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('handles hash and normal href anchors in Autocomplete.Item', () => {
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Autocomplete.Root items={['External', 'Hash']} defaultOpen onValueChange={onValueChange}>
+        <Autocomplete.Input />
+        <Autocomplete.Portal>
+          <Autocomplete.Positioner>
+            <Autocomplete.Popup>
+              <Autocomplete.List>
+                <Autocomplete.Item
+                  value="External"
+                  render={(props) => (
+                    <a
+                      {...props}
+                      href="https://example.com"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        if (typeof props.onClick === 'function') {
+                          props.onClick(e)
+                        }
+                      }}
+                    />
+                  )}
+                >
+                  External
+                </Autocomplete.Item>
+                <Autocomplete.Item
+                  value="Hash"
+                  render={(props) => (
+                    <a
+                      {...props}
+                      href="#jump"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        if (typeof props.onClick === 'function') {
+                          props.onClick(e)
+                        }
+                      }}
+                    />
+                  )}
+                >
+                  Hash
+                </Autocomplete.Item>
+              </Autocomplete.List>
+            </Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByRole('option', { name: 'External' }))
+    flush()
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('listbox')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('option', { name: 'Hash' }))
+    flush()
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+})

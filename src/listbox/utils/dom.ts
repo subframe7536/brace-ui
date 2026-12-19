@@ -1,4 +1,8 @@
-import { containsComposed, getComposedParent } from '../../internals/overlay/dom'
+import { containsComposed, getComposedParent, isElement, isNode } from '../../internals/overlay/dom'
+
+function isShadowRootNode(node: Node | null | undefined): node is ShadowRoot {
+  return Boolean(node) && node!.nodeType === 11 && 'host' in node!
+}
 
 export function getOwnerDocument(node: Node | null | undefined): Document {
   return node?.ownerDocument ?? (typeof document !== 'undefined' ? document : (null as never))
@@ -9,7 +13,7 @@ export function getActiveElement(node: Node | null | undefined): Element | null 
     return typeof document !== 'undefined' ? document.activeElement : null
   }
   const root = node.getRootNode?.()
-  if (typeof ShadowRoot !== 'undefined' && root instanceof ShadowRoot) {
+  if (isShadowRootNode(root)) {
     let active = root.activeElement
     while (active?.shadowRoot?.activeElement) {
       active = active.shadowRoot.activeElement
@@ -33,7 +37,7 @@ export function getActiveElement(node: Node | null | undefined): Element | null 
  */
 function findAssignedSlot(container: Element, target: Node): HTMLSlotElement | null {
   const root = container.getRootNode?.()
-  if (typeof ShadowRoot === 'undefined' || !(root instanceof ShadowRoot)) {
+  if (!isShadowRootNode(root)) {
     return null
   }
   const slots = container.querySelectorAll('slot')
@@ -42,7 +46,7 @@ function findAssignedSlot(container: Element, target: Node): HTMLSlotElement | n
     const assigned = slot.assignedNodes({ flatten: true })
     for (let j = 0; j < assigned.length; j += 1) {
       const node = assigned[j]!
-      if (node === target || (node instanceof Element && containsComposed(node, target))) {
+      if (node === target || (isElement(node) && containsComposed(node, target))) {
         return slot
       }
     }
@@ -54,10 +58,10 @@ export function domContains(
   parent: Node | null | undefined,
   child: EventTarget | Node | null | undefined,
 ): boolean {
-  if (!parent || !(child instanceof Node)) {
+  if (!parent || !isNode(child)) {
     return false
   }
-  if (parent instanceof Element) {
+  if (isElement(parent)) {
     return containsComposed(parent, child) || findAssignedSlot(parent, child) !== null
   }
   return parent.contains(child)
@@ -72,7 +76,7 @@ export function isWithinOwnListbox(
   target: EventTarget | Node | null | undefined,
   event?: Event,
 ): boolean {
-  if (!(target instanceof Node)) {
+  if (!isNode(target)) {
     return false
   }
   if (target === listElement) {
@@ -88,7 +92,7 @@ export function isWithinOwnListbox(
       }
       for (let i = 0; i < listIndex; i += 1) {
         const entry = path[i]
-        if (entry instanceof Element && entry.getAttribute('role') === 'listbox') {
+        if (isElement(entry) && entry.getAttribute('role') === 'listbox') {
           return false
         }
       }
@@ -100,7 +104,7 @@ export function isWithinOwnListbox(
   let current: Node | null = target
   while (current && current !== listElement && !visited.has(current)) {
     visited.add(current)
-    if (current instanceof Element && current.getAttribute('role') === 'listbox') {
+    if (isElement(current) && current.getAttribute('role') === 'listbox') {
       return false
     }
     current = getComposedParent(current)
@@ -116,7 +120,7 @@ export function isWithinOwnListbox(
   }
   let slotAncestor: Node | null = slot
   while (slotAncestor && slotAncestor !== listElement) {
-    if (slotAncestor instanceof Element && slotAncestor.getAttribute('role') === 'listbox') {
+    if (isElement(slotAncestor) && slotAncestor.getAttribute('role') === 'listbox') {
       return false
     }
     slotAncestor = getComposedParent(slotAncestor)

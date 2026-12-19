@@ -39,7 +39,7 @@ import {
   stringifyAsValue,
 } from '../../internals/item-equality'
 import type { ItemEqualityComparer } from '../../internals/item-equality'
-import { compareDomPosition } from '../../internals/overlay/dom'
+import { compareDomPosition, getEventTarget, isElement, isNode } from '../../internals/overlay/dom'
 import {
   acquireInteractionTypeTracker,
   getLastInteractionType,
@@ -2176,6 +2176,24 @@ export function AriaCombobox<
         }
       } else {
         const linearDir = direction === 'down' ? 'next' : direction === 'up' ? 'prev' : direction
+        const allowEscape = shouldLoop && !untrack(autoHighlight)
+        if (
+          allowEscape &&
+          (linearDir === 'next' || linearDir === 'prev') &&
+          current !== null &&
+          current >= 0 &&
+          current < totalCount
+        ) {
+          const boundary = logicalCollection.getNextEnabledIndex(
+            null,
+            linearDir === 'next' ? 'last' : 'first',
+            { loop: false },
+          )
+          if (boundary >= 0 && (linearDir === 'next' ? current >= boundary : current <= boundary)) {
+            setActiveIndex(null, 'keyboard', event)
+            return
+          }
+        }
         nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, {
           loop: shouldLoop,
         })
@@ -2209,10 +2227,20 @@ export function AriaCombobox<
       }
     } else {
       const linearDir = direction === 'down' ? 'next' : direction === 'up' ? 'prev' : direction
-      nextIndex =
-        linearDir === 'first' || linearDir === 'last'
-          ? findBoundaryEnabledIndex(list, linearDir === 'last')
-          : findNextEnabledIndex(list, current ?? -1, linearDir === 'next' ? 1 : -1, shouldLoop)
+      const allowEscape = shouldLoop && !untrack(autoHighlight)
+      if (linearDir === 'first' || linearDir === 'last') {
+        nextIndex = findBoundaryEnabledIndex(list, linearDir === 'last')
+      } else {
+        const delta = linearDir === 'next' ? 1 : -1
+        if (allowEscape && current !== null && current >= 0 && current < list.length) {
+          const boundary = findBoundaryEnabledIndex(list, delta > 0)
+          if (boundary !== -1 && (delta > 0 ? current >= boundary : current <= boundary)) {
+            setActiveIndex(null, 'keyboard', event)
+            return
+          }
+        }
+        nextIndex = findNextEnabledIndex(list, current ?? -1, delta, shouldLoop)
+      }
     }
 
     if (nextIndex >= 0) {
@@ -2246,8 +2274,25 @@ export function AriaCombobox<
       return
     }
 
+    const targetEl = getEventTarget(event)
+    const overrideEvent = selectionEvent ?? event
+    selectionEvent = null
     const mode = untrack(selectionMode)
-    const details = createChangeEventDetails(reason, event)
+    const details = createChangeEventDetails(reason, overrideEvent)
+
+    // Let the link handle the click.
+    const anchor = isElement(targetEl)
+      ? targetEl.closest('a')
+      : isNode(targetEl) && isElement(targetEl.parentElement)
+        ? targetEl.parentElement.closest('a')
+        : null
+    const href = anchor?.getAttribute('href')
+    if (href) {
+      if (href.startsWith('#')) {
+        setOpen(false, details)
+      }
+      return
+    }
 
     if (mode === 'none') {
       props.onItemSelect?.(resolvedItemValue, details)
