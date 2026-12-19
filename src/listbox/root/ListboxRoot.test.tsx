@@ -4,13 +4,10 @@ import { For, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { DirectionProvider } from '../../direction-provider'
-import { ListboxPreview } from '../index'
-import type {
-  ListboxPreviewRootChangeEventDetails,
-  ListboxPreviewRootHighlightEventDetails,
-} from '../index'
+import { Listbox } from '../index'
+import type { ListboxRootChangeEventDetails, ListboxRootHighlightEventDetails } from '../index'
 
-describe('<ListboxPreview.Root />', () => {
+describe('<Listbox.Root />', () => {
   afterEach(() => {
     vi.useRealTimers()
   })
@@ -19,14 +16,14 @@ describe('<ListboxPreview.Root />', () => {
     const onValueChange = vi.fn<(value: unknown, eventDetails: { reason: string }) => void>()
 
     render(() => (
-      <ListboxPreview.Root defaultValue="b" onValueChange={onValueChange}>
-        <ListboxPreview.Label>Fruit</ListboxPreview.Label>
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">Apple</ListboxPreview.Item>
-          <ListboxPreview.Item value="b">Banana</ListboxPreview.Item>
-          <ListboxPreview.Item value="c">Cherry</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+      <Listbox.Root defaultValue="b" onValueChange={onValueChange}>
+        <Listbox.Label>Fruit</Listbox.Label>
+        <Listbox.List>
+          <Listbox.Item value="a">Apple</Listbox.Item>
+          <Listbox.Item value="b">Banana</Listbox.Item>
+          <Listbox.Item value="c">Cherry</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const options = screen.getAllByRole('option')
@@ -60,15 +57,15 @@ describe('<ListboxPreview.Root />', () => {
     const onValueChange = vi.fn<(value: unknown, eventDetails: { reason: string }) => void>()
 
     render(() => (
-      <ListboxPreview.Root defaultValue="a" activateOnFocus onValueChange={onValueChange}>
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">Apple</ListboxPreview.Item>
-          <ListboxPreview.Item value="b" disabled>
+      <Listbox.Root defaultValue="a" activateOnFocus onValueChange={onValueChange}>
+        <Listbox.List>
+          <Listbox.Item value="a">Apple</Listbox.Item>
+          <Listbox.Item value="b" disabled>
             Banana
-          </ListboxPreview.Item>
-          <ListboxPreview.Item value="c">Cherry</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+          </Listbox.Item>
+          <Listbox.Item value="c">Cherry</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const options = screen.getAllByRole('option')
@@ -89,17 +86,17 @@ describe('<ListboxPreview.Root />', () => {
 
   it('supports canceling value changes via eventDetails.cancel()', () => {
     render(() => (
-      <ListboxPreview.Root
+      <Listbox.Root
         defaultValue="a"
-        onValueChange={(_value, details: ListboxPreviewRootChangeEventDetails) => {
+        onValueChange={(_value, details: ListboxRootChangeEventDetails) => {
           details.cancel()
         }}
       >
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">Apple</ListboxPreview.Item>
-          <ListboxPreview.Item value="b">Banana</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+        <Listbox.List>
+          <Listbox.Item value="a">Apple</Listbox.Item>
+          <Listbox.Item value="b">Banana</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const options = screen.getAllByRole('option')
@@ -112,12 +109,12 @@ describe('<ListboxPreview.Root />', () => {
     const [val, setVal] = createSignal<string | null>('a')
 
     render(() => (
-      <ListboxPreview.Root value={val()} onValueChange={(next) => setVal(next)}>
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">Apple</ListboxPreview.Item>
-          <ListboxPreview.Item value="b">Banana</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+      <Listbox.Root value={val()} onValueChange={(next) => setVal(next)}>
+        <Listbox.List>
+          <Listbox.Item value="a">Apple</Listbox.Item>
+          <Listbox.Item value="b">Banana</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const options = screen.getAllByRole('option')
@@ -133,19 +130,19 @@ describe('<ListboxPreview.Root />', () => {
     const onValueChange = vi.fn<(value: unknown, eventDetails: { reason: string }) => void>()
 
     render(() => (
-      <ListboxPreview.Root multiple defaultValue={['b']} onValueChange={onValueChange}>
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">Apple</ListboxPreview.Item>
-          <ListboxPreview.Item value="b" disabled>
+      <Listbox.Root multiple defaultValue={['b']} onValueChange={onValueChange}>
+        <Listbox.List>
+          <Listbox.Item value="a">Apple</Listbox.Item>
+          <Listbox.Item value="b" disabled>
             Banana
-          </ListboxPreview.Item>
-          <ListboxPreview.Item value="c">Cherry</ListboxPreview.Item>
-          <ListboxPreview.Item value="d" disabled>
+          </Listbox.Item>
+          <Listbox.Item value="c">Cherry</Listbox.Item>
+          <Listbox.Item value="d" disabled>
             Date
-          </ListboxPreview.Item>
-          <ListboxPreview.Item value="e">Elderberry</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+          </Listbox.Item>
+          <Listbox.Item value="e">Elderberry</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const list = screen.getByRole('listbox')
@@ -180,14 +177,14 @@ describe('<ListboxPreview.Root />', () => {
 
   it('supports multiple="opt-in" replace on plain click, toggle on Ctrl+Click, and range on Shift+Click', () => {
     render(() => (
-      <ListboxPreview.Root multiple="opt-in" defaultValue={['a']}>
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">Apple</ListboxPreview.Item>
-          <ListboxPreview.Item value="b">Banana</ListboxPreview.Item>
-          <ListboxPreview.Item value="c">Cherry</ListboxPreview.Item>
-          <ListboxPreview.Item value="d">Date</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+      <Listbox.Root multiple="opt-in" defaultValue={['a']}>
+        <Listbox.List>
+          <Listbox.Item value="a">Apple</Listbox.Item>
+          <Listbox.Item value="b">Banana</Listbox.Item>
+          <Listbox.Item value="c">Cherry</Listbox.Item>
+          <Listbox.Item value="d">Date</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const options = screen.getAllByRole('option')
@@ -212,16 +209,16 @@ describe('<ListboxPreview.Root />', () => {
     const events: Array<{ value: unknown; reason: string; index: number }> = []
 
     render(() => (
-      <ListboxPreview.Root
-        onItemHighlighted={(value, details: ListboxPreviewRootHighlightEventDetails) => {
+      <Listbox.Root
+        onItemHighlighted={(value, details: ListboxRootHighlightEventDetails) => {
           events.push({ value, reason: details.reason, index: details.index })
         }}
       >
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">Apple</ListboxPreview.Item>
-          <ListboxPreview.Item value="b">Banana</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+        <Listbox.List>
+          <Listbox.Item value="a">Apple</Listbox.Item>
+          <Listbox.Item value="b">Banana</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const options = screen.getAllByRole('option')
@@ -239,16 +236,16 @@ describe('<ListboxPreview.Root />', () => {
     vi.useFakeTimers()
 
     render(() => (
-      <ListboxPreview.Root>
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="ny">
-            <ListboxPreview.ItemIndicator>★</ListboxPreview.ItemIndicator>
+      <Listbox.Root>
+        <Listbox.List>
+          <Listbox.Item value="ny">
+            <Listbox.ItemIndicator>★</Listbox.ItemIndicator>
             New York
-          </ListboxPreview.Item>
-          <ListboxPreview.Item value="nj">New Jersey</ListboxPreview.Item>
-          <ListboxPreview.Item value="ca">California</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+          </Listbox.Item>
+          <Listbox.Item value="nj">New Jersey</Listbox.Item>
+          <Listbox.Item value="ca">California</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const options = screen.getAllByRole('option')
@@ -273,12 +270,12 @@ describe('<ListboxPreview.Root />', () => {
   it('supports horizontal orientation and RTL direction', () => {
     render(() => (
       <DirectionProvider direction="rtl">
-        <ListboxPreview.Root orientation="horizontal">
-          <ListboxPreview.List>
-            <ListboxPreview.Item value="a">First</ListboxPreview.Item>
-            <ListboxPreview.Item value="b">Second</ListboxPreview.Item>
-          </ListboxPreview.List>
-        </ListboxPreview.Root>
+        <Listbox.Root orientation="horizontal">
+          <Listbox.List>
+            <Listbox.Item value="a">First</Listbox.Item>
+            <Listbox.Item value="b">Second</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>
       </DirectionProvider>
     ))
 
@@ -301,13 +298,11 @@ describe('<ListboxPreview.Root />', () => {
     const [items, setItems] = createSignal(['a', 'b', 'c'])
 
     render(() => (
-      <ListboxPreview.Root>
-        <ListboxPreview.List>
-          <For each={items()}>
-            {(item) => <ListboxPreview.Item value={item}>{item}</ListboxPreview.Item>}
-          </For>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+      <Listbox.Root>
+        <Listbox.List>
+          <For each={items()}>{(item) => <Listbox.Item value={item}>{item}</Listbox.Item>}</For>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const options = screen.getAllByRole('option')
@@ -324,9 +319,9 @@ describe('<ListboxPreview.Root />', () => {
 
   it('respects preventBaseUIHandler() on keyDown', () => {
     render(() => (
-      <ListboxPreview.Root>
-        <ListboxPreview.List>
-          <ListboxPreview.Item
+      <Listbox.Root>
+        <Listbox.List>
+          <Listbox.Item
             value="a"
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') {
@@ -335,10 +330,10 @@ describe('<ListboxPreview.Root />', () => {
             }}
           >
             Apple
-          </ListboxPreview.Item>
-          <ListboxPreview.Item value="b">Banana</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+          </Listbox.Item>
+          <Listbox.Item value="b">Banana</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const options = screen.getAllByRole('option')
@@ -354,14 +349,14 @@ describe('<ListboxPreview.Root />', () => {
     render(() => (
       <div>
         <input data-testid="outside" />
-        <ListboxPreview.Root
+        <Listbox.Root
           defaultValue="a"
           onItemHighlighted={(value, details) => {
             highlights.push({ value, index: details.index, reason: details.reason })
           }}
         >
-          <ListboxPreview.List>
-            <ListboxPreview.Item
+          <Listbox.List>
+            <Listbox.Item
               value="a"
               render={
                 useListItem()
@@ -370,10 +365,10 @@ describe('<ListboxPreview.Root />', () => {
               }
             >
               Apple
-            </ListboxPreview.Item>
-            <ListboxPreview.Item value="b">Banana</ListboxPreview.Item>
-          </ListboxPreview.List>
-        </ListboxPreview.Root>
+            </Listbox.Item>
+            <Listbox.Item value="b">Banana</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>
       </div>
     ))
 
@@ -413,13 +408,13 @@ describe('<ListboxPreview.Root />', () => {
     vi.useFakeTimers()
 
     render(() => (
-      <ListboxPreview.Root>
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="apple">Apple</ListboxPreview.Item>
-          <ListboxPreview.Item value="apricot">Apricot</ListboxPreview.Item>
-          <ListboxPreview.Item value="eel">Eel</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+      <Listbox.Root>
+        <Listbox.List>
+          <Listbox.Item value="apple">Apple</Listbox.Item>
+          <Listbox.Item value="apricot">Apricot</Listbox.Item>
+          <Listbox.Item value="eel">Eel</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const options = screen.getAllByRole('option')
@@ -449,16 +444,16 @@ describe('<ListboxPreview.Root />', () => {
     try {
       render(
         () => (
-          <ListboxPreview.Root>
-            <ListboxPreview.List>
+          <Listbox.Root>
+            <Listbox.List>
               <slot />
               <Portal mount={host}>
                 <For each={names()}>
-                  {(name) => <ListboxPreview.Item value={name}>{name}</ListboxPreview.Item>}
+                  {(name) => <Listbox.Item value={name}>{name}</Listbox.Item>}
                 </For>
               </Portal>
-            </ListboxPreview.List>
-          </ListboxPreview.Root>
+            </Listbox.List>
+          </Listbox.Root>
         ),
         { container },
       )
@@ -496,13 +491,13 @@ describe('<ListboxPreview.Root />', () => {
     try {
       render(
         () => (
-          <ListboxPreview.Root>
-            <ListboxPreview.List>
-              <ListboxPreview.Item value="a">a</ListboxPreview.Item>
-              <ListboxPreview.Item value="b">b</ListboxPreview.Item>
-              <ListboxPreview.Item value="c">c</ListboxPreview.Item>
-            </ListboxPreview.List>
-          </ListboxPreview.Root>
+          <Listbox.Root>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value="b">b</Listbox.Item>
+              <Listbox.Item value="c">c</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
         ),
         { container },
       )
@@ -527,21 +522,21 @@ describe('<ListboxPreview.Root />', () => {
     document.body.append(portalHost)
     try {
       render(() => (
-        <ListboxPreview.Root>
-          <ListboxPreview.List data-testid="outer-list">
-            <ListboxPreview.Item value="outer-a">Outer A</ListboxPreview.Item>
-            <ListboxPreview.Item value="outer-b">Outer B</ListboxPreview.Item>
+        <Listbox.Root>
+          <Listbox.List data-testid="outer-list">
+            <Listbox.Item value="outer-a">Outer A</Listbox.Item>
+            <Listbox.Item value="outer-b">Outer B</Listbox.Item>
             <Portal mount={portalHost}>
               <input data-testid="portaled-input" />
             </Portal>
-            <ListboxPreview.Root>
-              <ListboxPreview.List data-testid="inner-list">
-                <ListboxPreview.Item value="inner-a">Inner A</ListboxPreview.Item>
-                <ListboxPreview.Item value="inner-b">Inner B</ListboxPreview.Item>
-              </ListboxPreview.List>
-            </ListboxPreview.Root>
-          </ListboxPreview.List>
-        </ListboxPreview.Root>
+            <Listbox.Root>
+              <Listbox.List data-testid="inner-list">
+                <Listbox.Item value="inner-a">Inner A</Listbox.Item>
+                <Listbox.Item value="inner-b">Inner B</Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>
+          </Listbox.List>
+        </Listbox.Root>
       ))
       flush()
 

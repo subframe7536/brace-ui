@@ -1,52 +1,54 @@
-import { ListboxPreview as Listbox } from 'brace-ui/listbox'
-import { For } from 'solid-js'
+import { Listbox } from 'brace-ui/listbox'
+import { createSignal, For } from 'solid-js'
 
 const LABELS = [
-  { value: 'bug', label: 'Bug' },
-  { value: 'design', label: 'Design' },
-  { value: 'docs', label: 'Docs' },
-  { value: 'performance', label: 'Performance' },
-  { value: 'question', label: 'Question' },
+  { label: 'Bug', value: 'bug' },
+  { label: 'Design', value: 'design' },
+  { label: 'Docs', value: 'docs' },
+  { label: 'Feature', value: 'feature' },
+  { label: 'Good first issue', value: 'good-first-issue' },
+  { label: 'Performance', value: 'performance' },
+  { label: 'Question', value: 'question' },
+  { label: 'Security', value: 'security' },
+  { label: 'Tests', value: 'tests' },
 ] as const
 
 export function ListboxMultiSelectionDemo() {
+  const [value, setValue] = createSignal<Array<string>>(['bug', 'performance'])
+
   return (
-    <div class="flex w-full max-w-64 flex-col gap-1.5">
-      <Listbox.Root multiple defaultValue={['bug', 'performance']}>
-        <Listbox.Label class="text-sm font-bold text-neutral-950 select-none dark:text-white">
-          Labels
-        </Listbox.Label>
-        <Listbox.List class="flex flex-col border border-neutral-950 bg-white p-1 text-neutral-950 outline-none dark:border-white dark:bg-neutral-950 dark:text-white">
+    <Listbox.Root multiple value={value()} onValueChange={setValue}>
+      <div class="w-64 border border-neutral-950 bg-white text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white has-[[role=listbox]:focus-visible]:outline-2 has-[[role=listbox]:focus-visible]:-outline-offset-1 has-[[role=listbox]:focus-visible]:outline-neutral-950 dark:has-[[role=listbox]:focus-visible]:outline-white">
+        <div class="flex items-baseline justify-between gap-4 border-b border-neutral-200 px-3.5 py-3 dark:border-neutral-800">
+          <Listbox.Label class="cursor-default text-sm font-bold">Labels</Listbox.Label>
+          <span class="text-sm tabular-nums">
+            {value().length} of {LABELS.length} selected
+          </span>
+        </div>
+        <Listbox.List class="max-h-80 overflow-y-auto outline-hidden">
           <For each={LABELS}>
             {(item) => (
               <Listbox.Item
                 value={item.value}
-                class="flex cursor-default items-center gap-2 px-2 py-1.5 text-sm select-none outline-none hover:bg-neutral-100 data-[highlighted]:outline-2 data-[highlighted]:-outline-offset-2 data-[highlighted]:outline-neutral-950 data-[selected]:bg-neutral-950 data-[selected]:text-white dark:hover:bg-neutral-900 dark:data-[highlighted]:outline-white dark:data-[selected]:bg-white dark:data-[selected]:text-neutral-950"
+                class="grid cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white hover:bg-neutral-100 dark:hover:bg-neutral-800 data-[disabled]:text-neutral-500 dark:data-[disabled]:text-neutral-400"
               >
-                <span class="grid h-4 w-4 shrink-0 place-items-center">
-                  <Listbox.ItemIndicator>
-                    <CheckIcon />
-                  </Listbox.ItemIndicator>
-                </span>
-                <span>{item.label}</span>
+                <Listbox.ItemIndicator class="col-start-1">
+                  <CheckIcon />
+                </Listbox.ItemIndicator>
+                <span class="col-start-2">{item.label}</span>
               </Listbox.Item>
             )}
           </For>
         </Listbox.List>
-      </Listbox.Root>
-    </div>
+      </div>
+    </Listbox.Root>
   )
 }
 
 function CheckIcon() {
   return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" class="block">
-      <path
-        d="M2.25 6.5L4.75 9L9.75 3.25"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="square"
-      />
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" class="block">
+      <path d="m2.5 8.5 4 4 7-9" />
     </svg>
   )
 }

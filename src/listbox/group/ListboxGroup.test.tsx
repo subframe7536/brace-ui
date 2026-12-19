@@ -1,19 +1,19 @@
 import { render, screen } from '@solidjs/testing-library'
 import { describe, expect, it } from 'vitest'
 
-import { ListboxPreview } from '../index'
+import { Listbox } from '../index'
 
-describe('<ListboxPreview.Group />', () => {
+describe('<Listbox.Group />', () => {
   it('renders role="group" and links to its GroupLabel via aria-labelledby', () => {
     render(() => (
-      <ListboxPreview.Root>
-        <ListboxPreview.List>
-          <ListboxPreview.Group>
-            <ListboxPreview.GroupLabel>Fruits</ListboxPreview.GroupLabel>
-            <ListboxPreview.Item value="a">Apple</ListboxPreview.Item>
-          </ListboxPreview.Group>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+      <Listbox.Root>
+        <Listbox.List>
+          <Listbox.Group>
+            <Listbox.GroupLabel>Fruits</Listbox.GroupLabel>
+            <Listbox.Item value="a">Apple</Listbox.Item>
+          </Listbox.Group>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const group = screen.getByRole('group')

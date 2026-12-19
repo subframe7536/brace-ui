@@ -1,51 +1,48 @@
-import { ListboxPreview as Listbox } from 'brace-ui/listbox'
+import { Listbox } from 'brace-ui/listbox'
 import { For } from 'solid-js'
 
-const FONTS = [
-  { value: 'sans', label: 'Sans-serif' },
-  { value: 'serif', label: 'Serif' },
-  { value: 'mono', label: 'Monospace' },
-  { value: 'cursive', label: 'Cursive' },
+const SONGS = [
+  { title: 'Billie Jean', value: 'billie-jean' },
+  { title: 'Dancing Queen', value: 'dancing-queen' },
+  { title: 'Hotel California', value: 'hotel-california' },
+  { title: 'Heroes', value: 'heroes' },
+  { title: 'Superstition', value: 'superstition' },
+  { title: 'Respect', value: 'respect' },
+  { title: 'Blue Monday', value: 'blue-monday' },
+  { title: 'Around the World', value: 'around-the-world' },
 ] as const
 
 export function ListboxHeroDemo() {
   return (
-    <div class="flex w-full max-w-64 flex-col gap-1.5">
-      <Listbox.Root defaultValue="sans">
-        <Listbox.Label class="text-sm font-bold text-neutral-950 select-none dark:text-white">
-          Font
-        </Listbox.Label>
-        <Listbox.List class="flex flex-col border border-neutral-950 bg-white p-1 text-neutral-950 outline-none dark:border-white dark:bg-neutral-950 dark:text-white">
-          <For each={FONTS}>
-            {(font) => (
+    <Listbox.Root defaultValue="billie-jean">
+      <div class="w-64 border border-neutral-950 bg-white text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white has-[[role=listbox]:focus-visible]:outline-2 has-[[role=listbox]:focus-visible]:-outline-offset-1 has-[[role=listbox]:focus-visible]:outline-neutral-950 dark:has-[[role=listbox]:focus-visible]:outline-white">
+        <div class="border-b border-neutral-200 px-3.5 py-3 dark:border-neutral-800">
+          <Listbox.Label class="cursor-default text-sm font-bold">Playlist</Listbox.Label>
+        </div>
+        <Listbox.List class="max-h-72 overflow-y-auto outline-hidden">
+          <For each={SONGS}>
+            {(song) => (
               <Listbox.Item
-                value={font.value}
-                class="flex cursor-default items-center gap-2 px-2 py-1.5 text-sm select-none outline-none hover:bg-neutral-100 data-[highlighted]:outline-2 data-[highlighted]:-outline-offset-2 data-[highlighted]:outline-neutral-950 data-[selected]:font-bold dark:hover:bg-neutral-900 dark:data-[highlighted]:outline-white"
+                value={song.value}
+                class="grid cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white hover:bg-neutral-100 dark:hover:bg-neutral-800 data-[disabled]:text-neutral-500 dark:data-[disabled]:text-neutral-400"
               >
-                <span class="grid h-4 w-4 shrink-0 place-items-center">
-                  <Listbox.ItemIndicator>
-                    <CheckIcon />
-                  </Listbox.ItemIndicator>
-                </span>
-                <span>{font.label}</span>
+                <Listbox.ItemIndicator class="col-start-1">
+                  <CheckIcon />
+                </Listbox.ItemIndicator>
+                <span class="col-start-2">{song.title}</span>
               </Listbox.Item>
             )}
           </For>
         </Listbox.List>
-      </Listbox.Root>
-    </div>
+      </div>
+    </Listbox.Root>
   )
 }
 
 function CheckIcon() {
   return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" class="block">
-      <path
-        d="M2.25 6.5L4.75 9L9.75 3.25"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="square"
-      />
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" class="block">
+      <path d="m2.5 8.5 4 4 7-9" />
     </svg>
   )
 }

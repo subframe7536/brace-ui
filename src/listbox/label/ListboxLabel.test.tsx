@@ -1,18 +1,18 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { describe, expect, it } from 'vitest'
 
-import { ListboxPreview } from '../index'
+import { Listbox } from '../index'
 
-describe('<ListboxPreview.Label />', () => {
+describe('<Listbox.Label />', () => {
   it('associates with List via aria-labelledby and focuses the tab-stop item on click', () => {
     render(() => (
-      <ListboxPreview.Root defaultValue="b">
-        <ListboxPreview.Label>Choose a fruit</ListboxPreview.Label>
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">Apple</ListboxPreview.Item>
-          <ListboxPreview.Item value="b">Banana</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+      <Listbox.Root defaultValue="b">
+        <Listbox.Label>Choose a fruit</Listbox.Label>
+        <Listbox.List>
+          <Listbox.Item value="a">Apple</Listbox.Item>
+          <Listbox.Item value="b">Banana</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const label = screen.getByText('Choose a fruit')

@@ -2,27 +2,27 @@ import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { ListboxPreview } from '../index'
+import { Listbox } from '../index'
 
-describe('<ListboxPreview.ItemIndicator />', () => {
+describe('<Listbox.ItemIndicator />', () => {
   it('renders default glyph ✔️, mounts only when selected, and supports keepMounted', () => {
     render(() => (
-      <ListboxPreview.Root defaultValue="a">
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">
-            <ListboxPreview.ItemIndicator data-testid="ind-a" />
+      <Listbox.Root defaultValue="a">
+        <Listbox.List>
+          <Listbox.Item value="a">
+            <Listbox.ItemIndicator data-testid="ind-a" />
             Apple
-          </ListboxPreview.Item>
-          <ListboxPreview.Item value="b">
-            <ListboxPreview.ItemIndicator data-testid="ind-b">custom</ListboxPreview.ItemIndicator>
+          </Listbox.Item>
+          <Listbox.Item value="b">
+            <Listbox.ItemIndicator data-testid="ind-b">custom</Listbox.ItemIndicator>
             Banana
-          </ListboxPreview.Item>
-          <ListboxPreview.Item value="c">
-            <ListboxPreview.ItemIndicator keepMounted data-testid="ind-c" />
+          </Listbox.Item>
+          <Listbox.Item value="c">
+            <Listbox.ItemIndicator keepMounted data-testid="ind-c" />
             Cherry
-          </ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+          </Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     expect(screen.getByTestId('ind-a').getAttribute('aria-hidden')).toBe('true')
@@ -41,21 +41,21 @@ describe('<ListboxPreview.ItemIndicator />', () => {
 
   it('unmounts immediately on deselection without keepMounted even when a 4s CSS exit animation is active', () => {
     render(() => (
-      <ListboxPreview.Root defaultValue="a">
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">
-            <ListboxPreview.ItemIndicator
+      <Listbox.Root defaultValue="a">
+        <Listbox.List>
+          <Listbox.Item value="a">
+            <Listbox.ItemIndicator
               data-testid="ind-a"
               style={{ animation: 'fade-out 4s linear' }}
             />
             Apple
-          </ListboxPreview.Item>
-          <ListboxPreview.Item value="b">
-            <ListboxPreview.ItemIndicator data-testid="ind-b" />
+          </Listbox.Item>
+          <Listbox.Item value="b">
+            <Listbox.ItemIndicator data-testid="ind-b" />
             Banana
-          </ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+          </Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const indicator = screen.getByTestId('ind-a')
@@ -77,17 +77,17 @@ describe('<ListboxPreview.ItemIndicator />', () => {
 
   it('supports custom render prop without overriding custom children', () => {
     render(() => (
-      <ListboxPreview.Root defaultValue="a">
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">
-            <ListboxPreview.ItemIndicator
+      <Listbox.Root defaultValue="a">
+        <Listbox.List>
+          <Listbox.Item value="a">
+            <Listbox.ItemIndicator
               data-testid="ind-render"
               render={(props) => <em {...props}>selected-mark</em>}
             />
             Apple
-          </ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+          </Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const el = screen.getByTestId('ind-render')

@@ -1,16 +1,16 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { describe, expect, it } from 'vitest'
 
-import { ListboxPreview } from '../index'
+import { Listbox } from '../index'
 
-describe('<ListboxPreview.List />', () => {
+describe('<Listbox.List />', () => {
   it('renders role="listbox", tabindex="-1", orientation, and disabled attributes', () => {
     render(() => (
-      <ListboxPreview.Root disabled orientation="horizontal">
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">Apple</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+      <Listbox.Root disabled orientation="horizontal">
+        <Listbox.List>
+          <Listbox.Item value="a">Apple</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const list = screen.getByRole('listbox')
@@ -23,12 +23,12 @@ describe('<ListboxPreview.List />', () => {
 
   it('forwards focus from the list container to the tab-stop item', () => {
     render(() => (
-      <ListboxPreview.Root defaultValue="b">
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">Apple</ListboxPreview.Item>
-          <ListboxPreview.Item value="b">Banana</ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+      <Listbox.Root defaultValue="b">
+        <Listbox.List>
+          <Listbox.Item value="a">Apple</Listbox.Item>
+          <Listbox.Item value="b">Banana</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const list = screen.getByRole('listbox')

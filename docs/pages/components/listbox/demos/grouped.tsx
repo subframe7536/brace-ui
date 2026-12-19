@@ -1,50 +1,59 @@
-import { ListboxPreview as Listbox } from 'brace-ui/listbox'
+import { Listbox } from 'brace-ui/listbox'
 import { For } from 'solid-js'
 
-const GROUPS = [
+interface Member {
+  id: string
+  fullName: string
+}
+
+interface Team {
+  name: string
+  members: Array<Member>
+}
+
+const TEAMS: Array<Team> = [
   {
-    label: 'Fruits',
-    items: [
-      { value: 'apple', label: 'Apple' },
-      { value: 'banana', label: 'Banana' },
-      { value: 'cherry', label: 'Cherry' },
+    name: 'Engineering',
+    members: [
+      { id: 'user-1', fullName: 'Alex Morgan' },
+      { id: 'user-2', fullName: 'Sam Taylor' },
+      { id: 'user-3', fullName: 'Jamie Wilson' },
     ],
   },
   {
-    label: 'Vegetables',
-    items: [
-      { value: 'carrot', label: 'Carrot' },
-      { value: 'spinach', label: 'Spinach' },
+    name: 'Design',
+    members: [
+      { id: 'user-4', fullName: 'Robin Chen' },
+      { id: 'user-5', fullName: 'Casey Brown' },
+      { id: 'user-6', fullName: 'Charlie Davis' },
     ],
   },
-] as const
+]
 
 export function ListboxGroupedDemo() {
   return (
-    <div class="flex w-full max-w-64 flex-col gap-1.5">
-      <Listbox.Root defaultValue="apple">
-        <Listbox.Label class="text-sm font-bold text-neutral-950 select-none dark:text-white">
-          Produce
-        </Listbox.Label>
-        <Listbox.List class="flex flex-col gap-1 border border-neutral-950 bg-white p-1 text-neutral-950 outline-none dark:border-white dark:bg-neutral-950 dark:text-white">
-          <For each={GROUPS}>
-            {(group) => (
-              <Listbox.Group class="flex flex-col">
-                <Listbox.GroupLabel class="px-2 py-1 text-xs font-bold tracking-wider text-neutral-500 uppercase select-none dark:text-neutral-400">
-                  {group.label}
+    <Listbox.Root defaultValue="user-2">
+      <div class="w-64 border border-neutral-950 bg-white text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white has-[[role=listbox]:focus-visible]:outline-2 has-[[role=listbox]:focus-visible]:-outline-offset-1 has-[[role=listbox]:focus-visible]:outline-neutral-950 dark:has-[[role=listbox]:focus-visible]:outline-white">
+        <div class="border-b border-neutral-200 px-3.5 py-3 dark:border-neutral-800">
+          <Listbox.Label class="cursor-default text-sm font-bold">Assign to</Listbox.Label>
+        </div>
+        <Listbox.List class="max-h-80 overflow-y-auto outline-hidden">
+          <For each={TEAMS}>
+            {(team) => (
+              <Listbox.Group class="pb-2 last:pb-0">
+                <Listbox.GroupLabel class="flex h-8 items-center border-b border-neutral-200 px-3.5 text-xs leading-4 font-bold tracking-wider uppercase select-none dark:border-neutral-800">
+                  {team.name}
                 </Listbox.GroupLabel>
-                <For each={group.items}>
-                  {(item) => (
+                <For each={team.members}>
+                  {(member) => (
                     <Listbox.Item
-                      value={item.value}
-                      class="flex cursor-default items-center gap-2 px-2 py-1.5 text-sm select-none outline-none hover:bg-neutral-100 data-[highlighted]:outline-2 data-[highlighted]:-outline-offset-2 data-[highlighted]:outline-neutral-950 data-[selected]:font-bold dark:hover:bg-neutral-900 dark:data-[highlighted]:outline-white"
+                      value={member.id}
+                      class="grid cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white hover:bg-neutral-100 dark:hover:bg-neutral-800 data-[disabled]:text-neutral-500 dark:data-[disabled]:text-neutral-400"
                     >
-                      <span class="grid h-4 w-4 shrink-0 place-items-center">
-                        <Listbox.ItemIndicator>
-                          <CheckIcon />
-                        </Listbox.ItemIndicator>
-                      </span>
-                      <span>{item.label}</span>
+                      <Listbox.ItemIndicator class="col-start-1">
+                        <CheckIcon />
+                      </Listbox.ItemIndicator>
+                      <span class="col-start-2">{member.fullName}</span>
                     </Listbox.Item>
                   )}
                 </For>
@@ -52,20 +61,15 @@ export function ListboxGroupedDemo() {
             )}
           </For>
         </Listbox.List>
-      </Listbox.Root>
-    </div>
+      </div>
+    </Listbox.Root>
   )
 }
 
 function CheckIcon() {
   return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" class="block">
-      <path
-        d="M2.25 6.5L4.75 9L9.75 3.25"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="square"
-      />
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" class="block">
+      <path d="m2.5 8.5 4 4 7-9" />
     </svg>
   )
 }

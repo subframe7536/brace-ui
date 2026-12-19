@@ -2,19 +2,19 @@ import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { ListboxPreview } from '../index'
+import { Listbox } from '../index'
 
-describe('<ListboxPreview.Item />', () => {
+describe('<Listbox.Item />', () => {
   it('sets option role, aria-selected, data-selected, data-highlighted, and data-disabled', () => {
     render(() => (
-      <ListboxPreview.Root defaultValue="a">
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a">Apple</ListboxPreview.Item>
-          <ListboxPreview.Item value="b" disabled>
+      <Listbox.Root defaultValue="a">
+        <Listbox.List>
+          <Listbox.Item value="a">Apple</Listbox.Item>
+          <Listbox.Item value="b" disabled>
             Banana
-          </ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+          </Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const options = screen.getAllByRole('option')
@@ -32,13 +32,13 @@ describe('<ListboxPreview.Item />', () => {
     const onValueChange = vi.fn<(value: unknown) => void>()
 
     render(() => (
-      <ListboxPreview.Root onValueChange={onValueChange}>
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="a" disabled>
+      <Listbox.Root onValueChange={onValueChange}>
+        <Listbox.List>
+          <Listbox.Item value="a" disabled>
             Apple
-          </ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+          </Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const option = screen.getByRole('option')
@@ -50,16 +50,16 @@ describe('<ListboxPreview.Item />', () => {
 
   it('supports custom label prop for typeahead matching', () => {
     render(() => (
-      <ListboxPreview.Root>
-        <ListboxPreview.List>
-          <ListboxPreview.Item value="us" label="United States">
+      <Listbox.Root>
+        <Listbox.List>
+          <Listbox.Item value="us" label="United States">
             US
-          </ListboxPreview.Item>
-          <ListboxPreview.Item value="uk" label="United Kingdom">
+          </Listbox.Item>
+          <Listbox.Item value="uk" label="United Kingdom">
             UK
-          </ListboxPreview.Item>
-        </ListboxPreview.List>
-      </ListboxPreview.Root>
+          </Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
     ))
 
     const options = screen.getAllByRole('option')

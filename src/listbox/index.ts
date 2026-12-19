@@ -1,38 +1,26 @@
-export * as ListboxPreview from './index.parts'
+export * as Listbox from './index.parts'
 
 export type {
-  ListboxRootProps as ListboxPreviewRootProps,
-  ListboxRootState as ListboxPreviewRootState,
-  ListboxRootChangeEventReason as ListboxPreviewRootChangeEventReason,
-  ListboxRootChangeEventDetails as ListboxPreviewRootChangeEventDetails,
-  ListboxRootHighlightEventReason as ListboxPreviewRootHighlightEventReason,
-  ListboxRootHighlightEventDetails as ListboxPreviewRootHighlightEventDetails,
+  ListboxRootProps,
+  ListboxRootState,
+  ListboxRootChangeEventReason,
+  ListboxRootChangeEventDetails,
+  ListboxRootHighlightEventReason,
+  ListboxRootHighlightEventDetails,
 } from './root/ListboxRoot'
+export type { ListboxLabelProps, ListboxLabelState } from './label/ListboxLabel'
+export type { ListboxListProps, ListboxListState } from './list/ListboxList'
+export type { ListboxItemProps, ListboxItemState } from './item/ListboxItem'
 export type {
-  ListboxLabelProps as ListboxPreviewLabelProps,
-  ListboxLabelState as ListboxPreviewLabelState,
-} from './label/ListboxLabel'
-export type {
-  ListboxListProps as ListboxPreviewListProps,
-  ListboxListState as ListboxPreviewListState,
-} from './list/ListboxList'
-export type {
-  ListboxItemProps as ListboxPreviewItemProps,
-  ListboxItemState as ListboxPreviewItemState,
-} from './item/ListboxItem'
-export type {
-  ListboxItemIndicatorProps as ListboxPreviewItemIndicatorProps,
-  ListboxItemIndicatorState as ListboxPreviewItemIndicatorState,
+  ListboxItemIndicatorProps,
+  ListboxItemIndicatorState,
 } from './item-indicator/ListboxItemIndicator'
+export type { ListboxGroupProps, ListboxGroupState } from './group/ListboxGroup'
 export type {
-  ListboxGroupProps as ListboxPreviewGroupProps,
-  ListboxGroupState as ListboxPreviewGroupState,
-} from './group/ListboxGroup'
-export type {
-  ListboxGroupLabelProps as ListboxPreviewGroupLabelProps,
-  ListboxGroupLabelState as ListboxPreviewGroupLabelState,
+  ListboxGroupLabelProps,
+  ListboxGroupLabelState,
 } from './group-label/ListboxGroupLabel'
 
-export * as ListboxPreviewListDataAttributes from './list/ListboxListDataAttributes'
-export * as ListboxPreviewItemDataAttributes from './item/ListboxItemDataAttributes'
-export * as ListboxPreviewItemIndicatorDataAttributes from './item-indicator/ListboxItemIndicatorDataAttributes'
+export * as ListboxListDataAttributes from './list/ListboxListDataAttributes'
+export * as ListboxItemDataAttributes from './item/ListboxItemDataAttributes'
+export * as ListboxItemIndicatorDataAttributes from './item-indicator/ListboxItemIndicatorDataAttributes'
