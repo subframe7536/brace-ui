@@ -360,6 +360,63 @@ describe('<ScrollArea.Thumb />', () => {
     expect(thumb.hasAttribute(ScrollAreaThumbDataAttributes.scrolling)).toBe(false)
   })
 
+  it('locks scrolling to the dragged axis during diagonal cross-axis thumb drag', () => {
+    render(() => (
+      <ScrollArea.Root>
+        <ScrollArea.Viewport data-testid="viewport" />
+        <ScrollArea.Scrollbar orientation="vertical" keepMounted data-testid="scrollbar-y">
+          <ScrollArea.Thumb data-testid="thumb-y" />
+        </ScrollArea.Scrollbar>
+        <ScrollArea.Scrollbar orientation="horizontal" keepMounted data-testid="scrollbar-x">
+          <ScrollArea.Thumb data-testid="thumb-x" />
+        </ScrollArea.Scrollbar>
+      </ScrollArea.Root>
+    ))
+
+    const viewport = screen.getByTestId('viewport')
+    const scrollbarY = screen.getByTestId('scrollbar-y')
+    const scrollbarX = screen.getByTestId('scrollbar-x')
+    const thumbY = screen.getByTestId('thumb-y')
+    const thumbX = screen.getByTestId('thumb-x')
+
+    mockMetrics(viewport, {
+      clientWidth: 200,
+      clientHeight: 200,
+      scrollWidth: 1000,
+      scrollHeight: 1000,
+    })
+    mockMetrics(scrollbarY, { offsetWidth: 10, offsetHeight: 200 })
+    mockMetrics(scrollbarX, { offsetWidth: 200, offsetHeight: 10 })
+    mockMetrics(thumbY, { offsetWidth: 10, offsetHeight: 40 })
+    mockMetrics(thumbX, { offsetWidth: 40, offsetHeight: 10 })
+    defineThumbPointerCapture(thumbY)
+    defineThumbPointerCapture(thumbX)
+
+    fireEvent.pointerDown(thumbY, { button: 0, pointerId: 10, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(thumbY, { pointerId: 10, buttons: 1, clientX: 90, clientY: 90 })
+    flush()
+
+    expect(viewport.scrollTop).toBe(400)
+    expect(viewport.scrollLeft).toBe(0)
+    expect(thumbY.hasAttribute(ScrollAreaThumbDataAttributes.scrolling)).toBe(true)
+    expect(thumbX.hasAttribute(ScrollAreaThumbDataAttributes.scrolling)).toBe(false)
+
+    fireEvent.pointerUp(thumbY, { pointerId: 10 })
+    flush()
+
+    fireEvent.pointerDown(thumbX, { button: 0, pointerId: 11, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(thumbX, { pointerId: 11, buttons: 1, clientX: 90, clientY: 150 })
+    flush()
+
+    expect(viewport.scrollLeft).toBe(400)
+    expect(viewport.scrollTop).toBe(400)
+    expect(thumbX.hasAttribute(ScrollAreaThumbDataAttributes.scrolling)).toBe(true)
+    expect(thumbY.hasAttribute(ScrollAreaThumbDataAttributes.scrolling)).toBe(false)
+
+    fireEvent.pointerUp(thumbX, { pointerId: 11 })
+    flush()
+  })
+
   it('adds data-scrolling per axis when scrolled and clears after SCROLL_TIMEOUT', () => {
     vi.useFakeTimers()
 
@@ -508,6 +565,67 @@ describe('<ScrollArea.Thumb />', () => {
     expect(fnThumb.className).toBe('thumb-vertical')
     expect(fnThumb.style.opacity).toBe('0.6')
     expect(fnThumb.getAttribute('data-state-orient')).toBe('vertical')
+  })
+
+  it('keeps active vertical thumb drag alive when horizontal scrollbar unmounts mid-drag, and releases when the active scrollbar unmounts', () => {
+    render(() => (
+      <ScrollArea.Root data-testid="root">
+        <ScrollArea.Viewport data-testid="viewport" style={{ 'scroll-snap-type': 'y mandatory' }} />
+        <ScrollArea.Scrollbar orientation="vertical" data-testid="scrollbar-y">
+          <ScrollArea.Thumb data-testid="thumb-y" />
+        </ScrollArea.Scrollbar>
+        <ScrollArea.Scrollbar orientation="horizontal" data-testid="scrollbar-x">
+          <ScrollArea.Thumb data-testid="thumb-x" />
+        </ScrollArea.Scrollbar>
+      </ScrollArea.Root>
+    ))
+
+    const root = screen.getByTestId('root')
+    const viewport = screen.getByTestId('viewport')
+    mockMetrics(viewport, {
+      clientWidth: 200,
+      clientHeight: 200,
+      scrollWidth: 600,
+      scrollHeight: 1000,
+    })
+    fireEvent.scroll(viewport)
+    flush()
+
+    const scrollbarY = screen.getByTestId('scrollbar-y')
+    const thumbY = screen.getByTestId('thumb-y')
+    expect(screen.getByTestId('scrollbar-x')).toBeTruthy()
+
+    mockMetrics(scrollbarY, { offsetWidth: 10, offsetHeight: 200 })
+    mockMetrics(thumbY, { offsetWidth: 10, offsetHeight: 40 })
+    const captureY = defineThumbPointerCapture(thumbY)
+
+    fireEvent.pointerDown(thumbY, { button: 0, clientY: 0, pointerId: 1 })
+    fireEvent.pointerMove(thumbY, { clientY: 19.8, pointerId: 1, buttons: 1 })
+    expect(viewport.scrollTop).toBeCloseTo(99, 5)
+    expect(captureY.hasPointerCapture(1)).toBe(true)
+    expect(root.hasAttribute('data-dragging')).toBe(true)
+
+    // Shrink horizontal content while Y thumb is still held so X scrollbar unmounts.
+    mockMetrics(viewport, { scrollWidth: 200 })
+    fireEvent.scroll(viewport)
+    flush()
+    expect(screen.queryByTestId('scrollbar-x')).toBeNull()
+    expect(captureY.releasePointerCapture).not.toHaveBeenCalled()
+    expect(captureY.hasPointerCapture(1)).toBe(true)
+    expect(root.hasAttribute('data-dragging')).toBe(true)
+
+    // Continued pointer move on Y thumb still scrolls past 99.
+    fireEvent.pointerMove(thumbY, { clientY: 40, pointerId: 1, buttons: 1 })
+    expect(viewport.scrollTop).toBeCloseTo(200, 5)
+
+    // Unmounting the active vertical scrollbar itself still releases drag & capture.
+    mockMetrics(viewport, { scrollHeight: 200 })
+    fireEvent.scroll(viewport)
+    flush()
+    expect(screen.queryByTestId('scrollbar-y')).toBeNull()
+    expect(captureY.releasePointerCapture).toHaveBeenCalledWith(1)
+    expect(root.hasAttribute('data-dragging')).toBe(false)
+    expect(viewport.style.getPropertyValue('scroll-snap-type')).toBe('y mandatory')
   })
 
   it('throws when rendered outside ScrollArea.Scrollbar or ScrollArea.Root', () => {

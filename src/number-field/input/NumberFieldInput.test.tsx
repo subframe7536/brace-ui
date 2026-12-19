@@ -1348,5 +1348,31 @@ describe('<NumberField.Input />', () => {
       expect(input.value).toBe('5')
       expect(onValueChange).not.toHaveBeenCalled()
     })
+
+    it('collapses selection when pasting text that produces the same input value (F24)', () => {
+      render(() => (
+        <NumberField.Root defaultValue={123}>
+          <NumberField.Input />
+        </NumberField.Root>
+      ))
+
+      const input = screen.getByRole('textbox') as HTMLInputElement
+      input.focus()
+      input.setSelectionRange(0, 3)
+      pasteInto(input, '123')
+      flush()
+
+      expect(input.value).toBe('123')
+      expect(input.selectionStart).toBe(3)
+      expect(input.selectionEnd).toBe(3)
+
+      input.setSelectionRange(1, 2)
+      pasteInto(input, '2')
+      flush()
+
+      expect(input.value).toBe('123')
+      expect(input.selectionStart).toBe(2)
+      expect(input.selectionEnd).toBe(2)
+    })
   })
 })
