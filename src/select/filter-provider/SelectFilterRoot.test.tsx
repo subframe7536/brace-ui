@@ -1361,5 +1361,119 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
       flush()
       expect(screen.getAllByRole('option')).toHaveLength(4)
     })
+
+    it.each([
+      { name: 'uncontrolled', root: { defaultOpen: true } },
+      { name: 'controlled', root: { open: true } },
+    ])('relays ArrowDown on the open trigger to the input when `open` is $name', ({ root }) => {
+      renderFilterSelect(root)
+      flush()
+
+      const trigger = screen.getByRole('combobox', { hidden: true })
+      const input = screen.getByRole('searchbox', { name: 'Filter countries' })
+      trigger.focus()
+      expect(document.activeElement).toBe(trigger)
+      expect(input.getAttribute('aria-activedescendant')).toBeNull()
+
+      fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+      flush()
+
+      expect(document.activeElement).toBe(input)
+      const firstOption = screen.getAllByRole('option')[0]!
+      expect(input.getAttribute('aria-activedescendant')).toBe(firstOption.id)
+    })
+
+    it.each([
+      { name: 'uncontrolled', root: { defaultOpen: true } },
+      { name: 'controlled', root: { open: true } },
+    ])(
+      'keeps the toggled item highlighted after the query clears when `open` is $name',
+      ({ root }) => {
+        renderFilterSelect({ ...root, multiple: true })
+        flush()
+
+        const input = screen.getByRole('searchbox', {
+          name: 'Filter countries',
+        }) as HTMLInputElement
+        input.focus()
+        fireEvent.input(input, { target: { value: 'fr' } })
+        flush()
+        fireEvent.keyDown(input, { key: 'ArrowDown' })
+        flush()
+
+        const france = screen.getByRole('option', { name: 'France' })
+        expect(input.getAttribute('aria-activedescendant')).toBe(france.id)
+
+        fireEvent.keyDown(input, { key: 'Enter' })
+        flush()
+
+        expect(input.value).toBe('')
+        expect(screen.getAllByRole('option')).toHaveLength(4)
+        expect(input.getAttribute('aria-activedescendant')).toBe(
+          screen.getByRole('option', { name: 'France' }).id,
+        )
+      },
+    )
+
+    it.each([
+      { name: 'Ctrl+ArrowDown', mods: { ctrlKey: true } },
+      { name: 'Meta+ArrowDown', mods: { metaKey: true } },
+      { name: 'Alt+ArrowDown', mods: { altKey: true } },
+      { name: 'Shift+ArrowDown', mods: { shiftKey: true } },
+    ])(
+      'focuses input without moving highlight and stops propagation on open trigger $name',
+      ({ mods }) => {
+        renderFilterSelect({ defaultOpen: true })
+        flush()
+
+        const trigger = screen.getByRole('combobox', { hidden: true })
+        const input = screen.getByRole('searchbox', { name: 'Filter countries' })
+        const options = screen.getAllByRole('option')
+
+        // Highlight first option (Australia), then return focus to trigger
+        input.focus()
+        fireEvent.keyDown(input, { key: 'ArrowDown' })
+        flush()
+        expect(input.getAttribute('aria-activedescendant')).toBe(options[0]!.id)
+
+        trigger.focus()
+        expect(document.activeElement).toBe(trigger)
+
+        const docKeyDown = vi.fn<(event: KeyboardEvent) => void>()
+        document.addEventListener('keydown', docKeyDown)
+        try {
+          fireEvent.keyDown(trigger, { key: 'ArrowDown', ...mods })
+          flush()
+
+          expect(document.activeElement).toBe(input)
+          expect(input.getAttribute('aria-activedescendant')).toBe(options[0]!.id)
+          expect(docKeyDown).not.toHaveBeenCalled()
+        } finally {
+          document.removeEventListener('keydown', docKeyDown)
+        }
+      },
+    )
+
+    it('stops propagation on plain ArrowDown from open trigger so only one navigation owner runs', () => {
+      renderFilterSelect({ defaultOpen: true })
+      flush()
+
+      const trigger = screen.getByRole('combobox', { hidden: true })
+      const input = screen.getByRole('searchbox', { name: 'Filter countries' })
+      const options = screen.getAllByRole('option')
+      trigger.focus()
+
+      const docKeyDown = vi.fn<(event: KeyboardEvent) => void>()
+      document.addEventListener('keydown', docKeyDown)
+      try {
+        fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+        flush()
+        expect(document.activeElement).toBe(input)
+        expect(input.getAttribute('aria-activedescendant')).toBe(options[0]!.id)
+        expect(docKeyDown).not.toHaveBeenCalled()
+      } finally {
+        document.removeEventListener('keydown', docKeyDown)
+      }
+    })
   })
 })

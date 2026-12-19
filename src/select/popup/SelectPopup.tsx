@@ -20,11 +20,11 @@ import {
 } from '../../internals/overlay/focus'
 import type { OverlayFocusTarget } from '../../internals/overlay/focus'
 import { pushOverlayLayer } from '../../internals/overlay/overlay-stack'
+import { createPopupTypeahead } from '../../internals/popup-typeahead'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import { registerRenderedId } from '../../internals/rendered-id'
 import type { TransitionStatus } from '../../internals/transition-status'
-import { createTypeahead } from '../../internals/typeahead'
 import type { Align, BaseUIComponentProps, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
 import { useSelectContext } from '../root/SelectRootContext'
@@ -363,7 +363,11 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
     },
   })
 
-  const openTypeahead = createTypeahead({
+  const openTypeahead = createPopupTypeahead({
+    open: ctx.open,
+    enabled: () => !filterCtx,
+    anchorElement: ctx.triggerElement,
+    popupElement: ctx.popupElement,
     items: ctx.items,
     getText: (item) => item.label(),
     isDisabled: (item) => item.disabled(),
@@ -410,7 +414,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
     }
   }
 
-  const rest = omit(props, 'id', 'finalFocus', 'ref', 'onKeyDown')
+  const rest = omit(props, 'id', 'finalFocus', 'ref', 'onKeyDown', 'onBlur')
 
   return (
     <Render
@@ -436,6 +440,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       {...rest}
       ref={[props.ref, transitionRef, popupRef, (node) => setEl(node)]}
       baseStyle={baseStyle()}
+      onBlur={composeHandlers(props.onBlur, openTypeahead.onBlur)}
       onKeyDown={composeHandlers(props.onKeyDown, (event) => {
         if (event.key === 'Tab' && event.shiftKey && !untrack(ctx.open)) {
           const trigger = untrack(ctx.triggerElement)

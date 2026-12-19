@@ -26,6 +26,7 @@ const componentEntries = {
   'file-field': './src/file-field/index.ts',
   form: './src/form/index.ts',
   input: './src/input/index.ts',
+  listbox: './src/listbox/index.ts',
   menu: './src/menu/index.ts',
   menubar: './src/menubar/index.ts',
   meter: './src/meter/index.ts',

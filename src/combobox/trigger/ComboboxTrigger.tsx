@@ -10,8 +10,8 @@ import type { FieldRootState } from '../../internals/field-root-context'
 import { compareItemEquality } from '../../internals/item-equality'
 import { useLabelableContext, useLabelableId } from '../../internals/labelable-provider'
 import { containsComposed, getActiveElement, isNode } from '../../internals/overlay/dom'
+import { createPopupTypeahead } from '../../internals/popup-typeahead'
 import { Render } from '../../internals/render'
-import { createTypeahead } from '../../internals/typeahead'
 import type { BaseUIComponentProps, NativeButtonProps, Side } from '../../internals/types'
 import { mergeGetterState } from '../../internals/utils'
 import { useComboboxRootContext } from '../root/ComboboxRootContext'
@@ -172,16 +172,25 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
     })
   }
 
-  const typeahead = createTypeahead<TypeaheadEntry>({
+  const getSelectedEntryIndex = () => {
+    const entries = typeaheadEntries()
+    const current = untrack(ctx.selectedValue)
+    const eq = untrack(ctx.isItemEqualToValue)
+    return entries.findIndex((entry) => compareItemEquality(entry.value, current, eq))
+  }
+
+  const typeahead = createPopupTypeahead<TypeaheadEntry>({
+    open: ctx.open,
+    anchorElement: ctx.triggerElement,
+    popupElement: ctx.positionerElement,
+    selectedIndex: () => {
+      const idx = getSelectedEntryIndex()
+      return idx >= 0 ? idx : null
+    },
     items: typeaheadEntries,
     getText: (item) => item.label,
     isDisabled: (item) => item.disabled,
-    getActiveIndex: () => {
-      const entries = typeaheadEntries()
-      const current = untrack(ctx.selectedValue)
-      const eq = untrack(ctx.isItemEqualToValue)
-      return entries.findIndex((entry) => compareItemEquality(entry.value, current, eq))
-    },
+    getActiveIndex: getSelectedEntryIndex,
     onMatch(item) {
       ctx.setSelectedValue(item.value, createChangeEventDetails('none'))
     },
@@ -456,6 +465,7 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
       onBlur={composeHandlers(
         props.onBlur as JSX.EventHandlerUnion<HTMLButtonElement, FocusEvent> | undefined,
         (event) => {
+          typeahead.onBlur(event)
           setPressed(false)
           // Focus moving into the popup is not a blur of the field.
           const related = event.relatedTarget

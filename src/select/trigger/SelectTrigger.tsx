@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, flush, omit, untrack } from 'solid-js'
+import { createEffect, createMemo, flush, omit, onCleanup, untrack } from 'solid-js'
 
+import { findNextEnabledIndex, highlightListItemByIndex } from '../../internals/composite'
 import { createElementSetterRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
@@ -8,10 +9,10 @@ import { useFieldRootContext, useSetFieldFocused } from '../../internals/field-r
 import { useLabelableContext, useLabelableId } from '../../internals/labelable-provider'
 import { containsComposed, getEventTarget, isNode } from '../../internals/overlay/dom'
 import { isMouseWithinBounds } from '../../internals/pointer-events'
+import { createPopupTypeahead } from '../../internals/popup-typeahead'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import { createTimeout } from '../../internals/timeout-manager'
-import { createTypeahead } from '../../internals/typeahead'
 import type { BaseUIComponentProps, NativeButtonProps, Side } from '../../internals/types'
 import { mergeGetterState } from '../../internals/utils'
 import { useSelectContext } from '../root/SelectRootContext'
@@ -79,11 +80,18 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
     },
   })
 
-  const closedTypeahead = createTypeahead({
+  const closedTypeahead = createPopupTypeahead({
+    open: ctx.open,
+    anchorElement: ctx.triggerElement,
+    popupElement: ctx.positionerElement,
+    selectedIndex: () => {
+      const idx = untrack(ctx.items).findIndex((item) => ctx.isValueSelected(item.value))
+      return idx >= 0 ? idx : null
+    },
     items: ctx.items,
     getText: (item) => item.label(),
     isDisabled: (item) => item.disabled(),
-    getActiveIndex: () => ctx.items().findIndex((item) => ctx.isValueSelected(item.value)),
+    getActiveIndex: () => untrack(ctx.items).findIndex((item) => ctx.isValueSelected(item.value)),
     onMatch(item) {
       ctx.selectValue(item.value, createChangeEventDetails(REASONS.none))
     },
@@ -97,6 +105,14 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
   // it on release. The click that follows such a press must not toggle the popup again.
   let openedOnMouseDown = false
   const selectedDelayTimeout = createTimeout()
+  let removeMouseUpListener: (() => void) | undefined
+
+  function clearMouseUpListener(): void {
+    removeMouseUpListener?.()
+    removeMouseUpListener = undefined
+  }
+
+  onCleanup(clearMouseUpListener)
 
   createEffect(ctx.open, (isOpen) => {
     const selection = ctx.selection
@@ -110,6 +126,7 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
       })
       return () => {
         selectedDelayTimeout.clear()
+        clearMouseUpListener()
       }
     }
     selection.allowSelectedMouseUp = false
@@ -153,24 +170,27 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
 
     // Releasing outside the trigger and the popup after a press-and-drag cancels the open.
     const trigger = event.currentTarget as HTMLElement
-    trigger.ownerDocument.addEventListener(
-      'mouseup',
-      (mouseEvent) => {
-        const target = getEventTarget(mouseEvent)
-        const positioner = untrack(ctx.positionerElement)
-        if (
-          !trigger.isConnected ||
-          (isNode(target) &&
-            (containsComposed(trigger, target) ||
-              (positioner && containsComposed(positioner, target)))) ||
-          isMouseWithinBounds(mouseEvent, trigger)
-        ) {
-          return
-        }
-        ctx.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent))
-      },
-      { once: true },
-    )
+    const doc = trigger.ownerDocument
+    const handleMouseUp = (mouseEvent: MouseEvent) => {
+      removeMouseUpListener = undefined
+      const target = getEventTarget(mouseEvent)
+      const positioner = untrack(ctx.positionerElement)
+      if (
+        !trigger.isConnected ||
+        (isNode(target) &&
+          (containsComposed(trigger, target) ||
+            (positioner && containsComposed(positioner, target)))) ||
+        isMouseWithinBounds(mouseEvent, trigger)
+      ) {
+        return
+      }
+      ctx.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent))
+    }
+    clearMouseUpListener()
+    doc.addEventListener('mouseup', handleMouseUp, { once: true })
+    removeMouseUpListener = () => {
+      doc.removeEventListener('mouseup', handleMouseUp)
+    }
   }
 
   const rest = omit(
@@ -228,6 +248,59 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
         if (disabled()) {
           return
         }
+        const filterCtx = ctx.filter
+        if (untrack(ctx.open) && filterCtx) {
+          const input = untrack(filterCtx.inputElement)
+          if (input) {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              if (event.isComposing || event.keyCode === 229) {
+                return
+              }
+              event.preventDefault()
+              event.stopPropagation()
+              input.focus({ preventScroll: true })
+              if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
+                return
+              }
+              filterCtx.setKeyboardModality(true)
+              const list = untrack(ctx.items)
+              const currentId = untrack(ctx.highlightedId)
+              const currentIndex = list.findIndex((item) => item.id === currentId)
+              const shouldWrap = Boolean(untrack(filterCtx.autoHighlight))
+              const next = findNextEnabledIndex(
+                list,
+                currentIndex,
+                event.key === 'ArrowDown' ? 1 : -1,
+                shouldWrap,
+                false,
+              )
+              if (next >= 0) {
+                highlightListItemByIndex(list, next, {
+                  onHighlight(item) {
+                    ctx.setHighlightedId(item.id, REASONS.keyboard, event)
+                  },
+                  scrollContainer: untrack(ctx.listElement) ?? untrack(ctx.popupElement),
+                  allowDisabled: true,
+                })
+              } else if (!shouldWrap) {
+                ctx.setHighlightedId(undefined, REASONS.keyboard, event)
+              }
+              return
+            }
+            if (
+              !event.isComposing &&
+              event.keyCode !== 229 &&
+              event.key.length === 1 &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.altKey &&
+              event.key !== ' '
+            ) {
+              input.focus({ preventScroll: true })
+              return
+            }
+          }
+        }
         if (
           event.key === 'ArrowDown' ||
           event.key === 'ArrowUp' ||
@@ -267,6 +340,7 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
         }
       })}
       onBlur={composeHandlers(props.onBlur, (event) => {
+        closedTypeahead.onBlur(event)
         // Focus moving into the popup is not a blur of the field.
         const related = event.relatedTarget
         const positioner = untrack(ctx.positionerElement)

@@ -62,6 +62,7 @@ export const DOCS_NAV: ReadonlyArray<NavSection> = [
       { title: 'File Field', href: '/components/file-field', badge: 'Preview' },
       { title: 'Form', href: '/components/form' },
       { title: 'Input', href: '/components/input' },
+      { title: 'Listbox', href: '/components/listbox', badge: 'Preview' },
       { title: 'Menu', href: '/components/menu' },
       { title: 'Menubar', href: '/components/menubar' },
       { title: 'Meter', href: '/components/meter' },

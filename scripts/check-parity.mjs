@@ -46,6 +46,7 @@ const DEMO_PROP_ALIASES = {
 /** Canonicalize Base UI preview namespace aliases in demos. */
 const DEMO_IDENTIFIER_ALIASES = {
   PasswordFieldPreview: 'PasswordField',
+  ListboxPreview: 'Listbox',
 }
 
 /** React-only utilities intentionally excluded from brace-ui (SolidJS 2.0). */
@@ -1437,15 +1438,19 @@ function checkModule(mod, context) {
   const localIndexPath = path.join(localDir, 'index.ts')
   const baseHasParts = fs.existsSync(basePartsFile)
   const localHasParts = fs.existsSync(localPartsFile)
-  const baseIndexExports = parseExportedNames(baseIndexPath)
+  const canonicalizeBaseIndexName = (name) =>
+    mod === 'listbox' && name.startsWith('ListboxPreview')
+      ? `Listbox${name.slice('ListboxPreview'.length)}`
+      : name
+  const baseIndexExports = parseExportedNames(baseIndexPath).map(canonicalizeBaseIndexName)
   const localIndexExports = parseExportedNames(localIndexPath)
   const indexExportDiff = diffSets(baseIndexExports, localIndexExports)
 
   const baseIndexTypes = parseExportedTypes(baseIndexPath)
   const localIndexTypes = parseExportedTypes(localIndexPath)
-  const missingTypeExports = baseIndexTypes.namedTypes.filter(
-    (t) => !localIndexTypes.namedTypes.includes(t),
-  )
+  const missingTypeExports = baseIndexTypes.namedTypes
+    .map(canonicalizeBaseIndexName)
+    .filter((t) => !localIndexTypes.namedTypes.includes(t))
   const missingTypeAllSources = baseIndexTypes.typeAllSources.filter(
     (src) => !localIndexTypes.typeAllSources.includes(src),
   )

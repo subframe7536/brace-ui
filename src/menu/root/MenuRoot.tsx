@@ -30,9 +30,9 @@ import {
 } from '../../internals/overlay/root-state'
 import type { Point } from '../../internals/overlay/safe-polygon'
 import { acquireBodyScrollLock } from '../../internals/overlay/scroll-lock'
+import { createPopupTypeahead } from '../../internals/popup-typeahead'
 import { REASONS } from '../../internals/reasons'
 import { createTransitionStatus, getFiniteAnimations } from '../../internals/transition-status'
-import { createTypeahead } from '../../internals/typeahead'
 import type { Align, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
 import { useOptionalMenubarContext } from '../../menubar/MenubarContext'
@@ -476,7 +476,10 @@ export function MenuRootInternal<Payload = unknown>(
 
   const itemCollection = createDomCollection<MenuItemEntry>()
   const [highlightedIndex, setHighlightedIndexRaw] = createSignal<number | null>(null)
-  const typeahead = createTypeahead({
+  const typeahead = createPopupTypeahead({
+    open,
+    anchorElement: triggerElement,
+    popupElement,
     items: () => getNavigableItems(),
     getText: (item) => untrack(item.entry.label),
     isDisabled: (item) => untrack(item.entry.disabled),

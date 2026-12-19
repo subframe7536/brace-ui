@@ -1002,10 +1002,6 @@ function getScrollMetrics(scrollTarget: HTMLElement, axis: ScrollAxis) {
   return { offset: scrollTarget.scrollLeft, max }
 }
 
-function shouldDismissFromStartEdge(direction: SwipeDirection, axis: ScrollAxis): boolean {
-  return axis === 'vertical' ? direction === 'down' : direction === 'right'
-}
-
 const SCROLL_EDGE_TOLERANCE = 1
 
 function isAtSwipeStartEdge(
@@ -1013,24 +1009,22 @@ function isAtSwipeStartEdge(
   axis: ScrollAxis,
   direction: SwipeDirection,
 ): boolean {
-  const dismissFromStartEdge = shouldDismissFromStartEdge(direction, axis)
   const { offset, max } = getScrollMetrics(scrollTarget, axis)
   const style = scrollTarget.ownerDocument.defaultView?.getComputedStyle(scrollTarget)
   const isFlexContainer = style?.display === 'flex' || style?.display === 'inline-flex'
   if (axis === 'horizontal') {
     const isRtl = style?.direction === 'rtl'
     const isRowReverse = isFlexContainer && style?.flexDirection === 'row-reverse'
-    const isReversed = isRtl !== isRowReverse
-    if (isReversed) {
-      return dismissFromStartEdge
-        ? offset <= -max + SCROLL_EDGE_TOLERANCE
-        : offset >= -SCROLL_EDGE_TOLERANCE
-    }
-    return dismissFromStartEdge
-      ? offset <= SCROLL_EDGE_TOLERANCE
-      : offset >= max - SCROLL_EDGE_TOLERANCE
+    const originOnRight = isRtl !== isRowReverse
+    const normalizedOffset = originOnRight ? -offset : offset
+    // At fractional zoom, the far edge can fall just under 2px short of the rounded range.
+    // Round up before allowing 1px of error, but never count the origin as the far edge.
+    return direction === (originOnRight ? 'left' : 'right')
+      ? normalizedOffset <= 0
+      : normalizedOffset > 0 && max - Math.ceil(normalizedOffset) <= SCROLL_EDGE_TOLERANCE
   }
 
+  const dismissFromStartEdge = direction === 'down'
   const isColumnReverse = isFlexContainer && style?.flexDirection === 'column-reverse'
   if (isColumnReverse) {
     return dismissFromStartEdge

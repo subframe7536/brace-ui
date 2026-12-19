@@ -124,8 +124,8 @@ describe('real SSR and client hydration', () => {
     }
   })
 
-  it('covers all 52 public modules exported from src/index.ts', () => {
-    expect(exportedModules).toHaveLength(52)
+  it('covers all 53 public modules exported from src/index.ts', () => {
+    expect(exportedModules).toHaveLength(53)
     expect(Object.keys(MODULE_SSR_FIXTURES).sort()).toEqual(exportedModules)
   })
 

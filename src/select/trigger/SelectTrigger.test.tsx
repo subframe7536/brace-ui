@@ -114,6 +114,68 @@ describe('select.Trigger', () => {
         host.remove()
       }
     })
+
+    it('ignores a held press released after the popup closed and reopened', () => {
+      const trigger = pressTrigger()
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+
+      trigger.focus()
+      fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+
+      fireEvent.mouseUp(document.body, { button: 0, clientX: 10, clientY: 10 })
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    })
+
+    it('removes its document mouseup listener when unmounted during the opening press', () => {
+      const addSpy = vi.spyOn(document, 'addEventListener')
+      const removeSpy = vi.spyOn(document, 'removeEventListener')
+      const getCapture = (options: boolean | EventListenerOptions | undefined) =>
+        typeof options === 'boolean' ? options : Boolean(options?.capture)
+
+      try {
+        const view = render(() => (
+          <Select.Root>
+            <Select.Trigger data-testid="trigger-unmount">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.List>
+                    <Select.Item value="a">A</Select.Item>
+                  </Select.List>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        ))
+        const trigger = screen.getByTestId('trigger-unmount')
+        fireEvent.mouseDown(trigger, { button: 0, clientX: 120, clientY: 120 })
+        expect(trigger.getAttribute('aria-expanded')).toBe('true')
+
+        const added = addSpy.mock.calls.filter(([type]) => type === 'mouseup')
+        expect(added.length).toBeGreaterThan(0)
+
+        view.unmount()
+
+        const leftover = added.filter(
+          ([, listener, options]) =>
+            !removeSpy.mock.calls.some(
+              ([type, removed, removeOptions]) =>
+                type === 'mouseup' &&
+                removed === listener &&
+                getCapture(removeOptions) === getCapture(options),
+            ),
+        )
+        expect(leftover).toEqual([])
+      } finally {
+        addSpy.mockRestore()
+        removeSpy.mockRestore()
+      }
+    })
   })
 
   describe('disabled state', () => {
