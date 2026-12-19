@@ -543,7 +543,7 @@ describe('<Menu.Trigger />', () => {
               <Menu.Popup>
                 <Menu.Item onClick={onItemClick}>Copy</Menu.Item>
               </Menu.Popup>
-            </ContextMenu.Positioner>
+            </Menu.Positioner>
           </Menu.Portal>
         </Menu.Root>
       ))
