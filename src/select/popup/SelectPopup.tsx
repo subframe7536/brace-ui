@@ -491,6 +491,9 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
 
         if (event.key === 'Enter' || (event.key === ' ' && !openTypeahead.isTyping)) {
           event.preventDefault()
+          if (untrack(ctx.readOnly)) {
+            return
+          }
           const active = list[currentIndex]
           if (active && !active.disabled()) {
             const details = createChangeEventDetails(REASONS.itemPress, event, active.element())

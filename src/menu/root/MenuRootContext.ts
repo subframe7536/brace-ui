@@ -174,6 +174,7 @@ export interface MenuRootContextValue<Payload = unknown> {
   cancelHoverTimers: () => void
   handlePopupKeyDown: (event: KeyboardEvent) => void
   handleTypeaheadKeyDown: (event: KeyboardEvent) => boolean
+  isTypeaheadTyping: () => boolean
   registerSubmenu: (entry: {
     id: string
     close: (reason: MenuRootChangeEventReason, event?: Event) => void

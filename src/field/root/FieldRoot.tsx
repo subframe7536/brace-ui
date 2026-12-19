@@ -5,6 +5,7 @@ import { useFieldsetRootContext } from '../../fieldset/root/FieldsetRootContext'
 import {
   bindActionsRef,
   DEFAULT_VALIDITY_STATE,
+  FieldControlOwnerProvider,
   FieldRootContextProvider,
   getFormError,
 } from '../../internals/field-root-context'
@@ -361,20 +362,22 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
   )
 
   return (
-    <FieldRootContextProvider value={contextValue}>
-      <Render
-        defaultTag="div"
-        state={state}
-        data-disabled={disabled()}
-        data-touched={touched()}
-        data-dirty={dirty()}
-        data-valid={valid() === true}
-        data-invalid={valid() === false}
-        data-filled={filled()}
-        data-focused={focused()}
-        {...rest}
-      />
-    </FieldRootContextProvider>
+    <FieldControlOwnerProvider value={{ state: undefined }}>
+      <FieldRootContextProvider value={contextValue}>
+        <Render
+          defaultTag="div"
+          state={state}
+          data-disabled={disabled()}
+          data-touched={touched()}
+          data-dirty={dirty()}
+          data-valid={valid() === true}
+          data-invalid={valid() === false}
+          data-filled={filled()}
+          data-focused={focused()}
+          {...rest}
+        />
+      </FieldRootContextProvider>
+    </FieldControlOwnerProvider>
   )
 }
 

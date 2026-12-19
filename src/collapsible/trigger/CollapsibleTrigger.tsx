@@ -1,8 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { omit, untrack } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
-import { composeHandlers } from '../../internals/events'
+import { invokeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types'
 import { mergeGetterState } from '../../internals/utils'
@@ -66,11 +66,29 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps): JSX.Element 
       data-starting-style={context.transitionStatus() === 'starting'}
       data-ending-style={context.transitionStatus() === 'ending'}
       {...rest}
-      onClick={composeHandlers(props.onClick, (event) => {
-        button.handleClick(event, (e) => context.handleTrigger(e))
-      })}
-      onKeyDown={composeHandlers(props.onKeyDown, button.handleKeyDown)}
-      onKeyUp={composeHandlers(props.onKeyUp, button.handleKeyUp)}
+      onClick={(event) => {
+        if (untrack(disabled)) {
+          event.preventDefault()
+          return
+        }
+        invokeHandlers(event, props.onClick, (e) => {
+          button.handleClick(e, (ev) => context.handleTrigger(ev))
+        })
+      }}
+      onKeyDown={(event) => {
+        if (untrack(disabled)) {
+          button.handleKeyDown(event)
+          return
+        }
+        invokeHandlers(event, props.onKeyDown, button.handleKeyDown)
+      }}
+      onKeyUp={(event) => {
+        if (untrack(disabled)) {
+          button.handleKeyUp(event)
+          return
+        }
+        invokeHandlers(event, props.onKeyUp, button.handleKeyUp)
+      }}
     />
   )
 }

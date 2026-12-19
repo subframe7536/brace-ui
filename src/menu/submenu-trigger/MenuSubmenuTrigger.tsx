@@ -116,6 +116,7 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
     ctx.setTriggerElement(node)
   })
 
+  let spaceConsumedByTypeahead = false
   const button = createButtonBehavior({
     disabled,
     nativeButton,
@@ -237,8 +238,25 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
           },
         )
       }}
-      onKeyDown={composeHandlers(props.onKeyDown, button.handleKeyDown)}
-      onKeyUp={composeHandlers(props.onKeyUp, button.handleKeyUp)}
+      onKeyDown={composeHandlers(props.onKeyDown, (event) => {
+        if (event.key === ' ' && Boolean(parentMenu()?.isTypeaheadTyping())) {
+          spaceConsumedByTypeahead = true
+          return
+        }
+        spaceConsumedByTypeahead = false
+        button.handleKeyDown(event)
+      })}
+      onKeyUp={composeHandlers(props.onKeyUp, (event) => {
+        if (
+          event.key === ' ' &&
+          (spaceConsumedByTypeahead || Boolean(parentMenu()?.isTypeaheadTyping()))
+        ) {
+          spaceConsumedByTypeahead = false
+          return
+        }
+        spaceConsumedByTypeahead = false
+        button.handleKeyUp(event)
+      })}
       onPointerEnter={composeHandlers(props.onPointerEnter, handlePointerEnter)}
       onPointerMove={composeHandlers(props.onPointerMove, (event) => {
         if (waitingForPointerMove && !untrack(disabled) && event.pointerType !== 'touch') {

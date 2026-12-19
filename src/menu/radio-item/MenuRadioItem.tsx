@@ -82,6 +82,7 @@ export function MenuRadioItem(props: MenuRadioItemProps): JSX.Element {
       disabled,
     })
 
+  let spaceConsumedByTypeahead = false
   const button = createButtonBehavior({
     disabled,
     nativeButton,
@@ -161,8 +162,22 @@ export function MenuRadioItem(props: MenuRadioItemProps): JSX.Element {
             },
           )
         }}
-        onKeyDown={composeHandlers(props.onKeyDown, button.handleKeyDown)}
-        onKeyUp={composeHandlers(props.onKeyUp, button.handleKeyUp)}
+        onKeyDown={composeHandlers(props.onKeyDown, (event) => {
+          if (event.key === ' ' && ctx.isTypeaheadTyping()) {
+            spaceConsumedByTypeahead = true
+            return
+          }
+          spaceConsumedByTypeahead = false
+          button.handleKeyDown(event)
+        })}
+        onKeyUp={composeHandlers(props.onKeyUp, (event) => {
+          if (event.key === ' ' && (spaceConsumedByTypeahead || ctx.isTypeaheadTyping())) {
+            spaceConsumedByTypeahead = false
+            return
+          }
+          spaceConsumedByTypeahead = false
+          button.handleKeyUp(event)
+        })}
         onPointerMove={composeHandlers(props.onPointerMove, handlePointerMove)}
         onPointerLeave={composeHandlers(props.onPointerLeave, handlePointerLeave)}
         onFocus={composeHandlers(props.onFocus, handleFocus)}

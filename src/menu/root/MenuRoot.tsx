@@ -1365,6 +1365,7 @@ export function MenuRootInternal<Payload = unknown>(
     cancelHoverTimers,
     handlePopupKeyDown,
     handleTypeaheadKeyDown,
+    isTypeaheadTyping: () => typeahead.isTyping,
     registerSubmenu,
     closeOtherSubmenus,
     closeAllSubmenus,
