@@ -138,7 +138,7 @@ export function createMenuItem(options: CreateMenuItemOptions): MenuItemBehavior
   }
 
   function handleMouseUp(event: MouseEvent) {
-    if (untrack(disabled) || options.extraEntry?.isSubmenuTrigger) {
+    if (options.extraEntry?.isSubmenuTrigger) {
       return
     }
     const menu = untrack(getMenu)
@@ -177,24 +177,29 @@ export function createMenuItem(options: CreateMenuItemOptions): MenuItemBehavior
     if (!menu.virtualFocus()) {
       node.focus({ preventScroll: true })
     }
+    if (untrack(disabled)) {
+      return
+    }
+    const win = node.ownerDocument.defaultView
+    const EventCtor = win?.PointerEvent ?? MouseEvent
     node.dispatchEvent(
-      new MouseEvent('click', {
+      new EventCtor('click', {
         bubbles: true,
         cancelable: true,
         composed: true,
         detail: 1,
-        view: node.ownerDocument.defaultView,
+        pointerType: 'mouse',
+        view: win,
         altKey: event.altKey,
         ctrlKey: event.ctrlKey,
         metaKey: event.metaKey,
         shiftKey: event.shiftKey,
-        button: event.button,
-        buttons: event.buttons,
+        button: 0,
         clientX: event.clientX,
         clientY: event.clientY,
         screenX: event.screenX,
         screenY: event.screenY,
-      }),
+      } as PointerEventInit),
     )
   }
 

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { For, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { DirectionProvider } from '../direction-provider'
@@ -569,5 +569,55 @@ describe('<ToggleGroup />', () => {
     fireEvent.keyDown(plainBtn, { key: 'ArrowRight' })
     flush()
     expect(document.activeElement).toBe(plainBtn)
+  })
+
+  it('navigates by live DOM order after keyed reorder and skips aria-disabled toggles and plain buttons', () => {
+    const [order, setOrder] = createSignal(['a', 'b', 'c'])
+
+    render(() => (
+      <ToggleGroup>
+        <For each={order()}>
+          {(id) => (
+            <Toggle value={id} data-testid={`toggle-${id}`}>
+              {id.toUpperCase()}
+            </Toggle>
+          )}
+        </For>
+        <Toggle value="ad" aria-disabled="true" data-testid="toggle-ad">
+          AD
+        </Toggle>
+        <button type="button" data-testid="plain-btn">
+          Plain
+        </button>
+      </ToggleGroup>
+    ))
+    flush()
+
+    // Reorder A,B,C -> A,C,B while keeping keyed Toggle instances mounted
+    setOrder(['a', 'c', 'b'])
+    flush()
+
+    const toggleA = screen.getByTestId('toggle-a')
+    const toggleB = screen.getByTestId('toggle-b')
+    const toggleC = screen.getByTestId('toggle-c')
+    const toggleAd = screen.getByTestId('toggle-ad')
+    const plainBtn = screen.getByTestId('plain-btn')
+
+    expect(toggleAd.getAttribute('tabindex')).toBe('-1')
+    expect(plainBtn.hasAttribute('tabindex')).toBe(false)
+
+    toggleA.focus()
+    fireEvent.keyDown(toggleA, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(toggleC)
+
+    fireEvent.keyDown(toggleC, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(toggleB)
+
+    // Loops back to A, skipping aria-disabled Toggle and plain <button>
+    fireEvent.keyDown(toggleB, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(toggleA)
   })
 })

@@ -167,6 +167,7 @@ export function ToggleGroup<Value extends string = string>(
     if (!(target instanceof Node)) {
       return
     }
+    composite.sortItems()
     const items = untrack(composite.items)
     const focusedIndex = items.findIndex((item) => {
       const node = untrack(item.element)
@@ -192,6 +193,7 @@ export function ToggleGroup<Value extends string = string>(
     if (!target) {
       return
     }
+    composite.sortItems()
     const items = untrack(composite.items)
     const targetIndex = items.findIndex((item) => {
       const node = untrack(item.element)

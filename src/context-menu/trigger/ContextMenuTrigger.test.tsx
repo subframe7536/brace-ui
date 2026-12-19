@@ -746,9 +746,22 @@ describe('<ContextMenu.Trigger />', () => {
 
       fireEvent.contextMenu(screen.getByText('Area'), { clientX: 100, clientY: 100 })
       const pasteItem = screen.getByRole('menuitem', { name: 'Paste' })
-      fireEvent.mouseUp(pasteItem, { button: 2, clientX: 120, clientY: 130, altKey: true })
+      fireEvent.mouseUp(pasteItem, {
+        button: 2,
+        clientX: 120,
+        clientY: 130,
+        altKey: true,
+        shiftKey: true,
+        ctrlKey: true,
+        metaKey: true,
+      })
       expect(onMacClick).toHaveBeenCalledTimes(1)
-      expect(onMacClick.mock.calls[0]?.[0]?.altKey).toBe(true)
+      const macEvent = onMacClick.mock.calls[0]?.[0]
+      expect(macEvent?.button).toBe(0)
+      expect(macEvent?.altKey).toBe(true)
+      expect(macEvent?.shiftKey).toBe(true)
+      expect(macEvent?.ctrlKey).toBe(true)
+      expect(macEvent?.metaKey).toBe(true)
       unmount()
 
       // Non-macOS: right-button mouseup must NOT activate item

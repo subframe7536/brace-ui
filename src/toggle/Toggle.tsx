@@ -96,9 +96,14 @@ export function Toggle<Value extends string = string>(props: ToggleProps<Value>)
 
   const [el, setEl] = createSignal<HTMLElement | null>(null)
 
+  const compositeDisabled = (): boolean =>
+    disabled() ||
+    String(props['aria-disabled']) === 'true' ||
+    el()?.getAttribute('aria-disabled') === 'true'
+
   const toolbarCompositeItem: ToolbarCompositeItem = {
     element: () => el() ?? undefined,
-    disabled,
+    disabled: compositeDisabled,
   }
 
   createEffect(el, (node) => {

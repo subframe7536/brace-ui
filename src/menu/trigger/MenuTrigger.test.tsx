@@ -580,4 +580,40 @@ describe('<Menu.Trigger />', () => {
       vi.useRealTimers()
     }
   })
+
+  it('f05: drag-release onto a disabled item focuses it without executing or closing the menu', () => {
+    vi.useFakeTimers()
+    try {
+      const onDisabledClick = vi.fn<() => void>()
+      render(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>Enabled</Menu.Item>
+                <Menu.Item disabled onClick={onDisabledClick}>
+                  Disabled Item
+                </Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+
+      const trigger = screen.getByRole('button', { name: 'Open' })
+      fireEvent.mouseDown(trigger, { button: 0 })
+      expect(screen.queryByRole('menu')).not.toBeNull()
+
+      vi.advanceTimersByTime(250)
+      const disabledItem = screen.getByRole('menuitem', { name: 'Disabled Item' })
+      fireEvent.mouseUp(disabledItem, { button: 0 })
+
+      expect(document.activeElement).toBe(disabledItem)
+      expect(onDisabledClick).not.toHaveBeenCalled()
+      expect(screen.queryByRole('menu')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
