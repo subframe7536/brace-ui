@@ -29,7 +29,7 @@ export function ListboxOptInSelectionDemo() {
             {(song) => (
               <Listbox.Item
                 value={song.value}
-                class="block cursor-default px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-[selected]:focus-visible:outline-2 data-[selected]:focus-visible:-outline-offset-4 data-[selected]:focus-visible:outline-current dark:data-[selected]:focus-visible:outline-current [@media(hover:hover)]:hover:not-data-[selected]:bg-neutral-100 dark:[@media(hover:hover)]:hover:not-data-[selected]:bg-neutral-800 data-[selected]:bg-neutral-950 data-[selected]:text-white dark:data-[selected]:bg-white dark:data-[selected]:text-neutral-950 data-[disabled]:text-neutral-500 dark:data-[disabled]:text-neutral-400"
+                class="block cursor-default px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-[selected]:focus-visible:outline-2 data-[selected]:focus-visible:-outline-offset-4 data-[selected]:focus-visible:outline-current dark:data-[selected]:focus-visible:outline-current hover:not-data-[selected]:bg-neutral-100 dark:hover:not-data-[selected]:bg-neutral-800 data-[selected]:bg-neutral-950 data-[selected]:text-white dark:data-[selected]:bg-white dark:data-[selected]:text-neutral-950 data-[disabled]:text-neutral-500 dark:data-[disabled]:text-neutral-400"
               >
                 {song.title}
               </Listbox.Item>
