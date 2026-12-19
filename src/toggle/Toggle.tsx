@@ -96,21 +96,31 @@ export function Toggle<Value extends string = string>(props: ToggleProps<Value>)
 
   const [el, setEl] = createSignal<HTMLElement | null>(null)
 
+  const compositeDisabled = (): boolean =>
+    disabled() ||
+    String(props['aria-disabled']) === 'true' ||
+    el()?.getAttribute('aria-disabled') === 'true'
+
   const toolbarCompositeItem: ToolbarCompositeItem = {
     element: () => el() ?? undefined,
-    disabled,
+    disabled: compositeDisabled,
   }
 
   createEffect(el, (node) => {
-    if (!node || !toolbarManaged || !toolbarRoot) {
+    if (!node) {
       return
     }
-    return toolbarRoot.registerItem(toolbarCompositeItem)
+    if (toolbarManaged && toolbarRoot) {
+      return toolbarRoot.registerItem(toolbarCompositeItem)
+    }
+    if (groupContext?.registerItem) {
+      return groupContext.registerItem(toolbarCompositeItem)
+    }
   })
 
   const behavior = createButtonBehavior({
     disabled,
-    composite: () => Boolean(groupContext),
+    composite: () => Boolean(groupContext || toolbarRoot),
     nativeButton: isNativeButton,
     tabIndex: () => {
       if (typeof props.tabindex === 'number' || typeof props.tabindex === 'string') {
@@ -119,12 +129,8 @@ export function Toggle<Value extends string = string>(props: ToggleProps<Value>)
       if (toolbarManaged && toolbarRoot) {
         return toolbarRoot.getItemTabIndex(toolbarCompositeItem)
       }
-      if (groupContext?.activeElement) {
-        const active = groupContext.activeElement()
-        const node = el()
-        if (node) {
-          return active === node ? 0 : -1
-        }
+      if (groupContext?.getItemTabIndex) {
+        return groupContext.getItemTabIndex(toolbarCompositeItem)
       }
       return undefined
     },

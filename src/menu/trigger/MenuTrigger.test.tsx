@@ -530,4 +530,149 @@ describe('<Menu.Trigger />', () => {
       expect(screen.getByRole('menu')).toBeTruthy()
     })
   })
+
+  it('f05: opens on primary mousedown, ignores short (<200ms) release on item, and executes once on >200ms drag-release with modifiers', () => {
+    vi.useFakeTimers()
+    try {
+      const onItemClick = vi.fn<(e: MouseEvent) => void>()
+      render(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item onClick={onItemClick}>Copy</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+
+      const trigger = screen.getByRole('button', { name: 'Open' })
+
+      // 1. Primary mousedown opens menu immediately; paired click does not immediately close it
+      fireEvent.mouseDown(trigger, { button: 0 })
+      expect(screen.queryByRole('menu')).not.toBeNull()
+      fireEvent.click(trigger, { detail: 1 })
+      expect(screen.queryByRole('menu')).not.toBeNull()
+
+      // Short release (<200ms) on item does NOT execute it
+      vi.advanceTimersByTime(100)
+      fireEvent.mouseUp(screen.getByRole('menuitem', { name: 'Copy' }), { button: 0 })
+      expect(onItemClick).not.toHaveBeenCalled()
+      expect(screen.queryByRole('menu')).not.toBeNull()
+
+      // Close menu via Escape, then reopen via mousedown and hold >200ms before releasing on item
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+      expect(screen.queryByRole('menu')).toBeNull()
+
+      fireEvent.mouseDown(trigger, { button: 0 })
+      expect(screen.queryByRole('menu')).not.toBeNull()
+      vi.advanceTimersByTime(250)
+
+      const item = screen.getByRole('menuitem', { name: 'Copy' })
+      fireEvent.mouseUp(item, { button: 0, metaKey: true, shiftKey: true })
+      expect(onItemClick).toHaveBeenCalledTimes(1)
+      expect(onItemClick.mock.calls[0]?.[0]?.metaKey).toBe(true)
+      expect(onItemClick.mock.calls[0]?.[0]?.shiftKey).toBe(true)
+      expect(screen.queryByRole('menu')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('f05: drag-release onto a disabled item focuses it without executing or closing the menu', () => {
+    vi.useFakeTimers()
+    try {
+      const onDisabledClick = vi.fn<() => void>()
+      render(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>Enabled</Menu.Item>
+                <Menu.Item disabled onClick={onDisabledClick}>
+                  Disabled Item
+                </Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+
+      const trigger = screen.getByRole('button', { name: 'Open' })
+      fireEvent.mouseDown(trigger, { button: 0 })
+      expect(screen.queryByRole('menu')).not.toBeNull()
+
+      vi.advanceTimersByTime(250)
+      const disabledItem = screen.getByRole('menuitem', { name: 'Disabled Item' })
+      fireEvent.mouseUp(disabledItem, { button: 0 })
+
+      expect(document.activeElement).toBe(disabledItem)
+      expect(onDisabledClick).not.toHaveBeenCalled()
+      expect(screen.queryByRole('menu')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('f05: drag-release onto disabled middle item syncs active index so ArrowDown goes to Three and ArrowUp goes to One', () => {
+    vi.useFakeTimers()
+    try {
+      const onDisabledClick = vi.fn<() => void>()
+      render(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>One</Menu.Item>
+                <Menu.Item disabled onClick={onDisabledClick}>
+                  Two
+                </Menu.Item>
+                <Menu.Item>Three</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+
+      const trigger = screen.getByRole('button', { name: 'Open' })
+      fireEvent.mouseDown(trigger, { button: 0 })
+      expect(screen.queryByRole('menu')).not.toBeNull()
+
+      vi.advanceTimersByTime(250)
+      const one = screen.getByRole('menuitem', { name: 'One' })
+      const two = screen.getByRole('menuitem', { name: 'Two' })
+      const three = screen.getByRole('menuitem', { name: 'Three' })
+
+      fireEvent.mouseUp(two, { button: 0 })
+      expect(document.activeElement).toBe(two)
+      expect(onDisabledClick).not.toHaveBeenCalled()
+      expect(screen.queryByRole('menu')).not.toBeNull()
+
+      fireEvent.keyDown(two, { key: 'ArrowDown' })
+      expect(document.activeElement).toBe(three)
+
+      // Close and test ArrowUp from drag-released disabled Two -> One
+      fireEvent.keyDown(three, { key: 'Escape' })
+      expect(screen.queryByRole('menu')).toBeNull()
+
+      fireEvent.mouseDown(trigger, { button: 0 })
+      vi.advanceTimersByTime(250)
+      const one2 = screen.getByRole('menuitem', { name: 'One' })
+      const two2 = screen.getByRole('menuitem', { name: 'Two' })
+
+      fireEvent.mouseUp(two2, { button: 0 })
+      expect(document.activeElement).toBe(two2)
+      expect(onDisabledClick).not.toHaveBeenCalled()
+
+      fireEvent.keyDown(two2, { key: 'ArrowUp' })
+      expect(document.activeElement).toBe(one2)
+      expect(one).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

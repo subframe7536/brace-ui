@@ -491,7 +491,7 @@ export function createCompositeNavigation<T extends CompositeItem>(
           for (const target of observed) {
             observer.observe(target, {
               attributes: true,
-              attributeFilter: ['style', 'class', 'hidden', 'inert', 'disabled'],
+              attributeFilter: ['style', 'class', 'hidden', 'inert', 'disabled', 'aria-disabled'],
             })
           }
           cleanups.push(() => observer.disconnect())

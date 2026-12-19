@@ -84,14 +84,22 @@ export function MenuCheckboxItem(props: MenuCheckboxItemProps): JSX.Element {
   const disabled = createMemo(() => Boolean(props.disabled) || ctx.disabled())
   const nativeButton = createMemo(() => props.nativeButton ?? false)
 
-  const { id, setEl, highlighted, isVisible, handlePointerMove, handlePointerLeave, handleFocus } =
-    createMenuItem({
-      menuContext: ctx,
-      idPrefix: 'menu-checkbox-item',
-      id: () => props.id,
-      label: () => props.label,
-      disabled,
-    })
+  const {
+    id,
+    setEl,
+    highlighted,
+    isVisible,
+    handlePointerMove,
+    handlePointerLeave,
+    handleFocus,
+    handleMouseUp,
+  } = createMenuItem({
+    menuContext: ctx,
+    idPrefix: 'menu-checkbox-item',
+    id: () => props.id,
+    label: () => props.label,
+    disabled,
+  })
 
   const [checked, setChecked] = createControllableValue<
     boolean,
@@ -151,6 +159,7 @@ export function MenuCheckboxItem(props: MenuCheckboxItemProps): JSX.Element {
     'onPointerMove',
     'onPointerLeave',
     'onFocus',
+    'onMouseUp',
   )
 
   return (
@@ -201,6 +210,7 @@ export function MenuCheckboxItem(props: MenuCheckboxItemProps): JSX.Element {
         onPointerMove={composeHandlers(props.onPointerMove, handlePointerMove)}
         onPointerLeave={composeHandlers(props.onPointerLeave, handlePointerLeave)}
         onFocus={composeHandlers(props.onFocus, handleFocus)}
+        onMouseUp={composeHandlers(props.onMouseUp, handleMouseUp)}
       />
     </MenuCheckableItemProvider>
   )

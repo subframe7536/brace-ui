@@ -1,11 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit, untrack } from 'solid-js'
+import { omit, untrack } from 'solid-js'
 
-import {
-  findBoundaryEnabledIndex,
-  findNextEnabledIndex,
-  resolveCompositeNavigationKey,
-} from '../internals/composite'
+import { createCompositeNavigation } from '../internals/composite'
 import type { CompositeItem } from '../internals/composite'
 import { createControllableValue } from '../internals/controllable-value'
 import { useDirection } from '../internals/direction-context'
@@ -21,19 +17,6 @@ import type { BaseUIComponentProps, Orientation } from '../internals/types'
 import { useToolbarRootContext } from '../toolbar/root/ToolbarRootContext'
 
 const EMPTY_ARRAY: ReadonlyArray<never> = []
-const ITEM_SELECTOR = 'button, [role="button"]'
-
-function isElementDisabled(el: HTMLElement): boolean {
-  return (
-    (el as HTMLButtonElement).disabled === true ||
-    el.getAttribute('aria-disabled') === 'true' ||
-    el.hasAttribute('data-disabled')
-  )
-}
-
-function getGroupItems(root: HTMLElement): Array<HTMLElement> {
-  return Array.from(root.querySelectorAll<HTMLElement>(ITEM_SELECTOR))
-}
 
 export interface ToggleGroupState extends Record<string, unknown> {
   /**
@@ -120,8 +103,11 @@ export function ToggleGroup<Value extends string = string>(
   const loopFocus = (): boolean => props.loopFocus ?? true
   const orientation = (): Orientation => props.orientation ?? 'horizontal'
 
-  const [groupElement, setGroupElement] = createSignal<HTMLDivElement | null>(null)
-  let activeElement: HTMLElement | null = null
+  const composite = createCompositeNavigation<CompositeItem>({
+    orientation,
+    direction,
+    loop: loopFocus,
+  })
 
   const [groupValue, setGroupValueState] = createControllableValue<
     ReadonlyArray<Value>,
@@ -163,157 +149,63 @@ export function ToggleGroup<Value extends string = string>(
     setGroupValueState(newGroupValue, details)
   }
 
-  const syncRovingTabIndex = (root: HTMLElement, preferred?: HTMLElement | null): void => {
-    const items = getGroupItems(root)
-    if (items.length === 0) {
-      return
-    }
-
-    if (untrack(disabled)) {
-      for (const item of items) {
-        if (!(item instanceof HTMLButtonElement) || !item.disabled) {
-          item.setAttribute('tabindex', '-1')
-        }
-      }
-      return
-    }
-
-    let target: HTMLElement | undefined
-    const prevActive = activeElement
-    if (preferred && items.includes(preferred) && !isElementDisabled(preferred)) {
-      target = preferred
-    } else if (prevActive && items.includes(prevActive) && !isElementDisabled(prevActive)) {
-      target = prevActive
-    } else {
-      target = items.find((item) => !isElementDisabled(item))
-    }
-
-    activeElement = target ?? null
-    for (const item of items) {
-      if (isElementDisabled(item)) {
-        if (!(item instanceof HTMLButtonElement) || !item.disabled) {
-          item.setAttribute('tabindex', '-1')
-        }
-      } else {
-        item.setAttribute('tabindex', item === target ? '0' : '-1')
-      }
+  const setActiveItem = (item: CompositeItem): void => {
+    const idx = untrack(composite.items).indexOf(item)
+    if (idx !== -1 && idx !== untrack(composite.activeIndex)) {
+      composite.setActiveIndex(idx)
     }
   }
 
-  createEffect(
-    () => ({ root: groupElement(), isDisabled: disabled() }),
-    ({ root }) => {
-      if (!root || isInToolbar) {
-        return
-      }
-      syncRovingTabIndex(root)
-
-      if (typeof MutationObserver === 'undefined') {
-        return
-      }
-      const observer = new MutationObserver(() => {
-        syncRovingTabIndex(root)
-      })
-      observer.observe(root, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['disabled', 'aria-disabled', 'data-disabled'],
-      })
-
-      return () => {
-        observer.disconnect()
-      }
-    },
-  )
-
   const handleFocusIn = (event: FocusEvent): void => {
-    if (isInToolbar) {
+    if (isInToolbar || untrack(disabled)) {
       return
     }
     if (event.currentTarget && !event.composedPath().includes(event.currentTarget)) {
-      return
-    }
-    const root = untrack(groupElement)
-    if (!root || untrack(disabled)) {
       return
     }
     const target = event.target
     if (!(target instanceof Node)) {
       return
     }
-    const items = getGroupItems(root)
-    const focusedItem = items.find((item) => item === target || item.contains(target))
-    if (focusedItem && !isElementDisabled(focusedItem)) {
-      syncRovingTabIndex(root, focusedItem)
+    composite.sortItems()
+    const items = untrack(composite.items)
+    const focusedIndex = items.findIndex((item) => {
+      const node = untrack(item.element)
+      return node !== undefined && (node === target || node.contains(target))
+    })
+    const focusedDisabled = items[focusedIndex]?.disabled
+    if (focusedIndex !== -1 && !(focusedDisabled ? untrack(focusedDisabled) : false)) {
+      composite.setActiveIndex(focusedIndex)
     }
   }
 
   const handleKeyDown = (event: KeyboardEvent): void => {
-    if (isInToolbar) {
+    if (isInToolbar || untrack(disabled)) {
       return
     }
     if (event.currentTarget && !event.composedPath().includes(event.currentTarget)) {
       return
     }
-    if (event.altKey || event.ctrlKey || event.metaKey || untrack(disabled)) {
+    if (event.altKey || event.ctrlKey || event.metaKey) {
       return
     }
-
-    const action = resolveCompositeNavigationKey(event.key, {
-      orientation: untrack(orientation),
-      direction: untrack(direction),
+    const target = event.target instanceof Node ? event.target : null
+    if (!target) {
+      return
+    }
+    composite.sortItems()
+    const items = untrack(composite.items)
+    const targetIndex = items.findIndex((item) => {
+      const node = untrack(item.element)
+      return node !== undefined && (node === target || node.contains(target))
     })
-    if (!action) {
+    if (targetIndex === -1) {
       return
     }
-
-    const root = untrack(groupElement)
-    if (!root) {
-      return
+    if (targetIndex !== untrack(composite.activeIndex)) {
+      composite.setActiveIndex(targetIndex)
     }
-
-    const items = getGroupItems(root)
-    if (items.length === 0) {
-      return
-    }
-
-    const compositeItems: Array<CompositeItem> = items.map((item) => ({
-      element: () => item,
-      disabled: () => isElementDisabled(item),
-    }))
-
-    const target = event.target instanceof Node ? event.target : document.activeElement
-    const currentIndex = target
-      ? items.findIndex((item) => item === target || item.contains(target))
-      : -1
-
-    let nextIndex: number
-    if (action.type === 'first') {
-      nextIndex = findBoundaryEnabledIndex(compositeItems, false)
-    } else if (action.type === 'last') {
-      nextIndex = findBoundaryEnabledIndex(compositeItems, true)
-    } else {
-      nextIndex = findNextEnabledIndex(
-        compositeItems,
-        currentIndex,
-        action.delta,
-        untrack(loopFocus),
-      )
-    }
-
-    if (nextIndex === -1 || nextIndex === currentIndex) {
-      return
-    }
-
-    const nextItem = items[nextIndex]
-    if (!nextItem) {
-      return
-    }
-
-    event.preventDefault()
-    syncRovingTabIndex(root, nextItem)
-    nextItem.focus()
+    composite.handleKeyDown(event)
   }
 
   const state: ToggleGroupState = {
@@ -332,7 +224,14 @@ export function ToggleGroup<Value extends string = string>(
     value: groupValue,
     setGroupValue,
     disabled,
-    activeElement: () => activeElement,
+    activeElement: () => {
+      const idx = composite.activeIndex()
+      const items = composite.items()
+      return items[idx]?.element() ?? null
+    },
+    registerItem: isInToolbar ? undefined : composite.registerItem,
+    getItemTabIndex: isInToolbar ? undefined : composite.getItemTabIndex,
+    setActiveItem: isInToolbar ? undefined : setActiveItem,
   }
 
   const rest = omit(
@@ -360,7 +259,7 @@ export function ToggleGroup<Value extends string = string>(
         data-multiple={multiple()}
         data-orientation={orientation()}
         {...rest}
-        ref={[props.ref, (el) => setGroupElement(el as HTMLDivElement)]}
+        ref={props.ref}
         onKeyDown={composeHandlers(props.onKeyDown, handleKeyDown)}
         onFocusIn={composeHandlers(props.onFocusIn, handleFocusIn)}
       />

@@ -73,14 +73,22 @@ export function MenuRadioItem(props: MenuRadioItemProps): JSX.Element {
   const nativeButton = createMemo(() => props.nativeButton ?? false)
   const checked = createMemo(() => Object.is(radioGroup.value(), props.value))
 
-  const { id, setEl, highlighted, isVisible, handlePointerMove, handlePointerLeave, handleFocus } =
-    createMenuItem({
-      menuContext: ctx,
-      idPrefix: 'menu-radio-item',
-      id: () => props.id,
-      label: () => props.label,
-      disabled,
-    })
+  const {
+    id,
+    setEl,
+    highlighted,
+    isVisible,
+    handlePointerMove,
+    handlePointerLeave,
+    handleFocus,
+    handleMouseUp,
+  } = createMenuItem({
+    menuContext: ctx,
+    idPrefix: 'menu-radio-item',
+    id: () => props.id,
+    label: () => props.label,
+    disabled,
+  })
 
   const button = createButtonBehavior({
     disabled,
@@ -127,6 +135,7 @@ export function MenuRadioItem(props: MenuRadioItemProps): JSX.Element {
     'onPointerMove',
     'onPointerLeave',
     'onFocus',
+    'onMouseUp',
   )
 
   return (
@@ -177,6 +186,7 @@ export function MenuRadioItem(props: MenuRadioItemProps): JSX.Element {
         onPointerMove={composeHandlers(props.onPointerMove, handlePointerMove)}
         onPointerLeave={composeHandlers(props.onPointerLeave, handlePointerLeave)}
         onFocus={composeHandlers(props.onFocus, handleFocus)}
+        onMouseUp={composeHandlers(props.onMouseUp, handleMouseUp)}
       />
     </MenuCheckableItemProvider>
   )
