@@ -2487,5 +2487,58 @@ describe('<RadioGroup />', () => {
       expect(lastCall?.[1]?.choice).toBeNull()
       expect(onFormSubmit).toHaveBeenCalledWith(expect.objectContaining({ choice: null }))
     })
+
+    it.each([false, true])(
+      'synchronously updates native form validity and requestSubmit in the same task when selected Radio disabled toggles (nativeButton=%s)',
+      (nativeButton) => {
+        const [bDisabled, setBDisabled] = createSignal(false)
+        const submitted: Array<string | null> = []
+
+        render(() => (
+          <form
+            data-testid="native-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              const data = new FormData(event.currentTarget)
+              submitted.push(data.get('choice') as string | null)
+            }}
+          >
+            <RadioGroup name="choice" defaultValue="b" required>
+              <Radio.Root
+                value="a"
+                aria-label="A"
+                nativeButton={nativeButton}
+                render={nativeButton ? (p) => <button {...p} /> : undefined}
+              />
+              <Radio.Root
+                value="b"
+                aria-label="B"
+                disabled={bDisabled()}
+                nativeButton={nativeButton}
+                render={nativeButton ? (p) => <button {...p} /> : undefined}
+              />
+            </RadioGroup>
+          </form>
+        ))
+        flush()
+
+        const form = screen.getByTestId('native-form') as HTMLFormElement
+        expect(form.checkValidity()).toBe(true)
+
+        // Disable selected item B -> must immediately invalidate in the same task after flush()
+        setBDisabled(true)
+        flush()
+        expect(form.checkValidity()).toBe(false)
+        form.requestSubmit()
+        expect(submitted).toEqual([])
+
+        // Re-enable selected item B -> must immediately restore validity in the same task after flush()
+        setBDisabled(false)
+        flush()
+        expect(form.checkValidity()).toBe(true)
+        form.requestSubmit()
+        expect(submitted).toEqual(['b'])
+      },
+    )
   })
 })

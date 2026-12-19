@@ -544,7 +544,8 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
           bucket = { hasEligibleChecked: false, enabledInputs: [] }
           byForm.set(ownerForm, bucket)
         }
-        if (isEligibleInput(el, ownerForm)) {
+        const isDisabled = entry.isDisabled ? untrack(entry.isDisabled) : false
+        if (!isDisabled && isEligibleInput(el, ownerForm)) {
           bucket.enabledInputs.push(el)
           if (entry.isChecked ? untrack(entry.isChecked) : el.checked) {
             bucket.hasEligibleChecked = true
@@ -564,7 +565,15 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     }
 
     createEffect(
-      () => [checkedValue(), required(), disabled(), groupInputsVersion()] as const,
+      () => {
+        checkedValue()
+        required()
+        disabled()
+        groupInputsVersion()
+        for (const entry of registeredGroupInputs.values()) {
+          entry.isDisabled?.()
+        }
+      },
       () => {
         syncNativeInvalid()
         syncEligibilityObserver()
