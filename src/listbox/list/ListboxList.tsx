@@ -4,10 +4,10 @@ import { createEffect, createSignal, omit, untrack } from 'solid-js'
 import { useDirection } from '../../internals/direction-context'
 import { ensureBaseUIEvent, invokeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
+import { createTypeaheadCore } from '../../internals/typeahead'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { useListboxRootContext } from '../root/ListboxRootContext'
 import { domContains, getActiveElement, isMacPlatform, isWithinOwnListbox } from '../utils/dom'
-import { createListboxTypeahead } from '../utils/listboxTypeahead'
 import { resolveListKeyCommand } from '../utils/listKeyCommand'
 
 const KEYS_THAT_KEEP_TYPING = new Set(['Shift', 'CapsLock', 'AltGraph', 'Dead'])
@@ -36,7 +36,7 @@ export function ListboxList(props: ListboxListProps): JSX.Element {
 
   let matchedItem: HTMLElement | null = null
 
-  const typeahead = createListboxTypeahead({
+  const typeahead = createTypeaheadCore({
     getLabel: (index) => ctx.getLabelAt(index),
     getCount: () => ctx.getCount(),
     getActiveIndex: () => ctx.getActiveIndex(),

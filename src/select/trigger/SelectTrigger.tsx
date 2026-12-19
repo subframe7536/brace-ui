@@ -9,10 +9,10 @@ import { useFieldRootContext, useSetFieldFocused } from '../../internals/field-r
 import { useLabelableContext, useLabelableId } from '../../internals/labelable-provider'
 import { containsComposed, getEventTarget, isNode } from '../../internals/overlay/dom'
 import { isMouseWithinBounds } from '../../internals/pointer-events'
+import { createPopupTypeahead } from '../../internals/popup-typeahead'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import { createTimeout } from '../../internals/timeout-manager'
-import { createTypeahead } from '../../internals/typeahead'
 import type { BaseUIComponentProps, NativeButtonProps, Side } from '../../internals/types'
 import { mergeGetterState } from '../../internals/utils'
 import { useSelectContext } from '../root/SelectRootContext'
@@ -80,11 +80,18 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
     },
   })
 
-  const closedTypeahead = createTypeahead({
+  const closedTypeahead = createPopupTypeahead({
+    open: ctx.open,
+    anchorElement: ctx.triggerElement,
+    popupElement: ctx.positionerElement,
+    selectedIndex: () => {
+      const idx = untrack(ctx.items).findIndex((item) => ctx.isValueSelected(item.value))
+      return idx >= 0 ? idx : null
+    },
     items: ctx.items,
     getText: (item) => item.label(),
     isDisabled: (item) => item.disabled(),
-    getActiveIndex: () => ctx.items().findIndex((item) => ctx.isValueSelected(item.value)),
+    getActiveIndex: () => untrack(ctx.items).findIndex((item) => ctx.isValueSelected(item.value)),
     onMatch(item) {
       ctx.selectValue(item.value, createChangeEventDetails(REASONS.none))
     },
@@ -333,6 +340,7 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
         }
       })}
       onBlur={composeHandlers(props.onBlur, (event) => {
+        closedTypeahead.onBlur(event)
         // Focus moving into the popup is not a blur of the field.
         const related = event.relatedTarget
         const positioner = untrack(ctx.positionerElement)
