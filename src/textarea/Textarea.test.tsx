@@ -395,3 +395,33 @@ describe('<Textarea />', () => {
     expect(preHydrated.value).toBe('typed before hydration')
   })
 })
+
+describe('audit regression F21: uncontrolled Textarea defaultValue updates form reset baseline', () => {
+  it('updates DOM defaultValue for form.reset() without clobbering user input', () => {
+    const [defaultVal, setDefaultVal] = createSignal('initial note')
+
+    render(() => (
+      <Form data-testid="form">
+        <Textarea data-testid="textarea" defaultValue={defaultVal()} />
+      </Form>
+    ))
+
+    const form = screen.getByTestId('form') as HTMLFormElement
+    const textarea = screen.getByTestId('textarea') as HTMLTextAreaElement
+    expect(textarea.value).toBe('initial note')
+    expect(textarea.defaultValue).toBe('initial note')
+
+    fireEvent.input(textarea, { target: { value: 'edited note' } })
+    flush()
+    expect(textarea.value).toBe('edited note')
+
+    setDefaultVal('next default note')
+    flush()
+    expect(textarea.value).toBe('edited note')
+    expect(textarea.defaultValue).toBe('next default note')
+
+    form.reset()
+    flush()
+    expect(textarea.value).toBe('next default note')
+  })
+})

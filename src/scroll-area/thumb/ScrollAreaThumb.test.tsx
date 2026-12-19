@@ -360,6 +360,63 @@ describe('<ScrollArea.Thumb />', () => {
     expect(thumb.hasAttribute(ScrollAreaThumbDataAttributes.scrolling)).toBe(false)
   })
 
+  it('locks scrolling to the dragged axis during diagonal cross-axis thumb drag', () => {
+    render(() => (
+      <ScrollArea.Root>
+        <ScrollArea.Viewport data-testid="viewport" />
+        <ScrollArea.Scrollbar orientation="vertical" keepMounted data-testid="scrollbar-y">
+          <ScrollArea.Thumb data-testid="thumb-y" />
+        </ScrollArea.Scrollbar>
+        <ScrollArea.Scrollbar orientation="horizontal" keepMounted data-testid="scrollbar-x">
+          <ScrollArea.Thumb data-testid="thumb-x" />
+        </ScrollArea.Scrollbar>
+      </ScrollArea.Root>
+    ))
+
+    const viewport = screen.getByTestId('viewport')
+    const scrollbarY = screen.getByTestId('scrollbar-y')
+    const scrollbarX = screen.getByTestId('scrollbar-x')
+    const thumbY = screen.getByTestId('thumb-y')
+    const thumbX = screen.getByTestId('thumb-x')
+
+    mockMetrics(viewport, {
+      clientWidth: 200,
+      clientHeight: 200,
+      scrollWidth: 1000,
+      scrollHeight: 1000,
+    })
+    mockMetrics(scrollbarY, { offsetWidth: 10, offsetHeight: 200 })
+    mockMetrics(scrollbarX, { offsetWidth: 200, offsetHeight: 10 })
+    mockMetrics(thumbY, { offsetWidth: 10, offsetHeight: 40 })
+    mockMetrics(thumbX, { offsetWidth: 40, offsetHeight: 10 })
+    defineThumbPointerCapture(thumbY)
+    defineThumbPointerCapture(thumbX)
+
+    fireEvent.pointerDown(thumbY, { button: 0, pointerId: 10, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(thumbY, { pointerId: 10, buttons: 1, clientX: 90, clientY: 90 })
+    flush()
+
+    expect(viewport.scrollTop).toBe(400)
+    expect(viewport.scrollLeft).toBe(0)
+    expect(thumbY.hasAttribute(ScrollAreaThumbDataAttributes.scrolling)).toBe(true)
+    expect(thumbX.hasAttribute(ScrollAreaThumbDataAttributes.scrolling)).toBe(false)
+
+    fireEvent.pointerUp(thumbY, { pointerId: 10 })
+    flush()
+
+    fireEvent.pointerDown(thumbX, { button: 0, pointerId: 11, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(thumbX, { pointerId: 11, buttons: 1, clientX: 90, clientY: 150 })
+    flush()
+
+    expect(viewport.scrollLeft).toBe(400)
+    expect(viewport.scrollTop).toBe(400)
+    expect(thumbX.hasAttribute(ScrollAreaThumbDataAttributes.scrolling)).toBe(true)
+    expect(thumbY.hasAttribute(ScrollAreaThumbDataAttributes.scrolling)).toBe(false)
+
+    fireEvent.pointerUp(thumbX, { pointerId: 11 })
+    flush()
+  })
+
   it('adds data-scrolling per axis when scrolled and clears after SCROLL_TIMEOUT', () => {
     vi.useFakeTimers()
 

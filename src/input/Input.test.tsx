@@ -521,3 +521,35 @@ describe('<Input />', () => {
     expect(dirtyField.hasAttribute('data-dirty')).toBe(true)
   })
 })
+
+describe('audit regression F21: uncontrolled defaultValue updates form reset baseline', () => {
+  it('updates DOM defaultValue for form.reset() without clobbering user input', () => {
+    const [defaultVal, setDefaultVal] = createSignal('initial')
+
+    render(() => (
+      <Form data-testid="form">
+        <Field.Root name="title">
+          <Field.Control data-testid="input" defaultValue={defaultVal()} />
+        </Field.Root>
+      </Form>
+    ))
+
+    const form = screen.getByTestId('form') as HTMLFormElement
+    const input = screen.getByTestId('input') as HTMLInputElement
+    expect(input.value).toBe('initial')
+    expect(input.defaultValue).toBe('initial')
+
+    fireEvent.input(input, { target: { value: 'user typed' } })
+    flush()
+    expect(input.value).toBe('user typed')
+
+    setDefaultVal('updated-default')
+    flush()
+    expect(input.value).toBe('user typed')
+    expect(input.defaultValue).toBe('updated-default')
+
+    form.reset()
+    flush()
+    expect(input.value).toBe('updated-default')
+  })
+})
