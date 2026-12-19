@@ -90,7 +90,6 @@ export function createDialogPopupBehavior(
 ): DialogPopupBehavior {
   const { ctx } = options
   const [el, setElSignal] = createSignal<HTMLElement>()
-  const [docTick, setDocTick] = createSignal(0)
   const transitionRef = ctx.transition.createElementRef()
   const popupRef = createElementSetterRef(ctx.setPopupElement)
   const setEl = (node: HTMLElement | undefined): void => {
@@ -100,7 +99,7 @@ export function createDialogPopupBehavior(
       if (!node.isConnected) {
         queueMicrotask(() => {
           if (untrack(el) === node && node.isConnected) {
-            setDocTick((n) => n + 1)
+            ctx.syncOwnerDocument?.()
           }
         })
       }
@@ -108,6 +107,7 @@ export function createDialogPopupBehavior(
     setElSignal(node)
   }
   const resolvePopupDocument = (node: HTMLElement): Document =>
+    ctx.ownerDocument?.() ??
     (node.isConnected ? node.ownerDocument : undefined) ??
     ctx.portalDocument?.() ??
     node.ownerDocument
@@ -131,7 +131,6 @@ export function createDialogPopupBehavior(
   // updates the top-layer stack before focus moves into the new popup.
   createEffect(
     () => {
-      docTick()
       const isOpen = ctx.open()
       const node = el()
       return isOpen && node ? resolvePopupDocument(node) : null
@@ -304,7 +303,6 @@ export function createDialogPopupBehavior(
   // Escape key & outside-press dismissal
   createEffect(
     () => {
-      docTick()
       const isOpen = ctx.open()
       const node = el()
       return {

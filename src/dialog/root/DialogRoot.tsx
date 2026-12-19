@@ -297,12 +297,30 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
 
   const nested = createMemo(() => parentDialog !== undefined)
 
+  const [ownerDocTick, setOwnerDocTick] = createSignal(0)
+  const syncOwnerDocument = (): void => {
+    setOwnerDocTick((n) => n + 1)
+  }
+  const setPortalDocumentWithSync = (doc: Document | undefined): void => {
+    setPortalDocument(doc)
+    if (doc) {
+      queueMicrotask(() => {
+        const popup = untrack(popupElement)
+        if (popup?.isConnected && popup.ownerDocument === doc) {
+          syncOwnerDocument()
+        }
+      })
+    }
+  }
+
   const resolvedOwnerDocument = createMemo(() => {
+    ownerDocTick()
+    const portalDoc = portalDocument()
     const popup = popupElement()
     if (popup && popup.isConnected) {
       return popup.ownerDocument
     }
-    return portalDocument() ?? popup?.ownerDocument
+    return portalDoc ?? popup?.ownerDocument
   })
 
   const layerEntry: OverlayStackEntry = {
@@ -423,8 +441,10 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     openReason,
     openEvent,
     resolveInteractionType,
+    ownerDocument: resolvedOwnerDocument,
+    syncOwnerDocument,
     portalDocument,
-    setPortalDocument,
+    setPortalDocument: setPortalDocumentWithSync,
     mounted,
     transitionStatus: transition.transitionStatus,
     transition,
