@@ -629,44 +629,55 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f13: Dialog defaultOpen focus restore & Close trigger details', () => {
+  describe('f13: Dialog & Popover defaultOpen focus restore & Close trigger details', () => {
     it('restores focus to sole trigger when defaultOpen Dialog closes and passes trigger on close-press', () => {
       const onDialogOpenChange = vi.fn<(...args: Array<any>) => any>()
-      const onPopoverOpenChange = vi.fn<(...args: Array<any>) => any>()
       render(() => (
-        <div>
-          <Dialog.Root defaultOpen onOpenChange={onDialogOpenChange}>
-            <Dialog.Trigger data-testid="dlg-trigger">Open</Dialog.Trigger>
-            <Dialog.Portal>
-              <Dialog.Popup>
-                <Dialog.Close data-testid="dlg-close">Close</Dialog.Close>
-              </Dialog.Popup>
-            </Dialog.Portal>
-          </Dialog.Root>
-          <Popover.Root defaultOpen onOpenChange={onPopoverOpenChange}>
-            <Popover.Trigger data-testid="pop-trigger">Open Popover</Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Positioner>
-                <Popover.Popup>
-                  <Popover.Close data-testid="pop-close">Close Popover</Popover.Close>
-                </Popover.Popup>
-              </Popover.Positioner>
-            </Popover.Portal>
-          </Popover.Root>
-        </div>
+        <Dialog.Root defaultOpen onOpenChange={onDialogOpenChange}>
+          <Dialog.Trigger data-testid="dlg-trigger">Open</Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <Dialog.Close data-testid="dlg-close">Close</Dialog.Close>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
       ))
       flush()
 
       const dlgTrigger = screen.getByTestId('dlg-trigger')
       fireEvent.click(screen.getByTestId('dlg-close'))
       flush()
+      expect(onDialogOpenChange).toHaveBeenCalledTimes(1)
+      expect(onDialogOpenChange.mock.calls[0]?.[0]).toBe(false)
+      expect(onDialogOpenChange.mock.calls[0]?.[1]?.reason).toBe('close-press')
       expect(onDialogOpenChange.mock.calls[0]?.[1]?.trigger).toBe(dlgTrigger)
       expect(document.activeElement).toBe(dlgTrigger)
+    })
+
+    it('restores focus to sole trigger when defaultOpen Popover closes and passes trigger on close-press', () => {
+      const onPopoverOpenChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <Popover.Root defaultOpen onOpenChange={onPopoverOpenChange}>
+          <Popover.Trigger data-testid="pop-trigger">Open Popover</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>
+                <Popover.Close data-testid="pop-close">Close Popover</Popover.Close>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ))
+      flush()
 
       const popTrigger = screen.getByTestId('pop-trigger')
       fireEvent.click(screen.getByTestId('pop-close'))
       flush()
+      expect(onPopoverOpenChange).toHaveBeenCalledTimes(1)
+      expect(onPopoverOpenChange.mock.calls[0]?.[0]).toBe(false)
+      expect(onPopoverOpenChange.mock.calls[0]?.[1]?.reason).toBe('close-press')
       expect(onPopoverOpenChange.mock.calls[0]?.[1]?.trigger).toBe(popTrigger)
+      expect(document.activeElement).toBe(popTrigger)
     })
   })
 
