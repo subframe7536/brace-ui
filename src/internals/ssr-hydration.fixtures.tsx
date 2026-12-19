@@ -25,6 +25,7 @@ import { Fieldset } from '../fieldset'
 import { FileField } from '../file-field'
 import { Form } from '../form'
 import { Input } from '../input'
+import { ListboxPreview } from '../listbox'
 import { Menu } from '../menu'
 import { Menubar } from '../menubar'
 import { Meter } from '../meter'
@@ -555,6 +556,25 @@ export const MODULE_SSR_FIXTURES: Record<string, () => JSX.Element> = {
   ),
 
   input: () => <Input name="txt" defaultValue="hello" />,
+
+  listbox: () => (
+    <ListboxPreview.Root defaultValue="apple">
+      <ListboxPreview.Label>Fruit</ListboxPreview.Label>
+      <ListboxPreview.List>
+        <ListboxPreview.Group>
+          <ListboxPreview.GroupLabel>Favorites</ListboxPreview.GroupLabel>
+          <ListboxPreview.Item value="apple">
+            <ListboxPreview.ItemIndicator>✓</ListboxPreview.ItemIndicator>
+            Apple
+          </ListboxPreview.Item>
+          <ListboxPreview.Item value="banana">
+            <ListboxPreview.ItemIndicator>✓</ListboxPreview.ItemIndicator>
+            Banana
+          </ListboxPreview.Item>
+        </ListboxPreview.Group>
+      </ListboxPreview.List>
+    </ListboxPreview.Root>
+  ),
 
   menu: () => (
     <Menu.Root defaultOpen>

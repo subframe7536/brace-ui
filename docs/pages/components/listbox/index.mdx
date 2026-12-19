@@ -1,0 +1,99 @@
+---
+title: Listbox
+description: An always-visible list for selecting one or more options.
+section: Components
+package: 'brace-ui/listbox'
+baseUi: https://base-ui.com/react/components/listbox
+---
+
+import { ListboxHeroDemo } from './demos/hero'
+import { ListboxMultiSelectionDemo } from './demos/multi-selection'
+import { ListboxOptInSelectionDemo } from './demos/opt-in-selection'
+import { ListboxGroupedDemo } from './demos/grouped'
+
+> **Note:** Listbox is currently in preview. Its API may change before it becomes stable.
+
+<Demo preview={<ListboxHeroDemo />} title="Listbox.tsx" />
+
+## Usage guidelines
+
+- **Prefer Select for forms**: Listbox doesn't submit its value with a form or integrate with Field. Use [Select](/components/select) for selection in forms.
+- **Provide an accessible name**: Prefer `<Listbox.Label>`, or provide an `aria-label` on `<Listbox.List>` when no visible label is rendered.
+- **Keep item values stable**: Use a unique ID such as `value={fruit.id}` or reuse the same object reference across renders.
+- **Style focus and hover separately**: Use `[data-highlighted]` for the focused item and `:hover` for the item under the pointer.
+- **Avoid interactive content in items**: Assistive technology reads an item's content as plain text, so buttons, links, and inputs inside `<Listbox.Item>` aren't accessible.
+
+## Anatomy
+
+Import the component and assemble its parts:
+
+```tsx title="Anatomy"
+import { ListboxPreview as Listbox } from 'brace-ui/listbox'
+
+export default () => (
+  <Listbox.Root>
+    <Listbox.Label />
+    <Listbox.List>
+      <Listbox.Item>
+        <Listbox.ItemIndicator />
+      </Listbox.Item>
+      <Listbox.Group>
+        <Listbox.GroupLabel />
+        <Listbox.Item />
+      </Listbox.Group>
+    </Listbox.List>
+  </Listbox.Root>
+)
+```
+
+## Examples
+
+### Multiple selection
+
+Set `multiple` on `<Listbox.Root>` to let users select multiple items. Clicking or tapping an item toggles its selection without affecting other items. Use <kbd>Shift</kbd>+click or <kbd>Shift</kbd>+Arrow keys to select or resize a range.
+
+<Demo preview={<ListboxMultiSelectionDemo />} title="ListboxMultiSelection.tsx" />
+
+### Opt-in multiple selection
+
+Set `multiple="opt-in"` on `<Listbox.Root>` so a plain click or tap replaces the current selection while holding a modifier key selects multiple items. Combined with `activateOnFocus`, keyboard navigation replaces the selection like a file manager.
+
+<Demo preview={<ListboxOptInSelectionDemo />} title="ListboxOptInSelection.tsx" />
+
+### Grouped
+
+Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list.
+
+<Demo preview={<ListboxGroupedDemo />} title="ListboxGrouped.tsx" />
+
+## API reference
+
+import { TypesListbox } from './types'
+
+### Root
+
+<TypesListbox.Root />
+
+### Label
+
+<TypesListbox.Label />
+
+### List
+
+<TypesListbox.List />
+
+### Item
+
+<TypesListbox.Item />
+
+### ItemIndicator
+
+<TypesListbox.ItemIndicator />
+
+### Group
+
+<TypesListbox.Group />
+
+### GroupLabel
+
+<TypesListbox.GroupLabel />

@@ -96,6 +96,9 @@
       "input": [
         "./dist/input.d.mts"
       ],
+      "listbox": [
+        "./dist/listbox.d.mts"
+      ],
       "menu": [
         "./dist/menu.d.mts"
       ],
@@ -306,6 +309,11 @@
       "types": "./dist/input.d.mts",
       "solid": "./dist/input.jsx",
       "default": "./dist/input.mjs"
+    },
+    "./listbox": {
+      "types": "./dist/listbox.d.mts",
+      "solid": "./dist/listbox.jsx",
+      "default": "./dist/listbox.mjs"
     },
     "./menu": {
       "types": "./dist/menu.d.mts",
