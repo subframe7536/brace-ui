@@ -1,7 +1,7 @@
 /* oxlint-disable subf/solid-no-innerhtml -- inlines the static, trusted pre-hydration script during SSR */
 import { isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createSignal, isHydrating } from 'solid-js'
+import { isHydrating } from 'solid-js'
 
 import { useCSPContext } from './csp-context'
 
@@ -10,25 +10,27 @@ export interface PrehydrationScriptProps {
 }
 
 /**
- * Renders an inline script during SSR and the client hydration matching pass,
- * then removes it once hydration completes. Pure client-side renders do not
- * emit the script element.
+ * Renders an inline script during SSR and claims the same script node during
+ * client hydration before removing it. Pure client-side renders skip the script
+ * element entirely.
  */
 export function PrehydrationScript(props: PrehydrationScriptProps): JSX.Element {
-  const csp = useCSPContext()
-  const [shouldRender, setShouldRender] = createSignal(isServer || isHydrating())
+  if (!isServer && !isHydrating()) {
+    // oxlint-disable-next-line subf/solid-components-return-once -- evaluated once to skip pure CSR without altering SSR/hydration keys
+    return null
+  }
 
-  createEffect(shouldRender, (visible) => {
-    if (!isServer && visible) {
-      setShouldRender(false)
-    }
-  })
+  const csp = useCSPContext()
 
   return (
-    <Show when={shouldRender()}>
-      <Show when={isServer} fallback={<script nonce={csp.nonce()} />}>
-        <script nonce={csp.nonce()} innerHTML={props.script} />
-      </Show>
-    </Show>
+    <script
+      nonce={csp.nonce()}
+      innerHTML={isServer ? props.script : undefined}
+      ref={(el) => {
+        if (!isServer) {
+          el.remove()
+        }
+      }}
+    />
   )
 }
