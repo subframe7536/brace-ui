@@ -567,6 +567,67 @@ describe('<ScrollArea.Thumb />', () => {
     expect(fnThumb.getAttribute('data-state-orient')).toBe('vertical')
   })
 
+  it('keeps active vertical thumb drag alive when horizontal scrollbar unmounts mid-drag, and releases when the active scrollbar unmounts', () => {
+    render(() => (
+      <ScrollArea.Root data-testid="root">
+        <ScrollArea.Viewport data-testid="viewport" style={{ 'scroll-snap-type': 'y mandatory' }} />
+        <ScrollArea.Scrollbar orientation="vertical" data-testid="scrollbar-y">
+          <ScrollArea.Thumb data-testid="thumb-y" />
+        </ScrollArea.Scrollbar>
+        <ScrollArea.Scrollbar orientation="horizontal" data-testid="scrollbar-x">
+          <ScrollArea.Thumb data-testid="thumb-x" />
+        </ScrollArea.Scrollbar>
+      </ScrollArea.Root>
+    ))
+
+    const root = screen.getByTestId('root')
+    const viewport = screen.getByTestId('viewport')
+    mockMetrics(viewport, {
+      clientWidth: 200,
+      clientHeight: 200,
+      scrollWidth: 600,
+      scrollHeight: 1000,
+    })
+    fireEvent.scroll(viewport)
+    flush()
+
+    const scrollbarY = screen.getByTestId('scrollbar-y')
+    const thumbY = screen.getByTestId('thumb-y')
+    expect(screen.getByTestId('scrollbar-x')).toBeTruthy()
+
+    mockMetrics(scrollbarY, { offsetWidth: 10, offsetHeight: 200 })
+    mockMetrics(thumbY, { offsetWidth: 10, offsetHeight: 40 })
+    const captureY = defineThumbPointerCapture(thumbY)
+
+    fireEvent.pointerDown(thumbY, { button: 0, clientY: 0, pointerId: 1 })
+    fireEvent.pointerMove(thumbY, { clientY: 19.8, pointerId: 1, buttons: 1 })
+    expect(viewport.scrollTop).toBeCloseTo(99, 5)
+    expect(captureY.hasPointerCapture(1)).toBe(true)
+    expect(root.hasAttribute('data-dragging')).toBe(true)
+
+    // Shrink horizontal content while Y thumb is still held so X scrollbar unmounts.
+    mockMetrics(viewport, { scrollWidth: 200 })
+    fireEvent.scroll(viewport)
+    flush()
+    expect(screen.queryByTestId('scrollbar-x')).toBeNull()
+    expect(captureY.releasePointerCapture).not.toHaveBeenCalled()
+    expect(captureY.hasPointerCapture(1)).toBe(true)
+    expect(root.hasAttribute('data-dragging')).toBe(true)
+
+    // Continued pointer move on Y thumb still scrolls past 99.
+    fireEvent.pointerMove(thumbY, { clientY: 40, pointerId: 1, buttons: 1 })
+    expect(viewport.scrollTop).toBeCloseTo(200, 5)
+
+    // Unmounting the active vertical scrollbar itself still releases drag & capture.
+    mockMetrics(viewport, { scrollHeight: 200 })
+    fireEvent.scroll(viewport)
+    flush()
+    expect(screen.queryByTestId('scrollbar-y')).toBeNull()
+    expect(captureY.releasePointerCapture).toHaveBeenCalledWith(1)
+    expect(root.hasAttribute('data-dragging')).toBe(false)
+    expect(viewport.style.getPropertyValue('scroll-snap-type')).toBe('y mandatory')
+  })
+
   it('throws when rendered outside ScrollArea.Scrollbar or ScrollArea.Root', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})

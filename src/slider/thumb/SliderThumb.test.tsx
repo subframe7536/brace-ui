@@ -1273,7 +1273,7 @@ describe('<Slider.Thumb />', () => {
 })
 
 describe('audit regression F22 & F23: Slider prehydration edge alignment and pointer-to-keyboard focus-visible', () => {
-  it('emits prehydration script with CSP nonce and data markers in "edge" mode, but omits them in "edge-client-only" mode (F22)', () => {
+  it('omits prehydration script in pure CSR while keeping edge data markers, and omits both in "edge-client-only" mode (F22)', () => {
     const { container, unmount } = render(() => (
       <CSPProvider nonce="slider-nonce">
         <Slider.Root defaultValue={[25, 75]} thumbAlignment="edge">
@@ -1290,11 +1290,7 @@ describe('audit regression F22 & F23: Slider prehydration edge alignment and poi
 
     expect(screen.getByTestId('control').hasAttribute('data-base-ui-slider-control')).toBe(true)
     expect(screen.getByTestId('indicator').hasAttribute('data-base-ui-slider-indicator')).toBe(true)
-    expect(screen.getByTestId('thumb-0').querySelector('script')).toBeNull()
-    const scripts = container.querySelectorAll('script')
-    expect(scripts).toHaveLength(1)
-    expect(scripts[0]?.getAttribute('nonce')).toBe('slider-nonce')
-    expect(screen.getByTestId('thumb-1').contains(scripts[0]!)).toBe(true)
+    expect(container.querySelectorAll('script')).toHaveLength(0)
     unmount()
 
     const { container: clientOnlyContainer } = render(() => (

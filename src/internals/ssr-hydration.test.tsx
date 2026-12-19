@@ -14,6 +14,7 @@ import {
   PortalFixture,
   ScrollAreaFixture,
   SelectionProjectionFixture,
+  SliderPrehydrationFixture,
 } from './ssr-hydration.fixtures'
 
 interface SSRModuleSnapshot {
@@ -28,6 +29,8 @@ interface SSRRenderedSnapshots {
   otpField: string
   scrollAreaNonced: string
   scrollAreaDisabled: string
+  sliderEdgeNonced: string
+  sliderEdgeClientOnly: string
   portal: string
   selectionProjection: string
   calendarComposition: Record<'manual' | 'generated', string>
@@ -84,6 +87,8 @@ function renderFixturesInNodeSSR(): SSRRenderedSnapshots {
         otpField: web.renderToString(() => fixtures.OTPFieldFixture({})),
         scrollAreaNonced: web.renderToString(() => fixtures.ScrollAreaFixture({ nonce: 'ssr-nonce' })),
         scrollAreaDisabled: web.renderToString(() => fixtures.ScrollAreaFixture({ disableStyleElements: true })),
+        sliderEdgeNonced: web.renderToString(() => fixtures.SliderPrehydrationFixture({ nonce: 'strict-slider-nonce', thumbAlignment: 'edge' })),
+        sliderEdgeClientOnly: web.renderToString(() => fixtures.SliderPrehydrationFixture({ nonce: 'strict-slider-nonce', thumbAlignment: 'edge-client-only' })),
         portal: web.renderToString(() => fixtures.PortalFixture()),
         selectionProjection: web.renderToString(() => fixtures.SelectionProjectionFixture()),
         calendarComposition: {
@@ -222,6 +227,56 @@ describe('real SSR and client hydration', () => {
     flush()
     expect(container.querySelectorAll('style')).toHaveLength(1)
 
+    dispose()
+    container.remove()
+  })
+
+  it('emits nonced Slider prehydration script on SSR, preserves hydration matching, removes script after hydrate, and omits it in edge-client-only (F22)', () => {
+    expect(snapshots.sliderEdgeNonced).toContain('data-base-ui-slider-control')
+    expect(snapshots.sliderEdgeNonced).toContain('data-base-ui-slider-indicator')
+    expect(snapshots.sliderEdgeNonced).toContain('nonce="strict-slider-nonce"')
+    expect(snapshots.sliderEdgeNonced).toContain('<script')
+    expect(snapshots.sliderEdgeNonced).toContain('--position:0%')
+    expect(snapshots.sliderEdgeNonced).toContain('visibility:hidden')
+
+    expect(snapshots.sliderEdgeClientOnly).not.toContain('data-base-ui-slider-control')
+    expect(snapshots.sliderEdgeClientOnly).not.toContain('data-base-ui-slider-indicator')
+    expect(snapshots.sliderEdgeClientOnly).not.toContain('<script')
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    container.innerHTML = snapshots.sliderEdgeNonced
+
+    const controlBefore = container.querySelector('[data-testid="ssr-slider-control"]')
+    const indicatorBefore = container.querySelector('[data-testid="ssr-slider-indicator"]')
+    const thumb0Before = container.querySelector('[data-testid="ssr-slider-thumb-0"]')
+    const thumb1Before = container.querySelector('[data-testid="ssr-slider-thumb-1"]')
+    const scriptsBefore = container.querySelectorAll('script')
+
+    expect(scriptsBefore).toHaveLength(1)
+    expect(scriptsBefore[0]?.getAttribute('nonce')).toBe('strict-slider-nonce')
+    expect(thumb0Before?.querySelector('script')).toBeNull()
+    expect(thumb1Before?.contains(scriptsBefore[0]!)).toBe(true)
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const dispose = hydrate(
+      () => SliderPrehydrationFixture({ nonce: 'strict-slider-nonce', thumbAlignment: 'edge' }),
+      container,
+    )
+    flush()
+
+    expect(warnSpy).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-testid="ssr-slider-control"]')).toBe(controlBefore)
+    expect(container.querySelector('[data-testid="ssr-slider-indicator"]')).toBe(indicatorBefore)
+    expect(container.querySelector('[data-testid="ssr-slider-thumb-0"]')).toBe(thumb0Before)
+    expect(container.querySelector('[data-testid="ssr-slider-thumb-1"]')).toBe(thumb1Before)
+    expect(container.querySelectorAll('script')).toHaveLength(0)
+
+    warnSpy.mockRestore()
+    errorSpy.mockRestore()
     dispose()
     container.remove()
   })

@@ -1,9 +1,7 @@
-/* oxlint-disable subf/solid-no-innerhtml -- inlines the static, trusted pre-hydration script */
 import { isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createMemo, createSignal, omit, onCleanup, untrack } from 'solid-js'
 
-import { useCSPContext } from '../../internals/csp-context'
 import { useDirection } from '../../internals/direction-context'
 import { composeHandlers, invokeHandlers } from '../../internals/events'
 import {
@@ -12,6 +10,7 @@ import {
   useSetFieldFocused,
 } from '../../internals/field-root-context'
 import { useLabelableContext, useLabelableId } from '../../internals/labelable-provider'
+import { PrehydrationScript } from '../../internals/prehydration-script'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, BaseUIEvent } from '../../internals/types'
 import { createId, mergeGetterState, VISUALLY_HIDDEN_STYLE } from '../../internals/utils'
@@ -130,7 +129,6 @@ export interface SliderThumbProps extends Omit<
  */
 export function SliderThumb(props: SliderThumbProps): JSX.Element {
   const root = useSliderRootContext()
-  const csp = useCSPContext()
   const direction = useDirection()
   const field = useFieldRootContext(true)
 
@@ -713,7 +711,7 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
         onKeyDown={(event) => invokeHandlers(event, props.onKeyDown, handleInputKeyDown)}
       />
       <Show when={root.inset() && last() && root.renderBeforeHydration()}>
-        <script nonce={csp.nonce()} innerHTML={PREHYDRATION_SCRIPT} />
+        <PrehydrationScript script={PREHYDRATION_SCRIPT} />
       </Show>
     </Render>
   )
