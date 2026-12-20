@@ -2,6 +2,7 @@ import { createEffect, createMemo, createProjection, createSignal, latest, untra
 import type { Accessor } from 'solid-js'
 
 import type { TextDirection } from './direction-context'
+import { containsComposed, getEventTarget, isElement, isHTMLElement, isNode } from './overlay/dom'
 import { focusWithoutScrolling } from './overlay/focus'
 import { scrollIntoViewWithin } from './overlay/scroll-into-view'
 import type { Orientation } from './types'
@@ -491,7 +492,7 @@ export function createCompositeNavigation<T extends CompositeItem>(
           for (const target of observed) {
             observer.observe(target, {
               attributes: true,
-              attributeFilter: ['style', 'class', 'hidden', 'inert', 'disabled'],
+              attributeFilter: ['style', 'class', 'hidden', 'inert', 'disabled', 'aria-disabled'],
             })
           }
           cleanups.push(() => observer.disconnect())
@@ -605,10 +606,7 @@ export function createCompositeNavigation<T extends CompositeItem>(
   }
 
   function handleKeyDown(event: KeyboardEvent): boolean {
-    if (
-      event.currentTarget instanceof Element &&
-      !event.composedPath().includes(event.currentTarget)
-    ) {
+    if (isElement(event.currentTarget) && !event.composedPath().includes(event.currentTarget)) {
       return false
     }
     if (event.altKey || event.ctrlKey || event.metaKey) {
@@ -635,18 +633,15 @@ export function createCompositeNavigation<T extends CompositeItem>(
     const skipDisabled = untrack(() => options.skipDisabled?.() ?? true)
     let current = untrack(activeIndex)
 
-    const target = event.target
-    const targetNode =
-      target !== null && typeof target === 'object' && 'nodeType' in target
-        ? (target as Node)
-        : null
+    const target = getEventTarget(event)
+    const targetNode = isNode(target) ? target : null
     const findTargetIndex = (): number => {
       if (!targetNode) {
         return -1
       }
       return list.findIndex((item) => {
         const el = untrack(item.element)
-        return el !== undefined && (el === targetNode || el.contains(targetNode))
+        return el !== undefined && containsComposed(el, targetNode)
       })
     }
 
@@ -716,7 +711,7 @@ export const COMPOSITE_KEYS = new Set([
 export function stopToolbarNavigation(event: KeyboardEvent) {
   if (
     COMPOSITE_KEYS.has(event.key) &&
-    event.currentTarget instanceof Element &&
+    isElement(event.currentTarget) &&
     event.currentTarget.closest('[data-base-ui-composite-root][role="toolbar"]')
   ) {
     event.stopPropagation()
@@ -766,8 +761,9 @@ function getScrollTarget(
 
   if (enabled && clientSize < scrollContainer[`scroll${size}` as const]) {
     const offset = getLayoutOffset(element, scrollContainer)[isHorizontal ? 'left' : 'top']
-    const containerStyles = getComputedStyle(scrollContainer)
-    const elementStyles = getComputedStyle(element)
+    const view = scrollContainer.ownerDocument?.defaultView ?? window
+    const containerStyles = view.getComputedStyle(scrollContainer)
+    const elementStyles = view.getComputedStyle(element)
     const paddingStart = Number.parseFloat(containerStyles[`scrollPadding${start}` as const]) || 0
     const paddingEnd = Number.parseFloat(containerStyles[`scrollPadding${end}` as const]) || 0
     const startEdge =
@@ -839,7 +835,7 @@ export function getLayoutOffset(
 
   let node: Node | null = getParentNode(element)
   while (
-    node instanceof HTMLElement &&
+    isHTMLElement(node) &&
     node !== ancestor &&
     node.nodeName !== 'HTML' &&
     node.nodeName !== 'BODY'

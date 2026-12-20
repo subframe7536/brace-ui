@@ -1,6 +1,7 @@
 import { untrack } from 'solid-js'
 
 import { createChangeEventDetails } from '../../internals/event-details'
+import { containsComposed, getEventTarget, isElement } from '../../internals/overlay/dom'
 import type { ComboboxRootContextValue } from '../root/ComboboxRootContext'
 
 function isInteractiveElement(element: Element | null, boundary: HTMLElement | null): boolean {
@@ -10,7 +11,9 @@ function isInteractiveElement(element: Element | null, boundary: HTMLElement | n
   const interactiveSelector =
     'button, [role="button"], input, textarea, select, a[href], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])'
   const interactive = element.closest(interactiveSelector)
-  return Boolean(interactive && interactive !== boundary && boundary?.contains(interactive))
+  return Boolean(
+    interactive && interactive !== boundary && boundary && containsComposed(boundary, interactive),
+  )
 }
 
 export function handleInputPress(
@@ -24,9 +27,10 @@ export function handleInputPress(
   }
 
   const currentTarget = event.currentTarget as HTMLElement | null
-  const target = event.target instanceof Element ? event.target : null
+  const rawTarget = getEventTarget(event)
+  const target = isElement(rawTarget) ? rawTarget : null
 
-  if (target && currentTarget && !currentTarget.contains(target)) {
+  if (target && currentTarget && !containsComposed(currentTarget, target)) {
     return
   }
 

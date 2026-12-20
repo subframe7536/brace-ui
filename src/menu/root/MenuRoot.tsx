@@ -479,6 +479,9 @@ export function MenuRootInternal<Payload = unknown>(
   const typeaheadSpaceState = isChildSubmenu
     ? parentMenuCtx!.typeaheadSpaceState
     : { consumed: false }
+  const allowMouseUpTriggerState = isChildSubmenu
+    ? parentMenuCtx!.allowMouseUpTriggerState
+    : { allow: false }
   const [highlightedIndex, setHighlightedIndexRaw] = createSignal<number | null>(null)
   const typeahead = createPopupTypeahead({
     open,
@@ -1183,6 +1186,7 @@ export function MenuRootInternal<Payload = unknown>(
       return () => {
         if (!isChildSubmenu) {
           typeaheadSpaceState.consumed = false
+          allowMouseUpTriggerState.allow = false
         }
         popLayer()
         releaseOutsidePointer()
@@ -1418,6 +1422,7 @@ export function MenuRootInternal<Payload = unknown>(
     handlePopupKeyDown,
     handleTypeaheadKeyDown,
     typeaheadSpaceState,
+    allowMouseUpTriggerState,
     consumeTypeaheadSpaceKeyDown,
     consumeTypeaheadSpaceKeyUp,
     registerSubmenu,

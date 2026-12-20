@@ -720,5 +720,126 @@ describe('<ContextMenu.Trigger />', () => {
       flush()
       expect(screen.queryByRole('menu')).toBeNull()
     })
+
+    it('f10: closes ContextMenu on outside mouseup inside a same-origin iframe and cleans up on unmount', () => {
+      vi.useFakeTimers()
+      try {
+        const iframe = document.createElement('iframe')
+        document.body.append(iframe)
+        const iframeDoc = iframe.contentDocument!
+        const iframeContainer = iframeDoc.createElement('div')
+        iframeDoc.body.append(iframeContainer)
+        const onOpenChange = vi.fn<(open: boolean) => void>()
+
+        const { unmount } = render(
+          () => (
+            <ContextMenu.Root onOpenChange={(open) => onOpenChange(open)}>
+              <ContextMenu.Trigger>Iframe Area</ContextMenu.Trigger>
+              <ContextMenu.Portal container={iframeDoc.body}>
+                <ContextMenu.Positioner>
+                  <ContextMenu.Popup>
+                    <ContextMenu.Item>Copy</ContextMenu.Item>
+                  </ContextMenu.Popup>
+                </ContextMenu.Positioner>
+              </ContextMenu.Portal>
+            </ContextMenu.Root>
+          ),
+          { container: iframeContainer },
+        )
+        flush()
+
+        const trigger = iframeContainer.querySelector('div')!
+        fireEvent.contextMenu(trigger, { clientX: 40, clientY: 50 })
+        flush()
+        expect(iframeDoc.querySelector('[role="menu"]')).not.toBeNull()
+
+        vi.advanceTimersByTime(600)
+        fireEvent.mouseUp(iframeDoc.body)
+        flush()
+        expect(iframeDoc.querySelector('[role="menu"]')).toBeNull()
+
+        // Re-open and unmount before mouseup -> listener must be aborted cleanly
+        onOpenChange.mockClear()
+        fireEvent.contextMenu(trigger, { clientX: 40, clientY: 50 })
+        flush()
+        vi.advanceTimersByTime(600)
+        unmount()
+        fireEvent.mouseUp(iframeDoc.body)
+        flush()
+        expect(onOpenChange).toHaveBeenCalledTimes(1)
+        iframe.remove()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
+  it('f05: macOS right-click drag-release activates item once when cursor moved, and non-macOS ignores right-button mouseup', () => {
+    const platformDescriptor = Object.getOwnPropertyDescriptor(navigator, 'platform')
+    const setPlatform = (val: string) => {
+      Object.defineProperty(navigator, 'platform', { value: val, configurable: true })
+    }
+    try {
+      // macOS: right-click drag-release activates item when moved >1px
+      setPlatform('MacIntel')
+      const onMacClick = vi.fn<(e: MouseEvent) => void>()
+      const { unmount } = render(() => (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger>Area</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item onClick={onMacClick}>Paste</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+
+      fireEvent.contextMenu(screen.getByText('Area'), { clientX: 100, clientY: 100 })
+      const pasteItem = screen.getByRole('menuitem', { name: 'Paste' })
+      fireEvent.mouseUp(pasteItem, {
+        button: 2,
+        clientX: 120,
+        clientY: 130,
+        altKey: true,
+        shiftKey: true,
+        ctrlKey: true,
+        metaKey: true,
+      })
+      expect(onMacClick).toHaveBeenCalledTimes(1)
+      const macEvent = onMacClick.mock.calls[0]?.[0]
+      expect(macEvent?.button).toBe(0)
+      expect(macEvent?.altKey).toBe(true)
+      expect(macEvent?.shiftKey).toBe(true)
+      expect(macEvent?.ctrlKey).toBe(true)
+      expect(macEvent?.metaKey).toBe(true)
+      unmount()
+
+      // Non-macOS: right-button mouseup must NOT activate item
+      setPlatform('Win32')
+      const onWinClick = vi.fn<(e: MouseEvent) => void>()
+      render(() => (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger>WinArea</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item onClick={onWinClick}>WinPaste</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+
+      fireEvent.contextMenu(screen.getByText('WinArea'), { clientX: 100, clientY: 100 })
+      const winItem = screen.getByRole('menuitem', { name: 'WinPaste' })
+      fireEvent.mouseUp(winItem, { button: 2, clientX: 120, clientY: 130 })
+      expect(onWinClick).not.toHaveBeenCalled()
+    } finally {
+      if (platformDescriptor) {
+        Object.defineProperty(navigator, 'platform', platformDescriptor)
+      }
+    }
   })
 })

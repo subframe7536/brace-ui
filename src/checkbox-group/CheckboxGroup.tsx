@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, omit, untrack } from 'solid-js'
 
-import { isElementOwnedByForm, isEligibleInput } from '../field/root/useFieldValidation'
+import { isEligibleInput } from '../field/root/useFieldValidation'
 import { useFieldsetRootContext } from '../fieldset/root/FieldsetRootContext'
 import { createControllableValue } from '../internals/controllable-value'
 import type { BaseUIChangeEventDetails } from '../internals/event-details'
@@ -80,21 +80,14 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     Boolean(fieldset?.disabled() || field.disabled() || props.disabled)
   const allValues = (): Array<string> | undefined => props.allValues
 
-  let lastInitiatingControl: Element | null = null
-  const [value, setControllableValue] = createControllableValue<
-    Array<string>,
-    CheckboxGroupChangeEventDetails
-  >({
-    value: () => props.value,
-    defaultValue: () => props.defaultValue ?? EMPTY_ARRAY,
-    onChange: (next, details) => props.onValueChange?.(next, details),
-    equals: areArraysEqual,
-  })
-  const setValue = (next: Array<string>, details: CheckboxGroupChangeEventDetails): void => {
-    const target = details.event?.currentTarget ?? details.event?.target
-    lastInitiatingControl = target instanceof Element ? target : null
-    setControllableValue(next, details)
-  }
+  const [value, setValue] = createControllableValue<Array<string>, CheckboxGroupChangeEventDetails>(
+    {
+      value: () => props.value,
+      defaultValue: () => props.defaultValue ?? EMPTY_ARRAY,
+      onChange: (next, details) => props.onValueChange?.(next, details),
+      equals: areArraysEqual,
+    },
+  )
 
   const parent = useCheckboxGroupParent({
     allValues,
@@ -117,21 +110,6 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     },
   )
 
-  const getFormValueFor = (rawValue: ReadonlyArray<string>): Array<string> => {
-    const formElement = form.getElement()
-    if (!formElement) {
-      return [...rawValue]
-    }
-
-    const eligibleValues = new Set<string>()
-    for (const [input, registration] of field.validation.registeredInputs) {
-      if (registration.value !== undefined && isEligibleInput(input, formElement)) {
-        eligibleValues.add(registration.value)
-      }
-    }
-
-    return rawValue.filter((inputValue) => eligibleValues.has(inputValue))
-  }
   const getFormValue = (): Array<string> => {
     const rawValue = untrack(value)
     const formElement = form.getElement()
@@ -159,37 +137,20 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     id,
     name: field.name,
     value,
-    getControlElement: () => field.validation.getInputControl(),
-    getValue: getFormValue,
+    getControlElement: () =>
+      field.validation.getInputControl(form.getElement()) ?? untrack(groupElement),
+    getValue: () => [...untrack(value)],
+    getFormValue,
   })
 
-  let pendingClearControl: Element | null = null
   createFieldValueSync({
     field,
     value,
     name: field.name,
-    shouldClearErrors: (nextVal, prevVal) => {
-      const initiating = lastInitiatingControl
-      lastInitiatingControl = null
-      const formEl = form.getElement()
-      const formChanged = !areArraysEqual(getFormValueFor(prevVal), getFormValueFor(nextVal))
-      if (!formChanged) {
-        pendingClearControl = null
-        return false
-      }
-      pendingClearControl =
-        initiating && isElementOwnedByForm(initiating, formEl)
-          ? initiating
-          : (field.validation.getInputControl(formEl) ?? untrack(groupElement))
-      return true
-    },
-    getControlElement: () => {
-      const control = pendingClearControl
-      pendingClearControl = null
-      return control ?? field.validation.getInputControl(form.getElement()) ?? untrack(groupElement)
-    },
+    getControlElement: () =>
+      field.validation.getInputControl(form.getElement()) ?? untrack(groupElement),
     equals: areArraysEqual,
-    getValidationValue: getFormValue,
+    getValidationValue: () => [...untrack(value)],
     isFilled: (v) => v.length > 0,
     isDirty: (nextValue, rawInitial) => {
       const initialValue = Array.isArray(rawInitial)

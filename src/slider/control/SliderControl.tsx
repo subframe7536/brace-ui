@@ -596,6 +596,7 @@ export function SliderControl(props: SliderControlProps): JSX.Element {
     <Render
       defaultTag="div"
       state={root.state}
+      data-base-ui-slider-control={root.renderBeforeHydration() ? '' : undefined}
       data-dragging={root.state.dragging}
       data-orientation={root.state.orientation}
       data-disabled={root.state.disabled}

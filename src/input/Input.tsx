@@ -110,6 +110,7 @@ function StandaloneInput(props: InputProps): JSX.Element {
   })
   const enterValidationTimeout = createTimeout()
 
+  let hasAppliedDefaultValue = serializeValue(untrack(() => props.defaultValue)) !== undefined
   let uncontrolledValue = serializeValue(untrack(() => props.defaultValue)) ?? ''
   let lastEmittedValue = untrack(serializedValue) ?? uncontrolledValue
   let inputMutationSeq = 0
@@ -150,6 +151,23 @@ function StandaloneInput(props: InputProps): JSX.Element {
         if (el.value !== controlledVal) {
           el.value = controlledVal
         }
+      }
+    },
+  )
+
+  createEffect(
+    () => [isControlled(), serializeValue(props.defaultValue), inputElement()] as const,
+    ([controlled, defaultVal, el]) => {
+      if (controlled || !el) {
+        return
+      }
+      if (defaultVal === undefined && !hasAppliedDefaultValue) {
+        return
+      }
+      hasAppliedDefaultValue = true
+      const nextDefault = defaultVal ?? ''
+      if (el.defaultValue !== nextDefault) {
+        el.defaultValue = nextDefault
       }
     },
   )

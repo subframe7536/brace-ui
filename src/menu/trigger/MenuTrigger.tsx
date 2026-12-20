@@ -1,12 +1,14 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, omit, onCleanup, untrack } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { useOptionalDirectionContext } from '../../internals/direction-context'
 import { composeHandlers, invokeHandlers } from '../../internals/events'
+import { containsComposed } from '../../internals/overlay/dom'
 import { FocusGuard, createTriggerFocusGuards } from '../../internals/overlay/focus-guards'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
+import { createTimeout } from '../../internals/timeout-manager'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { createId } from '../../internals/utils'
 import { useOptionalMenubarContext } from '../../menubar/MenubarContext'
@@ -204,32 +206,103 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
   let ignoreNextMouseClick = false
   let lastFocusOpenTime = 0
   let lastPointerDownType = ''
+  const allowMouseUpTriggerTimeout = createTimeout()
+  let mouseUpAbortController: AbortController | null = null
 
-  function handleActivate(event: MouseEvent) {
+  onCleanup(() => {
+    allowMouseUpTriggerTimeout.clear()
+    mouseUpAbortController?.abort()
+  })
+
+  function handleDocumentMouseUp(mouseEvent: MouseEvent) {
+    const trigEl = untrack(el)
+    const ctx = untrack(getCtx)
+    if (!trigEl || !ctx) {
+      return
+    }
+    allowMouseUpTriggerTimeout.clear()
+    ctx.allowMouseUpTriggerState.allow = false
+
+    const target = mouseEvent.target as Node | null
+    const posEl = untrack(ctx.positionerElement)
+    if (
+      target &&
+      (containsComposed(trigEl, target) ||
+        (posEl && containsComposed(posEl, target)) ||
+        ctx.containsInTree(target))
+    ) {
+      return
+    }
+
+    const rect = trigEl.getBoundingClientRect()
+    if (
+      rect.width > 0 &&
+      rect.height > 0 &&
+      mouseEvent.clientX >= rect.left &&
+      mouseEvent.clientX <= rect.right &&
+      mouseEvent.clientY >= rect.top &&
+      mouseEvent.clientY <= rect.bottom
+    ) {
+      return
+    }
+
+    ctx.closeTree(REASONS.cancelOpen, mouseEvent)
+  }
+
+  function attachDocumentMouseUp(targetNode: EventTarget | null) {
+    mouseUpAbortController?.abort()
+    const controller = new AbortController()
+    mouseUpAbortController = controller
+    const doc =
+      targetNode instanceof Node
+        ? (targetNode.ownerDocument ?? document)
+        : (untrack(el)?.ownerDocument ?? document)
+    doc.addEventListener('mouseup', handleDocumentMouseUp, {
+      once: true,
+      signal: controller.signal,
+    })
+  }
+
+  function handleActivate(event: MouseEvent): boolean {
     const ctx = getCtx()
     if (!ctx || untrack(disabled)) {
-      return
+      return false
     }
     const isOpen = untrack(isOpenedByThisTrigger)
     if (isOpen && untrack(ctx.stickIfOpen)) {
       ctx.setStickIfOpen(false)
-      return
+      return false
     }
-    ctx.setOpen(!isOpen, REASONS.triggerPress, event, untrack(el), {
+    return ctx.setOpen(!isOpen, REASONS.triggerPress, event, untrack(el), {
       triggerId: untrack(triggerId),
       payload: props.payload,
     })
   }
 
   function handleMouseDown(event: MouseEvent) {
-    if (!isInMenubar || event.button !== 0 || untrack(disabled)) {
+    if (event.button !== 0 || event.ctrlKey || untrack(disabled)) {
       return
     }
     if (lastPointerDownType === 'touch') {
       return
     }
+    const ctx = getCtx()
+    if (!ctx) {
+      return
+    }
+    const wasOpen = untrack(isOpenedByThisTrigger)
+    if (isInMenubar && wasOpen) {
+      return
+    }
     ignoreNextMouseClick = true
-    handleActivate(event)
+    const accepted = handleActivate(event)
+    if (!wasOpen && accepted) {
+      ctx.allowMouseUpTriggerState.allow = false
+      allowMouseUpTriggerTimeout.start(200, () => {
+        ctx.allowMouseUpTriggerState.allow = true
+      })
+      attachDocumentMouseUp(event.currentTarget)
+    }
   }
 
   function handlePointerEnter(event: PointerEvent) {
@@ -441,9 +514,12 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
             return
           }
           const isTouchCompatMouseDown = lastPointerDownType === 'touch'
-          const isMenubarPrimaryPress =
-            isInMenubar && event.button === 0 && !event.ctrlKey && !isTouchCompatMouseDown
-          if (!isMenubarPrimaryPress) {
+          const isPrimaryMousePress =
+            event.button === 0 &&
+            !event.ctrlKey &&
+            !isTouchCompatMouseDown &&
+            (!isInMenubar || !untrack(isOpenedByThisTrigger))
+          if (!isPrimaryMousePress) {
             ignoreNextMouseClick = false
           }
           invokeHandlers(
@@ -454,7 +530,7 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
               handleMouseDown(e)
             },
           )
-          if (isMenubarPrimaryPress) {
+          if (isPrimaryMousePress) {
             ignoreNextMouseClick = true
           }
         }}
