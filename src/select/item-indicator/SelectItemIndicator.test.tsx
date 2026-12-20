@@ -99,7 +99,7 @@ describe('select.ItemIndicator', () => {
     const ind = screen.getByTestId('ind-a')
     expect(ind.tagName).toBe('SPAN')
     expect(ind.getAttribute('aria-hidden')).toBe('true')
-    expect(ind.textContent).toBe('✓')
+    expect(ind.textContent).toBe('✔️')
   })
 
   it('passes selected state to class, style, and render function', () => {

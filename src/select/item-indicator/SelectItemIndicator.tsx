@@ -1,14 +1,18 @@
 import type { JSX } from '@solidjs/web'
-import { Show, omit } from 'solid-js'
 
-import { Render } from '../../internals/render'
-import { createTransitionStatus } from '../../internals/transition-status'
+import { ItemIndicator } from '../../internals/item-indicator'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { useSelectItemContext } from '../root/SelectRootContext'
 
 export interface SelectItemIndicatorState extends Record<string, unknown> {
+  /**
+   * Whether the item is selected.
+   */
   selected: boolean
+  /**
+   * The transition status of the component.
+   */
   transitionStatus: TransitionStatus
 }
 
@@ -26,40 +30,13 @@ export interface SelectItemIndicatorProps extends BaseUIComponentProps<
 /**
  * Indicates whether the select item is selected.
  * Renders a `<span>` element.
+ *
+ * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
  */
 export function SelectItemIndicator(props: SelectItemIndicatorProps): JSX.Element {
   const itemCtx = useSelectItemContext()
-  const transition = createTransitionStatus({ open: itemCtx.selected })
-  const transitionRef = transition.createElementRef()
-  const shouldRender = () => Boolean(props.keepMounted) || transition.mounted()
 
-  const state: SelectItemIndicatorState = {
-    get selected() {
-      return itemCtx.selected()
-    },
-    get transitionStatus() {
-      return transition.transitionStatus()
-    },
-  }
-
-  const rest = omit(props, 'keepMounted', 'children', 'ref')
-
-  return (
-    <Show when={shouldRender()}>
-      <Render
-        defaultTag="span"
-        state={state}
-        aria-hidden="true"
-        data-selected={itemCtx.selected()}
-        data-starting-style={transition.transitionStatus() === 'starting'}
-        data-ending-style={transition.transitionStatus() === 'ending'}
-        ref={[props.ref, transitionRef]}
-        {...rest}
-      >
-        {props.children ?? '✓'}
-      </Render>
-    </Show>
-  )
+  return <ItemIndicator {...props} selected={itemCtx.selected()} />
 }
 
 export namespace SelectItemIndicator {

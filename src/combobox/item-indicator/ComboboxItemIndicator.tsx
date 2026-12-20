@@ -1,8 +1,6 @@
 import type { JSX } from '@solidjs/web'
-import { omit, Show } from 'solid-js'
 
-import { Render } from '../../internals/render'
-import { createTransitionStatus } from '../../internals/transition-status'
+import { ItemIndicator } from '../../internals/item-indicator'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { useComboboxItemContext } from '../item/ComboboxItemContext'
@@ -38,36 +36,7 @@ export interface ComboboxItemIndicatorProps extends BaseUIComponentProps<
 export function ComboboxItemIndicator(props: ComboboxItemIndicatorProps): JSX.Element {
   const itemCtx = useComboboxItemContext()
 
-  const transition = createTransitionStatus({
-    open: itemCtx.selected,
-  })
-  const transitionRef = transition.createElementRef()
-
-  const state: ComboboxItemIndicatorState = {
-    get selected() {
-      return itemCtx.selected()
-    },
-    get transitionStatus() {
-      return transition.transitionStatus()
-    },
-  }
-
-  const rest = omit(props, 'keepMounted', 'ref')
-
-  return (
-    <Show when={props.keepMounted || transition.mounted()}>
-      <Render
-        defaultTag="span"
-        state={state}
-        aria-hidden="true"
-        data-selected={itemCtx.selected()}
-        data-starting-style={transition.transitionStatus() === 'starting'}
-        data-ending-style={transition.transitionStatus() === 'ending'}
-        {...rest}
-        ref={[props.ref, transitionRef]}
-      />
-    </Show>
-  )
+  return <ItemIndicator {...props} selected={itemCtx.selected()} />
 }
 
 export namespace ComboboxItemIndicator {
