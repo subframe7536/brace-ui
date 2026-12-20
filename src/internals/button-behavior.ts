@@ -41,6 +41,14 @@ export interface ButtonBehavior {
   handleKeyUp: (event: KeyboardEvent) => void
 }
 
+function isButtonElement(elem: Element | null): elem is HTMLButtonElement {
+  return elem instanceof HTMLElement && elem.tagName === 'BUTTON'
+}
+
+function isValidLinkElement(elem: Element | null): boolean {
+  return elem instanceof HTMLElement && elem.tagName === 'A' && elem.hasAttribute('href')
+}
+
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false
@@ -117,11 +125,30 @@ export function createButtonBehavior(options: ButtonBehaviorOptions): ButtonBeha
       return
     }
 
-    if (options.nativeButton()) {
+    const isCurrentTarget = event.target === event.currentTarget && !isEditableTarget(event.target)
+    const currentTarget = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+    const isNative = options.nativeButton()
+    const isComposite = Boolean(options.composite?.())
+    const isButton = isButtonElement(currentTarget)
+    const isLink = !isNative && isValidLinkElement(currentTarget)
+
+    if (isCurrentTarget && isComposite && isSpace) {
+      if (event.defaultPrevented) {
+        return
+      }
+      event.preventDefault()
+      if (currentTarget && (!isNative || isButton) && !event.repeat) {
+        dispatchClick(currentTarget, event)
+      }
       return
     }
 
-    if (event.target !== event.currentTarget || isEditableTarget(event.target)) {
+    if (isNative || !isCurrentTarget || isLink) {
+      // Space activates links on keyup (matching composite/button semantics); prevent page scroll.
+      // Enter is left to the browser's native link activation.
+      if (isCurrentTarget && isLink && isSpace) {
+        event.preventDefault()
+      }
       return
     }
 
@@ -130,9 +157,6 @@ export function createButtonBehavior(options: ButtonBehaviorOptions): ButtonBeha
         return
       }
       event.preventDefault()
-      if (options.composite?.() && !event.repeat && event.currentTarget instanceof HTMLElement) {
-        dispatchClick(event.currentTarget, event)
-      }
       return
     }
 
@@ -141,17 +165,33 @@ export function createButtonBehavior(options: ButtonBehaviorOptions): ButtonBeha
         return
       }
       event.preventDefault()
-      if (!event.repeat && event.currentTarget instanceof HTMLElement) {
-        dispatchClick(event.currentTarget, event)
+      if (!event.repeat && currentTarget) {
+        dispatchClick(currentTarget, event)
       }
     }
   }
 
   function handleKeyUp(event: KeyboardEvent): void {
-    if (event.key !== ' ') {
+    if (event.key !== ' ' || options.disabled()) {
       return
     }
-    if (options.disabled() || options.nativeButton() || options.composite?.()) {
+    const isNative = options.nativeButton()
+    const isComposite = Boolean(options.composite?.())
+    const currentTarget = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+
+    // Prevent native <button> from dispatching a duplicate click on Space keyup
+    // after composite Space keydown already activated it.
+    if (
+      event.target === event.currentTarget &&
+      isNative &&
+      isComposite &&
+      isButtonElement(currentTarget)
+    ) {
+      event.preventDefault()
+      return
+    }
+
+    if (isNative || isComposite) {
       return
     }
     if (event.defaultPrevented) {
@@ -161,8 +201,8 @@ export function createButtonBehavior(options: ButtonBehaviorOptions): ButtonBeha
       return
     }
     event.preventDefault()
-    if (event.currentTarget instanceof HTMLElement) {
-      dispatchClick(event.currentTarget, event)
+    if (currentTarget) {
+      dispatchClick(currentTarget, event)
     }
   }
 

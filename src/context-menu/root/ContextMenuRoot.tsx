@@ -71,6 +71,7 @@ export function ContextMenuRoot(props: ContextMenuRootProps): JSX.Element {
 
   let backdropEl: HTMLElement | undefined
   let internalBackdropEl: HTMLElement | undefined
+  let initialCursorPoint: { x: number; y: number } | null = null
 
   const contextValue: ContextMenuRootContextValue = {
     anchor,
@@ -85,6 +86,10 @@ export function ContextMenuRoot(props: ContextMenuRootProps): JSX.Element {
     },
     rootId,
     preventScroll: () => props.preventScroll ?? true,
+    getInitialCursorPoint: () => initialCursorPoint,
+    setInitialCursorPoint: (point) => {
+      initialCursorPoint = point
+    },
   }
 
   const menuProps = omit(props, 'preventScroll')

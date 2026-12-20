@@ -175,6 +175,7 @@ export interface MenuRootContextValue<Payload = unknown> {
   handlePopupKeyDown: (event: KeyboardEvent) => void
   handleTypeaheadKeyDown: (event: KeyboardEvent) => boolean
   typeaheadSpaceState: { consumed: boolean }
+  allowMouseUpTriggerState: { allow: boolean }
   consumeTypeaheadSpaceKeyDown: (event: KeyboardEvent) => boolean
   consumeTypeaheadSpaceKeyUp: (event: KeyboardEvent) => boolean
   registerSubmenu: (entry: {

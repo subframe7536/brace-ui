@@ -129,6 +129,7 @@ export function TabsTab(props: TabsTabProps): JSX.Element {
 
   const button = createButtonBehavior({
     disabled,
+    composite: () => true,
     nativeButton,
     focusableWhenDisabled: () => true,
     tabIndex: () =>

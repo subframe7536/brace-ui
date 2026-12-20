@@ -96,4 +96,58 @@ describe('button-behavior', () => {
     fireEvent.keyUp(button, { key: ' ' })
     expect(onActivate).toHaveBeenCalledTimes(2)
   })
+
+  it('f02: activates native composite <button> on Space keydown once and prevents duplicate click on Space keyup', () => {
+    const onClick = vi.fn<(e: MouseEvent) => void>()
+    render(() => {
+      const behavior = createButtonBehavior({
+        disabled: () => false,
+        nativeButton: () => true,
+        composite: () => true,
+      })
+      return (
+        <button
+          type={behavior.type()}
+          data-testid="composite-native-btn"
+          onClick={(e) => behavior.handleClick(e, onClick)}
+          onKeyDown={behavior.handleKeyDown}
+          onKeyUp={behavior.handleKeyUp}
+        >
+          Composite
+        </button>
+      )
+    })
+
+    const btn = screen.getByTestId('composite-native-btn')
+    const downEvent = new KeyboardEvent('keydown', {
+      key: ' ',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    btn.dispatchEvent(downEvent)
+    expect(downEvent.defaultPrevented).toBe(true)
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(onClick.mock.calls[0]?.[0]?.shiftKey).toBe(true)
+
+    // Auto-repeat keydown does not re-activate
+    const repeatEvent = new KeyboardEvent('keydown', {
+      key: ' ',
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    btn.dispatchEvent(repeatEvent)
+    expect(onClick).toHaveBeenCalledTimes(1)
+
+    // Keyup prevents default so native <button> does not dispatch a second click
+    const upEvent = new KeyboardEvent('keyup', {
+      key: ' ',
+      bubbles: true,
+      cancelable: true,
+    })
+    btn.dispatchEvent(upEvent)
+    expect(upEvent.defaultPrevented).toBe(true)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
 })
