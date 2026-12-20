@@ -16,6 +16,7 @@ import {
 } from '../../internals/overlay/root-state'
 import type { Point } from '../../internals/overlay/safe-polygon'
 import { REASONS } from '../../internals/reasons'
+import { createTimeout } from '../../internals/timeout-manager'
 import type { Align, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
 import type { PopoverHandle } from '../store/PopoverHandle'
@@ -141,6 +142,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
     handle: () => props.handle,
     actionsRef: () => props.actionsRef,
     getOwnerDocument: () => (untrack(popupElement) ?? untrack(positionerElement))?.ownerDocument,
+    notifyOnTriggerSwitchWhileOpen: true,
     onOpenChange: (nextOpen, eventDetails) => props.onOpenChange?.(nextOpen, eventDetails),
     onOpenChangeComplete: (nextOpen) => props.onOpenChangeComplete?.(nextOpen),
     onTriggerElementChange(prevEl, nextEl, isOpen) {
@@ -203,9 +205,16 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
   const [activationDirection, setActivationDirection] = createSignal<string | undefined>((prev) =>
     mounted() ? prev : undefined,
   )
-  const [stickIfOpen, setStickIfOpen] = createSignal<boolean>((prev) =>
-    !open() || prev === undefined ? false : prev,
-  )
+  const PATIENT_CLICK_THRESHOLD = 500
+  const stickIfOpenTimeout = createTimeout()
+  let stickIfOpenState = false
+  const stickIfOpen = (): boolean => stickIfOpenState && open()
+  function setStickIfOpen(value: boolean) {
+    if (!value) {
+      stickIfOpenTimeout.clear()
+    }
+    stickIfOpenState = value
+  }
 
   const hasClosePart = createMemo(() => closePartCount() > 0)
 
@@ -250,6 +259,7 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
   createEffect(open, (isOpen) => {
     if (!isOpen) {
       cancelHoverTimers()
+      setStickIfOpen(false)
     }
   })
 
@@ -301,12 +311,19 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
       if (untrack(disabled) || isTriggerDisabled?.() || !triggerEl.isConnected) {
         return
       }
+      const details = createEventDetails(REASONS.triggerHover, event, triggerEl)
+      setOpen(true, details)
+      if (details.isCanceled) {
+        return
+      }
       setActiveTriggerId(triggerId)
       setTriggerElement(triggerEl)
       setActiveHoverConfig(hoverConfig)
       setPayload(triggerPayload)
       setStickIfOpen(true)
-      setOpen(true, createEventDetails(REASONS.triggerHover, event, triggerEl))
+      stickIfOpenTimeout.start(PATIENT_CLICK_THRESHOLD, () => {
+        stickIfOpenState = false
+      })
     })
   }
 

@@ -1,12 +1,13 @@
 import { isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit, onCleanup, onSettled, untrack } from 'solid-js'
+import { Show, createEffect, createSignal, omit, onCleanup, onSettled, untrack } from 'solid-js'
 
 import { createChangeEventDetails } from '../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../internals/event-details'
 import { composeHandlers } from '../internals/events'
 import {
   resolveFieldAriaProps,
+  useFieldControlOwnerContext,
   useFieldRootContext,
   useRegisterFieldControl,
   useSetFieldFocused,
@@ -60,7 +61,31 @@ export interface InputProps extends BaseUIComponentProps<'input', InputState> {
  *
  * Documentation: [Base UI Input](https://base-ui.com/react/components/input)
  */
-export function Input(props: InputProps): JSX.Element {
+function OwnedInput(props: InputProps & { ownerState: InputState }): JSX.Element {
+  const ownedRest = omit(props, 'ownerState', 'onValueChange', 'defaultValue')
+  return (
+    <Render
+      defaultTag="input"
+      state={props.ownerState}
+      {...ownedRest}
+      onInput={
+        props.onValueChange
+          ? (composeHandlers(
+              props.onInput as JSX.EventHandlerUnion<HTMLInputElement, InputEvent> | undefined,
+              (event: Event & { currentTarget: HTMLInputElement; target: Element }) => {
+                props.onValueChange?.(
+                  event.currentTarget.value,
+                  createChangeEventDetails(REASONS.none, event),
+                )
+              },
+            ) as ElementPropsOf<'input'>['onInput'])
+          : props.onInput
+      }
+    />
+  )
+}
+
+function StandaloneInput(props: InputProps): JSX.Element {
   const field = useFieldRootContext(true)
   const form = useFormContext()
   const labelable = useLabelableContext()
@@ -477,6 +502,15 @@ export function Input(props: InputProps): JSX.Element {
       }
       onKeyDown={composeHandlers(props.onKeyDown, handleKeyDown)}
     />
+  )
+}
+
+export function Input(props: InputProps): JSX.Element {
+  const ownerState = useFieldControlOwnerContext()
+  return (
+    <Show when={ownerState} fallback={<StandaloneInput {...props} />}>
+      {(state) => <OwnedInput {...props} ownerState={state() as InputState} />}
+    </Show>
   )
 }
 

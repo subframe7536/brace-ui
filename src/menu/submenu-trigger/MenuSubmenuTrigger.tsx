@@ -237,8 +237,19 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
           },
         )
       }}
-      onKeyDown={composeHandlers(props.onKeyDown, button.handleKeyDown)}
-      onKeyUp={composeHandlers(props.onKeyUp, button.handleKeyUp)}
+      onKeyDown={composeHandlers(props.onKeyDown, (event) => {
+        if (parentMenu()?.consumeTypeaheadSpaceKeyDown(event)) {
+          return
+        }
+        button.handleKeyDown(event)
+      })}
+      onKeyUp={composeHandlers(props.onKeyUp, (event) => {
+        if (parentMenu()?.consumeTypeaheadSpaceKeyUp(event)) {
+          event.preventDefault()
+          return
+        }
+        button.handleKeyUp(event)
+      })}
       onPointerEnter={composeHandlers(props.onPointerEnter, handlePointerEnter)}
       onPointerMove={composeHandlers(props.onPointerMove, (event) => {
         if (waitingForPointerMove && !untrack(disabled) && event.pointerType !== 'touch') {

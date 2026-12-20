@@ -563,4 +563,65 @@ describe('<PasswordField.Input />', () => {
       expect(validatePassword).toHaveBeenCalledTimes(1)
     })
   })
+
+  describe('single field owner when rendering Brace Input (F17)', () => {
+    it('runs field validation once on valid edit and preserves value and server errors when edit is canceled', () => {
+      const validate = vi.fn<(...args: Array<any>) => any>(() => null)
+      const onClearErrors = vi.fn<(...args: Array<any>) => any>()
+      const [errors, setErrors] = createSignal<Record<string, string>>({
+        password: 'Server error',
+      })
+      const [val, setVal] = createSignal('init')
+      let cancelEdit = true
+
+      render(() => (
+        <Form
+          errors={errors()}
+          onClearErrors={(next) => {
+            onClearErrors(next)
+            setErrors(next as Record<string, string>)
+          }}
+        >
+          <Field.Root name="password" validationMode="onChange" validate={validate}>
+            <PasswordField.Root>
+              <PasswordField.Input
+                data-testid="pw"
+                value={val()}
+                onValueChange={(next, details) => {
+                  if (cancelEdit) {
+                    details.cancel()
+                    return
+                  }
+                  setVal(next)
+                }}
+                render={(p) => <Input {...p} />}
+              />
+            </PasswordField.Root>
+            <Field.Error data-testid="err" />
+          </Field.Root>
+        </Form>
+      ))
+      flush()
+
+      const input = screen.getByTestId('pw') as HTMLInputElement
+      expect(input.value).toBe('init')
+      expect(screen.getByTestId('err').textContent).toBe('Server error')
+
+      // Canceled edit: value reverts to previous and server error stays
+      fireEvent.input(input, { target: { value: 'blocked' } })
+      flush()
+      expect(input.value).toBe('init')
+      expect(onClearErrors).not.toHaveBeenCalled()
+      expect(screen.getByTestId('err').textContent).toBe('Server error')
+      expect(validate).not.toHaveBeenCalled()
+
+      // Allowed edit: runs field validation and clearErrors only once
+      cancelEdit = false
+      fireEvent.input(input, { target: { value: 'valid' } })
+      flush()
+      expect(input.value).toBe('valid')
+      expect(onClearErrors).toHaveBeenCalledTimes(1)
+      expect(validate).toHaveBeenCalledTimes(1)
+    })
+  })
 })

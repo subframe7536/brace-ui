@@ -477,7 +477,11 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     manageFocus: () => true,
     defaultActiveIndex: (items) => {
       const current = checkedValue()
-      return items.findIndex((item) => Object.is(current, item.value()))
+      const idx = items.findIndex((item) => Object.is(current, item.value()))
+      if (idx >= 0 && items[idx]?.disabled?.()) {
+        return -1
+      }
+      return idx
     },
     preserveActiveIndex: focusWithin,
   })

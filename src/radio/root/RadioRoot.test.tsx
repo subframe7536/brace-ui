@@ -304,7 +304,7 @@ describe('<Radio.Root />', () => {
       expect(screen.getByTestId('field').hasAttribute('data-focused')).toBe(false)
     })
 
-    it('keeps the tab stop on a checked radio that is disabled', () => {
+    it('moves the tab stop to an enabled sibling when the checked radio is disabled', () => {
       render(() => (
         <RadioGroup defaultValue="a">
           <Radio.Root value="a" disabled data-testid="a" />
@@ -312,8 +312,8 @@ describe('<Radio.Root />', () => {
         </RadioGroup>
       ))
 
-      expect(screen.getByTestId('a').getAttribute('tabindex')).toBe('0')
-      expect(screen.getByTestId('b').getAttribute('tabindex')).toBe('-1')
+      expect(screen.getByTestId('a').getAttribute('tabindex')).toBe('-1')
+      expect(screen.getByTestId('b').getAttribute('tabindex')).toBe('0')
     })
 
     it('ignores click activation when disabled', () => {

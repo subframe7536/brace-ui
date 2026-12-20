@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { Collapsible, CollapsibleTriggerDataAttributes } from '../index'
 
@@ -106,5 +106,59 @@ describe('<Collapsible.Trigger />', () => {
     expect(trigger.classList.contains('trig-closed')).toBe(true)
     fireEvent.click(trigger)
     expect(trigger.classList.contains('trig-open')).toBe(true)
+  })
+
+  describe('disabled non-native button activation guard (F01)', () => {
+    it('blocks user onClick and keyboard activation when disabled while allowing cancellation when enabled', () => {
+      const disabledClick = vi.fn<(...args: Array<any>) => any>()
+      const disabledKeyDown = vi.fn<(...args: Array<any>) => any>()
+      const disabledOpenChange = vi.fn<(...args: Array<any>) => any>()
+      const enabledClick = vi.fn<(...args: Array<any>) => any>()
+      const enabledOpenChange = vi.fn<(...args: Array<any>) => any>()
+
+      render(() => (
+        <>
+          <Collapsible.Root disabled onOpenChange={disabledOpenChange}>
+            <Collapsible.Trigger
+              nativeButton={false}
+              render={(p) => <span {...p} />}
+              onClick={disabledClick}
+              onKeyDown={disabledKeyDown}
+            >
+              Disabled Collapsible
+            </Collapsible.Trigger>
+            <Collapsible.Panel>Disabled Panel</Collapsible.Panel>
+          </Collapsible.Root>
+          <Collapsible.Root onOpenChange={enabledOpenChange}>
+            <Collapsible.Trigger
+              nativeButton={false}
+              render={(p) => <span {...p} />}
+              onClick={(e) => {
+                enabledClick(e)
+                e.preventBaseUIHandler()
+              }}
+            >
+              Enabled Collapsible
+            </Collapsible.Trigger>
+            <Collapsible.Panel>Enabled Panel</Collapsible.Panel>
+          </Collapsible.Root>
+        </>
+      ))
+
+      const disabledTrigger = screen.getByRole('button', { name: 'Disabled Collapsible' })
+      fireEvent.click(disabledTrigger)
+      disabledTrigger.click()
+      fireEvent.keyDown(disabledTrigger, { key: 'Enter' })
+      fireEvent.keyDown(disabledTrigger, { key: ' ' })
+      fireEvent.keyUp(disabledTrigger, { key: ' ' })
+      expect(disabledClick).not.toHaveBeenCalled()
+      expect(disabledKeyDown).not.toHaveBeenCalled()
+      expect(disabledOpenChange).not.toHaveBeenCalled()
+
+      const enabledTrigger = screen.getByRole('button', { name: 'Enabled Collapsible' })
+      fireEvent.click(enabledTrigger)
+      expect(enabledClick).toHaveBeenCalledTimes(1)
+      expect(enabledOpenChange).not.toHaveBeenCalled()
+    })
   })
 })

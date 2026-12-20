@@ -111,6 +111,30 @@ export function NavigationMenuContent(props: NavigationMenuContentProps): JSX.El
     if (event.defaultPrevented) {
       return
     }
+    const target = event.target
+    if (
+      isElement(target) &&
+      (target.tagName === 'TEXTAREA' ||
+        (target.tagName === 'INPUT' && (target as HTMLInputElement).selectionStart !== null)) &&
+      !(target as HTMLInputElement | HTMLTextAreaElement).disabled
+    ) {
+      const input = target as HTMLInputElement | HTMLTextAreaElement
+      const selectionStart = input.selectionStart
+      const selectionEnd = input.selectionEnd
+      const textContent = input.value ?? ''
+      if (selectionStart === null || event.shiftKey || selectionStart !== selectionEnd) {
+        return
+      }
+      const isRtl = direction() === 'rtl'
+      const forwardKey = isRtl ? 'ArrowLeft' : 'ArrowRight'
+      const backwardKey = isRtl ? 'ArrowRight' : 'ArrowLeft'
+      if (event.key !== backwardKey && selectionStart < textContent.length) {
+        return
+      }
+      if (event.key !== forwardKey && selectionStart > 0) {
+        return
+      }
+    }
     composite.handleKeyDown(event)
   }
 

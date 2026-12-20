@@ -132,8 +132,19 @@ export function MenuItem(props: MenuItemProps): JSX.Element {
           },
         )
       }}
-      onKeyDown={composeHandlers(props.onKeyDown, button.handleKeyDown)}
-      onKeyUp={composeHandlers(props.onKeyUp, button.handleKeyUp)}
+      onKeyDown={composeHandlers(props.onKeyDown, (event) => {
+        if (ctx.consumeTypeaheadSpaceKeyDown(event)) {
+          return
+        }
+        button.handleKeyDown(event)
+      })}
+      onKeyUp={composeHandlers(props.onKeyUp, (event) => {
+        if (ctx.consumeTypeaheadSpaceKeyUp(event)) {
+          event.preventDefault()
+          return
+        }
+        button.handleKeyUp(event)
+      })}
       onPointerMove={composeHandlers(props.onPointerMove, handlePointerMove)}
       onPointerLeave={composeHandlers(props.onPointerLeave, handlePointerLeave)}
       onFocus={composeHandlers(props.onFocus, handleFocus)}

@@ -9,7 +9,7 @@ import type {
   InputState,
 } from '../../input/Input'
 import { useCSPContext } from '../../internals/csp-context'
-import { useFieldRootContext } from '../../internals/field-root-context'
+import { FieldControlOwnerProvider, useFieldRootContext } from '../../internals/field-root-context'
 import { useLabelableContext } from '../../internals/labelable-provider'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { mergeGetterState } from '../../internals/utils'
@@ -191,7 +191,11 @@ export function PasswordFieldInput(props: PasswordFieldInputProps): JSX.Element 
     if (!renderFn) {
       return undefined
     }
-    return (p) => untrack(() => renderFn(p, state))
+    return (p) => (
+      <FieldControlOwnerProvider value={{ state }}>
+        {untrack(() => renderFn(p, state))}
+      </FieldControlOwnerProvider>
+    )
   }
 
   return (

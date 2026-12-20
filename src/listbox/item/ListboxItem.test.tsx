@@ -74,4 +74,50 @@ describe('<Listbox.Item />', () => {
     fireEvent.keyDown(options[0]!, { key: 'k' })
     expect(document.activeElement).toBe(options[1])
   })
+
+  describe('disabled item activation guard (F01)', () => {
+    it('blocks user onClick on disabled item while keeping it focusable and allowing cancellation on enabled item', () => {
+      const disabledClick = vi.fn<(...args: Array<any>) => any>()
+      const enabledClick = vi.fn<(...args: Array<any>) => any>()
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+
+      render(() => (
+        <Listbox.Root onValueChange={onValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="a" disabled onClick={disabledClick}>
+              Apple
+            </Listbox.Item>
+            <Listbox.Item
+              value="b"
+              onClick={(e) => {
+                enabledClick(e)
+                e.preventBaseUIHandler()
+              }}
+            >
+              Banana
+            </Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>
+      ))
+
+      const options = screen.getAllByRole('option')
+      const apple = options[0]!
+      const banana = options[1]!
+
+      apple.focus()
+      expect(document.activeElement).toBe(apple)
+
+      fireEvent.click(apple)
+      apple.click()
+      fireEvent.keyDown(apple, { key: 'Enter' })
+      fireEvent.keyDown(apple, { key: ' ' })
+      fireEvent.keyUp(apple, { key: ' ' })
+      expect(disabledClick).not.toHaveBeenCalled()
+      expect(onValueChange).not.toHaveBeenCalled()
+
+      fireEvent.click(banana)
+      expect(enabledClick).toHaveBeenCalledTimes(1)
+      expect(onValueChange).not.toHaveBeenCalled()
+    })
+  })
 })

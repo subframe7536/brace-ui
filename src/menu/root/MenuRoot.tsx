@@ -475,6 +475,10 @@ export function MenuRootInternal<Payload = unknown>(
   >()
 
   const itemCollection = createDomCollection<MenuItemEntry>()
+  const isChildSubmenu = Boolean(untrack(() => props.isSubmenu) && parentMenuCtx)
+  const typeaheadSpaceState = isChildSubmenu
+    ? parentMenuCtx!.typeaheadSpaceState
+    : { consumed: false }
   const [highlightedIndex, setHighlightedIndexRaw] = createSignal<number | null>(null)
   const typeahead = createPopupTypeahead({
     open,
@@ -1164,21 +1168,69 @@ export function MenuRootInternal<Payload = unknown>(
         }
       })
 
+      const releaseKeyUp = attachEventListener(doc, 'keyup', (event: KeyboardEvent) => {
+        if (event.key === ' ') {
+          typeaheadSpaceState.consumed = false
+        }
+      })
+      const win = doc.defaultView
+      const releaseWindowBlur = win
+        ? attachEventListener(win, 'blur', () => {
+            typeaheadSpaceState.consumed = false
+          })
+        : undefined
+
       return () => {
+        if (!isChildSubmenu) {
+          typeaheadSpaceState.consumed = false
+        }
         popLayer()
         releaseOutsidePointer()
         imeGuard.dispose()
         releaseKeyDown()
+        releaseKeyUp()
+        releaseWindowBlur?.()
       }
     },
   )
+
+  function consumeTypeaheadSpaceKeyDown(event: KeyboardEvent): boolean {
+    if (event.key !== ' ') {
+      return false
+    }
+    if (typeahead.isTyping || (event.repeat && typeaheadSpaceState.consumed)) {
+      typeaheadSpaceState.consumed = true
+      if (event.repeat) {
+        event.preventDefault()
+      }
+      return true
+    }
+    typeaheadSpaceState.consumed = false
+    return false
+  }
+
+  function consumeTypeaheadSpaceKeyUp(event: KeyboardEvent): boolean {
+    if (event.key !== ' ') {
+      return false
+    }
+    if (typeaheadSpaceState.consumed || typeahead.isTyping) {
+      typeaheadSpaceState.consumed = false
+      return true
+    }
+    typeaheadSpaceState.consumed = false
+    return false
+  }
 
   function handleTypeaheadKeyDown(event: KeyboardEvent): boolean {
     if (hasFilter || untrack(disabled)) {
       return false
     }
+    const wasTyping = typeahead.isTyping
     const matched = typeahead.handleKeyDown(event)
     if (matched) {
+      if (event.key === ' ' && (wasTyping || typeahead.isTyping)) {
+        typeaheadSpaceState.consumed = true
+      }
       event.preventDefault()
     }
     return matched
@@ -1365,6 +1417,9 @@ export function MenuRootInternal<Payload = unknown>(
     cancelHoverTimers,
     handlePopupKeyDown,
     handleTypeaheadKeyDown,
+    typeaheadSpaceState,
+    consumeTypeaheadSpaceKeyDown,
+    consumeTypeaheadSpaceKeyUp,
     registerSubmenu,
     closeOtherSubmenus,
     closeAllSubmenus,

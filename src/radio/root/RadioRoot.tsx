@@ -133,7 +133,7 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
 
   const compositeItem: RadioCompositeItem = {
     element: () => radioElement() ?? undefined,
-    disabled: () => disabled() && !checked(),
+    disabled,
     checked,
     value: () => props.value,
     input: () => inputEl,
@@ -201,9 +201,6 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
       if (groupContext.disabled()) {
         return -1
       }
-      if (checked()) {
-        return 0
-      }
       return groupContext.getItemTabIndex(compositeItem)
     }
     return disabled() ? -1 : 0
@@ -211,7 +208,6 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
 
   const button = createButtonBehavior({
     disabled,
-    focusableWhenDisabled: () => Boolean(checked() && !groupContext?.disabled()),
     nativeButton: isNativeButton,
     tabIndex: computedTabIndex,
   })

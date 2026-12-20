@@ -1,9 +1,9 @@
 import type { JSX } from '@solidjs/web'
-import { createSignal, omit } from 'solid-js'
+import { createSignal, omit, untrack } from 'solid-js'
 
 import { useManagedIdRegistration } from '../../collapsible/root/CollapsibleRootContext'
 import { createButtonBehavior } from '../../internals/button-behavior'
-import { composeHandlers } from '../../internals/events'
+import { composeHandlers, invokeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types'
 import { mergeGetterState } from '../../internals/utils'
@@ -89,11 +89,29 @@ export function AccordionTrigger(props: AccordionTriggerProps): JSX.Element {
       {...rest}
       ref={[props.ref, (node) => setTriggerEl(node as HTMLElement)]}
       onMouseUp={props.onMouseUp ? composeHandlers(props.onMouseUp, () => {}) : undefined}
-      onClick={composeHandlers(props.onClick, (event) => {
-        button.handleClick(event, (e) => collapsible.handleTrigger(e))
-      })}
-      onKeyDown={composeHandlers(props.onKeyDown, button.handleKeyDown)}
-      onKeyUp={composeHandlers(props.onKeyUp, button.handleKeyUp)}
+      onClick={(event) => {
+        if (untrack(disabled)) {
+          event.preventDefault()
+          return
+        }
+        invokeHandlers(event, props.onClick, (e) => {
+          button.handleClick(e, (ev) => collapsible.handleTrigger(ev))
+        })
+      }}
+      onKeyDown={(event) => {
+        if (untrack(disabled)) {
+          button.handleKeyDown(event)
+          return
+        }
+        invokeHandlers(event, props.onKeyDown, button.handleKeyDown)
+      }}
+      onKeyUp={(event) => {
+        if (untrack(disabled)) {
+          button.handleKeyUp(event)
+          return
+        }
+        invokeHandlers(event, props.onKeyUp, button.handleKeyUp)
+      }}
     />
   )
 }
