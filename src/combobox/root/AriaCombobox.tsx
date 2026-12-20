@@ -939,13 +939,19 @@ export function AriaCombobox<
     target: boolean
     interactionType: InteractionType
     instantType: 'click' | 'dismiss' | undefined
+    isCanceled: () => boolean
   } | null = null
   let pendingAcceptedInteractionToken = 0
+  let committedInteractionToken = 0
   let committedInteractionTarget = untrack(open)
   let committedInteractionType: InteractionType = ''
 
   const resolveInteractionType = (targetOpen: boolean): InteractionType => {
-    if (pendingAcceptedInteraction && pendingAcceptedInteraction.target === targetOpen) {
+    if (
+      pendingAcceptedInteraction &&
+      !pendingAcceptedInteraction.isCanceled() &&
+      pendingAcceptedInteraction.target === targetOpen
+    ) {
       return pendingAcceptedInteraction.interactionType
     }
     if (committedInteractionTarget === targetOpen) {
@@ -958,10 +964,12 @@ export function AriaCombobox<
     const pending = pendingAcceptedInteraction
     pendingAcceptedInteraction = null
     committedInteractionTarget = isOpen
-    if (pending && pending.target === isOpen) {
+    if (pending && !pending.isCanceled() && pending.target === isOpen) {
+      committedInteractionToken = pending.token
       committedInteractionType = pending.interactionType
       setInstantType(pending.instantType)
     } else {
+      committedInteractionToken = 0
       committedInteractionType = ''
       if (prevOpen !== undefined && isOpen !== prevOpen) {
         setInstantType(undefined)
@@ -1017,6 +1025,7 @@ export function AriaCombobox<
         openDetails.event,
       ),
       instantType: nextInstantType,
+      isCanceled: () => openDetails.isCanceled,
     }
     try {
       props.onOpenChange?.(nextOpen, openDetails)
@@ -1026,6 +1035,11 @@ export function AriaCombobox<
     }
     if (openDetails.isCanceled) {
       clearPendingIfCurrent()
+      if (committedInteractionToken === interactionToken) {
+        committedInteractionToken = 0
+        committedInteractionType = ''
+        setInstantType(undefined)
+      }
       return
     }
     if (!nextOpen) {

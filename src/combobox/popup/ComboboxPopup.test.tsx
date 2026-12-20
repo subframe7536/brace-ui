@@ -642,6 +642,78 @@ describe('<Combobox.Popup />', () => {
     expect(popup.hasAttribute('data-instant')).toBe(false)
   })
 
+  it('does not set data-instant="click" when onOpenChange cancels ArrowDown before parent setOpen(true) and flush()', () => {
+    const [open, setOpen] = createSignal(false)
+    render(() => (
+      <Combobox.Root
+        items={['Apple', 'Banana']}
+        open={open()}
+        onOpenChange={(nextOpen, details) => {
+          details.cancel()
+          setOpen(nextOpen)
+          flush()
+        }}
+      >
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('input')
+    const popup = screen.getByTestId('popup')
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(open()).toBe(true)
+    expect(popup.hasAttribute('data-open')).toBe(true)
+    expect(popup.hasAttribute('data-instant')).toBe(false)
+  })
+
+  it('does not set data-instant="dismiss" when onOpenChange cancels Escape before parent setOpen(false) and flush()', () => {
+    const [open, setOpen] = createSignal(true)
+    render(() => (
+      <Combobox.Root
+        items={['Apple', 'Banana']}
+        open={open()}
+        onOpenChange={(nextOpen, details) => {
+          details.cancel()
+          setOpen(nextOpen)
+          flush()
+        }}
+      >
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const popup = screen.getByTestId('popup')
+    expect(popup.hasAttribute('data-open')).toBe(true)
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    expect(open()).toBe(false)
+    expect(popup.hasAttribute('data-closed')).toBe(true)
+    expect(popup.hasAttribute('data-instant')).toBe(false)
+  })
+
   it('does not set data-instant when a mouse click on an item closes the popup', () => {
     render(() => (
       <Combobox.Root items={['Apple', 'Banana']} defaultOpen>
