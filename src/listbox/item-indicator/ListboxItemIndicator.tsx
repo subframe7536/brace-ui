@@ -50,6 +50,14 @@ function MountedListboxItemIndicator(props: ListboxItemIndicatorProps): JSX.Elem
 
   const rest = omit(props, 'keepMounted', 'children', 'ref')
 
+  // Mirrors Base UI's right-hand prop override: only truly omitted `children` falls back to '✔️'.
+  const resolvedChildren = (): JSX.Element => {
+    if ('children' in props) {
+      return props.children
+    }
+    return '✔️'
+  }
+
   return (
     <Render
       defaultTag="span"
@@ -61,11 +69,7 @@ function MountedListboxItemIndicator(props: ListboxItemIndicatorProps): JSX.Elem
       ref={[props.ref, transitionRef]}
       {...rest}
     >
-      {/* Mirrors Base UI's shared ItemIndicator default glyph when children is omitted or undefined. */}
-      {(() => {
-        const content = props.children
-        return content !== undefined ? content : '✔️'
-      })()}
+      {resolvedChildren()}
     </Render>
   )
 }
