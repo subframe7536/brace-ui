@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, omit, onCleanup, untrack } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
+import { createElementRegistrationRef } from '../../internals/element-ref'
 import { ensureBaseUIEvent, invokeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types'
@@ -183,6 +184,24 @@ export function ListboxItem(props: ListboxItemProps): JSX.Element {
     }
   }
 
+  // Register through an effect rather than writing `itemEl` from the ref callback: the ref callback
+  // runs inside <Render>'s effect, which also reads `active()` (derived from `itemEl`), so a direct
+  // write would make that effect rewrite its own source (EFFECT_WRITES_OWN_SOURCE).
+  const registerItemElement = createElementRegistrationRef<HTMLElement>((el) => {
+    const prevEl = untrack(itemEl)
+    latestMetadata = {
+      value: untrack(() => props.value),
+      disabled: untrack(ownDisabled),
+      label: untrack(() => props.label),
+    }
+    setItemEl(el)
+    if (prevEl && prevEl !== el) {
+      ctx.replaceItemElement(prevEl, el, latestMetadata)
+    } else {
+      ctx.registerItem(el, latestMetadata)
+    }
+  })
+
   const state: ListboxItemState = {
     get disabled() {
       return disabled()
@@ -222,23 +241,7 @@ export function ListboxItem(props: ListboxItemProps): JSX.Element {
         data-selected={selected()}
         data-highlighted={highlighted()}
         data-disabled={disabled()}
-        ref={[
-          props.ref,
-          (el: HTMLElement) => {
-            const prevEl = untrack(itemEl)
-            latestMetadata = {
-              value: untrack(() => props.value),
-              disabled: untrack(ownDisabled),
-              label: untrack(() => props.label),
-            }
-            setItemEl(el)
-            if (prevEl && prevEl !== el) {
-              ctx.replaceItemElement(prevEl, el, latestMetadata)
-            } else {
-              ctx.registerItem(el, latestMetadata)
-            }
-          },
-        ]}
+        ref={[props.ref, registerItemElement]}
         onFocus={(event) => {
           invokeHandlers(event, props.onFocus, (e) => {
             if (domContains(e.currentTarget, e.target)) {
