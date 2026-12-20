@@ -69,6 +69,7 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
 
   let blockRevalidation = false
   let pendingCaret: number | null = null
+  const [pasteTick, setPasteTick] = createSignal(0)
 
   useRegisterFieldControl({
     field,
@@ -90,7 +91,7 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
 
   // Keep DOM input value synchronized with reactive `inputValue`, and restore caret after paste.
   createEffect(
-    () => [root.state.inputValue, inputElement()] as const,
+    () => [root.state.inputValue, inputElement(), pasteTick()] as const,
     ([currentInputValue, el]) => {
       if (!el) {
         return
@@ -425,6 +426,7 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
         createChangeEventDetails(NUMBER_FIELD_REASONS.inputPaste, event as never),
       )
       root.setInputValue(nextText)
+      setPasteTick((tick) => tick + 1)
     }
   }
 

@@ -968,6 +968,20 @@ describe('<Toast.Viewport />', () => {
       flush()
       expect(document.activeElement).toBe(document.body)
     })
+
+    it('passes focusVisible: true when focusing viewport via F6', () => {
+      const { manager, viewport } = renderViewport()
+      manager.add({ id: 't1', title: 'F6 Focus Visible' })
+      flush()
+
+      const focusSpy = vi.spyOn(viewport, 'focus')
+      fireEvent.keyDown(window, { key: 'F6' })
+      flush()
+
+      expect(focusSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ preventScroll: true, focusVisible: true }),
+      )
+    })
   })
 
   describe('window blur/focus, visibilitychange & outside touch', () => {

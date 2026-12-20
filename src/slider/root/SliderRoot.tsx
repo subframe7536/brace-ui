@@ -280,6 +280,7 @@ export function SliderRoot<
     props.thumbCollisionBehavior ?? 'push'
   const thumbAlignment = () => props.thumbAlignment ?? 'center'
   const inset = (): boolean => thumbAlignment() !== 'center'
+  const renderBeforeHydration = (): boolean => thumbAlignment() === 'edge'
   const fieldset = useFieldsetRootContext(true)
   const disabled = (): boolean =>
     Boolean(fieldset?.disabled() || field.disabled() || props.disabled)
@@ -592,6 +593,7 @@ export function SliderRoot<
     handleInputChange,
     indicatorPosition,
     inset,
+    renderBeforeHydration,
     isArrayValue: range,
     labelId: ariaLabelledby,
     rootLabelId,

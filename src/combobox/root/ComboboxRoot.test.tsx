@@ -2521,6 +2521,12 @@ describe('<Combobox.Root />', () => {
       fireEvent.keyDown(input, { key: 'ArrowDown' }) // A
       fireEvent.keyDown(input, { key: 'ArrowDown' }) // B
       fireEvent.keyDown(input, { key: 'ArrowDown' }) // C
+      fireEvent.keyDown(input, { key: 'ArrowDown' }) // returns to input (no highlight)
+      flush()
+
+      expect(screen.getByRole('option', { name: 'A' }).hasAttribute('data-highlighted')).toBe(false)
+      expect(screen.getByRole('option', { name: 'C' }).hasAttribute('data-highlighted')).toBe(false)
+
       fireEvent.keyDown(input, { key: 'ArrowDown' }) // wraps to A
       flush()
 
@@ -2533,6 +2539,11 @@ describe('<Combobox.Root />', () => {
 
       const input = screen.getByRole('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' }) // A
+      fireEvent.keyDown(input, { key: 'ArrowUp' }) // returns to input (no highlight)
+      flush()
+
+      expect(screen.getByRole('option', { name: 'A' }).hasAttribute('data-highlighted')).toBe(false)
+
       fireEvent.keyDown(input, { key: 'ArrowUp' }) // wraps to C
       flush()
 
@@ -2574,6 +2585,11 @@ describe('<Combobox.Root />', () => {
       const input = screen.getByRole('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' }) // B
       fireEvent.keyDown(input, { key: 'ArrowDown' }) // C
+      fireEvent.keyDown(input, { key: 'ArrowDown' }) // returns to input (no highlight)
+      flush()
+
+      expect(screen.getByRole('option', { name: 'C' }).hasAttribute('data-highlighted')).toBe(false)
+
       fireEvent.keyDown(input, { key: 'ArrowDown' }) // skips A -> B
       flush()
 
@@ -2619,7 +2635,13 @@ describe('<Combobox.Root />', () => {
 
       const input = screen.getByRole('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
-      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' }) // returns to input
+      flush()
+      expect(screen.getByRole('option', { name: 'Only' }).hasAttribute('data-highlighted')).toBe(
+        false,
+      )
+
+      fireEvent.keyDown(input, { key: 'ArrowDown' }) // re-enters Only
       flush()
       expect(screen.getByRole('option', { name: 'Only' }).hasAttribute('data-highlighted')).toBe(
         true,
@@ -2653,9 +2675,33 @@ describe('<Combobox.Root />', () => {
 
       setLoop(true)
       flush()
+      fireEvent.keyDown(input, { key: 'ArrowDown' }) // returns to input
+      flush()
+      expect(screen.getByRole('option', { name: 'B' }).hasAttribute('data-highlighted')).toBe(false)
+
       fireEvent.keyDown(input, { key: 'ArrowDown' }) // wraps to A
       flush()
       expect(screen.getByRole('option', { name: 'A' }).hasAttribute('data-highlighted')).toBe(true)
+    })
+
+    it('wraps directly without clearing highlight when autoHighlight is enabled', () => {
+      render(() => <TestCombobox items={['A', 'B', 'C']} autoHighlight="always" defaultOpen />)
+      flush()
+
+      const input = screen.getByRole('combobox')
+      expect(screen.getByRole('option', { name: 'A' }).hasAttribute('data-highlighted')).toBe(true)
+
+      fireEvent.keyDown(input, { key: 'ArrowDown' }) // B
+      fireEvent.keyDown(input, { key: 'ArrowDown' }) // C
+      fireEvent.keyDown(input, { key: 'ArrowDown' }) // wraps directly to A
+      flush()
+
+      expect(screen.getByRole('option', { name: 'A' }).hasAttribute('data-highlighted')).toBe(true)
+
+      fireEvent.keyDown(input, { key: 'ArrowUp' }) // wraps directly to C
+      flush()
+
+      expect(screen.getByRole('option', { name: 'C' }).hasAttribute('data-highlighted')).toBe(true)
     })
 
     it('skips middle disabled items during both forward and backward navigation', () => {
@@ -5288,6 +5334,10 @@ describe('<Combobox.Root />', () => {
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('option', { name: 'B' }).hasAttribute('data-highlighted')).toBe(true)
+
+      fireEvent.keyDown(input, { key: 'ArrowUp' }) // clears highlight back to input
+      flush()
+      expect(screen.getByRole('option', { name: 'B' }).hasAttribute('data-highlighted')).toBe(false)
 
       fireEvent.keyDown(input, { key: 'ArrowUp' })
       flush()
@@ -7935,5 +7985,57 @@ describe('audit regressions D6, D7, D9', () => {
 
     expect(new FormData(formEl).get('fruit')).toBe('Banana')
     expect(input.value).toBe('Ch')
+  })
+
+  it('f09: avoids scanning disabled tail items on adjacent ArrowDown in virtualized lists', () => {
+    let reads = 0
+    const rawItems = Array.from({ length: 10_010 }, (_, idx) => ({
+      label: `Item ${idx}`,
+      disabled: idx >= 10,
+    }))
+    const proxyItems = new Proxy(rawItems, {
+      get(targetObj, prop, receiver) {
+        if (typeof prop === 'string' && /^\d+$/.test(prop)) {
+          reads += 1
+        }
+        return Reflect.get(targetObj, prop, receiver)
+      },
+    })
+
+    render(() => (
+      <Combobox.Root items={proxyItems} virtualized defaultOpen>
+        <Combobox.Input aria-label="Virtual" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: { label: string; disabled: boolean }, idx: number) => (
+                  <Show when={idx < 10} fallback={null}>
+                    <Combobox.Item value={item} index={idx} disabled={item.disabled}>
+                      {item.label}
+                    </Combobox.Item>
+                  </Show>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByRole('combobox', { name: 'Virtual' })
+    input.focus()
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+
+    reads = 0
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(reads).toBeLessThan(50)
+    expect(screen.getByRole('option', { name: 'Item 1' }).hasAttribute('data-highlighted')).toBe(
+      true,
+    )
   })
 })
