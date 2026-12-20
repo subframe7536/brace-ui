@@ -241,10 +241,7 @@ export function ListboxItem(props: ListboxItemProps): JSX.Element {
         data-selected={selected()}
         data-highlighted={highlighted()}
         data-disabled={disabled()}
-        ref={[
-          props.ref,
-          registerItemElement,
-        ]}
+        ref={[props.ref, registerItemElement]}
         onFocus={(event) => {
           invokeHandlers(event, props.onFocus, (e) => {
             if (domContains(e.currentTarget, e.target)) {
