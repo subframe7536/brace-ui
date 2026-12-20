@@ -28,6 +28,28 @@ function restoreUserAgent() {
   }
 }
 
+function dispatchInputEvent(
+  input: HTMLInputElement,
+  init: {
+    value?: string
+    inputType: string
+    isComposing?: boolean
+    data?: string | null
+  },
+): InputEvent {
+  if (init.value !== undefined) {
+    input.value = init.value
+  }
+  const event = new InputEvent('input', {
+    bubbles: true,
+    inputType: init.inputType,
+    isComposing: init.isComposing ?? false,
+    data: init.data ?? null,
+  })
+  input.dispatchEvent(event)
+  return event
+}
+
 describe('<Combobox.Input /> (Android IME composition)', () => {
   beforeEach(() => {
     setUserAgent(ANDROID_CHROME_UA)
@@ -441,5 +463,327 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
       'ap',
       expect.objectContaining({ reason: 'input-change' }),
     )
+  })
+
+  it('does not fire input-clear or clear single selection on unchanged empty input(isComposing), while preserving real clear', () => {
+    const onInputValueChange = vi.fn<(...args: Array<any>) => any>()
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+
+    render(() => (
+      <Combobox.Root
+        items={FRUITS}
+        defaultValue="Apple"
+        defaultInputValue=""
+        defaultOpen
+        onInputValueChange={onInputValueChange}
+        onValueChange={onValueChange}
+      >
+        <Combobox.Input />
+        <Combobox.List>
+          {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+        </Combobox.List>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByRole('combobox') as HTMLInputElement
+    expect(input.value).toBe('')
+    expect(screen.getByRole('option', { name: 'Apple' }).getAttribute('aria-selected')).toBe('true')
+
+    fireEvent.compositionStart(input, { target: { value: '' } })
+    dispatchInputEvent(input, {
+      value: '',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: '',
+    })
+    flush()
+
+    expect(onInputValueChange).not.toHaveBeenCalled()
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('option', { name: 'Apple' }).getAttribute('aria-selected')).toBe('true')
+
+    // Real composition change to non-empty and then back to empty must fire input-clear and clear selection.
+    const changeEv = dispatchInputEvent(input, {
+      value: 'a',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'a',
+    })
+    flush()
+    expect(onInputValueChange).toHaveBeenCalledTimes(1)
+    expect(onInputValueChange).toHaveBeenLastCalledWith(
+      'a',
+      expect.objectContaining({ reason: 'input-change', event: changeEv }),
+    )
+    expect(onValueChange).not.toHaveBeenCalled()
+
+    const clearEv = dispatchInputEvent(input, {
+      value: '',
+      inputType: 'deleteContentBackward',
+      isComposing: true,
+      data: null,
+    })
+    flush()
+    expect(onInputValueChange).toHaveBeenCalledTimes(2)
+    expect(onInputValueChange).toHaveBeenLastCalledWith(
+      '',
+      expect.objectContaining({ reason: 'input-clear', event: clearEv }),
+    )
+    expect(onValueChange).toHaveBeenCalledTimes(1)
+    expect(onValueChange).toHaveBeenLastCalledWith(
+      null,
+      expect.objectContaining({ reason: 'input-clear', event: clearEv }),
+    )
+  })
+
+  it('restores DOM value on compositionend without duplicating callback when controlled or canceled value is written back with no trailing input', () => {
+    const controlledCalls: Array<string> = []
+    const { unmount } = render(() => (
+      <Combobox.Root
+        items={FRUITS}
+        defaultOpen
+        inputValue=""
+        onInputValueChange={(next) => {
+          controlledCalls.push(next)
+        }}
+      >
+        <Combobox.Input />
+        <Combobox.List>
+          {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+        </Combobox.List>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const controlledInput = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.compositionStart(controlledInput, { target: { value: '' } })
+    dispatchInputEvent(controlledInput, {
+      value: 'ap',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'ap',
+    })
+    flush()
+    expect(controlledCalls).toEqual(['ap'])
+    expect(controlledInput.value).toBe('')
+
+    // IME writes 'ap' back into DOM on compositionend with no trailing input.
+    controlledInput.value = 'ap'
+    controlledInput.dispatchEvent(new Event('compositionend', { bubbles: true }))
+    flush()
+
+    expect(controlledCalls).toEqual(['ap'])
+    expect(controlledInput.value).toBe('')
+
+    unmount()
+
+    const cancelCalls: Array<string> = []
+    render(() => (
+      <Combobox.Root
+        items={FRUITS}
+        defaultOpen
+        onInputValueChange={(next, details) => {
+          cancelCalls.push(next)
+          details.cancel()
+        }}
+      >
+        <Combobox.Input />
+        <Combobox.List>
+          {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+        </Combobox.List>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const canceledInput = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.compositionStart(canceledInput, { target: { value: '' } })
+    dispatchInputEvent(canceledInput, {
+      value: 'ap',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'ap',
+    })
+    flush()
+    expect(cancelCalls).toEqual(['ap'])
+    expect(canceledInput.value).toBe('')
+
+    // IME writes 'ap' back into DOM on compositionend with no trailing input.
+    canceledInput.value = 'ap'
+    canceledInput.dispatchEvent(new Event('compositionend', { bubbles: true }))
+    flush()
+
+    expect(cancelCalls).toEqual(['ap'])
+    expect(canceledInput.value).toBe('')
+  })
+
+  it('suppresses cross-microtask trailing insertCompositionText after rejected/canceled commit or accepted clear, while processing subsequent normal insertText', async () => {
+    const rejectedCalls: Array<{ value: string; reason: string; event: Event }> = []
+    const { unmount } = render(() => (
+      <Combobox.Root
+        items={FRUITS}
+        defaultOpen
+        inputValue=""
+        onInputValueChange={(next, details) => {
+          rejectedCalls.push({ value: next, reason: details.reason, event: details.event })
+        }}
+      >
+        <Combobox.Input />
+        <Combobox.List>
+          {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+        </Combobox.List>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const rejectedInput = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.compositionStart(rejectedInput, { target: { value: '' } })
+    dispatchInputEvent(rejectedInput, {
+      value: 'ap',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'ap',
+    })
+    flush()
+    expect(rejectedCalls.map((c) => c.value)).toEqual(['ap'])
+    expect(rejectedInput.value).toBe('')
+
+    rejectedInput.value = 'ap'
+    rejectedInput.dispatchEvent(new Event('compositionend', { bubbles: true }))
+    flush()
+    expect(rejectedInput.value).toBe('')
+
+    // Trailing native insertCompositionText arriving after a microtask checkpoint must not duplicate.
+    await Promise.resolve()
+    dispatchInputEvent(rejectedInput, {
+      value: 'ap',
+      inputType: 'insertCompositionText',
+      isComposing: false,
+      data: 'ap',
+    })
+    flush()
+    expect(rejectedCalls.map((c) => c.value)).toEqual(['ap'])
+    expect(rejectedInput.value).toBe('')
+
+    // Next genuine normal insertText with the same text must still be processed normally.
+    const normalEv = dispatchInputEvent(rejectedInput, {
+      value: 'ap',
+      inputType: 'insertText',
+      isComposing: false,
+      data: 'ap',
+    })
+    flush()
+    expect(rejectedCalls.map((c) => c.value)).toEqual(['ap', 'ap'])
+    expect(rejectedCalls[1]?.event).toBe(normalEv)
+
+    unmount()
+
+    // Accepted clear: compositionend('') followed across a microtask by insertCompositionText('').
+    const clearCalls: Array<{ value: string; reason: string; event: Event }> = []
+    render(() => (
+      <Combobox.Root
+        items={FRUITS}
+        defaultOpen
+        onInputValueChange={(next, details) => {
+          clearCalls.push({ value: next, reason: details.reason, event: details.event })
+        }}
+      >
+        <Combobox.Input />
+        <Combobox.List>
+          {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+        </Combobox.List>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const clearInput = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.compositionStart(clearInput, { target: { value: '' } })
+    dispatchInputEvent(clearInput, {
+      value: 'a',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'a',
+    })
+    flush()
+
+    const compEndClearEv = new Event('compositionend', { bubbles: true })
+    clearInput.value = ''
+    clearInput.dispatchEvent(compEndClearEv)
+    flush()
+
+    await Promise.resolve()
+    dispatchInputEvent(clearInput, {
+      value: '',
+      inputType: 'insertCompositionText',
+      isComposing: false,
+      data: '',
+    })
+    flush()
+
+    expect(clearCalls.map((c) => c.value)).toEqual(['a', ''])
+    expect(clearCalls[1]?.reason).toBe('input-clear')
+    expect(clearCalls[1]?.event).toBe(compEndClearEv)
+  })
+
+  it('does not fire spurious input-clear when rejected different final text is followed by a trailing input that does not overwrite reverted target.value', () => {
+    const calls: Array<{ value: string; reason: string; event: Event }> = []
+
+    render(() => (
+      <Combobox.Root
+        items={FRUITS}
+        defaultOpen
+        inputValue=""
+        onInputValueChange={(next, details) => {
+          calls.push({ value: next, reason: details.reason, event: details.event })
+        }}
+      >
+        <Combobox.Input />
+        <Combobox.List>
+          {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+        </Combobox.List>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.compositionStart(input, { target: { value: '' } })
+    dispatchInputEvent(input, {
+      value: 'a',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'a',
+    })
+    flush()
+    expect(input.value).toBe('')
+
+    const compEndEv = new Event('compositionend', { bubbles: true })
+    input.value = 'apple'
+    input.dispatchEvent(compEndEv)
+    flush()
+    expect(input.value).toBe('')
+    expect(calls.map((c) => c.value)).toEqual(['a', 'apple'])
+    expect(calls[1]?.event).toBe(compEndEv)
+
+    // Native trailing input fires without overwriting input.value (remains reverted '') in the same tick.
+    dispatchInputEvent(input, {
+      inputType: 'insertCompositionText',
+      isComposing: false,
+      data: 'apple',
+    })
+    flush()
+
+    expect(calls.map((c) => c.value)).toEqual(['a', 'apple'])
+    expect(input.value).toBe('')
+
+    // Subsequent genuine normal insertText even with the same text 'apple' must still fire.
+    const normalEv = dispatchInputEvent(input, {
+      value: 'apple',
+      inputType: 'insertText',
+      isComposing: false,
+      data: 'apple',
+    })
+    flush()
+    expect(calls.map((c) => c.value)).toEqual(['a', 'apple', 'apple'])
+    expect(calls[2]?.event).toBe(normalEv)
   })
 })
