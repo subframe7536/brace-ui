@@ -1,7 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit, untrack } from 'solid-js'
+import { omit, untrack } from 'solid-js'
 
 import { useDirection } from '../../internals/direction-context'
+import { createElementRegistrationRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
@@ -33,10 +34,8 @@ export function ComboboxChip(props: ComboboxChipProps): JSX.Element {
   const ctx = useComboboxRootContext()
   const chipsCtx = useComboboxChipsContext()
   const direction = useDirection()
-  const [el, setEl] = createSignal<HTMLElement>()
-
-  createEffect(el, (node) => {
-    if (!node || !chipsCtx) {
+  const [chipRef, el] = createElementRegistrationRef<HTMLElement>((node) => {
+    if (!chipsCtx) {
       return
     }
     return chipsCtx.registerChip(node)
@@ -108,7 +107,7 @@ export function ComboboxChip(props: ComboboxChipProps): JSX.Element {
         data-readonly={ctx.readOnly()}
         data-disabled={ctx.disabled()}
         {...rest}
-        ref={[props.ref, (node) => setEl(node)]}
+        ref={[props.ref, chipRef]}
         onMouseDown={composeHandlers(props.onMouseDown, () => {})}
         onKeyDown={composeHandlers(props.onKeyDown, (event) => {
           if (event.target !== event.currentTarget) {

@@ -1,8 +1,9 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createMemo, createSignal, omit, onCleanup, untrack } from 'solid-js'
+import { Show, createEffect, createMemo, omit, onCleanup, untrack } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { useOptionalDirectionContext } from '../../internals/direction-context'
+import { createElementRegistrationRef } from '../../internals/element-ref'
 import { composeHandlers, invokeHandlers } from '../../internals/events'
 import { containsComposed } from '../../internals/overlay/dom'
 import { FocusGuard, createTriggerFocusGuards } from '../../internals/overlay/focus-guards'
@@ -97,7 +98,16 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
   }
 
   const triggerId = createId(() => props.id, 'menu-trigger')
-  const [el, setEl] = createSignal<HTMLElement>()
+  const [triggerRef, el] = createElementRegistrationRef<HTMLElement>((node) => {
+    const ctx = untrack(getCtx)
+    if (!ctx) {
+      return
+    }
+    const activeId = untrack(ctx.activeTriggerId)
+    if (activeId === null || activeId === untrack(triggerId)) {
+      ctx.setTriggerElement(node)
+    }
+  })
 
   const isInMenubar = Boolean(menubarCtx)
   const disabled = createMemo(
@@ -177,17 +187,7 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
     },
   )
 
-  // Keep Root's triggerElement synced when this trigger is active or default
-  createEffect(el, (node) => {
-    const ctx = untrack(getCtx)
-    if (!ctx || !node) {
-      return
-    }
-    const activeId = untrack(ctx.activeTriggerId)
-    if (activeId === null || activeId === untrack(triggerId)) {
-      ctx.setTriggerElement(node)
-    }
-  })
+  // Root triggerElement syncing is handled by `triggerRef` above.
 
   const button = createButtonBehavior({
     disabled,
@@ -505,7 +505,7 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
         data-pressed={isOpenedByThisTrigger()}
         data-disabled={disabled()}
         {...rest}
-        ref={[props.ref, (node) => setEl(node)]}
+        ref={[props.ref, triggerRef]}
         onPointerDown={composeHandlers(props.onPointerDown, (event: PointerEvent) => {
           lastPointerDownType = event.pointerType
         })}

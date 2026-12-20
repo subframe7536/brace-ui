@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
+import { createElementRegistrationRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { attachEventListener } from '../../internals/event-listener'
 import { REASONS } from '../../internals/reasons'
@@ -75,12 +75,13 @@ export function ComboboxInternalDismissButton(): JSX.Element {
   const ctx = useComboboxRootContext()
   const behavior = createDismissBehavior(ctx)
 
-  const [el, setEl] = createSignal<HTMLElement>()
-  createEffect(el, (node) => (node ? ctx.registerDismissElement(node) : undefined))
+  const [dismissRef] = createElementRegistrationRef<HTMLElement>((node) =>
+    ctx.registerDismissElement(node),
+  )
 
   return (
     <span
-      ref={(node) => setEl(node)}
+      ref={dismissRef}
       role={behavior.role}
       aria-label="Dismiss"
       style={VISUALLY_HIDDEN_INPUT_STYLE}

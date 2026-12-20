@@ -13,19 +13,17 @@ import type { Accessor } from 'solid-js'
  */
 export function createElementRegistrationRef<T extends Element = HTMLElement>(
   register: (element: T) => (() => void) | void,
-): (element: T) => void {
-  const [element, setElement] = createSignal<T | undefined>(undefined)
+): readonly [(element: T) => void, Accessor<T | undefined>] {
+  const [element, setElement] = createSignal<Element | undefined>(undefined)
 
   createEffect(element, (node) => {
     if (!node) {
       return
     }
-    return register(node)
+    return register(node as T)
   })
 
-  return (node: T) => {
-    setElement(() => node)
-  }
+  return [(node: T) => setElement(node as Element), element as Accessor<T | undefined>] as const
 }
 
 /**
@@ -44,7 +42,7 @@ export function createElementSetterRef<T extends Element = HTMLElement>(
         set(undefined)
       }
     }
-  })
+  })[0]
 }
 
 /**

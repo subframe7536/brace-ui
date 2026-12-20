@@ -268,7 +268,7 @@ export function createTransitionStatus(
         elements.delete(element)
         syncAnimatedElements()
       }
-    })
+    })[0]
   }
 
   return {

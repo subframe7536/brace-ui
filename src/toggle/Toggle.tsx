@@ -1,8 +1,9 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit, untrack } from 'solid-js'
+import { omit, untrack } from 'solid-js'
 
 import { createButtonBehavior } from '../internals/button-behavior'
 import { createControllableValue } from '../internals/controllable-value'
+import { createElementRegistrationRef } from '../internals/element-ref'
 import { createChangeEventDetails } from '../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../internals/event-details'
 import { ensureBaseUIEvent, invokeHandlers } from '../internals/events'
@@ -94,7 +95,14 @@ export function Toggle<Value extends string = string>(props: ToggleProps<Value>)
     },
   })
 
-  const [el, setEl] = createSignal<HTMLElement | null>(null)
+  const [toggleRef, el] = createElementRegistrationRef<HTMLElement>((node) => {
+    if (toolbarManaged && toolbarRoot) {
+      return toolbarRoot.registerItem(toolbarCompositeItem)
+    }
+    if (groupContext?.registerItem) {
+      return groupContext.registerItem(toolbarCompositeItem)
+    }
+  })
 
   const compositeDisabled = (): boolean =>
     disabled() ||
@@ -105,18 +113,6 @@ export function Toggle<Value extends string = string>(props: ToggleProps<Value>)
     element: () => el() ?? undefined,
     disabled: compositeDisabled,
   }
-
-  createEffect(el, (node) => {
-    if (!node) {
-      return
-    }
-    if (toolbarManaged && toolbarRoot) {
-      return toolbarRoot.registerItem(toolbarCompositeItem)
-    }
-    if (groupContext?.registerItem) {
-      return groupContext.registerItem(toolbarCompositeItem)
-    }
-  })
 
   const behavior = createButtonBehavior({
     disabled,
@@ -177,7 +173,7 @@ export function Toggle<Value extends string = string>(props: ToggleProps<Value>)
       data-disabled={behavior.dataDisabled()}
       tabindex={behavior.tabIndex()}
       {...rest}
-      ref={[props.ref, (node) => setEl(node as HTMLElement)]}
+      ref={[props.ref, toggleRef]}
       onClick={(event) => {
         // oxlint-disable-next-line subf/solid-reactivity -- callback runs inside an event handler, not during render
         behavior.handleClick(event, () => {

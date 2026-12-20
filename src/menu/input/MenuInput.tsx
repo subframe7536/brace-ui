@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import { createMemo, createSignal, omit, untrack } from 'solid-js'
 
+import { createElementRegistrationRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
 import { REASONS } from '../../internals/reasons'
@@ -36,24 +37,20 @@ export function MenuInput(props: MenuInputProps): JSX.Element {
   const filterCtx = useMenuFilterPart('Input')
   const ctx = useMenuRootContext()
   const id = createId(() => props.id, 'menu-input')
-  const [el, setEl] = createSignal<HTMLInputElement>()
   const [composingValue, setComposingValue] = createSignal<string | null>(null)
   let isComposing = false
 
-  createEffect(el, (node) => {
+  const [inputRef] = createElementRegistrationRef<HTMLInputElement>((node) => {
     filterCtx.setFocusOwnerElement(node)
-    if (node) {
-      if (untrack(ctx.open) && document.contains(node)) {
-        node.focus({ preventScroll: true })
-      }
-      filterCtx.setInputFocusVisible(document.activeElement === node)
-    } else {
-      filterCtx.setInputFocusVisible(false)
+    if (untrack(ctx.open) && document.contains(node)) {
+      node.focus({ preventScroll: true })
     }
+    filterCtx.setInputFocusVisible(document.activeElement === node)
     return () => {
       if (untrack(filterCtx.focusOwnerElement) === node) {
         filterCtx.setFocusOwnerElement(undefined)
       }
+      filterCtx.setInputFocusVisible(false)
     }
   })
 
@@ -193,7 +190,7 @@ export function MenuInput(props: MenuInputProps): JSX.Element {
       {...rest}
       name="search"
       form={NO_FORM_ID}
-      ref={[props.ref, (node) => setEl(node as HTMLInputElement)]}
+      ref={[props.ref, inputRef]}
       onInput={composeHandlers(props.onInput as any, handleInput)}
       onCompositionStart={composeHandlers(props.onCompositionStart, handleCompositionStart)}
       onCompositionEnd={composeHandlers(props.onCompositionEnd, handleCompositionEnd)}

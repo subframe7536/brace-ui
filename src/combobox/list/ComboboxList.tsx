@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import { createMemo, omit, untrack } from 'solid-js'
 
+import { createElementRegistrationRef } from '../../internals/element-ref'
 import { composeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
 import { registerRenderedId } from '../../internals/rendered-id'
@@ -34,20 +35,7 @@ export function ComboboxList(props: ComboboxListProps): JSX.Element {
   const ctx = useComboboxRootContext()
   const hasPositionerContext = Boolean(useComboboxPositionerContext(true))
 
-  const [el, setEl] = createSignal<HTMLElement>()
-  const empty = createMemo(() => ctx.filteredItems().length === 0)
-
-  const fallbackId = () => props.id ?? `${ctx.id()}-list`
-
-  registerRenderedId({
-    element: el,
-    fallbackId,
-    render: () => props.render,
-    getCurrentId: ctx.listId,
-    setCurrentId: ctx.setListId,
-  })
-
-  createEffect(el, (node) => {
+  const [listRef, el] = createElementRegistrationRef<HTMLElement>((node) => {
     ctx.setListElement(node)
     if (!hasPositionerContext) {
       ctx.setPositionerElement(node)
@@ -60,6 +48,17 @@ export function ComboboxList(props: ComboboxListProps): JSX.Element {
         ctx.setPositionerElement(undefined)
       }
     }
+  })
+  const empty = createMemo(() => ctx.filteredItems().length === 0)
+
+  const fallbackId = () => props.id ?? `${ctx.id()}-list`
+
+  registerRenderedId({
+    element: el,
+    fallbackId,
+    render: () => props.render,
+    getCurrentId: ctx.listId,
+    setCurrentId: ctx.setListId,
   })
 
   const state: ComboboxListState = {
@@ -93,7 +92,7 @@ export function ComboboxList(props: ComboboxListProps): JSX.Element {
       aria-multiselectable={ctx.multiple() ? 'true' : undefined}
       aria-readonly={!ctx.grid() && ctx.readOnly() ? 'true' : undefined}
       {...rest}
-      ref={[props.ref, (node) => setEl(node)]}
+      ref={[props.ref, listRef]}
       onMouseLeave={composeHandlers(props.onMouseLeave, (event) => {
         if (!untrack(ctx.keepHighlight) && untrack(ctx.autoHighlight) !== 'always') {
           ctx.setActiveIndex(null, 'pointer', event)

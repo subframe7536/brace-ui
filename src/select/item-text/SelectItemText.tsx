@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit } from 'solid-js'
+import { omit } from 'solid-js'
 
-import { createElementSetterRef } from '../../internals/element-ref'
+import { createElementRegistrationRef, createElementSetterRef } from '../../internals/element-ref'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { useOptionalSelectContext, useSelectItemContext } from '../root/SelectRootContext'
@@ -18,28 +18,18 @@ export function SelectItemText(props: SelectItemTextProps): JSX.Element {
   const selectCtx = useOptionalSelectContext()
   const itemCtx = useSelectItemContext()
   const rest = omit(props, 'ref')
-  let bindRef: (node: HTMLElement) => void
-
-  if (!selectCtx?.filter) {
-    bindRef = createElementSetterRef(itemCtx.setTextElement)
-  } else {
-    const [el, setEl] = createSignal<HTMLElement>()
-
-    createEffect(el, (node) => {
-      itemCtx.setTextElement(node)
-      if (node) {
+  const bindRef = !selectCtx?.filter
+    ? createElementSetterRef(itemCtx.setTextElement)
+    : createElementRegistrationRef<HTMLElement>((node) => {
+        itemCtx.setTextElement(node)
         const text = node.textContent?.trim() ?? ''
         if (text) {
           itemCtx.setTextLabel(text)
         }
-      }
-      return () => {
-        itemCtx.setTextElement(undefined)
-      }
-    })
-
-    bindRef = (node: HTMLElement) => setEl(node)
-  }
+        return () => {
+          itemCtx.setTextElement(undefined)
+        }
+      })[0]
 
   return <Render defaultTag="div" {...rest} ref={[props.ref, bindRef]} />
 }

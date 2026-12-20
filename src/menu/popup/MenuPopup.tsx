@@ -1,7 +1,8 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
+import { createEffect, createMemo, omit, untrack } from 'solid-js'
 
 import { stopToolbarNavigation } from '../../internals/composite'
+import { createElementRegistrationRef } from '../../internals/element-ref'
 import { composeHandlers } from '../../internals/events'
 import { getActiveElement, isNode } from '../../internals/overlay/dom'
 import { resolveOverlayFocusTarget } from '../../internals/overlay/focus'
@@ -70,7 +71,12 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
   const ctx = useMenuRootContext()
   useMenuPositionerContext()
   const filterCtx = ctx.filterContext
-  const [el, setEl] = createSignal<HTMLElement>()
+  const [popupRef, el] = createElementRegistrationRef<HTMLElement>((node) => {
+    ctx.setPopupElement(node)
+    return () => {
+      ctx.setPopupElement(undefined)
+    }
+  })
 
   const generatedId = createId(undefined, 'menu-popup')
   const defaultPopupId = untrack(ctx.popupId) ?? untrack(generatedId)
@@ -85,16 +91,6 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
   })
 
   const transitionRef = ctx.transition.createElementRef()
-
-  createEffect(el, (node) => {
-    ctx.setPopupElement(node)
-    if (!node) {
-      return
-    }
-    return () => {
-      ctx.setPopupElement(undefined)
-    }
-  })
 
   // Focus popup (or filter input) on open, and restore focus on close
   let wasOpen = false
@@ -259,7 +255,7 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
       data-instant={ctx.instantType()}
       {...ctx.transition.dataAttrs}
       {...rest}
-      ref={[props.ref, transitionRef, (node) => setEl(node)]}
+      ref={[props.ref, transitionRef, popupRef]}
       onKeyDown={composeHandlers(props.onKeyDown, handleKeyDown)}
       onPointerEnter={composeHandlers(props.onPointerEnter, handlePointerEnter)}
       onPointerLeave={composeHandlers(props.onPointerLeave, handlePointerLeave)}

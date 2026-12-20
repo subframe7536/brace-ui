@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useDirection } from '../../internals/direction-context'
+import { createElementRegistrationRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
 import { useFieldRootContext, useSetFieldFocused } from '../../internals/field-root-context'
@@ -80,7 +81,16 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
   const chipsCtx = useComboboxChipsContext()
   const direction = useDirection()
 
-  const [el, setEl] = createSignal<HTMLInputElement>()
+  const [inputRef, el] = createElementRegistrationRef<HTMLInputElement>((node) => {
+    const guard = createImeEscapeGuard(node.ownerDocument ?? document)
+    imeGuard = guard
+    return () => {
+      guard.dispose()
+      if (imeGuard === guard) {
+        imeGuard = null
+      }
+    }
+  })
   const [domSyncTick, setDomSyncTick] = createSignal(0)
 
   createEffect(domSyncTick, (tick) => {
@@ -160,20 +170,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
     },
   )
 
-  createEffect(el, (node) => {
-    if (!node) {
-      imeGuard = null
-      return
-    }
-    const guard = createImeEscapeGuard(node.ownerDocument ?? document)
-    imeGuard = guard
-    return () => {
-      guard.dispose()
-      if (imeGuard === guard) {
-        imeGuard = null
-      }
-    }
-  })
+  // IME escape guard lifecycle is managed by `inputRef` above.
 
   function commitInput(nextValue: string, nativeEvent: Event) {
     if (untrack(disabled) || untrack(readOnly)) {
@@ -327,7 +324,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
       data-focused={ctx.inputFocused() || fieldCtx.state.focused}
       data-list-empty={listEmpty()}
       {...rest}
-      ref={[props.ref, (node: HTMLInputElement) => setEl(node)]}
+      ref={[props.ref, inputRef]}
       onCompositionStart={composeHandlers(props.onCompositionStart, (event) => {
         clearAndroidPostCommitGuard()
         if (isAndroidComboboxComposition()) {

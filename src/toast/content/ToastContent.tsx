@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit } from 'solid-js'
+import { omit } from 'solid-js'
 
+import { createElementRegistrationRef } from '../../internals/element-ref'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { useToastRootContext } from '../root/ToastRootContext'
@@ -26,12 +27,10 @@ export interface ToastContentProps extends BaseUIComponentProps<'div', ToastCont
  */
 export function ToastContent(props: ToastContentProps): JSX.Element {
   const rootCtx = useToastRootContext()
-  const [el, setEl] = createSignal<HTMLDivElement | null>(null)
-
-  createEffect(el, (node) => {
+  const [contentRef] = createElementRegistrationRef<HTMLDivElement>((node) => {
     rootCtx.recalculateHeight()
 
-    if (!node || typeof ResizeObserver !== 'function' || typeof MutationObserver !== 'function') {
+    if (typeof ResizeObserver !== 'function' || typeof MutationObserver !== 'function') {
       return
     }
 
@@ -67,7 +66,7 @@ export function ToastContent(props: ToastContentProps): JSX.Element {
       data-expanded={rootCtx.expanded()}
       data-behind={behind()}
       {...rest}
-      ref={[props.ref, (node) => setEl(node as HTMLDivElement)]}
+      ref={[props.ref, contentRef]}
     />
   )
 }

@@ -45,7 +45,7 @@ export function ToastViewport(props: ToastViewportProps): JSX.Element {
     ctx.toasts().filter((toast) => toast.priority === 'high'),
   )
 
-  const viewportRef = createElementRegistrationRef<HTMLDivElement>((node) => {
+  const [viewportRef] = createElementRegistrationRef<HTMLDivElement>((node) => {
     ctx.setViewport(node)
     return () => {
       if (untrack(ctx.viewport) === node) {

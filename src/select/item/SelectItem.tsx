@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createMemo, createSignal, omit, onCleanup, untrack } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
+import { createElementRegistrationRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { ensureBaseUIEvent } from '../../internals/events'
 import { dispatchClickWithModifiers, isVirtualClick } from '../../internals/pointer-events'
@@ -353,15 +354,11 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
       setTextElement,
     }
   } else {
-    const [el, setEl] = createSignal<HTMLElement>()
     const [textElement, setTextElement] = createSignal<HTMLElement | undefined>(undefined)
     const [textLabel, setTextLabel] = createSignal<string>('')
     const [measuredLabel, setMeasuredLabel] = createSignal<string>('')
 
-    createEffect(el, (node) => {
-      if (!node) {
-        return
-      }
+    const [registerEl, el] = createElementRegistrationRef<HTMLElement>((node) => {
       const text = node.textContent?.trim() ?? ''
       if (text) {
         setMeasuredLabel(text)
@@ -420,7 +417,7 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
       })
     }
 
-    bindRef = (node: HTMLElement) => setEl(node)
+    bindRef = registerEl
     providerValue = {
       selected,
       highlighted,

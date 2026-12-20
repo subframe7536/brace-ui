@@ -11,14 +11,17 @@ describe('createElementRegistrationRef', () => {
     const el = document.createElement('div')
 
     let ref!: (element: HTMLElement) => void
+    let elAccessor!: () => HTMLElement | undefined
     let disposeRoot!: () => void
     createRoot((dispose) => {
       disposeRoot = dispose
-      ref = createElementRegistrationRef(register)
+      ;[ref, elAccessor] = createElementRegistrationRef(register)
     })
 
+    expect(elAccessor()).toBeUndefined()
     ref(el)
     flush()
+    expect(elAccessor()).toBe(el)
     expect(register).toHaveBeenCalledTimes(1)
     expect(register).toHaveBeenCalledWith(el)
     expect(cleanup).not.toHaveBeenCalled()
@@ -43,7 +46,7 @@ describe('createElementRegistrationRef', () => {
     let disposeRoot!: () => void
     createRoot((dispose) => {
       disposeRoot = dispose
-      ref = createElementRegistrationRef((node) => {
+      ;[ref] = createElementRegistrationRef((node) => {
         events.push(`add:${node.tagName}`)
         return () => {
           events.push(`remove:${node.tagName}`)

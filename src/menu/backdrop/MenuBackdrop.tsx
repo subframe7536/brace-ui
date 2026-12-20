@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit, untrack } from 'solid-js'
+import { omit, untrack } from 'solid-js'
 
+import { createElementRegistrationRef } from '../../internals/element-ref'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
@@ -28,10 +29,8 @@ export interface MenuBackdropProps extends BaseUIComponentProps<'div', MenuBackd
  */
 export function MenuBackdrop(props: MenuBackdropProps): JSX.Element {
   const ctx = useMenuRootContext()
-  const [el, setEl] = createSignal<HTMLElement>()
   const transitionRef = ctx.transition.createElementRef()
-
-  createEffect(el, (node) => {
+  const [backdropRef] = createElementRegistrationRef<HTMLElement>((node) => {
     const p = untrack(ctx.parent)
     if (p.type === 'context-menu') {
       p.context.setBackdropElement(node)
@@ -63,7 +62,7 @@ export function MenuBackdrop(props: MenuBackdropProps): JSX.Element {
       hidden={!ctx.mounted() ? true : undefined}
       {...ctx.transition.dataAttrs}
       {...rest}
-      ref={[props.ref, transitionRef, (node) => setEl(node)]}
+      ref={[props.ref, transitionRef, backdropRef]}
       baseStyle={baseStyle()}
     />
   )
