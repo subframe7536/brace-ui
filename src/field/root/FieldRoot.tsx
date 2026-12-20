@@ -214,6 +214,7 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
   })
 
   let activeSource: symbol | null = null
+  let lastOwned: boolean | undefined
   let capturedInit = false
   const getValueForForm = () =>
     !reg
@@ -291,6 +292,7 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
         reg = null
         setRegName(undefined)
         registeredFieldId = undefined
+        lastOwned = undefined
         setOwnershipVersion((v) => v + 1)
       }
       return
@@ -298,9 +300,8 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     const prevId = reg?.id
     const prevControl = untrack(() => reg?.getControlElement())
     const nextControl = untrack(() => next.getControlElement())
-    const ownershipChanged =
-      activeSource !== source || prevId !== next.id || prevControl !== nextControl
-    if (activeSource && activeSource !== source) {
+    const sourceChanged = activeSource !== source
+    if (activeSource && sourceChanged) {
       validation.cancelPending?.()
     }
     activeSource = source
@@ -308,7 +309,14 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     const propName = untrack(() => props.name)
     setRegName(next.name)
     registeredFieldId = next.id
-    if (ownershipChanged) {
+    const nextOwned = untrack(isOwnedByForm)
+    if (
+      sourceChanged ||
+      prevId !== next.id ||
+      prevControl !== nextControl ||
+      lastOwned !== nextOwned
+    ) {
+      lastOwned = nextOwned
       setOwnershipVersion((v) => v + 1)
     }
     if (prevId && prevId !== next.id) {
