@@ -786,4 +786,362 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     expect(calls.map((c) => c.value)).toEqual(['a', 'apple', 'apple'])
     expect(calls[2]?.event).toBe(normalEv)
   })
+
+  it('dedupes pre-compositionend isComposing=true insertCompositionText after controlled rejection or details.cancel() while restoring DOM and notifying new composing values', () => {
+    const controlledCalls: Array<{ value: string; reason: string; event: Event }> = []
+    const { unmount } = render(() => (
+      <Combobox.Root
+        items={FRUITS}
+        defaultOpen
+        inputValue=""
+        onInputValueChange={(next, details) => {
+          controlledCalls.push({ value: next, reason: details.reason, event: details.event })
+        }}
+      >
+        <Combobox.Input />
+        <Combobox.List>
+          {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+        </Combobox.List>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const controlledInput = screen.getByRole('combobox') as HTMLInputElement
+    controlledInput.dispatchEvent(
+      new CompositionEvent('compositionstart', { bubbles: true, data: '' }),
+    )
+    const liveEv = dispatchInputEvent(controlledInput, {
+      value: 'ap',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'ap',
+    })
+    flush()
+    expect(controlledCalls).toHaveLength(1)
+    expect(controlledCalls[0]?.value).toBe('ap')
+    expect(controlledCalls[0]?.event).toBe(liveEv)
+    expect(controlledInput.value).toBe('')
+
+    // Blink commit path can fire a final insertCompositionText with isComposing=true before compositionend.
+    dispatchInputEvent(controlledInput, {
+      value: 'ap',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'ap',
+    })
+    flush()
+    expect(controlledCalls).toHaveLength(1)
+    expect(controlledInput.value).toBe('')
+
+    // A genuinely new composing proposal must still notify with exact native event and restore DOM.
+    const newComposingEv = dispatchInputEvent(controlledInput, {
+      value: 'app',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'app',
+    })
+    flush()
+    expect(controlledCalls).toHaveLength(2)
+    expect(controlledCalls[1]?.value).toBe('app')
+    expect(controlledCalls[1]?.event).toBe(newComposingEv)
+    expect(controlledInput.value).toBe('')
+
+    controlledInput.value = 'app'
+    controlledInput.dispatchEvent(
+      new CompositionEvent('compositionend', { bubbles: true, data: 'app' }),
+    )
+    flush()
+    expect(controlledCalls).toHaveLength(2)
+    expect(controlledInput.value).toBe('')
+
+    unmount()
+
+    const cancelCalls: Array<{ value: string; reason: string; event: Event }> = []
+    render(() => (
+      <Combobox.Root
+        items={FRUITS}
+        defaultOpen
+        onInputValueChange={(next, details) => {
+          cancelCalls.push({ value: next, reason: details.reason, event: details.event })
+          details.cancel()
+        }}
+      >
+        <Combobox.Input />
+        <Combobox.List>
+          {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+        </Combobox.List>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const canceledInput = screen.getByRole('combobox') as HTMLInputElement
+    canceledInput.dispatchEvent(
+      new CompositionEvent('compositionstart', { bubbles: true, data: '' }),
+    )
+    const cancelLiveEv = dispatchInputEvent(canceledInput, {
+      value: 'ap',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'ap',
+    })
+    flush()
+    expect(cancelCalls).toHaveLength(1)
+    expect(cancelCalls[0]?.event).toBe(cancelLiveEv)
+    expect(canceledInput.value).toBe('')
+
+    dispatchInputEvent(canceledInput, {
+      value: 'ap',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'ap',
+    })
+    flush()
+    expect(cancelCalls).toHaveLength(1)
+    expect(canceledInput.value).toBe('')
+
+    const cancelNewEv = dispatchInputEvent(canceledInput, {
+      value: 'app',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'app',
+    })
+    flush()
+    expect(cancelCalls).toHaveLength(2)
+    expect(cancelCalls[1]?.value).toBe('app')
+    expect(cancelCalls[1]?.event).toBe(cancelNewEv)
+    expect(canceledInput.value).toBe('')
+
+    canceledInput.value = 'app'
+    canceledInput.dispatchEvent(
+      new CompositionEvent('compositionend', { bubbles: true, data: 'app' }),
+    )
+    flush()
+    expect(cancelCalls).toHaveLength(2)
+    expect(canceledInput.value).toBe('')
+  })
+
+  it('dedupes trailing native commit input when compositionend saw reverted DOM while preserving segment data, different final text, and subsequent insertText', () => {
+    const emptyCalls: Array<{ value: string; reason: string; event: Event }> = []
+    const { unmount } = render(() => (
+      <Combobox.Root
+        items={FRUITS}
+        defaultOpen
+        inputValue=""
+        onInputValueChange={(next, details) => {
+          emptyCalls.push({ value: next, reason: details.reason, event: details.event })
+        }}
+      >
+        <Combobox.Input />
+        <Combobox.List>
+          {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+        </Combobox.List>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const emptyInput = screen.getByRole('combobox') as HTMLInputElement
+    emptyInput.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }))
+    const liveEmptyEv = dispatchInputEvent(emptyInput, {
+      value: 'ap',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'ap',
+    })
+    flush()
+    expect(emptyCalls).toHaveLength(1)
+    expect(emptyCalls[0]?.event).toBe(liveEmptyEv)
+    expect(emptyInput.value).toBe('')
+
+    // compositionend fires while DOM is still reverted to '' and data is still 'ap'.
+    emptyInput.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'ap' }))
+    flush()
+    expect(emptyCalls).toHaveLength(1)
+    expect(emptyInput.value).toBe('')
+
+    // Subsequent native commit input rewrites 'ap': must not duplicate callback and must restore DOM.
+    dispatchInputEvent(emptyInput, {
+      value: 'ap',
+      inputType: 'insertCompositionText',
+      isComposing: false,
+      data: 'ap',
+    })
+    flush()
+    expect(emptyCalls).toHaveLength(1)
+    expect(emptyInput.value).toBe('')
+
+    // Next genuine normal insertText with the same value 'ap' must still fire.
+    const normalEv = dispatchInputEvent(emptyInput, {
+      value: 'ap',
+      inputType: 'insertText',
+      isComposing: false,
+      data: 'ap',
+    })
+    flush()
+    expect(emptyCalls.map((c) => c.value)).toEqual(['ap', 'ap'])
+    expect(emptyCalls[1]?.event).toBe(normalEv)
+
+    unmount()
+
+    // Non-empty controlled prefix where compositionend.data is only the composed segment 'ap'.
+    const prefixCalls: Array<{ value: string; reason: string; event: Event }> = []
+    render(() => (
+      <Combobox.Root
+        items={FRUITS}
+        defaultOpen
+        inputValue="prefix "
+        onInputValueChange={(next, details) => {
+          prefixCalls.push({ value: next, reason: details.reason, event: details.event })
+        }}
+      >
+        <Combobox.Input />
+        <Combobox.List>
+          {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+        </Combobox.List>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const prefixInput = screen.getByRole('combobox') as HTMLInputElement
+    expect(prefixInput.value).toBe('prefix ')
+
+    prefixInput.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }))
+    const livePrefixEv = dispatchInputEvent(prefixInput, {
+      value: 'prefix ap',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'ap',
+    })
+    flush()
+    expect(prefixCalls.map((c) => c.value)).toEqual(['prefix ap'])
+    expect(prefixCalls[0]?.event).toBe(livePrefixEv)
+    expect(prefixInput.value).toBe('prefix ')
+
+    // compositionend has reverted DOM ('prefix ') and segment-only data ('ap').
+    prefixInput.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'ap' }))
+    flush()
+    expect(prefixCalls.map((c) => c.value)).toEqual(['prefix ap'])
+    expect(prefixInput.value).toBe('prefix ')
+
+    // Trailing native commit input rewrites full 'prefix ap' -> must not duplicate.
+    dispatchInputEvent(prefixInput, {
+      value: 'prefix ap',
+      inputType: 'insertCompositionText',
+      isComposing: false,
+      data: 'ap',
+    })
+    flush()
+    expect(prefixCalls.map((c) => c.value)).toEqual(['prefix ap'])
+    expect(prefixInput.value).toBe('prefix ')
+
+    // Second composition where trailing commit input has genuinely different final text 'prefix apple'.
+    prefixInput.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }))
+    dispatchInputEvent(prefixInput, {
+      value: 'prefix ap',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'ap',
+    })
+    flush()
+    expect(prefixCalls.map((c) => c.value)).toEqual(['prefix ap', 'prefix ap'])
+    expect(prefixInput.value).toBe('prefix ')
+
+    prefixInput.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'ap' }))
+    flush()
+    expect(prefixCalls.map((c) => c.value)).toEqual(['prefix ap', 'prefix ap'])
+
+    const diffCommitEv = dispatchInputEvent(prefixInput, {
+      value: 'prefix apple',
+      inputType: 'insertFromComposition',
+      isComposing: false,
+      data: 'apple',
+    })
+    flush()
+    expect(prefixCalls.map((c) => c.value)).toEqual(['prefix ap', 'prefix ap', 'prefix apple'])
+    expect(prefixCalls[2]?.event).toBe(diffCommitEv)
+    expect(prefixInput.value).toBe('prefix ')
+  })
+
+  it('does not trigger callback, open popup, or clear selection on unchanged composing input when Apple is selected and displayed', () => {
+    const onInputValueChange = vi.fn<(...args: Array<any>) => any>()
+    const onValueChange = vi.fn<(...args: Array<any>) => any>()
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+
+    render(() => (
+      <Combobox.Root
+        items={FRUITS}
+        defaultValue="Apple"
+        onInputValueChange={onInputValueChange}
+        onValueChange={onValueChange}
+        onOpenChange={onOpenChange}
+      >
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByRole('combobox') as HTMLInputElement
+    expect(input.value).toBe('Apple')
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }))
+    dispatchInputEvent(input, {
+      value: 'Apple',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'Apple',
+    })
+    flush()
+
+    expect(onInputValueChange).not.toHaveBeenCalled()
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'Apple' }))
+    dispatchInputEvent(input, {
+      value: 'Apple',
+      inputType: 'insertCompositionText',
+      isComposing: false,
+      data: 'Apple',
+    })
+    flush()
+
+    expect(onInputValueChange).not.toHaveBeenCalled()
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+    expect(input.value).toBe('Apple')
+
+    // A genuine composing change after that must notify and open the popup.
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }))
+    const editEv = dispatchInputEvent(input, {
+      value: 'Appl',
+      inputType: 'insertCompositionText',
+      isComposing: true,
+      data: 'Appl',
+    })
+    flush()
+
+    expect(onInputValueChange).toHaveBeenCalledTimes(1)
+    expect(onInputValueChange).toHaveBeenLastCalledWith(
+      'Appl',
+      expect.objectContaining({ reason: 'input-change', event: editEv }),
+    )
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenLastCalledWith(
+      true,
+      expect.objectContaining({ reason: 'input-change' }),
+    )
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(input.getAttribute('aria-expanded')).toBe('true')
+  })
 })

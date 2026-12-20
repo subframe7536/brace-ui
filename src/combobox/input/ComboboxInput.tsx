@@ -103,6 +103,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
   let androidCompositionLastNotified: string | null = null
   let androidPendingPostCommit: {
     committedValue: string
+    lastNotifiedValue: string | null
     sameTickActive: boolean
     token: number
   } | null = null
@@ -113,10 +114,11 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
     return isAndroidPlatform() && untrack(ctx.selectionMode) !== 'none'
   }
 
-  function armAndroidPostCommitGuard(value: string) {
+  function armAndroidPostCommitGuard(value: string, lastNotifiedValue: string | null = null) {
     const token = ++androidPendingCommitToken
     androidPendingPostCommit = {
       committedValue: value,
+      lastNotifiedValue,
       sameTickActive: true,
       token,
     }
@@ -342,10 +344,10 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
           const lastNotified = androidCompositionLastNotified
           androidCompositionLastNotified = null
           const nextValue = event.currentTarget.value
-          armAndroidPostCommitGuard(nextValue)
-          const isUnchangedEmpty =
-            nextValue === '' && String(untrack(() => props.value ?? ctx.inputValue()) ?? '') === ''
-          if (nextValue !== lastNotified && !isUnchangedEmpty) {
+          const syncedValue = String(untrack(() => props.value ?? ctx.inputValue()) ?? '')
+          const shouldCommit = nextValue !== lastNotified && nextValue !== syncedValue
+          armAndroidPostCommitGuard(nextValue, shouldCommit ? nextValue : lastNotified)
+          if (shouldCommit) {
             commitInput(nextValue, event)
           }
           setDomSyncTick((t) => t + 1)
@@ -376,7 +378,11 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
               typeof inputType === 'string' && inputType !== '' && !isCompositionInput
             if (!isExplicitNormalInput && (isCompositionInput || pending.sameTickActive)) {
               const syncedValue = String(untrack(() => props.value ?? ctx.inputValue()) ?? '')
-              if (nextValue === pending.committedValue || nextValue === syncedValue) {
+              if (
+                nextValue === pending.committedValue ||
+                nextValue === pending.lastNotifiedValue ||
+                nextValue === syncedValue
+              ) {
                 setDomSyncTick((t) => t + 1)
                 return
               }
@@ -384,7 +390,10 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
           }
           if (isAndroidComposing) {
             const currentValue = String(untrack(() => props.value ?? ctx.inputValue()) ?? '')
-            if (nextValue === '' && currentValue === '') {
+            if (
+              nextValue === androidCompositionLastNotified ||
+              (nextValue === '' && currentValue === '')
+            ) {
               setDomSyncTick((t) => t + 1)
               return
             }
@@ -412,7 +421,8 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
           if (
             androidPendingPostCommit !== null &&
             androidPendingPostCommit.sameTickActive &&
-            input.value === androidPendingPostCommit.committedValue
+            (input.value === androidPendingPostCommit.committedValue ||
+              input.value === androidPendingPostCommit.lastNotifiedValue)
           ) {
             return
           }
