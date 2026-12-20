@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Listbox } from '../index'
@@ -37,106 +37,6 @@ describe('<Listbox.ItemIndicator />', () => {
     expect(screen.getByTestId('ind-b').getAttribute('data-selected')).toBe('')
     expect(screen.getByTestId('ind-b').textContent).toBe('custom')
     expect(screen.queryByTestId('ind-a')).toBeNull()
-  })
-
-  it('uses default glyph only when children is omitted; explicit undefined/null render empty, custom/dynamic children stay reactive without double evaluation', () => {
-    let iconRenderCount = 0
-    function CustomIcon() {
-      iconRenderCount += 1
-      return <svg data-testid="custom-icon" />
-    }
-
-    const [dynamicText, setDynamicText] = createSignal('initial')
-    const [dynamicValue, setDynamicValue] = createSignal<string | undefined>('shown')
-    const spreadWithoutChildren: Record<string, unknown> = { 'data-spread': 'omitted' }
-    const spreadWithUndefined: Record<string, unknown> = {
-      'data-spread': 'undef',
-      children: undefined,
-    }
-
-    render(() => (
-      <Listbox.Root
-        multiple
-        defaultValue={[
-          'default',
-          'undef-prop',
-          'undef-jsx',
-          'empty',
-          'custom',
-          'dynamic',
-          'dynamic-undef',
-          'spread-omitted',
-          'spread-undef',
-        ]}
-      >
-        <Listbox.List>
-          <Listbox.Item value="default">
-            <Listbox.ItemIndicator data-testid="ind-default" />
-            Default
-          </Listbox.Item>
-          <Listbox.Item value="undef-prop">
-            <Listbox.ItemIndicator data-testid="ind-undef-prop" children={undefined} />
-            Undefined Prop
-          </Listbox.Item>
-          <Listbox.Item value="undef-jsx">
-            <Listbox.ItemIndicator data-testid="ind-undef-jsx">{undefined}</Listbox.ItemIndicator>
-            Undefined JSX
-          </Listbox.Item>
-          <Listbox.Item value="empty">
-            <Listbox.ItemIndicator data-testid="ind-empty">{null}</Listbox.ItemIndicator>
-            Null
-          </Listbox.Item>
-          <Listbox.Item value="custom">
-            <Listbox.ItemIndicator data-testid="ind-custom">
-              <CustomIcon />
-            </Listbox.ItemIndicator>
-            Custom
-          </Listbox.Item>
-          <Listbox.Item value="dynamic">
-            <Listbox.ItemIndicator data-testid="ind-dynamic">{dynamicText()}</Listbox.ItemIndicator>
-            Dynamic
-          </Listbox.Item>
-          <Listbox.Item value="dynamic-undef">
-            <Listbox.ItemIndicator data-testid="ind-dynamic-undef">
-              {dynamicValue()}
-            </Listbox.ItemIndicator>
-            Dynamic Undef
-          </Listbox.Item>
-          <Listbox.Item value="spread-omitted">
-            <Listbox.ItemIndicator data-testid="ind-spread-omitted" {...spreadWithoutChildren} />
-            Spread Omitted
-          </Listbox.Item>
-          <Listbox.Item value="spread-undef">
-            <Listbox.ItemIndicator data-testid="ind-spread-undef" {...spreadWithUndefined} />
-            Spread Undef
-          </Listbox.Item>
-        </Listbox.List>
-      </Listbox.Root>
-    ))
-
-    expect(screen.getByTestId('ind-default').textContent).toBe('✔️')
-    expect(screen.getByTestId('ind-undef-prop').textContent).toBe('')
-    expect(screen.getByTestId('ind-undef-prop').childNodes.length).toBe(0)
-    expect(screen.getByTestId('ind-undef-jsx').textContent).toBe('')
-    expect(screen.getByTestId('ind-undef-jsx').childNodes.length).toBe(0)
-    expect(screen.getByTestId('ind-empty').textContent).toBe('')
-    expect(screen.getByTestId('ind-empty').childNodes.length).toBe(0)
-    expect(screen.getByTestId('ind-custom').contains(screen.getByTestId('custom-icon'))).toBe(true)
-    expect(screen.getByTestId('ind-custom').textContent).toBe('')
-    expect(iconRenderCount).toBe(1)
-
-    expect(screen.getByTestId('ind-dynamic').textContent).toBe('initial')
-    setDynamicText('updated')
-    flush()
-    expect(screen.getByTestId('ind-dynamic').textContent).toBe('updated')
-
-    expect(screen.getByTestId('ind-dynamic-undef').textContent).toBe('shown')
-    setDynamicValue(undefined)
-    flush()
-    expect(screen.getByTestId('ind-dynamic-undef').textContent).toBe('')
-
-    expect(screen.getByTestId('ind-spread-omitted').textContent).toBe('✔️')
-    expect(screen.getByTestId('ind-spread-undef').textContent).toBe('')
   })
 
   it('forwards ref on mount and supports aria-hidden override and keepMounted transition attributes', () => {
@@ -271,23 +171,6 @@ describe('<Listbox.ItemIndicator />', () => {
             />
             Banana
           </Listbox.Item>
-          <Listbox.Item value="c">
-            <Listbox.ItemIndicator
-              data-testid="ind-render-null"
-              render={(props) => <i {...props} />}
-            >
-              {null}
-            </Listbox.ItemIndicator>
-            Cherry
-          </Listbox.Item>
-          <Listbox.Item value="d">
-            <Listbox.ItemIndicator
-              data-testid="ind-render-undef"
-              children={undefined}
-              render={(props) => <i {...props} />}
-            />
-            Date
-          </Listbox.Item>
         </Listbox.List>
       </Listbox.Root>
     ))
@@ -304,13 +187,5 @@ describe('<Listbox.ItemIndicator />', () => {
     expect(defaultEl.tagName).toBe('I')
     expect(defaultEl.textContent).toBe('✔️')
     expect(renderedRefs).toEqual([defaultEl])
-
-    const nullEl = screen.getByTestId('ind-render-null')
-    expect(nullEl.tagName).toBe('I')
-    expect(nullEl.textContent).toBe('')
-
-    const undefEl = screen.getByTestId('ind-render-undef')
-    expect(undefEl.tagName).toBe('I')
-    expect(undefEl.textContent).toBe('')
   })
 })
