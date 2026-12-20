@@ -1,8 +1,10 @@
-import { render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { fireEvent, render, screen } from '@solidjs/testing-library'
+import { Show, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { DEFAULT_FIELD_VALIDITY_DATA } from './field-root-context'
+import { Field } from '../field'
+import { Form } from '../form'
+
 import { DEFAULT_FORM_CONTEXT, FormContextProvider, useFormContext } from './form-context'
 import type { FormContextValue, FormErrors, FormValidationMode } from './form-context'
 
@@ -96,41 +98,43 @@ describe('form-context', () => {
     expect(errors()).toEqual({})
   })
 
-  it('registers and unregisters fields in fields map', () => {
-    const fields = new Map()
-    const contextValue: FormContextValue = {
-      ...DEFAULT_FORM_CONTEXT,
-      fields,
-    }
-    const validate = vi.fn<(...args: Array<any>) => any>()
+  it('registers real Field.Root entries in Form context and cleans them up on unmount', () => {
+    let capturedFormCtx: FormContextValue | undefined
+    const [showField, setShowField] = createSignal(true)
+    const onFormSubmit = vi.fn<(...args: Array<any>) => any>()
 
-    function FieldRegistrar() {
-      const ctx = useFormContext()
-      ctx.fields.set('field-1', {
-        name: 'username',
-        validate,
-        validityData: DEFAULT_FIELD_VALIDITY_DATA,
-        getControlElement: () => null,
-        getValue: () => 'alice',
-      })
+    function ContextInspector() {
+      capturedFormCtx = useFormContext()
       return null
     }
 
     render(() => (
-      <FormContextProvider value={contextValue}>
-        <FieldRegistrar />
-      </FormContextProvider>
+      <Form onFormSubmit={onFormSubmit}>
+        <ContextInspector />
+        <Show when={showField()}>
+          <Field.Root name="username">
+            <Field.Control defaultValue="alice" />
+          </Field.Root>
+        </Show>
+        <button type="submit">Submit</button>
+      </Form>
     ))
+    flush()
 
-    const entry = fields.get('field-1')
-    expect(entry).toBeDefined()
-    expect(entry?.name).toBe('username')
-    expect(entry?.getValue()).toBe('alice')
+    expect(capturedFormCtx).toBeDefined()
+    expect(capturedFormCtx!.fields.size).toBe(1)
+    const registered = Array.from(capturedFormCtx!.fields.values())[0]
+    expect(registered?.name).toBe('username')
+    expect(registered?.getValue()).toBe('alice')
 
-    entry?.validate()
-    expect(validate).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    expect(onFormSubmit).toHaveBeenCalledWith({ username: 'alice' }, expect.anything())
 
-    fields.delete('field-1')
-    expect(fields.size).toBe(0)
+    setShowField(false)
+    flush()
+    expect(capturedFormCtx!.fields.size).toBe(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    expect(onFormSubmit).toHaveBeenLastCalledWith({}, expect.anything())
   })
 })

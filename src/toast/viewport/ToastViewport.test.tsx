@@ -777,18 +777,27 @@ describe('<Toast.Viewport />', () => {
       manager.add({ id: 't2', title: 'Visible' })
       flush()
 
+      const root1 = screen.getByTestId('root-t1')
+      const root2 = screen.getByTestId('root-t2')
+      expect(root1.inert).toBe(true)
+      expect(root1.hasAttribute('inert')).toBe(true)
+      expect(root2.inert).toBe(false)
+
       outsideBtn.focus()
       fireEvent.keyDown(window, { key: 'F6' })
       flush()
 
-      const root2 = screen.getByTestId('root-t2')
       mockFocusVisible(root2, true)
       root2.focus()
+      expect(document.activeElement).toBe(root2)
 
-      // Closing t2 makes t1 unlimited in store, and before effect clears inert, focus scan checks !element.inert
+      // Closing t2 scans remaining toasts while t1 is still inert; focus must skip inert t1
+      // and restore to outsideBtn rather than focusing t1 or falling back to document.body.
       manager.close('t2')
       flush()
-      expect(document.activeElement).toBeTruthy()
+      expect(document.activeElement).toBe(outsideBtn)
+      expect(document.activeElement).not.toBe(root1)
+      expect(document.activeElement).not.toBe(document.body)
     })
   })
 

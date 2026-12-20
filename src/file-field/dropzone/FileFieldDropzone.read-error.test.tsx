@@ -366,8 +366,10 @@ describe('fileField directory read errors (F1)', () => {
     flush()
 
     fireEvent(screen.getByTestId('dz'), createMockDropEvent([dirEntry]))
+    await flushAsync()
+    expect(resolvePendingFile).toBeTypeOf('function')
     fireEvent.reset(screen.getByTestId('form'))
-    resolvePendingFile?.(new File(['late'], 'pending.txt', { type: 'text/plain' }))
+    resolvePendingFile!(new File(['late'], 'pending.txt', { type: 'text/plain' }))
     await flushAsync()
 
     expect(onReadError).not.toHaveBeenCalled()
@@ -434,5 +436,71 @@ describe('fileField directory read errors (F1)', () => {
     await flushAsync()
 
     expect(onValueChange2).not.toHaveBeenCalled()
+  })
+
+  it('ignores stale async directory read settlement after unmount', async () => {
+    let resolvePendingFile: ((file: File) => void) | undefined
+    let pendingCallbackInvoked = false
+    const onReadError = vi.fn<(...args: Array<any>) => void>()
+    const onValueChange = vi.fn<(...args: Array<any>) => void>()
+
+    const dirEntry: MockDirectoryEntry = {
+      isFile: false,
+      isDirectory: true,
+      name: 'slow-unmount',
+      fullPath: '/slow-unmount',
+      createReader: () => {
+        let called = false
+        return {
+          readEntries(success) {
+            if (!called) {
+              called = true
+              success([
+                {
+                  isFile: true,
+                  isDirectory: false,
+                  name: 'pending.txt',
+                  fullPath: '/slow-unmount/pending.txt',
+                  file: (ok) => {
+                    resolvePendingFile = (file) => {
+                      pendingCallbackInvoked = true
+                      ok(file)
+                    }
+                  },
+                },
+                {
+                  isFile: true,
+                  isDirectory: false,
+                  name: 'bad.txt',
+                  fullPath: '/slow-unmount/bad.txt',
+                  file: (_ok, fail) => fail?.(new Error('unmounted-fail')),
+                },
+              ])
+            } else {
+              success([])
+            }
+          },
+        }
+      },
+    }
+
+    const { unmount } = render(() => (
+      <FileField.Root directory multiple onReadError={onReadError} onValueChange={onValueChange}>
+        <FileField.Dropzone data-testid="dz-unmount">Drop</FileField.Dropzone>
+      </FileField.Root>
+    ))
+    flush()
+
+    fireEvent(screen.getByTestId('dz-unmount'), createMockDropEvent([dirEntry]))
+    await flushAsync()
+    expect(resolvePendingFile).toBeTypeOf('function')
+
+    unmount()
+    resolvePendingFile!(new File(['after-unmount'], 'pending.txt', { type: 'text/plain' }))
+    await flushAsync()
+
+    expect(pendingCallbackInvoked).toBe(true)
+    expect(onReadError).not.toHaveBeenCalled()
+    expect(onValueChange).not.toHaveBeenCalled()
   })
 })
