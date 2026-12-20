@@ -31,6 +31,7 @@ export interface RadioGroupContextValue<Value = any> {
   registerInputRef: (
     element: HTMLInputElement | null,
     isChecked?: Accessor<boolean>,
+    isDisabled?: Accessor<boolean>,
   ) => void | (() => void)
   registerItem: (item: RadioCompositeItem) => () => void
   getItemTabIndex: (item: RadioCompositeItem) => 0 | -1

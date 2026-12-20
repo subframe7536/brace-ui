@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { For, createSignal, flush } from 'solid-js'
+import { Portal } from '@solidjs/web'
+import { For, createSignal, flush, Show } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { DirectionProvider } from '../direction-provider'
@@ -1704,9 +1705,9 @@ describe('<RadioGroup />', () => {
   })
 
   describe('audit regressions (E8, E9)', () => {
-    it('e8: treats disabled selected radio as null for required validation and submit', () => {
-      const validate = vi.fn<(val: unknown) => string | null>((val: unknown) =>
-        val ? null : 'Required',
+    it('e8: passes logical selection to validate 1st arg and eligible null to formValues when selected radio is disabled', () => {
+      const validate = vi.fn<(val: unknown, formValues: Record<string, unknown>) => string | null>(
+        (_val, formValues) => (formValues.choice ? null : 'Required'),
       )
       const onFormSubmit = vi.fn<() => void>()
       const { container } = render(() => (
@@ -1725,7 +1726,7 @@ describe('<RadioGroup />', () => {
       fireEvent.submit(form)
       flush()
 
-      expect(validate).toHaveBeenCalledWith(null, expect.objectContaining({ choice: null }))
+      expect(validate).toHaveBeenCalledWith('a', expect.objectContaining({ choice: null }))
       expect(screen.getByTestId('err').textContent).toBe('Required')
       expect(onFormSubmit).not.toHaveBeenCalled()
     })
@@ -2082,5 +2083,462 @@ describe('<RadioGroup />', () => {
       expect(nonNativeA.getAttribute('tabindex')).toBe('0')
       expect(nonNativeB.getAttribute('tabindex')).toBe('-1')
     })
+  })
+
+  describe('base UI v1.10.0 logical vs projected form value & inputRef parity (F20)', () => {
+    it('returns null (not raw defaultValue) when inside Form with empty registry or no eligible radios, and keeps raw ?? null without Form', () => {
+      const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
+      const validateForm = vi.fn<(val: unknown, formValues: Record<string, unknown>) => null>(
+        () => null,
+      )
+      const validateNoForm = vi.fn<(val: unknown, formValues: Record<string, unknown>) => null>(
+        () => null,
+      )
+      let actionsForm: { validate: () => void } | undefined
+      let actionsNoForm: { validate: () => void } | undefined
+      const [showRadio, setShowRadio] = createSignal(false)
+
+      const { container } = render(() => (
+        <>
+          <Field.Root
+            name="standalone"
+            actionsRef={(actions) => {
+              actionsNoForm = actions
+            }}
+            validate={validateNoForm}
+          >
+            <RadioGroup defaultValue="ghost" />
+          </Field.Root>
+          <Form onFormSubmit={onFormSubmit}>
+            <Field.Root
+              name="choice"
+              actionsRef={(actions) => {
+                actionsForm = actions
+              }}
+              validate={validateForm}
+            >
+              <RadioGroup defaultValue="ghost">
+                <Show when={showRadio()}>
+                  <Radio.Root value="ghost" aria-label="Ghost" />
+                </Show>
+              </RadioGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        </>
+      ))
+      flush()
+
+      // Without Form: keeps raw value
+      actionsNoForm!.validate()
+      flush()
+      expect(validateNoForm).toHaveBeenLastCalledWith('ghost', {})
+
+      // Inside Form with empty registry: logical 1st arg is 'ghost', projected formValues & submit are null
+      actionsForm!.validate()
+      flush()
+      expect(validateForm).toHaveBeenLastCalledWith('ghost', { choice: null })
+
+      const form = container.querySelector('form') as HTMLFormElement
+      fireEvent.submit(form)
+      flush()
+      expect(onFormSubmit).toHaveBeenLastCalledWith({ choice: null }, expect.anything())
+
+      // Mounting the matching enabled radio makes it eligible
+      setShowRadio(true)
+      flush()
+      fireEvent.submit(form)
+      flush()
+      expect(onFormSubmit).toHaveBeenLastCalledWith({ choice: 'ghost' }, expect.anything())
+    })
+
+    it('passes logical value to validate on change/blur and projected value to formValues, preserving Form context portals and excluding external form', () => {
+      const validateBlur = vi.fn<(val: unknown, formValues: Record<string, unknown>) => null>(
+        () => null,
+      )
+      const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
+      const portalHost = document.createElement('div')
+      document.body.append(portalHost)
+
+      try {
+        const { container } = render(() => (
+          <>
+            <Form id="rg-main-form" onFormSubmit={onFormSubmit}>
+              <Field.Root name="foreign" validationMode="onBlur" validate={validateBlur}>
+                <RadioGroup defaultValue="ext" form="rg-other-form">
+                  <Radio.Root value="ext" aria-label="External" />
+                </RadioGroup>
+              </Field.Root>
+              <Field.Root name="portaledChoice">
+                <RadioGroup defaultValue="portaled">
+                  <Portal mount={portalHost}>
+                    <Radio.Root value="portaled" aria-label="Portaled" />
+                  </Portal>
+                </RadioGroup>
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+            <Form id="rg-other-form" />
+            <button type="button">Outside</button>
+          </>
+        ))
+        flush()
+
+        const form = container.querySelector('#rg-main-form') as HTMLFormElement
+        const externalRadio = screen.getByRole('radio', { name: 'External' })
+        const outside = screen.getByRole('button', { name: 'Outside' })
+
+        // Blur on external-form RadioGroup: logical 1st arg is 'ext', formValues excludes foreign field
+        fireEvent.focus(externalRadio)
+        externalRadio.dispatchEvent(
+          new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }),
+        )
+        flush()
+        expect(validateBlur).toHaveBeenLastCalledWith('ext', { portaledChoice: 'portaled' })
+
+        // Submitting Form A includes portaled radio (no explicit form attr, input.form === null) and excludes foreign-form RadioGroup
+        fireEvent.submit(form)
+        flush()
+        expect(onFormSubmit).toHaveBeenLastCalledWith(
+          { portaledChoice: 'portaled' },
+          expect.anything(),
+        )
+      } finally {
+        portalHost.remove()
+      }
+    })
+
+    it('f20 inputRef prefers checked enabled, else first enabled, else null when all disabled, and updates on dynamic enable', () => {
+      const [disabledA, setDisabledA] = createSignal(true)
+      const [disabledB, setDisabledB] = createSignal(true)
+      let currentInput: HTMLInputElement | null = null
+      const inputRef = (el: HTMLInputElement | null) => {
+        currentInput = el
+      }
+
+      render(() => (
+        <RadioGroup defaultValue="b" inputRef={inputRef}>
+          <Radio.Root value="a" disabled={disabledA()} aria-label="A" />
+          <Radio.Root value="b" disabled={disabledB()} aria-label="B" />
+        </RadioGroup>
+      ))
+      flush()
+
+      // All disabled -> null
+      expect(currentInput).toBeNull()
+
+      // Enable A (unchecked) while B (checked) is still disabled -> picks first enabled (A)
+      setDisabledA(false)
+      flush()
+      expect(currentInput).toBeInstanceOf(HTMLInputElement)
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('a')
+
+      // Enable B (checked) -> switches to checked enabled (B)
+      setDisabledB(false)
+      flush()
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('b')
+
+      // Disable both again -> detaches to null
+      setDisabledA(true)
+      setDisabledB(true)
+      flush()
+      expect(currentInput).toBeNull()
+    })
+
+    it('f20 inputRef detaches old callback (cleanup or null) when callback changes, switches radios, and unmounts', () => {
+      const cleanupA = vi.fn<() => void>()
+      const refA = vi.fn<(el: HTMLInputElement | null) => () => void>(() => cleanupA)
+      const refB = vi.fn<(el: HTMLInputElement | null) => void>()
+      const [activeRef, setActiveRef] = createSignal<
+        (el: HTMLInputElement | null) => void | (() => void)
+      >(() => refA)
+
+      const { unmount } = render(() => (
+        <RadioGroup defaultValue="a" inputRef={activeRef()}>
+          <Radio.Root value="a" aria-label="A" />
+          <Radio.Root value="b" aria-label="B" />
+        </RadioGroup>
+      ))
+      flush()
+
+      expect(refA).toHaveBeenCalledTimes(1)
+      expect(refA.mock.calls[0]?.[0]?.value).toBe('a')
+
+      // Switching checked radio runs cleanupA before binding new input to refA
+      fireEvent.click(screen.getByRole('radio', { name: 'B' }))
+      flush()
+      expect(cleanupA).toHaveBeenCalledTimes(1)
+      expect(refA).toHaveBeenCalledTimes(2)
+      expect(refA.mock.calls[1]?.[0]?.value).toBe('b')
+
+      // Swapping inputRef callback invokes cleanupA and binds current input to refB
+      setActiveRef(() => refB)
+      flush()
+      expect(cleanupA).toHaveBeenCalledTimes(2)
+      expect(refB).toHaveBeenCalledTimes(1)
+      expect(refB.mock.calls[0]?.[0]?.value).toBe('b')
+
+      // Unmounting calls refB(null) since refB returned no cleanup
+      unmount()
+      flush()
+      expect(refB).toHaveBeenLastCalledWith(null)
+    })
+
+    it('f20 inputRef works with native button radios and external form attribute', () => {
+      let currentInput: HTMLInputElement | null = null
+      render(() => (
+        <>
+          <Form id="ext-rg-form" />
+          <RadioGroup defaultValue="b" form="ext-rg-form" inputRef={(el) => (currentInput = el)}>
+            <Radio.Root
+              value="a"
+              nativeButton
+              render={(p) => <button {...p} />}
+              aria-label="Native A"
+            />
+            <Radio.Root
+              value="b"
+              nativeButton
+              render={(p) => <button {...p} />}
+              aria-label="Native B"
+            />
+          </RadioGroup>
+        </>
+      ))
+      flush()
+
+      expect(currentInput).toBeInstanceOf(HTMLInputElement)
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('b')
+      expect((currentInput as HTMLInputElement | null)?.getAttribute('form')).toBe('ext-rg-form')
+    })
+
+    it('keeps inputRef on first enabled DOM item A after controlled selecting A then clearing value', () => {
+      const [val, setVal] = createSignal<string | undefined>('a')
+      let currentInput: HTMLInputElement | null = null
+
+      render(() => (
+        <RadioGroup
+          value={val()}
+          onValueChange={(next) => setVal(next)}
+          inputRef={(el) => {
+            currentInput = el
+          }}
+        >
+          <Radio.Root value="a" aria-label="A" />
+          <Radio.Root value="b" aria-label="B" />
+        </RadioGroup>
+      ))
+      flush()
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('a')
+
+      setVal(undefined)
+      flush()
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('a')
+    })
+
+    it('switches inputRef from A to B when an ancestor native fieldset dynamically disables A', async () => {
+      let currentInput: HTMLInputElement | null = null
+      let fsA: HTMLFieldSetElement | undefined
+
+      render(() => (
+        <RadioGroup
+          inputRef={(el) => {
+            currentInput = el
+          }}
+        >
+          <fieldset ref={(el) => (fsA = el)}>
+            <Radio.Root value="a" aria-label="A" />
+          </fieldset>
+          <Radio.Root value="b" aria-label="B" />
+        </RadioGroup>
+      ))
+      flush()
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('a')
+
+      fsA!.disabled = true
+      await Promise.resolve()
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('b')
+
+      fsA!.disabled = false
+      await Promise.resolve()
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+      expect((currentInput as HTMLInputElement | null)?.value).toBe('a')
+    })
+
+    it('unbinds mixed inputRef array slots independently on all-disabled, ref swap, and unmount', () => {
+      const cleanup1 = vi.fn<() => void>()
+      const ref1Calls: Array<HTMLInputElement | null> = []
+      const ref1 = (el: HTMLInputElement | null) => {
+        ref1Calls.push(el)
+        if (el) {
+          return cleanup1
+        }
+      }
+      const ref2Calls: Array<HTMLInputElement | null> = []
+      const ref2 = (el: HTMLInputElement | null) => {
+        ref2Calls.push(el)
+      }
+      const cleanup3 = vi.fn<() => void>()
+      const ref3Calls: Array<HTMLInputElement | null> = []
+      const ref3 = (el: HTMLInputElement | null) => {
+        ref3Calls.push(el)
+        if (el) {
+          return cleanup3
+        }
+      }
+      const ref4Calls: Array<HTMLInputElement | null> = []
+      const ref4 = (el: HTMLInputElement | null) => {
+        ref4Calls.push(el)
+      }
+
+      const [allDisabled, setAllDisabled] = createSignal(false)
+      const [useSecondSet, setUseSecondSet] = createSignal(false)
+
+      const { unmount } = render(() => (
+        <RadioGroup
+          defaultValue="a"
+          disabled={allDisabled()}
+          inputRef={useSecondSet() ? ([ref3, ref4] as any) : ([ref1, ref2] as any)}
+        >
+          <Radio.Root value="a" aria-label="A" />
+          <Radio.Root value="b" aria-label="B" />
+        </RadioGroup>
+      ))
+      flush()
+
+      expect(ref1Calls).toHaveLength(1)
+      expect(ref1Calls[0]?.value).toBe('a')
+      expect(ref2Calls).toHaveLength(1)
+      expect(ref2Calls[0]?.value).toBe('a')
+
+      // All-disabled: slot 1 runs cleanup only (never called with null), slot 2 receives null
+      setAllDisabled(true)
+      flush()
+      expect(cleanup1).toHaveBeenCalledTimes(1)
+      expect(ref1Calls).toHaveLength(1)
+      expect(ref2Calls).toHaveLength(2)
+      expect(ref2Calls[1]).toBeNull()
+
+      // Re-enable -> rebinds both slots
+      setAllDisabled(false)
+      flush()
+      expect(ref1Calls).toHaveLength(2)
+      expect(ref1Calls[1]?.value).toBe('a')
+      expect(ref2Calls).toHaveLength(3)
+      expect(ref2Calls[2]?.value).toBe('a')
+
+      // Swap ref array -> old slot 1 runs cleanup only, old slot 2 gets null; new slots bind
+      setUseSecondSet(true)
+      flush()
+      expect(cleanup1).toHaveBeenCalledTimes(2)
+      expect(ref1Calls).toHaveLength(2)
+      expect(ref2Calls).toHaveLength(4)
+      expect(ref2Calls[3]).toBeNull()
+      expect(ref3Calls).toHaveLength(1)
+      expect(ref3Calls[0]?.value).toBe('a')
+      expect(ref4Calls).toHaveLength(1)
+      expect(ref4Calls[0]?.value).toBe('a')
+
+      // Unmount -> slot 3 runs cleanup only, slot 4 gets null
+      unmount()
+      flush()
+      expect(cleanup3).toHaveBeenCalledTimes(1)
+      expect(ref3Calls).toHaveLength(1)
+      expect(ref4Calls).toHaveLength(2)
+      expect(ref4Calls[1]).toBeNull()
+    })
+
+    it('projects actual eligible input.checked when a same-name native radio unchecks the registered radio', () => {
+      const validatorSpy = vi.fn<(value: unknown, formValues: Record<string, unknown>) => null>(
+        () => null,
+      )
+      const onFormSubmit = vi.fn<(formValues: Record<string, unknown>) => void>()
+
+      render(() => (
+        <Form onFormSubmit={(values) => onFormSubmit(values)}>
+          <Field.Root name="choice" validate={validatorSpy}>
+            <RadioGroup defaultValue="a" name="choice">
+              <Radio.Root value="a" aria-label="A" />
+              <Radio.Root value="b" aria-label="B" />
+            </RadioGroup>
+          </Field.Root>
+          <input type="radio" name="choice" value="native" aria-label="Native" />
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+      flush()
+
+      const nativeRadio = screen.getByLabelText('Native') as HTMLInputElement
+      nativeRadio.click()
+      flush()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+      flush()
+
+      expect(validatorSpy).toHaveBeenCalled()
+      const lastCall = validatorSpy.mock.calls.at(-1)
+      // 1st arg reads logical selection ('a'), 2nd arg reads projected form value (null)
+      expect(lastCall?.[0]).toBe('a')
+      expect(lastCall?.[1]?.choice).toBeNull()
+      expect(onFormSubmit).toHaveBeenCalledWith(expect.objectContaining({ choice: null }))
+    })
+
+    it.each([false, true])(
+      'synchronously updates native form validity and requestSubmit in the same task when selected Radio disabled toggles (nativeButton=%s)',
+      (nativeButton) => {
+        const [bDisabled, setBDisabled] = createSignal(false)
+        const submitted: Array<string | null> = []
+
+        render(() => (
+          <form
+            data-testid="native-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              const data = new FormData(event.currentTarget)
+              submitted.push(data.get('choice') as string | null)
+            }}
+          >
+            <RadioGroup name="choice" defaultValue="b" required>
+              <Radio.Root
+                value="a"
+                aria-label="A"
+                nativeButton={nativeButton}
+                render={nativeButton ? (p) => <button {...p} /> : undefined}
+              />
+              <Radio.Root
+                value="b"
+                aria-label="B"
+                disabled={bDisabled()}
+                nativeButton={nativeButton}
+                render={nativeButton ? (p) => <button {...p} /> : undefined}
+              />
+            </RadioGroup>
+          </form>
+        ))
+        flush()
+
+        const form = screen.getByTestId('native-form') as HTMLFormElement
+        expect(form.checkValidity()).toBe(true)
+
+        // Disable selected item B -> must immediately invalidate in the same task after flush()
+        setBDisabled(true)
+        flush()
+        expect(form.checkValidity()).toBe(false)
+        form.requestSubmit()
+        expect(submitted).toEqual([])
+
+        // Re-enable selected item B -> must immediately restore validity in the same task after flush()
+        setBDisabled(false)
+        flush()
+        expect(form.checkValidity()).toBe(true)
+        form.requestSubmit()
+        expect(submitted).toEqual(['b'])
+      },
+    )
   })
 })
