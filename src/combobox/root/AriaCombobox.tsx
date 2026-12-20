@@ -935,10 +935,12 @@ export function AriaCombobox<
   )
 
   let pendingAcceptedInteraction: {
+    token: number
     target: boolean
     interactionType: InteractionType
     instantType: 'click' | 'dismiss' | undefined
   } | null = null
+  let pendingAcceptedInteractionToken = 0
   let committedInteractionTarget = untrack(open)
   let committedInteractionType: InteractionType = ''
 
@@ -991,17 +993,23 @@ export function AriaCombobox<
         setUnmountPrevented(true)
       },
     })
-    props.onOpenChange?.(nextOpen, openDetails)
-    if (openDetails.isCanceled) {
-      return
-    }
     const nextInstantType: 'click' | 'dismiss' | undefined =
       !nextOpen && openDetails.reason === 'escape-key'
         ? 'dismiss'
         : nextOpen && openDetails.reason === 'list-navigation'
           ? 'click'
           : undefined
+    const interactionToken = ++pendingAcceptedInteractionToken
+    const clearPendingIfCurrent = () => {
+      if (pendingAcceptedInteraction?.token === interactionToken) {
+        pendingAcceptedInteraction = null
+      }
+    }
+    const finalizePendingInteraction = () => {
+      queueMicrotask(clearPendingIfCurrent)
+    }
     pendingAcceptedInteraction = {
+      token: interactionToken,
       target: nextOpen,
       interactionType: getLastInteractionType(
         untrack(resolvedOwnerDocument) ?? (typeof document !== 'undefined' ? document : undefined),
@@ -1009,6 +1017,16 @@ export function AriaCombobox<
         openDetails.event,
       ),
       instantType: nextInstantType,
+    }
+    try {
+      props.onOpenChange?.(nextOpen, openDetails)
+    } catch (error) {
+      clearPendingIfCurrent()
+      throw error
+    }
+    if (openDetails.isCanceled) {
+      clearPendingIfCurrent()
+      return
     }
     if (!nextOpen) {
       pendingOpenHighlight = null
@@ -1037,6 +1055,7 @@ export function AriaCombobox<
       if (preventUnmount) {
         // Keep mounted until actions.unmount() is called
         setOpenInternal(false)
+        finalizePendingInteraction()
         return
       }
     } else {
@@ -1066,6 +1085,7 @@ export function AriaCombobox<
       )
     }
     setOpenInternal(nextOpen)
+    finalizePendingInteraction()
   }
 
   let pendingQueryHighlight:
