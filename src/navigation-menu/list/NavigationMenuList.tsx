@@ -72,7 +72,7 @@ export function NavigationMenuList(props: NavigationMenuListProps): JSX.Element 
   const renderList = (): JSX.Element => (
     <Render
       defaultTag="ul"
-      data-base-ui-composite-root=""
+      data-base-ui-composite-root
       state={state}
       data-open={root.open()}
       {...rest}

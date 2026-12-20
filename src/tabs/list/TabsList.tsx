@@ -162,7 +162,7 @@ export function TabsList(props: TabsListProps): JSX.Element {
         defaultTag="div"
         state={state}
         role="tablist"
-        data-base-ui-composite-root=""
+        data-base-ui-composite-root
         aria-orientation={root.orientation() === 'vertical' ? 'vertical' : undefined}
         data-orientation={root.orientation()}
         data-activation-direction={root.tabActivationDirection()}

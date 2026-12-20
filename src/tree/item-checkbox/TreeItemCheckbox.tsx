@@ -85,7 +85,7 @@ export function TreeItemCheckbox(props: TreeItemCheckboxProps): JSX.Element {
         aria-hidden="true"
         tabindex={-1}
         disabled={isNativeButton() ? itemContext.item.disabled || undefined : undefined}
-        data-tree-checkbox=""
+        data-tree-checkbox
         data-checked={checked() ? '' : undefined}
         data-unchecked={unchecked() ? '' : undefined}
         data-indeterminate={indeterminate() ? '' : undefined}

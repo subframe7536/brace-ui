@@ -504,7 +504,7 @@ export function createPopupViewport(options: CreatePopupViewportOptions): PopupV
       <>
         <Show when={previousContentNode()}>
           <div
-            data-previous=""
+            data-previous
             inert
             ref={setPreviousContainerEl}
             style={previousContainerStyle()}
@@ -514,7 +514,7 @@ export function createPopupViewport(options: CreatePopupViewportOptions): PopupV
         <For each={[contentVersion()]}>
           {() => (
             <div
-              data-current=""
+              data-current
               ref={setCurrentContainerEl}
               data-starting-style={showStartingStyle() ? '' : undefined}
             >

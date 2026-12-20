@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { merge } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -15,13 +15,9 @@ export interface ComboboxIconProps extends BaseUIComponentProps<'span', Combobox
  * Documentation: [Base UI Combobox](https://base-ui.com/react/components/combobox)
  */
 export function ComboboxIcon(props: ComboboxIconProps): JSX.Element {
-  const rest = omit(props, 'children')
+  const merged = merge({ children: '▼' }, props)
 
-  return (
-    <Render defaultTag="span" aria-hidden="true" {...rest}>
-      {props.children ?? '▼'}
-    </Render>
-  )
+  return <Render defaultTag="span" aria-hidden="true" {...merged} />
 }
 
 export namespace ComboboxIcon {

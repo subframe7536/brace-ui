@@ -33,7 +33,7 @@ export function InternalBackdrop(props: InternalBackdropProps): JSX.Element {
       ref={props.ref}
       role="presentation"
       // Marks the element for outside-press detection, matching Base UI.
-      data-base-ui-inert=""
+      data-base-ui-inert
       inert={props.inert || undefined}
       style={{
         position: 'fixed',

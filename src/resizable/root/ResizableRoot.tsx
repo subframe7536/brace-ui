@@ -870,7 +870,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
           display: 'flex',
           'flex-direction': orientation() === 'horizontal' ? 'row' : 'column',
         }}
-        data-resizable-root=""
+        data-resizable-root
         data-orientation={orientation()}
         data-disabled={disabled() ? '' : undefined}
         data-resizing={resizing() ? '' : undefined}

@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createMemo, For, omit } from 'solid-js'
+import { createMemo, For } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -45,8 +45,6 @@ export function TreeIndentGuide(props: TreeIndentGuideProps): JSX.Element {
     Array.from({ length: Math.max(0, itemContext.item.level - 1) }, (_, index) => index),
   )
 
-  const elementProps = omit(props, 'children')
-
   return (
     <For each={depths()}>
       {(depth) => {
@@ -74,17 +72,15 @@ export function TreeIndentGuide(props: TreeIndentGuideProps): JSX.Element {
             defaultTag="span"
             state={state}
             aria-hidden="true"
-            {...elementProps}
-            data-tree-indent-guide=""
+            {...props}
+            data-tree-indent-guide
             data-depth={depth}
             data-level={itemContext.item.level}
             data-open={itemContext.item.open ? '' : undefined}
             data-closed={itemContext.item.hasChildren && !itemContext.item.open ? '' : undefined}
             data-selected={itemContext.item.selected ? '' : undefined}
             data-disabled={itemContext.item.disabled ? '' : undefined}
-          >
-            {props.children}
-          </Render>
+          />
         )
       }}
     </For>

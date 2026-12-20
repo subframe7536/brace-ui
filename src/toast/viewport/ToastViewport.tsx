@@ -315,7 +315,7 @@ export function ToastViewport(props: ToastViewportProps): JSX.Element {
         tabindex={0}
         role="button"
         aria-hidden="true"
-        data-base-ui-focus-guard=""
+        data-base-ui-focus-guard
         style={VISUALLY_HIDDEN_STYLE}
         onFocus={handleFocusGuard}
       />

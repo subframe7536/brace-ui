@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { merge } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -35,7 +35,7 @@ export function NavigationMenuIcon(props: NavigationMenuIconProps): JSX.Element 
     },
   }
 
-  const rest = omit(props, 'ref', 'children')
+  const merged = merge({ children: '▼' }, props)
 
   return (
     <Render
@@ -43,11 +43,8 @@ export function NavigationMenuIcon(props: NavigationMenuIconProps): JSX.Element 
       state={state}
       aria-hidden="true"
       data-popup-open={isActiveItem()}
-      {...rest}
-      ref={props.ref}
-    >
-      {props.children ?? '▼'}
-    </Render>
+      {...merged}
+    />
   )
 }
 

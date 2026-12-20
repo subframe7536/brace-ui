@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { merge } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -42,13 +42,16 @@ export function FileFieldItemName(props: FileFieldItemNameProps): JSX.Element {
     },
   }
 
-  const rest = omit(props, 'children')
-
-  return (
-    <Render defaultTag="span" state={state} data-disabled={disabled()} {...rest}>
-      {props.children ?? name()}
-    </Render>
+  const merged = merge(
+    {
+      get children() {
+        return name()
+      },
+    },
+    props,
   )
+
+  return <Render defaultTag="span" state={state} data-disabled={disabled()} {...merged} />
 }
 
 export namespace FileFieldItemName {

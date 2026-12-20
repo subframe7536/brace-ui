@@ -143,7 +143,7 @@ export function FocusGuard(props: FocusGuardProps): JSX.Element {
       tabindex={0}
       aria-hidden="true"
       style={VISUALLY_HIDDEN_STYLE}
-      data-base-ui-focus-guard=""
+      data-base-ui-focus-guard
       data-type={props.type}
       onFocus={(event) => props.onFocus(event)}
     />

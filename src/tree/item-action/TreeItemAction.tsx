@@ -1,5 +1,4 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -35,13 +34,7 @@ export function TreeItemAction(props: TreeItemActionProps): JSX.Element {
     },
   }
 
-  const elementProps = omit(props, 'children')
-
-  return (
-    <Render defaultTag="div" state={state} {...elementProps} data-tree-action="">
-      {props.children}
-    </Render>
-  )
+  return <Render defaultTag="div" state={state} {...props} data-tree-action />
 }
 
 export namespace TreeItemAction {

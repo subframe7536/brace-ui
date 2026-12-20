@@ -1,5 +1,4 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -53,22 +52,18 @@ export function TreeItemIndicator(props: TreeItemIndicatorProps): JSX.Element {
     },
   }
 
-  const elementProps = omit(props, 'children')
-
   return (
     <Render
       defaultTag="span"
       state={state}
-      {...elementProps}
+      {...props}
       aria-hidden="true"
       data-open={itemContext.item.open ? '' : undefined}
       data-closed={itemContext.item.hasChildren && !itemContext.item.open ? '' : undefined}
       data-leaf={itemContext.item.leaf ? '' : undefined}
       data-loading={itemContext.item.loading ? '' : undefined}
       data-disabled={itemContext.item.disabled ? '' : undefined}
-    >
-      {props.children}
-    </Render>
+    />
   )
 }
 

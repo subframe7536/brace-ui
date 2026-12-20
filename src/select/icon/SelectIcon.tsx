@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { merge } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -24,7 +24,7 @@ export function SelectIcon(props: SelectIconProps): JSX.Element {
     },
   }
 
-  const rest = omit(props, 'children')
+  const merged = merge({ children: '▼' }, props)
 
   return (
     <Render
@@ -32,10 +32,8 @@ export function SelectIcon(props: SelectIconProps): JSX.Element {
       state={state}
       aria-hidden="true"
       data-popup-open={ctx.open()}
-      {...rest}
-    >
-      {props.children ?? '▼'}
-    </Render>
+      {...merged}
+    />
   )
 }
 

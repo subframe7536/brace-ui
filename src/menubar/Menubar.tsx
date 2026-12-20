@@ -284,7 +284,7 @@ export function Menubar(props: MenubarProps): JSX.Element {
         defaultTag="div"
         state={state}
         role="menubar"
-        data-base-ui-composite-root=""
+        data-base-ui-composite-root
         id={id()}
         aria-orientation={orientation()}
         data-modal={modal()}

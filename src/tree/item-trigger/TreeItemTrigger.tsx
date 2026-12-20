@@ -65,7 +65,7 @@ export function TreeItemTrigger(props: TreeItemTriggerProps): JSX.Element {
       state={state}
       {...elementProps}
       aria-hidden="true"
-      data-tree-trigger=""
+      data-tree-trigger
       data-open={itemContext.item.open ? '' : undefined}
       data-closed={itemContext.item.hasChildren && !itemContext.item.open ? '' : undefined}
       data-leaf={itemContext.item.leaf ? '' : undefined}

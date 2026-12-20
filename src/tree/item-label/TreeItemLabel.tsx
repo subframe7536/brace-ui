@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { omit, Show } from 'solid-js'
+import { merge } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -42,15 +42,16 @@ export function TreeItemLabel(props: TreeItemLabelProps): JSX.Element {
     },
   }
 
-  const elementProps = omit(props, 'children')
-
-  return (
-    <Render defaultTag="span" state={state} {...elementProps}>
-      <Show when={props.children !== undefined} fallback={itemContext.item.label}>
-        {props.children}
-      </Show>
-    </Render>
+  const merged = merge(
+    {
+      get children() {
+        return itemContext.item.label
+      },
+    },
+    props,
   )
+
+  return <Render defaultTag="span" state={state} {...merged} />
 }
 
 export namespace TreeItemLabel {

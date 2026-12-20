@@ -471,7 +471,7 @@ export function ResizableHandle(props: ResizableHandleProps): JSX.Element {
     >
       <Show when={startIntersectionVisible()}>
         <div
-          data-resizable-start-target=""
+          data-resizable-start-target
           style={getIntersectionTargetStyle(ctx.orientation(), 'start')}
           onMouseEnter={() => onIntersectionMouseEnter('start')}
           onMouseLeave={onIntersectionMouseLeave}
@@ -480,7 +480,7 @@ export function ResizableHandle(props: ResizableHandleProps): JSX.Element {
       {props.children}
       <Show when={endIntersectionVisible()}>
         <div
-          data-resizable-end-target=""
+          data-resizable-end-target
           style={getIntersectionTargetStyle(ctx.orientation(), 'end')}
           onMouseEnter={() => onIntersectionMouseEnter('end')}
           onMouseLeave={onIntersectionMouseLeave}

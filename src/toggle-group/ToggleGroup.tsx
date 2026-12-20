@@ -254,7 +254,7 @@ export function ToggleGroup<Value extends string = string>(
         defaultTag="div"
         state={state}
         role="group"
-        data-base-ui-composite-root=""
+        data-base-ui-composite-root
         data-disabled={disabled()}
         data-multiple={multiple()}
         data-orientation={orientation()}

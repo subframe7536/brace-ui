@@ -211,7 +211,7 @@ export function ToolbarRoot(props: ToolbarRootProps): JSX.Element {
         defaultTag="div"
         state={state}
         role="toolbar"
-        data-base-ui-composite-root=""
+        data-base-ui-composite-root
         aria-orientation={orientation()}
         data-orientation={orientation()}
         data-disabled={disabled()}

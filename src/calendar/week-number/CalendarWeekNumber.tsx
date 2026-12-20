@@ -59,7 +59,7 @@ export function CalendarWeekNumber(props: CalendarWeekNumberProps): JSX.Element 
       style={props.style}
       scope={props.scope ?? 'row'}
       aria-label={props['aria-label'] ?? `Week ${weekNumber()}`}
-      data-week-number=""
+      data-week-number
     >
       {props.children ?? weekNumber()}
     </Render>
