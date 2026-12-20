@@ -62,6 +62,7 @@ describe('drawer.Root', () => {
       expect(screen.getByRole('dialog')).toBeTruthy()
       fireEvent.pointerDown(document.body, { button: 0, pointerId: 1, pointerType: 'mouse' })
       fireEvent.pointerUp(document.body, { button: 0, pointerId: 1, pointerType: 'mouse' })
+      fireEvent.click(document.body, { button: 0, detail: 1 })
       expect(screen.queryByRole('dialog')).toBeNull()
     })
 
@@ -245,6 +246,7 @@ describe('drawer.Root', () => {
 
       fireEvent.pointerDown(document.body, { button: 0, pointerId: 1, pointerType: 'mouse' })
       fireEvent.pointerUp(document.body, { button: 0, pointerId: 1, pointerType: 'mouse' })
+      fireEvent.click(document.body, { button: 0, detail: 1 })
 
       expect(onOpenChange).toHaveBeenCalledWith(
         false,
@@ -425,6 +427,7 @@ describe('drawer.Root', () => {
       expect(screen.getByTestId('popup')).toBeTruthy()
       fireEvent.pointerDown(document.body, { button: 0, pointerId: 1, pointerType: 'mouse' })
       fireEvent.pointerUp(document.body, { button: 0, pointerId: 1, pointerType: 'mouse' })
+      fireEvent.click(document.body, { button: 0, detail: 1 })
       expect(screen.queryByTestId('popup')).toBeNull()
     })
   })
@@ -1245,5 +1248,77 @@ describe('audit regression C1: Drawer.Root preventScroll', () => {
     flush()
     expect(document.body.style.overflow).not.toBe('hidden')
     unmount2()
+  })
+})
+
+describe('audit regression F13: modal Drawer backdrop closes on click, not pointerdown', () => {
+  it('stays open on backdrop pointerdown and closes on full click', () => {
+    render(() => (
+      <Drawer.Root defaultOpen modal>
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport>
+            <Drawer.Popup data-testid="popup">Drawer content</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ))
+
+    const backdrop = screen.getByTestId('backdrop')
+    fireEvent.pointerDown(backdrop, { button: 0, pointerId: 1, pointerType: 'mouse' })
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    fireEvent.pointerUp(backdrop, { button: 0, pointerId: 1, pointerType: 'mouse' })
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    fireEvent.click(backdrop, { button: 0, detail: 1 })
+    expect(screen.queryByTestId('popup')).toBeNull()
+  })
+
+  it('f13: stays open on backdrop-to-popup drag and popup-to-backdrop drag, while closing on normal full click', () => {
+    render(() => (
+      <Drawer.Root defaultOpen modal>
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup data-testid="popup">Drawer content</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ))
+
+    const backdrop = screen.getByTestId('backdrop')
+    const viewport = screen.getByTestId('viewport')
+    const popup = screen.getByTestId('popup')
+
+    // Outside (backdrop) -> Inside (popup) -> browser dispatches click on common ancestor (document.body)
+    fireEvent.pointerDown(backdrop, { button: 0, pointerId: 1, pointerType: 'mouse' })
+    fireEvent.pointerUp(popup, { button: 0, pointerId: 1, pointerType: 'mouse' })
+    fireEvent.click(document.body, { button: 0, detail: 1 })
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    // Outside (viewport) -> Inside (popup) -> click on viewport
+    fireEvent.pointerDown(viewport, { button: 0, pointerId: 2, pointerType: 'mouse' })
+    fireEvent.pointerUp(popup, { button: 0, pointerId: 2, pointerType: 'mouse' })
+    fireEvent.click(viewport, { button: 0, detail: 1 })
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    // Inside (popup) -> Outside (backdrop) -> click on common ancestor
+    fireEvent.pointerDown(popup, { button: 0, pointerId: 3, pointerType: 'mouse' })
+    fireEvent.pointerUp(backdrop, { button: 0, pointerId: 3, pointerType: 'mouse' })
+    fireEvent.click(document.body, { button: 0, detail: 1 })
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    // Right-click on backdrop does not close
+    fireEvent.pointerDown(backdrop, { button: 2, pointerId: 4, pointerType: 'mouse' })
+    fireEvent.pointerUp(backdrop, { button: 2, pointerId: 4, pointerType: 'mouse' })
+    fireEvent.click(backdrop, { button: 2, detail: 1 })
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    // Normal full primary click on backdrop still closes
+    fireEvent.pointerDown(backdrop, { button: 0, pointerId: 5, pointerType: 'mouse' })
+    fireEvent.pointerUp(backdrop, { button: 0, pointerId: 5, pointerType: 'mouse' })
+    fireEvent.click(backdrop, { button: 0, detail: 1 })
+    expect(screen.queryByTestId('popup')).toBeNull()
   })
 })

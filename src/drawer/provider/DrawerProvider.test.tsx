@@ -19,7 +19,7 @@ describe('drawer.Provider, Drawer.Indent, and Drawer.IndentBackground', () => {
       <Drawer.Provider>
         <Drawer.IndentBackground data-testid="indent-bg" />
         <Drawer.Indent data-testid="indent">
-          <Drawer.Root>
+          <Drawer.Root disablePointerDismissal>
             <Drawer.Trigger>Open One</Drawer.Trigger>
             <Drawer.Portal>
               <Drawer.Viewport>

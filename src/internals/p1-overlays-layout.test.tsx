@@ -522,7 +522,10 @@ describe('p1 Overlays & Layout', () => {
         expect(screen.getByTestId('pop-timing-popup')).toBeTruthy()
 
         // Simulate browser pointerdown dismissal followed by native mousedown blur back to body
-        fireEvent.pointerDown(screen.getByTestId('outside-div'))
+        const outsideDiv = screen.getByTestId('outside-div')
+        fireEvent.pointerDown(outsideDiv, { button: 0, pointerType: 'mouse' })
+        fireEvent.pointerUp(outsideDiv, { button: 0, pointerType: 'mouse' })
+        fireEvent.click(outsideDiv, { button: 0, detail: 1 })
         flush()
         expect(document.activeElement).toBe(finalTarget)
         finalTarget!.blur()
@@ -669,7 +672,9 @@ describe('p1 Overlays & Layout', () => {
         // Case 1: outside press on outsideBtn, then native mousedown focuses outsideBtn -> explicit finalFocus wins.
         fireEvent.click(trigger)
         flush()
-        fireEvent.pointerDown(outsideBtn)
+        fireEvent.pointerDown(outsideBtn, { button: 0, pointerType: 'mouse' })
+        fireEvent.pointerUp(outsideBtn, { button: 0, pointerType: 'mouse' })
+        fireEvent.click(outsideBtn, { button: 0, detail: 1 })
         flush()
         outsideBtn.focus()
         expect(document.activeElement).toBe(outsideBtn)
@@ -679,7 +684,9 @@ describe('p1 Overlays & Layout', () => {
         // Case 2: outside press closes popover, then a later interaction focuses laterTarget before 0ms task -> do NOT steal focus.
         fireEvent.click(trigger)
         flush()
-        fireEvent.pointerDown(outsideBtn)
+        fireEvent.pointerDown(outsideBtn, { button: 0, pointerType: 'mouse' })
+        fireEvent.pointerUp(outsideBtn, { button: 0, pointerType: 'mouse' })
+        fireEvent.click(outsideBtn, { button: 0, detail: 1 })
         flush()
         laterTarget.focus()
         expect(document.activeElement).toBe(laterTarget)
@@ -689,7 +696,9 @@ describe('p1 Overlays & Layout', () => {
         // Case 3: outside press on an ancestor container (e.g. document.body), then a later interaction focuses a descendant element -> do NOT steal focus.
         fireEvent.click(trigger)
         flush()
-        fireEvent.pointerDown(document.body)
+        fireEvent.pointerDown(document.body, { button: 0, pointerType: 'mouse' })
+        fireEvent.pointerUp(document.body, { button: 0, pointerType: 'mouse' })
+        fireEvent.click(document.body, { button: 0, detail: 1 })
         flush()
         laterTarget.focus()
         expect(document.activeElement).toBe(laterTarget)

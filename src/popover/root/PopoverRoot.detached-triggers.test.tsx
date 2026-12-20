@@ -468,10 +468,16 @@ describe('popover.Root detached triggers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'One' }))
     expect(screen.getByRole('dialog')).toBeTruthy()
 
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside' }), {
+    const outsideBtn = screen.getByRole('button', { name: 'Outside' })
+    fireEvent.pointerDown(outsideBtn, {
       button: 0,
       pointerType: 'mouse',
     })
+    fireEvent.pointerUp(outsideBtn, {
+      button: 0,
+      pointerType: 'mouse',
+    })
+    fireEvent.click(outsideBtn, { button: 0, detail: 1 })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
