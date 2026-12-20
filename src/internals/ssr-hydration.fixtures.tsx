@@ -100,6 +100,25 @@ export function ScrollAreaFixture(props: {
   )
 }
 
+export function SliderPrehydrationFixture(props: {
+  nonce?: string
+  thumbAlignment?: 'edge' | 'edge-client-only'
+}): JSX.Element {
+  return (
+    <CSPProvider nonce={props.nonce}>
+      <Slider.Root defaultValue={[25, 75]} thumbAlignment={props.thumbAlignment ?? 'edge'}>
+        <Slider.Control data-testid="ssr-slider-control">
+          <Slider.Track>
+            <Slider.Indicator data-testid="ssr-slider-indicator" />
+            <Slider.Thumb data-testid="ssr-slider-thumb-0" index={0} />
+            <Slider.Thumb data-testid="ssr-slider-thumb-1" index={1} />
+          </Slider.Track>
+        </Slider.Control>
+      </Slider.Root>
+    </CSPProvider>
+  )
+}
+
 export function SelectionProjectionFixture(): JSX.Element {
   return (
     <div data-testid="selection-projection-ssr">

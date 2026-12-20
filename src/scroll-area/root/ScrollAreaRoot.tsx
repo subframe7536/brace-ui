@@ -244,6 +244,8 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
   let cornerNode: HTMLDivElement | null = null
 
   let activePointerId: number | null = null
+  let activeDragScrollbar: HTMLDivElement | null = null
+  let activeDragThumb: HTMLDivElement | null = null
   let startY = 0
   let startX = 0
   let startScrollTop = 0
@@ -315,12 +317,17 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
     }
 
     const thumb = currentOrientation === 'vertical' ? thumbYNode : thumbXNode
+    activeDragScrollbar = currentOrientation === 'vertical' ? scrollbarYNode : scrollbarXNode
+    activeDragThumb = thumb
     thumb?.setPointerCapture?.(event.pointerId)
   }
 
   function cleanupPointerDrag(updateSignals: boolean): void {
     const pointerId = activePointerId
+    const thumb = activeDragThumb ?? (currentOrientation === 'vertical' ? thumbYNode : thumbXNode)
     activePointerId = null
+    activeDragScrollbar = null
+    activeDragThumb = null
     if (updateSignals) {
       setDragging(false)
     }
@@ -328,7 +335,6 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
       if (updateSignals) {
         ;(currentOrientation === 'vertical' ? setScrollingY : setScrollingX)(false)
       }
-      const thumb = currentOrientation === 'vertical' ? thumbYNode : thumbXNode
       if (thumb?.hasPointerCapture?.(pointerId)) {
         thumb.releasePointerCapture?.(pointerId)
       }
@@ -341,7 +347,12 @@ export function ScrollAreaRoot(props: ScrollAreaRootProps): JSX.Element {
     }
   }
 
-  function resetPointerDrag(): void {
+  function resetPointerDrag(scrollbarEl?: HTMLDivElement | null): void {
+    if (scrollbarEl !== undefined) {
+      if (activePointerId === null || activeDragScrollbar !== scrollbarEl) {
+        return
+      }
+    }
     cleanupPointerDrag(true)
   }
 

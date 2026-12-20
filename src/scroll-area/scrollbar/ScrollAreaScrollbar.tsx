@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createSignal, omit, untrack } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useDirection } from '../../internals/direction-context'
 import { composeHandlers } from '../../internals/events'
@@ -63,9 +63,12 @@ export function ScrollAreaScrollbar(props: ScrollAreaScrollbarProps): JSX.Elemen
   const [scrollbarEl, setScrollbarEl] = createSignal<HTMLDivElement | null>(null)
 
   const hideTrackUntilMeasured = (): boolean => !root.hasMeasuredScrollbar() && !keepMounted()
-  const isHidden = (): boolean =>
-    root.scrollbarMode() === 'native' || (vertical() ? root.hiddenState().y : root.hiddenState().x)
-  const shouldRender = (): boolean => keepMounted() || !isHidden()
+  const isHidden = createMemo(
+    () =>
+      root.scrollbarMode() === 'native' ||
+      (vertical() ? root.hiddenState().y : root.hiddenState().x),
+  )
+  const shouldRender = createMemo(() => keepMounted() || !isHidden())
   const scrolling = (): boolean => (vertical() ? root.scrollingY() : root.scrollingX())
 
   createEffect(
@@ -86,7 +89,7 @@ export function ScrollAreaScrollbar(props: ScrollAreaScrollbarProps): JSX.Elemen
       }
 
       return () => {
-        root.resetPointerDrag()
+        root.resetPointerDrag(el)
         if (isVertical && root.getScrollbarYElement() === el) {
           root.setScrollbarYElement(null)
         } else if (!isVertical && root.getScrollbarXElement() === el) {

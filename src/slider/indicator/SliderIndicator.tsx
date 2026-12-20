@@ -60,7 +60,7 @@ export interface SliderIndicatorProps extends BaseUIComponentProps<'div', Slider
  * Documentation: [Base UI Slider](https://base-ui.com/react/components/slider)
  */
 export function SliderIndicator(props: SliderIndicatorProps): JSX.Element {
-  const { indicatorPosition, inset, state } = useSliderRootContext()
+  const { indicatorPosition, inset, renderBeforeHydration, state } = useSliderRootContext()
 
   const computedStyle = (): JSX.CSSProperties => {
     const vertical = state.orientation === 'vertical'
@@ -77,6 +77,7 @@ export function SliderIndicator(props: SliderIndicatorProps): JSX.Element {
     <Render
       defaultTag="div"
       state={state}
+      data-base-ui-slider-indicator={renderBeforeHydration() ? '' : undefined}
       data-dragging={state.dragging}
       data-orientation={state.orientation}
       data-disabled={state.disabled}
