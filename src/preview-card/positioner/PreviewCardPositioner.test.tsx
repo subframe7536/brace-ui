@@ -106,23 +106,82 @@ describe('<PreviewCard.Positioner />', () => {
     expect(positioner.style.position).toBe('absolute')
   })
 
-  it('supports custom anchor element', () => {
+  it('supports custom anchor element and positions relative to it instead of the trigger', async () => {
     const customAnchor = document.createElement('div')
+    customAnchor.getBoundingClientRect = () =>
+      ({
+        x: 240,
+        y: 180,
+        top: 180,
+        left: 240,
+        right: 360,
+        bottom: 230,
+        width: 120,
+        height: 50,
+        toJSON: () => {},
+      }) as DOMRect
     document.body.append(customAnchor)
+
+    const [anchor, setAnchor] = createSignal<HTMLElement | undefined>(undefined)
 
     try {
       render(() => (
         <PreviewCard.Root open>
-          <PreviewCard.Trigger href="#">Link</PreviewCard.Trigger>
+          <PreviewCard.Trigger
+            href="#"
+            ref={(el) => {
+              el.getBoundingClientRect = () =>
+                ({
+                  x: 10,
+                  y: 20,
+                  top: 20,
+                  left: 10,
+                  right: 50,
+                  bottom: 40,
+                  width: 40,
+                  height: 20,
+                  toJSON: () => {},
+                }) as DOMRect
+            }}
+          >
+            Link
+          </PreviewCard.Trigger>
           <PreviewCard.Portal>
-            <PreviewCard.Positioner data-testid="positioner" anchor={customAnchor}>
+            <PreviewCard.Positioner
+              data-testid="positioner"
+              anchor={anchor()}
+              collisionAvoidance={{ side: 'none', align: 'none' }}
+            >
               <PreviewCard.Popup>Content</PreviewCard.Popup>
             </PreviewCard.Positioner>
           </PreviewCard.Portal>
         </PreviewCard.Root>
       ))
+      flush()
 
-      expect(screen.getByTestId('positioner').hasAttribute('data-open')).toBe(true)
+      const positioner = screen.getByTestId('positioner')
+      expect(positioner.hasAttribute('data-open')).toBe(true)
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+      flush()
+      expect(positioner.style.getPropertyValue('--anchor-width')).toBe('40px')
+      expect(positioner.style.getPropertyValue('--anchor-height')).toBe('20px')
+      const triggerTransform = positioner.style.transform
+      expect(triggerTransform).toContain('30px, 40px')
+
+      setAnchor(customAnchor)
+      flush()
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+      flush()
+
+      expect(positioner.style.getPropertyValue('--anchor-width')).toBe('120px')
+      expect(positioner.style.getPropertyValue('--anchor-height')).toBe('50px')
+      expect(positioner.style.transform).not.toBe(triggerTransform)
+      expect(positioner.style.transform).toContain('300px, 230px')
     } finally {
       customAnchor.remove()
     }

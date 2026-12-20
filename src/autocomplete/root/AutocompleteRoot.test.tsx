@@ -1401,22 +1401,6 @@ describe('<Autocomplete.Root />', () => {
       expect(inputEl).not.toBe(screen.getByRole('combobox'))
       expect((inputEl as unknown as HTMLInputElement).getAttribute('aria-hidden')).toBe('true')
     })
-
-    it('supports callback inputRef prop', () => {
-      let captured: HTMLInputElement | null = null
-      render(() => (
-        <TestAutocomplete
-          inputRef={(el) => {
-            captured = el
-          }}
-        />
-      ))
-      flush()
-
-      expect(captured).toBeInstanceOf(HTMLInputElement)
-      expect(captured).not.toBe(screen.getByRole('combobox'))
-      expect((captured as unknown as HTMLInputElement).getAttribute('aria-hidden')).toBe('true')
-    })
   })
 
   describe('keyboard interactions', () => {

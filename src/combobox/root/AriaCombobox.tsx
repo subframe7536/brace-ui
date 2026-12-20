@@ -935,14 +935,23 @@ export function AriaCombobox<
   )
 
   let pendingAcceptedInteraction: {
+    token: number
     target: boolean
     interactionType: InteractionType
+    instantType: 'click' | 'dismiss' | undefined
+    isCanceled: () => boolean
   } | null = null
+  let pendingAcceptedInteractionToken = 0
+  let committedInteractionToken = 0
   let committedInteractionTarget = untrack(open)
   let committedInteractionType: InteractionType = ''
 
   const resolveInteractionType = (targetOpen: boolean): InteractionType => {
-    if (pendingAcceptedInteraction && pendingAcceptedInteraction.target === targetOpen) {
+    if (
+      pendingAcceptedInteraction &&
+      !pendingAcceptedInteraction.isCanceled() &&
+      pendingAcceptedInteraction.target === targetOpen
+    ) {
       return pendingAcceptedInteraction.interactionType
     }
     if (committedInteractionTarget === targetOpen) {
@@ -951,14 +960,20 @@ export function AriaCombobox<
     return ''
   }
 
-  createEffect(open, (isOpen) => {
+  createEffect(open, (isOpen, prevOpen) => {
     const pending = pendingAcceptedInteraction
     pendingAcceptedInteraction = null
     committedInteractionTarget = isOpen
-    if (pending && pending.target === isOpen) {
+    if (pending && !pending.isCanceled() && pending.target === isOpen) {
+      committedInteractionToken = pending.token
       committedInteractionType = pending.interactionType
+      setInstantType(pending.instantType)
     } else {
+      committedInteractionToken = 0
       committedInteractionType = ''
+      if (prevOpen !== undefined && isOpen !== prevOpen) {
+        setInstantType(undefined)
+      }
     }
   })
 
@@ -986,24 +1001,46 @@ export function AriaCombobox<
         setUnmountPrevented(true)
       },
     })
-    props.onOpenChange?.(nextOpen, openDetails)
-    if (openDetails.isCanceled) {
-      return
+    const nextInstantType: 'click' | 'dismiss' | undefined =
+      !nextOpen && openDetails.reason === 'escape-key'
+        ? 'dismiss'
+        : nextOpen && openDetails.reason === 'list-navigation'
+          ? 'click'
+          : undefined
+    const interactionToken = ++pendingAcceptedInteractionToken
+    const clearPendingIfCurrent = () => {
+      if (pendingAcceptedInteraction?.token === interactionToken) {
+        pendingAcceptedInteraction = null
+      }
+    }
+    const finalizePendingInteraction = () => {
+      queueMicrotask(clearPendingIfCurrent)
     }
     pendingAcceptedInteraction = {
+      token: interactionToken,
       target: nextOpen,
       interactionType: getLastInteractionType(
         untrack(resolvedOwnerDocument) ?? (typeof document !== 'undefined' ? document : undefined),
         openDetails.reason,
         openDetails.event,
       ),
+      instantType: nextInstantType,
+      isCanceled: () => openDetails.isCanceled,
     }
-    if (!nextOpen && openDetails.reason === 'escape-key') {
-      setInstantType('dismiss')
-    } else if (nextOpen && openDetails.reason === 'list-navigation') {
-      setInstantType('click')
-    } else {
-      setInstantType(undefined)
+    try {
+      props.onOpenChange?.(nextOpen, openDetails)
+    } catch (error) {
+      clearPendingIfCurrent()
+      throw error
+    }
+    if (openDetails.isCanceled) {
+      clearPendingIfCurrent()
+      if (committedInteractionToken === interactionToken) {
+        committedInteractionToken = 0
+        committedInteractionType = ''
+        setInstantType(undefined)
+      }
+      return
     }
     if (!nextOpen) {
       pendingOpenHighlight = null
@@ -1032,6 +1069,7 @@ export function AriaCombobox<
       if (preventUnmount) {
         // Keep mounted until actions.unmount() is called
         setOpenInternal(false)
+        finalizePendingInteraction()
         return
       }
     } else {
@@ -1061,6 +1099,7 @@ export function AriaCombobox<
       )
     }
     setOpenInternal(nextOpen)
+    finalizePendingInteraction()
   }
 
   let pendingQueryHighlight:

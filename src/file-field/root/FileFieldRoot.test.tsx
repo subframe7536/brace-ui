@@ -817,7 +817,9 @@ describe('<FileField.Root />', () => {
       const f1 = createTestFile('one.txt', 10, 'text/plain')
       const f2 = createTestFile('two.txt', 20, 'text/plain')
 
-      const addedToTransfers: Array<Array<File>> = []
+      // Install a writable files slot on the input element so jsdom (which rejects non-native FileList
+      // on HTMLInputElement.prototype.files) records actual `input.files = dataTransfer.files` assignments.
+      let assignedFiles: FileList | null = null
       class MockDataTransfer {
         #files: Array<File> = []
         items = {
@@ -825,30 +827,52 @@ describe('<FileField.Root />', () => {
             this.#files.push(file)
           },
         }
-        get files() {
-          addedToTransfers.push([...this.#files])
-          return this.#files as unknown as FileList
+        get files(): FileList {
+          const list = [...this.#files] as unknown as FileList & {
+            item: (i: number) => File | null
+          }
+          list.item = (index: number) => this.#files[index] ?? null
+          return list
         }
       }
 
       vi.stubGlobal('DataTransfer', MockDataTransfer)
 
       const first = render(() => (
-        <FileField.Root multiple defaultValue={[f1]}>
-          <FileField.HiddenInput data-testid="input" />
-          <FileField.Clear>Clear</FileField.Clear>
-        </FileField.Root>
+        <form data-testid="upload-form">
+          <FileField.Root name="docs" multiple defaultValue={[f1]}>
+            <FileField.HiddenInput
+              data-testid="input"
+              ref={(el) => {
+                Object.defineProperty(el, 'files', {
+                  configurable: true,
+                  get: () => assignedFiles,
+                  set: (next: FileList | null) => {
+                    assignedFiles = next
+                  },
+                })
+              }}
+            />
+            <FileField.Clear>Clear</FileField.Clear>
+          </FileField.Root>
+        </form>
       ))
       flush()
 
       const input = screen.getByTestId('input') as HTMLInputElement
-      expect(addedToTransfers.at(-1)).toEqual([f1])
+      expect(Array.from(input.files ?? [])).toEqual([f1])
 
-      selectFilesOnInput(input, [f2])
-      expect(addedToTransfers.at(-1)).toEqual([f1, f2])
+      // Trigger a change with f2 using the writable files slot so syncInputFiles writes back [f1, f2].
+      const nextSelection = new MockDataTransfer()
+      nextSelection.items.add(f2)
+      input.files = nextSelection.files
+      fireEvent.change(input)
+      flush()
+      expect(Array.from(input.files ?? [])).toEqual([f1, f2])
 
       fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
-      expect(addedToTransfers.at(-1)).toEqual([])
+      flush()
+      expect(Array.from(input.files ?? [])).toEqual([])
       first.unmount()
 
       // Graceful fallback when DataTransfer is undefined

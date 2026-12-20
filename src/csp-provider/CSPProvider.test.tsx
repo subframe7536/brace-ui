@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { useCSPContext } from '../internals/csp-context'
 import { PasswordField } from '../password-field'
 import { ScrollArea } from '../scroll-area'
-import { Select } from '../select'
 
 import { CSPProvider } from './index'
 
@@ -81,21 +80,24 @@ describe('<CSPProvider />', () => {
     expect(screen.getByTestId('inner').getAttribute('data-disable-style-elements')).toBe('true')
   })
 
-  it('does not render Select inline style tags when disableStyleElements is true', () => {
+  it('omits ScrollArea inline style tags when disableStyleElements is true and renders them when false', () => {
+    const enabled = render(() => (
+      <CSPProvider disableStyleElements={false}>
+        <ScrollArea.Root>
+          <ScrollArea.Viewport />
+        </ScrollArea.Root>
+      </CSPProvider>
+    ))
+
+    expect(queryDisableScrollbarStyle()).not.toBeNull()
+    enabled.unmount()
+    expect(queryDisableScrollbarStyle()).toBeNull()
+
     render(() => (
       <CSPProvider disableStyleElements>
-        <Select.Root defaultOpen>
-          <Select.Trigger>
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Positioner>
-              <Select.Popup>
-                <Select.Item value="a">a</Select.Item>
-              </Select.Popup>
-            </Select.Positioner>
-          </Select.Portal>
-        </Select.Root>
+        <ScrollArea.Root>
+          <ScrollArea.Viewport />
+        </ScrollArea.Root>
       </CSPProvider>
     ))
 

@@ -143,16 +143,25 @@ describe('<ScrollArea.Viewport />', () => {
     expect(capturedRef).toBe(screen.getByTestId('viewport'))
   })
 
-  it('assigns a unique data-id ending in -viewport', () => {
+  it('assigns unique data-id values ending in -viewport across simultaneous instances', () => {
     render(() => (
-      <ScrollArea.Root>
-        <ScrollArea.Viewport data-testid="viewport" />
-      </ScrollArea.Root>
+      <>
+        <ScrollArea.Root>
+          <ScrollArea.Viewport data-testid="viewport-1" />
+        </ScrollArea.Root>
+        <ScrollArea.Root>
+          <ScrollArea.Viewport data-testid="viewport-2" />
+        </ScrollArea.Root>
+      </>
     ))
 
-    const dataId = screen.getByTestId('viewport').getAttribute('data-id')
-    expect(dataId).toBeTruthy()
-    expect(dataId?.endsWith('-viewport')).toBe(true)
+    const dataId1 = screen.getByTestId('viewport-1').getAttribute('data-id')
+    const dataId2 = screen.getByTestId('viewport-2').getAttribute('data-id')
+    expect(dataId1).toBeTruthy()
+    expect(dataId2).toBeTruthy()
+    expect(dataId1?.endsWith('-viewport')).toBe(true)
+    expect(dataId2?.endsWith('-viewport')).toBe(true)
+    expect(dataId1).not.toBe(dataId2)
   })
 
   it('updates overflow CSS variables and data attributes on scroll and ResizeObserver', () => {
@@ -621,7 +630,7 @@ describe('<ScrollArea.Viewport />', () => {
     expect(screen.queryByTestId('viewport')).toBeNull()
   })
 
-  it('handles finite animations finishing inside viewport by recomputing thumb position', async () => {
+  it('handles finite animations finishing inside viewport by recomputing thumb size and position', async () => {
     vi.useFakeTimers()
 
     let resolveAnimation!: () => void
@@ -632,10 +641,19 @@ describe('<ScrollArea.Viewport />', () => {
     render(() => (
       <ScrollArea.Root>
         <ScrollArea.Viewport data-testid="viewport" />
+        <ScrollArea.Scrollbar data-testid="scrollbar-y" orientation="vertical" keepMounted>
+          <ScrollArea.Thumb data-testid="thumb-y" />
+        </ScrollArea.Scrollbar>
       </ScrollArea.Root>
     ))
 
     const viewport = screen.getByTestId('viewport')
+    const scrollbar = screen.getByTestId('scrollbar-y')
+    const thumb = screen.getByTestId('thumb-y')
+
+    mockScrollMetrics(scrollbar, { offsetHeight: 200, clientHeight: 200 })
+    mockScrollMetrics(thumb, { offsetHeight: 50, clientHeight: 50 })
+
     viewport.getAnimations = vi.fn<() => Array<Animation>>(() => [
       {
         effect: {
@@ -645,20 +663,49 @@ describe('<ScrollArea.Viewport />', () => {
       } as unknown as Animation,
     ])
 
+    // Drain initial mount microtasks while viewport has no overflow so only animation completion triggers recomputation.
+    await Promise.resolve()
+    await Promise.resolve()
+    flush()
+
+    const initialThumbHeight = scrollbar.style.getPropertyValue(
+      ScrollAreaScrollbarCssVars.scrollAreaThumbHeight,
+    )
+    const initialThumbTransform = thumb.style.transform
+    expect(viewport.hasAttribute(ScrollAreaViewportDataAttributes.hasOverflowY)).toBe(false)
+
     mockScrollMetrics(viewport, {
       clientWidth: 200,
       clientHeight: 200,
       scrollWidth: 200,
-      scrollHeight: 600,
+      scrollHeight: 800,
+    })
+    Object.defineProperty(viewport, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 300,
     })
 
+    // Before the finite animation finishes, thumb metrics have not been recomputed yet.
     vi.advanceTimersByTime(10)
+    await Promise.resolve()
+    expect(scrollbar.style.getPropertyValue(ScrollAreaScrollbarCssVars.scrollAreaThumbHeight)).toBe(
+      initialThumbHeight,
+    )
+    expect(thumb.style.transform).toBe(initialThumbTransform)
+
     resolveAnimation()
+    await finished
+    await Promise.resolve()
     await Promise.resolve()
     await Promise.resolve()
     flush()
 
     expect(viewport.hasAttribute(ScrollAreaViewportDataAttributes.hasOverflowY)).toBe(true)
+    expect(scrollbar.style.getPropertyValue(ScrollAreaScrollbarCssVars.scrollAreaThumbHeight)).toBe(
+      '50px',
+    )
+    expect(thumb.style.transform).toBe('translate3d(0px, 75px, 0px)')
   })
 
   it('throws when Viewport or Content is rendered outside its required context', () => {

@@ -409,10 +409,309 @@ describe('<Combobox.Popup />', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     flush()
     expect(open()).toBe(false)
+    expect(screen.getByTestId('popup').getAttribute('data-instant')).toBe('dismiss')
 
     setOpen(true)
     flush()
-    expect(screen.getByTestId('popup').hasAttribute('data-open')).toBe(true)
+    const popup = screen.getByTestId('popup')
+    expect(popup.hasAttribute('data-open')).toBe(true)
+    expect(popup.hasAttribute('data-instant')).toBe(false)
+  })
+
+  it('preserves data-instant="click" on keyboard open and does not mutate data-instant when controlled open rejects a transition', () => {
+    const [open, setOpen] = createSignal(false)
+    let allowOpenChange = true
+    render(() => (
+      <Combobox.Root
+        items={['Apple', 'Banana']}
+        open={open()}
+        onOpenChange={(nextOpen) => {
+          if (allowOpenChange) {
+            setOpen(nextOpen)
+          }
+        }}
+      >
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('input')
+    const popup = screen.getByTestId('popup')
+
+    // Accepted keyboard open sets data-instant="click"
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(open()).toBe(true)
+    expect(popup.getAttribute('data-instant')).toBe('click')
+
+    // Rejected Escape close (controlled open stays true) preserves existing data-instant
+    allowOpenChange = false
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    expect(open()).toBe(true)
+    expect(popup.getAttribute('data-instant')).toBe('click')
+
+    // Accepted Escape close transitions to data-instant="dismiss"
+    allowOpenChange = true
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    expect(open()).toBe(false)
+    expect(popup.getAttribute('data-instant')).toBe('dismiss')
+
+    // Rejected keyboard reopen (controlled open stays false) preserves data-instant="dismiss"
+    allowOpenChange = false
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(open()).toBe(false)
+    expect(popup.getAttribute('data-instant')).toBe('dismiss')
+  })
+
+  it('does not leak stale data-instant into a separate-task external open/close after an ignored controlled request', async () => {
+    const [open, setOpen] = createSignal(false)
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <Combobox.Root items={['Apple', 'Banana']} open={open()} onOpenChange={onOpenChange}>
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('input')
+    const popup = screen.getByTestId('popup')
+
+    // Ignored ArrowDown request (parent neither accepts nor cancels).
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+    expect(open()).toBe(false)
+
+    // Independent external open in a separate task must not inherit data-instant="click".
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    setOpen(true)
+    flush()
+    expect(popup.hasAttribute('data-open')).toBe(true)
+    expect(popup.hasAttribute('data-instant')).toBe(false)
+
+    // Ignored Escape request (parent neither accepts nor cancels).
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    expect(onOpenChange).toHaveBeenCalledTimes(2)
+    expect(open()).toBe(true)
+
+    // Independent external close in a separate task must not inherit data-instant="dismiss".
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    setOpen(false)
+    flush()
+    expect(popup.hasAttribute('data-closed')).toBe(true)
+    expect(popup.hasAttribute('data-instant')).toBe(false)
+  })
+
+  it('preserves data-instant metadata when controlled onOpenChange synchronously accepts and calls flush()', () => {
+    const [open, setOpen] = createSignal(false)
+    render(() => (
+      <Combobox.Root
+        items={['Apple', 'Banana']}
+        open={open()}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen)
+          flush()
+        }}
+      >
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('input')
+    const popup = screen.getByTestId('popup')
+
+    // Synchronous accept + flush() inside onOpenChange must preserve data-instant="click".
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(open()).toBe(true)
+    expect(popup.hasAttribute('data-open')).toBe(true)
+    expect(popup.getAttribute('data-instant')).toBe('click')
+
+    // Synchronous accept + flush() inside onOpenChange must preserve data-instant="dismiss".
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(open()).toBe(false)
+    expect(popup.hasAttribute('data-closed')).toBe(true)
+    expect(popup.getAttribute('data-instant')).toBe('dismiss')
+
+    // External reopen clears prior dismiss marker.
+    setOpen(true)
+    flush()
+    expect(popup.hasAttribute('data-open')).toBe(true)
+    expect(popup.hasAttribute('data-instant')).toBe(false)
+  })
+
+  it('leaves no stale data-instant after canceled or no-op controlled open transitions', async () => {
+    const [open, setOpen] = createSignal(false)
+    let cancelNext = true
+    render(() => (
+      <Combobox.Root
+        items={['Apple', 'Banana']}
+        open={open()}
+        onOpenChange={(nextOpen, details) => {
+          if (cancelNext) {
+            details.cancel()
+            return
+          }
+          setOpen(nextOpen)
+        }}
+      >
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('input')
+    const popup = screen.getByTestId('popup')
+
+    // Canceled ArrowDown leaves no stale click marker for later external open.
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(open()).toBe(false)
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    setOpen(true)
+    flush()
+    expect(popup.hasAttribute('data-open')).toBe(true)
+    expect(popup.hasAttribute('data-instant')).toBe(false)
+
+    // Canceled Escape leaves no stale dismiss marker for later external close.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    expect(open()).toBe(true)
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    setOpen(false)
+    flush()
+    expect(popup.hasAttribute('data-closed')).toBe(true)
+    expect(popup.hasAttribute('data-instant')).toBe(false)
+
+    // No-op Escape while already closed leaves no stale marker for subsequent external open.
+    cancelNext = false
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    setOpen(true)
+    flush()
+    expect(popup.hasAttribute('data-open')).toBe(true)
+    expect(popup.hasAttribute('data-instant')).toBe(false)
+  })
+
+  it('does not set data-instant="click" when onOpenChange cancels ArrowDown before parent setOpen(true) and flush()', () => {
+    const [open, setOpen] = createSignal(false)
+    render(() => (
+      <Combobox.Root
+        items={['Apple', 'Banana']}
+        open={open()}
+        onOpenChange={(nextOpen, details) => {
+          details.cancel()
+          setOpen(nextOpen)
+          flush()
+        }}
+      >
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('input')
+    const popup = screen.getByTestId('popup')
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(open()).toBe(true)
+    expect(popup.hasAttribute('data-open')).toBe(true)
+    expect(popup.hasAttribute('data-instant')).toBe(false)
+  })
+
+  it('does not set data-instant="dismiss" when onOpenChange cancels Escape before parent setOpen(false) and flush()', () => {
+    const [open, setOpen] = createSignal(true)
+    render(() => (
+      <Combobox.Root
+        items={['Apple', 'Banana']}
+        open={open()}
+        onOpenChange={(nextOpen, details) => {
+          details.cancel()
+          setOpen(nextOpen)
+          flush()
+        }}
+      >
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const popup = screen.getByTestId('popup')
+    expect(popup.hasAttribute('data-open')).toBe(true)
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    expect(open()).toBe(false)
+    expect(popup.hasAttribute('data-closed')).toBe(true)
+    expect(popup.hasAttribute('data-instant')).toBe(false)
   })
 
   it('does not set data-instant when a mouse click on an item closes the popup', () => {

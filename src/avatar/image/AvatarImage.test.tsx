@@ -350,11 +350,21 @@ describe('<Avatar.Image />', () => {
       ))
 
       const firstProbe = imageMock.images[0]
+      const staleOnLoad = firstProbe?.onload
+      expect(typeof staleOnLoad).toBe('function')
+
       setSrc('avatar-2.png')
       flush()
 
-      firstProbe?.onload?.()
+      // Cleanup detaches the property AND invoking the previously captured callback must be a no-op.
+      expect(firstProbe?.onload).toBeNull()
+      let staleCallbackRan = false
+      if (staleOnLoad) {
+        staleCallbackRan = true
+        staleOnLoad()
+      }
       flush()
+      expect(staleCallbackRan).toBe(true)
       expect(onLoadingStatusChange.mock.calls.map(([s]) => s)).toEqual(['loading'])
 
       imageMock.images.at(-1)?.onload?.()

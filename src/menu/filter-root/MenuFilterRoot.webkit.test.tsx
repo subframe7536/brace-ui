@@ -109,12 +109,21 @@ describe('<Menu.FilterProvider /> webkit / IME & input attributes', () => {
     ))
 
     const input = screen.getByRole('searchbox', { name: 'Search' })
+    const apple = screen.getByRole('menuitem', { name: 'Apple' })
+    const banana = screen.getByRole('menuitem', { name: 'Banana' })
     expect(document.activeElement).toBe(input)
+
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(document.activeElement).toBe(input)
-    expect(input.getAttribute('aria-activedescendant')).toBe(
-      screen.getByRole('menuitem', { name: 'Apple' }).id,
-    )
+    expect(input.getAttribute('aria-activedescendant')).toBe(apple.id)
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(input)
+    expect(input.getAttribute('aria-activedescendant')).toBe(banana.id)
+
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(input)
+    expect(input.getAttribute('aria-activedescendant')).toBe(apple.id)
   })
 
   it('keeps DOM focus on Menu.Input while hovering items with mouse', () => {
@@ -219,6 +228,14 @@ describe('<Menu.FilterProvider /> webkit / IME & input attributes', () => {
     })
     input.dispatchEvent(leftEvent)
     expect(leftEvent.defaultPrevented).toBe(false)
+
+    const rightEvent = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      bubbles: true,
+      cancelable: true,
+    })
+    input.dispatchEvent(rightEvent)
+    expect(rightEvent.defaultPrevented).toBe(false)
   })
 
   it('allows Home/End caret movement in Menu.Input when query is non-empty', () => {
@@ -244,17 +261,30 @@ describe('<Menu.FilterProvider /> webkit / IME & input attributes', () => {
     const homeEvent = new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true })
     input.dispatchEvent(homeEvent)
     expect(homeEvent.defaultPrevented).toBe(false)
+
+    const endEvent = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true })
+    input.dispatchEvent(endEvent)
+    expect(endEvent.defaultPrevented).toBe(false)
   })
 
-  it('does not submit an enclosing HTML form when pressing Enter on a highlighted item', () => {
+  it('prevents Enter default and detaches Menu.Input from an enclosing form via form attribute (jsdom event/attribute check)', () => {
     const onSubmit = vi.fn<(...args: Array<any>) => any>((e: Event) => e.preventDefault())
     const onItemClick = vi.fn<(...args: Array<any>) => any>()
+    const portalHost = document.createElement('div')
 
+    // Note: jsdom does not synthesize native WebKit Enter-to-submit; this verifies
+    // actual DOM containment inside <form>, the detached `form` attribute, and prevented Enter keydown.
     render(() => (
-      <form onSubmit={onSubmit}>
+      <form
+        data-testid="enclosing-form"
+        onSubmit={onSubmit}
+        ref={(el) => {
+          el.append(portalHost)
+        }}
+      >
         <Menu.FilterProvider autoHighlight="always">
           <Menu.Root defaultOpen>
-            <Menu.Portal>
+            <Menu.Portal container={portalHost}>
               <Menu.Positioner>
                 <Menu.Popup>
                   <Menu.Input aria-label="Search" />
@@ -269,8 +299,19 @@ describe('<Menu.FilterProvider /> webkit / IME & input attributes', () => {
       </form>
     ))
 
-    const input = screen.getByRole('searchbox', { name: 'Search' })
-    fireEvent.keyDown(input, { key: 'Enter' })
+    const form = screen.getByTestId('enclosing-form')
+    const input = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+    expect(form.contains(input)).toBe(true)
+    expect(input.getAttribute('form')).toBe('base-ui-filter-input-no-form')
+    expect(input.form).toBeNull()
+
+    const enterEvent = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
+    input.dispatchEvent(enterEvent)
+    expect(enterEvent.defaultPrevented).toBe(true)
     expect(onItemClick).toHaveBeenCalledTimes(1)
     expect(onSubmit).not.toHaveBeenCalled()
   })

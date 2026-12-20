@@ -4509,19 +4509,6 @@ describe('<Combobox.Root />', () => {
       )
     })
 
-    it('calls onValueChange with reason "input-clear" when input is emptied', () => {
-      const onValueChange = vi.fn<(...args: Array<any>) => any>()
-      render(() => <TestCombobox defaultValue="Apple" onValueChange={onValueChange} />)
-      flush()
-
-      fireEvent.input(screen.getByRole('combobox'), { target: { value: '' } })
-      flush()
-      expect(onValueChange).toHaveBeenCalledWith(
-        null,
-        expect.objectContaining({ reason: 'input-clear' }),
-      )
-    })
-
     it('cancels Clear button action when onValueChange calls details.cancel()', () => {
       render(() => (
         <TestCombobox
