@@ -937,6 +937,7 @@ export function AriaCombobox<
   let pendingAcceptedInteraction: {
     target: boolean
     interactionType: InteractionType
+    instantType: 'click' | 'dismiss' | undefined
   } | null = null
   let committedInteractionTarget = untrack(open)
   let committedInteractionType: InteractionType = ''
@@ -951,14 +952,18 @@ export function AriaCombobox<
     return ''
   }
 
-  createEffect(open, (isOpen) => {
+  createEffect(open, (isOpen, prevOpen) => {
     const pending = pendingAcceptedInteraction
     pendingAcceptedInteraction = null
     committedInteractionTarget = isOpen
     if (pending && pending.target === isOpen) {
       committedInteractionType = pending.interactionType
+      setInstantType(pending.instantType)
     } else {
       committedInteractionType = ''
+      if (prevOpen !== undefined && isOpen !== prevOpen) {
+        setInstantType(undefined)
+      }
     }
   })
 
@@ -990,6 +995,12 @@ export function AriaCombobox<
     if (openDetails.isCanceled) {
       return
     }
+    const nextInstantType: 'click' | 'dismiss' | undefined =
+      !nextOpen && openDetails.reason === 'escape-key'
+        ? 'dismiss'
+        : nextOpen && openDetails.reason === 'list-navigation'
+          ? 'click'
+          : undefined
     pendingAcceptedInteraction = {
       target: nextOpen,
       interactionType: getLastInteractionType(
@@ -997,13 +1008,7 @@ export function AriaCombobox<
         openDetails.reason,
         openDetails.event,
       ),
-    }
-    if (!nextOpen && openDetails.reason === 'escape-key') {
-      setInstantType('dismiss')
-    } else if (nextOpen && openDetails.reason === 'list-navigation') {
-      setInstantType('click')
-    } else {
-      setInstantType(undefined)
+      instantType: nextInstantType,
     }
     if (!nextOpen) {
       pendingOpenHighlight = null

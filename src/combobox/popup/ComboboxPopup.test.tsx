@@ -409,10 +409,71 @@ describe('<Combobox.Popup />', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     flush()
     expect(open()).toBe(false)
+    expect(screen.getByTestId('popup').getAttribute('data-instant')).toBe('dismiss')
 
     setOpen(true)
     flush()
-    expect(screen.getByTestId('popup').hasAttribute('data-open')).toBe(true)
+    const popup = screen.getByTestId('popup')
+    expect(popup.hasAttribute('data-open')).toBe(true)
+    expect(popup.hasAttribute('data-instant')).toBe(false)
+  })
+
+  it('preserves data-instant="click" on keyboard open and does not mutate data-instant when controlled open rejects a transition', () => {
+    const [open, setOpen] = createSignal(false)
+    let allowOpenChange = true
+    render(() => (
+      <Combobox.Root
+        items={['Apple', 'Banana']}
+        open={open()}
+        onOpenChange={(nextOpen) => {
+          if (allowOpenChange) {
+            setOpen(nextOpen)
+          }
+        }}
+      >
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal keepMounted>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    flush()
+
+    const input = screen.getByTestId('input')
+    const popup = screen.getByTestId('popup')
+
+    // Accepted keyboard open sets data-instant="click"
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(open()).toBe(true)
+    expect(popup.getAttribute('data-instant')).toBe('click')
+
+    // Rejected Escape close (controlled open stays true) preserves existing data-instant
+    allowOpenChange = false
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    expect(open()).toBe(true)
+    expect(popup.getAttribute('data-instant')).toBe('click')
+
+    // Accepted Escape close transitions to data-instant="dismiss"
+    allowOpenChange = true
+    fireEvent.keyDown(document, { key: 'Escape' })
+    flush()
+    expect(open()).toBe(false)
+    expect(popup.getAttribute('data-instant')).toBe('dismiss')
+
+    // Rejected keyboard reopen (controlled open stays false) preserves data-instant="dismiss"
+    allowOpenChange = false
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    expect(open()).toBe(false)
+    expect(popup.getAttribute('data-instant')).toBe('dismiss')
   })
 
   it('does not set data-instant when a mouse click on an item closes the popup', () => {
