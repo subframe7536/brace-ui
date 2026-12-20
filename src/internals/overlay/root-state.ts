@@ -209,9 +209,13 @@ export function createDetachedOverlayRoot<
     setTriggerElementState(nextEl)
   }
   const [payloadState, setPayloadState] = createSignal<Payload | undefined>(undefined)
-  const [lastOpenChangeReason, setLastOpenChangeReason] = createSignal<Reason | undefined>(
-    undefined,
-  )
+  const [reasonState, setReasonState] = createSignal<{
+    open: boolean
+    reason: Reason | undefined
+  }>({
+    open: untrack(open),
+    reason: undefined,
+  })
   const [triggersVersion, setTriggersVersion] = createSignal(0)
 
   const localTriggers = new Map<string, TriggerEntry>()
@@ -302,6 +306,22 @@ export function createDetachedOverlayRoot<
     return ''
   }
 
+  const lastOpenChangeReason = createMemo<Reason | undefined>(() => {
+    const isOpen = open()
+    requestVersion()
+    if (pendingControlledRequest && pendingControlledRequest.target === isOpen) {
+      return pendingControlledRequest.details.reason as Reason
+    }
+    const current = reasonState()
+    return current.open === isOpen ? current.reason : undefined
+  })
+
+  function setLastOpenChangeReason(isOpen: boolean, reason: Reason | undefined): void {
+    setReasonState((prev) =>
+      prev.open === isOpen && prev.reason === reason ? prev : { open: isOpen, reason },
+    )
+  }
+
   function commitOpenChange(
     nextOpen: boolean,
     details: Details & { readonly isUnmountPrevented?: () => boolean },
@@ -313,7 +333,7 @@ export function createDetachedOverlayRoot<
       setUnmountPrevented(false)
       exitCompletedWhilePrevented = false
     }
-    setLastOpenChangeReason(() => details.reason as Reason)
+    setLastOpenChangeReason(nextOpen, details.reason as Reason)
     if (!nextOpen && details.isUnmountPrevented?.()) {
       setUnmountPrevented(true)
     }
@@ -376,7 +396,7 @@ export function createDetachedOverlayRoot<
       if (isOpen) {
         setUnmountPrevented(false)
       }
-      setLastOpenChangeReason(undefined)
+      setLastOpenChangeReason(isOpen, undefined)
       options.onOpenCommitted?.(isOpen, externalDetails, wasOpen)
     },
   )

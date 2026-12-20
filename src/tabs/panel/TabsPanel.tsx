@@ -79,18 +79,16 @@ export function TabsPanel(props: TabsPanelProps): JSX.Element {
     render: () => props.render,
   })
 
+  const panelMeta: TabsPanelRegistration = {
+    element: () => panelElement() ?? undefined,
+    value: () => props.value,
+    id: renderedId,
+    mounted: () => !hidden() || keepMounted(),
+  }
+
   createEffect(
-    () => ({
-      panelId: renderedId(),
-      panelValue: props.value,
-      shouldRegister: !hidden() || keepMounted(),
-    }),
-    ({ panelId, panelValue, shouldRegister }) => {
-      if (!shouldRegister || !panelId) {
-        return
-      }
-      return root.registerMountedTabPanel(panelValue, panelId)
-    },
+    () => undefined,
+    () => root.registerTabPanelMeta(panelMeta),
   )
 
   const panelIndex = (): number => root.getPanelIndex(panelItem)

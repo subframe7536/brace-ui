@@ -105,7 +105,8 @@ export function createCollapsibleRoot(
   })
 
   const transition = createTransitionStatus({ open })
-  const [panelMounted, setPanelMounted] = createSignal(false, { ownedWrite: true })
+  const [panelKeepMounted, setPanelKeepMounted] = createSignal(false)
+  const panelMounted = (): boolean => panelKeepMounted() || open() || transition.mounted()
 
   const {
     defaultId: defaultPanelId,
@@ -144,7 +145,7 @@ export function createCollapsibleRoot(
     handleTrigger,
     mounted: transition.mounted,
     panelMounted,
-    setPanelMounted,
+    setPanelMounted: setPanelKeepMounted,
     open,
     panelId,
     createPanelElementRef: transition.createElementRef,

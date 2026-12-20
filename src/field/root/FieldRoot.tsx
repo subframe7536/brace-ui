@@ -296,6 +296,10 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
       return
     }
     const prevId = reg?.id
+    const prevControl = untrack(() => reg?.getControlElement())
+    const nextControl = untrack(() => next.getControlElement())
+    const ownershipChanged =
+      activeSource !== source || prevId !== next.id || prevControl !== nextControl
     if (activeSource && activeSource !== source) {
       validation.cancelPending?.()
     }
@@ -304,7 +308,9 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
     const propName = untrack(() => props.name)
     setRegName(next.name)
     registeredFieldId = next.id
-    setOwnershipVersion((v) => v + 1)
+    if (ownershipChanged) {
+      setOwnershipVersion((v) => v + 1)
+    }
     if (prevId && prevId !== next.id) {
       deleteReg(prevId)
     }

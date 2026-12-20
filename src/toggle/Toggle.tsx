@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit } from 'solid-js'
+import { createEffect, createSignal, omit, untrack } from 'solid-js'
 
 import { createButtonBehavior } from '../internals/button-behavior'
 import { createControllableValue } from '../internals/controllable-value'
@@ -99,7 +99,7 @@ export function Toggle<Value extends string = string>(props: ToggleProps<Value>)
   const compositeDisabled = (): boolean =>
     disabled() ||
     String(props['aria-disabled']) === 'true' ||
-    el()?.getAttribute('aria-disabled') === 'true'
+    untrack(el)?.getAttribute('aria-disabled') === 'true'
 
   const toolbarCompositeItem: ToolbarCompositeItem = {
     element: () => el() ?? undefined,

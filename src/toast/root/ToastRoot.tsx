@@ -147,10 +147,10 @@ export function ToastRoot(props: ToastRootProps): JSX.Element {
     })
   }
 
-  // Initialize the toast on mount and reinitialize when it begins a new lifecycle.
+  // Initialize the toast on mount and reinitialize when it switches to a new toast ID or element.
   createEffect(
-    () => [toast().id, toast().transitionStatus, el()] as const,
-    ([id, status, node]) => {
+    () => [toast().id, el()] as const,
+    ([id, node]) => {
       if (!node) {
         return
       }
@@ -160,6 +160,7 @@ export function ToastRoot(props: ToastRootProps): JSX.Element {
         ctx.setToastElement(id, null)
       }
 
+      const status = untrack(() => toast().transitionStatus)
       if (status !== 'starting' && lastToastId === id) {
         return clearToastElement
       }
@@ -169,7 +170,7 @@ export function ToastRoot(props: ToastRootProps): JSX.Element {
       }
 
       lastToastId = id
-      if (untrack(() => toast().transitionStatus) === 'starting') {
+      if (status === 'starting') {
         ctx.registerPendingMeasurement(id, node)
       }
       ctx.flushMeasurements()

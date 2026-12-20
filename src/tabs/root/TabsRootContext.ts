@@ -12,7 +12,11 @@ export interface TabsTabRegistration extends CompositeItem {
   value: Accessor<TabsTabValue>
 }
 
-export interface TabsPanelRegistration extends CompositeItem {}
+export interface TabsPanelRegistration extends CompositeItem {
+  value?: Accessor<TabsTabValue>
+  id?: Accessor<string | undefined>
+  mounted?: Accessor<boolean>
+}
 
 export interface TabsRootContextValue {
   /**
@@ -59,6 +63,11 @@ export interface TabsRootContextValue {
    * Registers a mounted TabPanel's ID for its value, returning a cleanup function.
    */
   registerMountedTabPanel: (panelValue: TabsTabValue, panelId: string) => () => void
+  /**
+   * Registers a TabPanel's reactive metadata once on mount so `aria-controls` updates
+   * in the same reactive flush as `value()` without an extra relay effect.
+   */
+  registerTabPanelMeta: (panel: TabsPanelRegistration) => () => void
   /**
    * Registers a TabPanel in DOM order for computing `data-index`.
    */

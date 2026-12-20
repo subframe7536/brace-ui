@@ -167,12 +167,15 @@ export function createCollapsiblePanel(
     renderProp,
   )
 
-  createEffect(shouldRender, (rendered) => {
-    context.setPanelMounted(rendered)
-    return () => {
-      context.setPanelMounted(false)
-    }
-  })
+  createEffect(
+    () => Boolean(keepMounted() || hiddenUntilFound()),
+    (sticky) => {
+      context.setPanelMounted(sticky)
+      return () => {
+        context.setPanelMounted(false)
+      }
+    },
+  )
   const activePanelEl = (): HTMLElement | null => (shouldRender() ? panelEl() : null)
 
   const isHidden = (): boolean => !context.open() && !context.mounted()

@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { fireEvent } from '@solidjs/testing-library'
 import { hydrate } from '@solidjs/web'
 import { flush } from 'solid-js'
+import { attribution } from 'solid-js/attribution'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 interface DemoSsrEntry {
@@ -10,7 +11,20 @@ interface DemoSsrEntry {
   html: string
 }
 
+// `docs:dev` injects Solid's attribution engine (via @solidjs/vite-plugin diagnostics), which is what
+// emits reactivity diagnostics such as EFFECT_WRITES_OWN_SOURCE through console.warn. Plain
+// Solid DEV builds never report those, so enable it here to see the same warnings as the dev console.
+attribution.enable({ log: false })
+
 const demoModules = import.meta.glob('../docs/pages/**/demos/**/*.tsx')
+
+// Diagnostics are reported after reactive flushes settle, so wait a macrotask before restoring spies.
+const settle = async () => {
+  flush()
+  // oxlint-disable-next-line no-promise-executor-return
+  await new Promise<void>((resolve) => setTimeout(resolve, 0))
+  flush()
+}
 
 describe('docs console warnings (SolidJS DEV hydration)', () => {
   afterEach(() => {
@@ -70,6 +84,7 @@ describe('docs console warnings (SolidJS DEV hydration)', () => {
         const DemoComp = mod[entry.exportName] as () => any
         dispose = hydrate(() => <DemoComp />, container)
         flush()
+        await settle()
 
         phase = 'interact'
         const controls = container.querySelectorAll(
@@ -82,6 +97,7 @@ describe('docs console warnings (SolidJS DEV hydration)', () => {
           }
           fireEvent.click(el)
           clicked += 1
+          await settle()
         }
       } catch (error) {
         issues.push(`[${phase}/throw] ${modPath}: ${String(error)}`)
@@ -93,6 +109,7 @@ describe('docs console warnings (SolidJS DEV hydration)', () => {
           issues.push(`[${phase}/throw] ${modPath}: ${String(error)}`)
         }
         flush()
+        await settle()
         container.remove()
         warnSpy.mockRestore()
         errorSpy.mockRestore()

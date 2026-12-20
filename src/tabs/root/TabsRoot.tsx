@@ -147,6 +147,9 @@ export function TabsRoot(props: TabsRootProps): JSX.Element {
   const panelsCollection = createDomCollection<TabsPanelRegistration>()
 
   const [mountedTabPanels, setMountedTabPanels] = createSignal<Map<TabsTabValue, string>>(new Map())
+  const [registeredTabPanels, setRegisteredTabPanels] = createSignal<Array<TabsPanelRegistration>>(
+    [],
+  )
 
   let pendingDirection:
     | {
@@ -427,11 +430,31 @@ export function TabsRoot(props: TabsRootProps): JSX.Element {
     }
   }
 
+  const registerTabPanelMeta = (panel: TabsPanelRegistration): (() => void) => {
+    setRegisteredTabPanels((prev) => (prev.includes(panel) ? prev : [...prev, panel]))
+    return () => {
+      setRegisteredTabPanels((prev) => prev.filter((item) => item !== panel))
+    }
+  }
+
+  const panelIdByValueMap = createMemo(() => {
+    const map = new Map<TabsTabValue, string>(mountedTabPanels())
+    for (const panel of registeredTabPanels()) {
+      if (panel.mounted?.() && panel.value) {
+        const panelId = panel.id?.()
+        if (panelId) {
+          map.set(panel.value(), panelId)
+        }
+      }
+    }
+    return map
+  })
+
   const getTabElementBySelectedValue = (selectedValue: TabsTabValue): HTMLElement | null =>
     tabByValueMap().get(selectedValue)?.element() ?? null
 
   const getTabPanelIdByValue = (tabValue: TabsTabValue): string | undefined =>
-    mountedTabPanels().get(tabValue)
+    panelIdByValueMap().get(tabValue)
 
   const getTabIdByPanelValue = (tabPanelValue: TabsTabValue): string | undefined =>
     tabByValueMap().get(tabPanelValue)?.id()
@@ -451,6 +474,7 @@ export function TabsRoot(props: TabsRootProps): JSX.Element {
     getTabIdByPanelValue,
     getTabPanelIdByValue,
     registerMountedTabPanel,
+    registerTabPanelMeta,
     registerPanel: panelsCollection.registerItem,
     getPanelIndex,
   }
