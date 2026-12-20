@@ -9,6 +9,7 @@ import type { FieldRootState } from '../../internals/field-root-context'
 import { stringifyAsLabel } from '../../internals/item-equality'
 import { useLabelableContext, useLabelableId } from '../../internals/labelable-provider'
 import { createImeEscapeGuard } from '../../internals/overlay/dismissal'
+import { isAndroidPlatform } from '../../internals/overlay/dom'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, Side } from '../../internals/types'
 import { createId, mergeGetterState } from '../../internals/utils'
@@ -98,7 +99,30 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
   const [pressed, setPressed] = createSignal(false)
   const [composingValue, setComposingValue] = createSignal<string | null>(null)
   let isComposing = false
+  let isAndroidComposing = false
+  let androidCompositionLastNotified: string | null = null
+  let androidPendingCommittedValue: string | null = null
+  let androidPendingCommitToken = 0
   let imeGuard: ReturnType<typeof createImeEscapeGuard> | null = null
+
+  function isAndroidComboboxComposition(): boolean {
+    return isAndroidPlatform() && untrack(ctx.selectionMode) !== 'none'
+  }
+
+  function armAndroidPostCommitGuard(value: string) {
+    androidPendingCommittedValue = value
+    const token = ++androidPendingCommitToken
+    queueMicrotask(() => {
+      if (androidPendingCommitToken === token) {
+        androidPendingCommittedValue = null
+      }
+    })
+  }
+
+  function clearAndroidPostCommitGuard() {
+    androidPendingCommittedValue = null
+    androidPendingCommitToken += 1
+  }
 
   const disabled = createMemo(() => ctx.disabled() || Boolean(props.disabled))
   const readOnly = createMemo(() => ctx.readOnly() || Boolean(props.readonly))
@@ -295,10 +319,29 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
       {...rest}
       ref={[props.ref, (node: HTMLInputElement) => setEl(node)]}
       onCompositionStart={composeHandlers(props.onCompositionStart, (event) => {
+        clearAndroidPostCommitGuard()
+        if (isAndroidComboboxComposition()) {
+          isAndroidComposing = true
+          androidCompositionLastNotified = event.currentTarget.value
+          return
+        }
         isComposing = true
         setComposingValue(event.currentTarget.value)
       })}
       onCompositionEnd={composeHandlers(props.onCompositionEnd, (event) => {
+        if (isAndroidComposing) {
+          isAndroidComposing = false
+          const lastNotified = androidCompositionLastNotified
+          androidCompositionLastNotified = null
+          const nextValue = event.currentTarget.value
+          armAndroidPostCommitGuard(nextValue)
+          const isUnchangedEmpty = nextValue === '' && untrack(ctx.inputValue) === ''
+          if (nextValue !== lastNotified && !isUnchangedEmpty) {
+            commitInput(nextValue, event)
+            setDomSyncTick((t) => t + 1)
+          }
+          return
+        }
         if (!isComposing) {
           return
         }
@@ -313,7 +356,19 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
             setComposingValue(event.currentTarget.value)
             return
           }
-          commitInput(event.currentTarget.value, event)
+          const nextValue = event.currentTarget.value
+          if (androidPendingCommittedValue !== null) {
+            const pendingValue = androidPendingCommittedValue
+            clearAndroidPostCommitGuard()
+            if (nextValue === pendingValue) {
+              setDomSyncTick((t) => t + 1)
+              return
+            }
+          }
+          if (isAndroidComposing) {
+            androidCompositionLastNotified = nextValue
+          }
+          commitInput(nextValue, event)
           setDomSyncTick((t) => t + 1)
         },
       )}
@@ -330,6 +385,12 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
           }
           if (isComposing) {
             setComposingValue(input.value)
+            return
+          }
+          if (
+            androidPendingCommittedValue !== null &&
+            input.value === androidPendingCommittedValue
+          ) {
             return
           }
           if (input.value !== untrack(ctx.inputValue)) {
@@ -361,6 +422,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
           }
           return
         }
+        clearAndroidPostCommitGuard()
         // Ignore Enter or Escape firing immediately after compositionend (IME),
         // sharing the same ownerDocument guard window as nested overlays.
         if ((event.key === 'Enter' || event.key === 'Escape') && imeGuard?.isImeEscape(event)) {
@@ -575,6 +637,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
       onBlur={composeHandlers(
         props.onBlur as JSX.EventHandlerUnion<HTMLInputElement, FocusEvent> | undefined,
         (event) => {
+          clearAndroidPostCommitGuard()
           setPressed(false)
           setFieldFocused(false)
           fieldCtx.setTouched(true)
