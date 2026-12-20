@@ -4,6 +4,12 @@ import { omit, untrack } from 'solid-js'
 import { createCompositeNavigation } from '../../internals/composite'
 import { useDirection } from '../../internals/direction-context'
 import { composeHandlers } from '../../internals/events'
+import {
+  containsComposed,
+  getEventTarget,
+  isHTMLElement,
+  isNode,
+} from '../../internals/overlay/dom'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, Orientation as BaseOrientation } from '../../internals/types'
 
@@ -17,7 +23,7 @@ function isElementDisabled(element: HTMLElement): boolean {
 function isNativeInput(
   element: EventTarget | null,
 ): element is HTMLElement & (HTMLInputElement | HTMLTextAreaElement) {
-  if (!(element instanceof HTMLElement)) {
+  if (!isHTMLElement(element)) {
     return false
   }
   if (element.tagName === 'TEXTAREA') {
@@ -99,7 +105,7 @@ export function ToolbarRoot(props: ToolbarRootProps): JSX.Element {
     const list = untrack(composite.items)
     return list.findIndex((item) => {
       const el = untrack(item.element)
-      return el === target || Boolean(el?.contains(target))
+      return Boolean(el && containsComposed(el, target))
     })
   }
 
@@ -107,8 +113,8 @@ export function ToolbarRoot(props: ToolbarRootProps): JSX.Element {
     if (event.currentTarget && !event.composedPath().includes(event.currentTarget)) {
       return
     }
-    const target = event.target
-    if (!rootElement || !(target instanceof Node)) {
+    const target = getEventTarget(event)
+    if (!rootElement || !isNode(target)) {
       return
     }
 
@@ -135,7 +141,7 @@ export function ToolbarRoot(props: ToolbarRootProps): JSX.Element {
       return
     }
 
-    const target = event.target
+    const target = getEventTarget(event)
     if (isNativeInput(target) && !isElementDisabled(target)) {
       if (event.key === 'Home' || event.key === 'End') {
         return
@@ -171,7 +177,7 @@ export function ToolbarRoot(props: ToolbarRootProps): JSX.Element {
       }
     }
 
-    if (target instanceof Node) {
+    if (isNode(target)) {
       const targetIndex = findTargetItemIndex(target)
       if (targetIndex !== -1 && targetIndex !== untrack(composite.activeIndex)) {
         composite.setActiveIndex(targetIndex)

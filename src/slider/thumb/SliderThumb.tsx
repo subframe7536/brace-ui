@@ -1,6 +1,6 @@
 import { isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, omit, onCleanup, untrack } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, omit, onCleanup, untrack } from 'solid-js'
 
 import { useDirection } from '../../internals/direction-context'
 import { composeHandlers, invokeHandlers } from '../../internals/events'
@@ -10,6 +10,7 @@ import {
   useSetFieldFocused,
 } from '../../internals/field-root-context'
 import { useLabelableContext, useLabelableId } from '../../internals/labelable-provider'
+import { PrehydrationScript } from '../../internals/prehydration-script'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, BaseUIEvent } from '../../internals/types'
 import { createId, mergeGetterState, VISUALLY_HIDDEN_STYLE } from '../../internals/utils'
@@ -18,6 +19,11 @@ import { useSliderRootContext } from '../root/SliderRootContext'
 import { getSliderValue } from '../utils/getSliderValue'
 import { clamp, formatSliderNumber, getMidpoint, valueToPercent } from '../utils/helpers'
 import { getDecimalPrecision, roundValueToStep } from '../utils/roundValueToStep'
+
+// The literal `${...}` sequences belong to the minified script's own template strings.
+const PREHYDRATION_SCRIPT =
+  // oxlint-disable-next-line no-template-curly-in-string
+  '!function(){const t=document.currentScript?.parentElement;if(!t)return;const e=t.closest("[data-base-ui-slider-control]");if(!e)return;const r=e.querySelector("[data-base-ui-slider-indicator]"),i=e.getBoundingClientRect(),n="vertical"===e.getAttribute("data-orientation")?"height":"width",o=e.querySelectorAll(\'input[type="range"]\'),l=o.length>1,s=o.length-1;let a=null,u=null;for(let t=0;t<o.length;t+=1){const e=o[t],y=parseFloat(e.getAttribute("value")??"");if(Number.isNaN(y))return;const c=e.parentElement;if(!c)return;const p=parseFloat(e.getAttribute("max")??"100"),g=parseFloat(e.getAttribute("min")??"0"),b=c?.getBoundingClientRect(),d=i[n]-b[n],m=100*(y-g)/(p-g),v=(b[n]/2+d*m/100)/i[n]*100;c.style.setProperty("--position",`${v}%`),Number.isFinite(v)&&(c.style.removeProperty("visibility"),r&&(0===t?(a=v,r.style.setProperty("--start-position",`${v}%`),l||r.style.removeProperty("visibility")):t===s&&(u=v-(a??0),r.style.setProperty("--end-position",`${v}%`),r.style.setProperty("--relative-size",`${u}%`),r.style.removeProperty("visibility"))))}}();'
 
 const COMPOSITE_KEYS = new Set(['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'Home', 'End'])
 const ALL_KEYS = new Set([...COMPOSITE_KEYS, 'PageUp', 'PageDown'])
@@ -143,6 +149,7 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   const [inputElement, setInputElement] = createSignal<HTMLInputElement | null>(null)
   const [focusVisible, setFocusVisible] = createSignal(false)
   let pointerDownOnThumb = false
+  let restoringFocusVisible = false
   let thumbEl: HTMLDivElement | null = null
   let inputEl: HTMLInputElement | null = null
 
@@ -407,8 +414,15 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   const handleInputFocus = (
     event: FocusEvent & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
+    const isRestoringFocusVisible = restoringFocusVisible
+    restoringFocusVisible = false
     root.setActive(untrack(index))
     setFocused(true)
+    if (isRestoringFocusVisible) {
+      setFocusVisible(true)
+      event.stopPropagation()
+      return
+    }
     const wasPointer = pointerDownOnThumb
     pointerDownOnThumb = false
     let isFocusVisible = !wasPointer
@@ -423,6 +437,10 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   const handleInputBlur = (
     event: FocusEvent & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
+    if (restoringFocusVisible) {
+      event.stopPropagation()
+      return
+    }
     root.setActive(-1)
     setFocusVisible(false)
 
@@ -525,6 +543,26 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
     }
 
     if (newValue !== null) {
+      const input = event.currentTarget
+      let matchesVisible: boolean
+      try {
+        matchesVisible = input.matches(':focus-visible')
+      } catch {
+        matchesVisible = untrack(focusVisible)
+      }
+      if (!matchesVisible || !untrack(focusVisible)) {
+        if (!matchesVisible) {
+          restoringFocusVisible = true
+          input.blur()
+          try {
+            input.focus({ preventScroll: true, focusVisible: true } as FocusOptions)
+          } catch {
+            input.focus({ preventScroll: true })
+          }
+          restoringFocusVisible = false
+        }
+        setFocusVisible(true)
+      }
       root.handleInputChange(newValue, currentIndex, event)
       event.preventDefault()
     }
@@ -656,10 +694,25 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
         style={inputStyle()}
         onInput={handleRangeInput}
         onChange={handleRangeChange}
-        onFocus={(event) => invokeHandlers(event, props.onFocus, handleInputFocus)}
-        onBlur={(event) => invokeHandlers(event, props.onBlur, handleInputBlur)}
+        onFocus={(event) => {
+          if (restoringFocusVisible) {
+            handleInputFocus(event)
+            return
+          }
+          invokeHandlers(event, props.onFocus, handleInputFocus)
+        }}
+        onBlur={(event) => {
+          if (restoringFocusVisible) {
+            handleInputBlur(event)
+            return
+          }
+          invokeHandlers(event, props.onBlur, handleInputBlur)
+        }}
         onKeyDown={(event) => invokeHandlers(event, props.onKeyDown, handleInputKeyDown)}
       />
+      <Show when={root.inset() && last() && root.renderBeforeHydration()}>
+        <PrehydrationScript script={PREHYDRATION_SCRIPT} />
+      </Show>
     </Render>
   )
 }

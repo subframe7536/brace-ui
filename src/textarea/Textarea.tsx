@@ -301,6 +301,7 @@ export function Textarea(props: TextareaProps): JSX.Element {
     disposed = true
   })
 
+  let hasAppliedDefaultValue = serializeValue(untrack(() => props.defaultValue)) !== undefined
   let uncontrolledValue = serializeValue(untrack(() => props.defaultValue)) ?? ''
   let lastEmittedValue = untrack(serializedValue) ?? uncontrolledValue
 
@@ -335,6 +336,23 @@ export function Textarea(props: TextareaProps): JSX.Element {
       if (controlledVal !== undefined && el) {
         syncControlledElementValue(el, controlledVal)
         lastEmittedValue = controlledVal
+      }
+    },
+  )
+
+  createEffect(
+    () => [isControlled(), serializeValue(props.defaultValue), textareaElement()] as const,
+    ([controlled, defaultVal, el]) => {
+      if (controlled || !el) {
+        return
+      }
+      if (defaultVal === undefined && !hasAppliedDefaultValue) {
+        return
+      }
+      hasAppliedDefaultValue = true
+      const nextDefault = defaultVal ?? ''
+      if (el.defaultValue !== nextDefault) {
+        el.defaultValue = nextDefault
       }
     },
   )

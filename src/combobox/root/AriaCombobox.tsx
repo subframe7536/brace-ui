@@ -39,7 +39,7 @@ import {
   stringifyAsValue,
 } from '../../internals/item-equality'
 import type { ItemEqualityComparer } from '../../internals/item-equality'
-import { compareDomPosition } from '../../internals/overlay/dom'
+import { compareDomPosition, getEventTarget, isElement, isNode } from '../../internals/overlay/dom'
 import {
   acquireInteractionTypeTracker,
   getLastInteractionType,
@@ -2176,9 +2176,24 @@ export function AriaCombobox<
         }
       } else {
         const linearDir = direction === 'down' ? 'next' : direction === 'up' ? 'prev' : direction
-        nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, {
-          loop: shouldLoop,
-        })
+        const allowEscape = shouldLoop && !untrack(autoHighlight)
+        if (
+          allowEscape &&
+          (linearDir === 'next' || linearDir === 'prev') &&
+          current !== null &&
+          current >= 0 &&
+          current < totalCount
+        ) {
+          nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, { loop: false })
+          if (nextIndex < 0) {
+            setActiveIndex(null, 'keyboard', event)
+            return
+          }
+        } else {
+          nextIndex = logicalCollection.getNextEnabledIndex(current, linearDir, {
+            loop: shouldLoop,
+          })
+        }
       }
 
       if (nextIndex >= 0) {
@@ -2209,10 +2224,21 @@ export function AriaCombobox<
       }
     } else {
       const linearDir = direction === 'down' ? 'next' : direction === 'up' ? 'prev' : direction
-      nextIndex =
-        linearDir === 'first' || linearDir === 'last'
-          ? findBoundaryEnabledIndex(list, linearDir === 'last')
-          : findNextEnabledIndex(list, current ?? -1, linearDir === 'next' ? 1 : -1, shouldLoop)
+      const allowEscape = shouldLoop && !untrack(autoHighlight)
+      if (linearDir === 'first' || linearDir === 'last') {
+        nextIndex = findBoundaryEnabledIndex(list, linearDir === 'last')
+      } else {
+        const delta = linearDir === 'next' ? 1 : -1
+        if (allowEscape && current !== null && current >= 0 && current < list.length) {
+          nextIndex = findNextEnabledIndex(list, current, delta, false)
+          if (nextIndex < 0) {
+            setActiveIndex(null, 'keyboard', event)
+            return
+          }
+        } else {
+          nextIndex = findNextEnabledIndex(list, current ?? -1, delta, shouldLoop)
+        }
+      }
     }
 
     if (nextIndex >= 0) {
@@ -2246,8 +2272,25 @@ export function AriaCombobox<
       return
     }
 
+    const targetEl = getEventTarget(event)
+    const overrideEvent = selectionEvent ?? event
+    selectionEvent = null
     const mode = untrack(selectionMode)
-    const details = createChangeEventDetails(reason, event)
+    const details = createChangeEventDetails(reason, overrideEvent)
+
+    // Let the link handle the click.
+    const anchor = isElement(targetEl)
+      ? targetEl.closest('a')
+      : isNode(targetEl) && isElement(targetEl.parentElement)
+        ? targetEl.parentElement.closest('a')
+        : null
+    const href = anchor?.getAttribute('href')
+    if (href) {
+      if (href.startsWith('#')) {
+        setOpen(false, details)
+      }
+      return
+    }
 
     if (mode === 'none') {
       props.onItemSelect?.(resolvedItemValue, details)
@@ -2260,7 +2303,7 @@ export function AriaCombobox<
       }
       if (!details.isCanceled) {
         if (!untrack(inline)) {
-          setOpen(false, createChangeEventDetails('item-press', event))
+          setOpen(false, createChangeEventDetails('item-press', overrideEvent))
         }
         if (untrack(submitOnItemClick)) {
           flush()
@@ -2288,7 +2331,7 @@ export function AriaCombobox<
       }
       if (untrack(inputInsidePopup) || untrack(inline)) {
         if (untrack(fillInputOnItemPress)) {
-          const clearDetails = createChangeEventDetails('input-clear', event, undefined, {
+          const clearDetails = createChangeEventDetails('input-clear', overrideEvent, undefined, {
             isItemPress: true,
           })
           setInputValue('', clearDetails)
@@ -2306,7 +2349,7 @@ export function AriaCombobox<
           }
         }
       } else {
-        setOpen(false, createChangeEventDetails('item-press', event))
+        setOpen(false, createChangeEventDetails('item-press', overrideEvent))
       }
       return
     }
@@ -2320,10 +2363,10 @@ export function AriaCombobox<
         !untrack(inputInsidePopup)
       ) {
         const label = stringifyValueLabel(resolvedItemValue)
-        setInputValue(label, createChangeEventDetails('item-press', event))
+        setInputValue(label, createChangeEventDetails('item-press', overrideEvent))
       }
       if (!untrack(inline)) {
-        setOpen(false, createChangeEventDetails('item-press', event))
+        setOpen(false, createChangeEventDetails('item-press', overrideEvent))
       }
     }
   }

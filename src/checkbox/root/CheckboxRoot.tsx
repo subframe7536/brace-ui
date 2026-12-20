@@ -402,7 +402,7 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     field.setTouched(true)
     setFocused(false)
     if (untrack(field.validationMode) === 'onBlur') {
-      void validation.commit(groupContext ? groupContext.getFormValue() : inputEl.checked)
+      void validation.commit(groupContext ? [...untrack(groupContext.value)] : inputEl.checked)
     }
   }
 

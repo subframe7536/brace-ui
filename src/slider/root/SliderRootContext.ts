@@ -25,6 +25,7 @@ export interface SliderRootContextValue {
   handleInputChange: (valueInput: number, index: number, event: KeyboardEvent | Event) => number
   indicatorPosition: Accessor<Array<number | undefined>>
   inset: Accessor<boolean>
+  renderBeforeHydration: Accessor<boolean>
   /**
    * Whether the slider value is an array, including single-thumb arrays.
    */

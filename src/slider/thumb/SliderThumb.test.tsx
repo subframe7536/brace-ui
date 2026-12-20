@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
+import { CSPProvider } from '../../csp-provider'
 import { DirectionProvider } from '../../direction-provider'
 import { Field } from '../../field'
 import { Slider } from '../index'
@@ -1268,5 +1269,97 @@ describe('<Slider.Thumb />', () => {
       expect(document.activeElement).toBe(sliders[0])
       dispatchPointerEvent(document, 'pointerup', { clientX: 15, clientY: 10 })
     })
+  })
+})
+
+describe('audit regression F22 & F23: Slider prehydration edge alignment and pointer-to-keyboard focus-visible', () => {
+  it('omits prehydration script in pure CSR while keeping edge data markers, and omits both in "edge-client-only" mode (F22)', () => {
+    const { container, unmount } = render(() => (
+      <CSPProvider nonce="slider-nonce">
+        <Slider.Root defaultValue={[25, 75]} thumbAlignment="edge">
+          <Slider.Control data-testid="control">
+            <Slider.Track>
+              <Slider.Indicator data-testid="indicator" />
+              <Slider.Thumb data-testid="thumb-0" index={0} />
+              <Slider.Thumb data-testid="thumb-1" index={1} />
+            </Slider.Track>
+          </Slider.Control>
+        </Slider.Root>
+      </CSPProvider>
+    ))
+
+    expect(screen.getByTestId('control').hasAttribute('data-base-ui-slider-control')).toBe(true)
+    expect(screen.getByTestId('indicator').hasAttribute('data-base-ui-slider-indicator')).toBe(true)
+    expect(container.querySelectorAll('script')).toHaveLength(0)
+    unmount()
+
+    const { container: clientOnlyContainer } = render(() => (
+      <CSPProvider nonce="slider-nonce">
+        <Slider.Root defaultValue={50} thumbAlignment="edge-client-only">
+          <Slider.Control data-testid="control-client">
+            <Slider.Track>
+              <Slider.Indicator data-testid="indicator-client" />
+              <Slider.Thumb data-testid="thumb-client" />
+            </Slider.Track>
+          </Slider.Control>
+        </Slider.Root>
+      </CSPProvider>
+    ))
+
+    expect(screen.getByTestId('control-client').hasAttribute('data-base-ui-slider-control')).toBe(
+      false,
+    )
+    expect(
+      screen.getByTestId('indicator-client').hasAttribute('data-base-ui-slider-indicator'),
+    ).toBe(false)
+    expect(clientOnlyContainer.querySelector('script')).toBeNull()
+  })
+
+  it('syncs data-focus-visible and restores :focus-visible on pointer-to-keyboard transition without firing user blur/focus (F23)', () => {
+    const onFocus = vi.fn<() => void>()
+    const onBlur = vi.fn<() => void>()
+    const validate = vi.fn<() => string | null>(() => null)
+
+    render(() => (
+      <Field.Root data-testid="field" validationMode="onBlur" validate={validate}>
+        <Slider.Root defaultValue={50}>
+          <Slider.Control>
+            <Slider.Track>
+              <Slider.Thumb data-testid="thumb" onFocus={onFocus} onBlur={onBlur} />
+            </Slider.Track>
+          </Slider.Control>
+        </Slider.Root>
+      </Field.Root>
+    ))
+
+    const thumb = screen.getByTestId('thumb')
+    const input = thumb.querySelector('input[type="range"]') as HTMLInputElement
+    const origMatches = input.matches.bind(input)
+    const isFocusVisible = false
+    vi.spyOn(input, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible' ? isFocusVisible : origMatches(selector),
+    )
+    const focusSpy = vi.spyOn(input, 'focus')
+    const blurSpy = vi.spyOn(input, 'blur')
+
+    fireEvent.pointerDown(thumb, { button: 0, clientX: 50, clientY: 10, pointerType: 'mouse' })
+    fireEvent.focus(input)
+    flush()
+
+    expect(thumb.hasAttribute('data-focus-visible')).toBe(false)
+    expect(onFocus).toHaveBeenCalledTimes(1)
+    expect(onBlur).toHaveBeenCalledTimes(0)
+
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    flush()
+
+    expect(blurSpy).toHaveBeenCalledTimes(1)
+    expect(focusSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ preventScroll: true, focusVisible: true }),
+    )
+    expect(thumb.hasAttribute('data-focus-visible')).toBe(true)
+    expect(onFocus).toHaveBeenCalledTimes(1)
+    expect(onBlur).toHaveBeenCalledTimes(0)
+    expect(validate).not.toHaveBeenCalled()
   })
 })

@@ -1469,12 +1469,21 @@ describe('<Autocomplete.Root />', () => {
       flush()
       expect(screen.getByRole('option', { name: 'C' }).hasAttribute('data-highlighted')).toBe(true)
 
-      // Loops back to A
+      // Passes through input (no highlight) before looping back to A
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      flush()
+      expect(screen.getByRole('option', { name: 'A' }).hasAttribute('data-highlighted')).toBe(false)
+      expect(screen.getByRole('option', { name: 'C' }).hasAttribute('data-highlighted')).toBe(false)
+
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('option', { name: 'A' }).hasAttribute('data-highlighted')).toBe(true)
 
-      // Loops backwards to C
+      // Passes through input before looping backwards to C
+      fireEvent.keyDown(input, { key: 'ArrowUp' })
+      flush()
+      expect(screen.getByRole('option', { name: 'A' }).hasAttribute('data-highlighted')).toBe(false)
+
       fireEvent.keyDown(input, { key: 'ArrowUp' })
       flush()
       expect(screen.getByRole('option', { name: 'C' }).hasAttribute('data-highlighted')).toBe(true)

@@ -85,7 +85,11 @@ export function ToastViewport(props: ToastViewportProps): JSX.Element {
 
         event.preventDefault()
         ctx.setPrevFocusElement(getActiveElement(doc) as HTMLElement | null)
-        viewport?.focus({ preventScroll: true })
+        try {
+          viewport?.focus({ preventScroll: true, focusVisible: true } as FocusOptions)
+        } catch {
+          viewport?.focus({ preventScroll: true })
+        }
       }
 
       function handleWindowBlur(event: FocusEvent) {

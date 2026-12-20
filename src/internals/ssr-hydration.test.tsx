@@ -14,6 +14,7 @@ import {
   PortalFixture,
   ScrollAreaFixture,
   SelectionProjectionFixture,
+  SliderPrehydrationFixture,
 } from './ssr-hydration.fixtures'
 
 interface SSRModuleSnapshot {
@@ -28,6 +29,8 @@ interface SSRRenderedSnapshots {
   otpField: string
   scrollAreaNonced: string
   scrollAreaDisabled: string
+  sliderEdgeNonced: string
+  sliderEdgeClientOnly: string
   portal: string
   selectionProjection: string
   calendarComposition: Record<'manual' | 'generated', string>
@@ -84,6 +87,8 @@ function renderFixturesInNodeSSR(): SSRRenderedSnapshots {
         otpField: web.renderToString(() => fixtures.OTPFieldFixture({})),
         scrollAreaNonced: web.renderToString(() => fixtures.ScrollAreaFixture({ nonce: 'ssr-nonce' })),
         scrollAreaDisabled: web.renderToString(() => fixtures.ScrollAreaFixture({ disableStyleElements: true })),
+        sliderEdgeNonced: web.renderToString(() => fixtures.SliderPrehydrationFixture({ nonce: 'strict-slider-nonce', thumbAlignment: 'edge' })),
+        sliderEdgeClientOnly: web.renderToString(() => fixtures.SliderPrehydrationFixture({ nonce: 'strict-slider-nonce', thumbAlignment: 'edge-client-only' })),
         portal: web.renderToString(() => fixtures.PortalFixture()),
         selectionProjection: web.renderToString(() => fixtures.SelectionProjectionFixture()),
         calendarComposition: {
@@ -225,6 +230,193 @@ describe('real SSR and client hydration', () => {
     dispose()
     container.remove()
   })
+
+  it('emits nonced Slider prehydration script on SSR, preserves hydration matching, removes script after hydrate, and omits it in edge-client-only (F22)', () => {
+    expect(snapshots.sliderEdgeNonced).toContain('data-base-ui-slider-control')
+    expect(snapshots.sliderEdgeNonced).toContain('data-base-ui-slider-indicator')
+    expect(snapshots.sliderEdgeNonced).toContain('nonce="strict-slider-nonce"')
+    expect(snapshots.sliderEdgeNonced).toContain('<script')
+    expect(snapshots.sliderEdgeNonced).toContain('--position:0%')
+    expect(snapshots.sliderEdgeNonced).toContain('visibility:hidden')
+
+    expect(snapshots.sliderEdgeClientOnly).not.toContain('data-base-ui-slider-control')
+    expect(snapshots.sliderEdgeClientOnly).not.toContain('data-base-ui-slider-indicator')
+    expect(snapshots.sliderEdgeClientOnly).not.toContain('<script')
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    container.innerHTML = snapshots.sliderEdgeNonced
+
+    const controlBefore = container.querySelector('[data-testid="ssr-slider-control"]')
+    const indicatorBefore = container.querySelector('[data-testid="ssr-slider-indicator"]')
+    const thumb0Before = container.querySelector('[data-testid="ssr-slider-thumb-0"]')
+    const thumb1Before = container.querySelector('[data-testid="ssr-slider-thumb-1"]')
+    const scriptsBefore = container.querySelectorAll('script')
+
+    expect(scriptsBefore).toHaveLength(1)
+    expect(scriptsBefore[0]?.getAttribute('nonce')).toBe('strict-slider-nonce')
+    expect(thumb0Before?.querySelector('script')).toBeNull()
+    expect(thumb1Before?.contains(scriptsBefore[0]!)).toBe(true)
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const dispose = hydrate(
+      () => SliderPrehydrationFixture({ nonce: 'strict-slider-nonce', thumbAlignment: 'edge' }),
+      container,
+    )
+    flush()
+
+    const completed = (globalThis as { _$HY?: { completed?: WeakSet<Node> } })._$HY?.completed
+    expect(warnSpy).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-testid="ssr-slider-control"]')).toBe(controlBefore)
+    expect(container.querySelector('[data-testid="ssr-slider-indicator"]')).toBe(indicatorBefore)
+    expect(container.querySelector('[data-testid="ssr-slider-thumb-0"]')).toBe(thumb0Before)
+    expect(container.querySelector('[data-testid="ssr-slider-thumb-1"]')).toBe(thumb1Before)
+    expect(completed?.has(scriptsBefore[0]!)).toBe(true)
+    expect(scriptsBefore[0]?.isConnected).toBe(false)
+    expect(container.querySelectorAll('script')).toHaveLength(0)
+
+    warnSpy.mockRestore()
+    errorSpy.mockRestore()
+    dispose()
+    container.remove()
+  })
+
+  it('claims the exact SSR Slider prehydration script in Solid dev runtime without hydration key miss or fallback (F22)', () => {
+    const devHydrateScript = `
+      import fs from 'node:fs'
+      import os from 'node:os'
+      import path from 'node:path'
+      import { pathToFileURL } from 'node:url'
+      import { build } from 'vite'
+      import solid from '@solidjs/vite-plugin'
+      import { JSDOM } from 'jsdom'
+
+      const html = process.env.SSR_HTML ?? ''
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brace-f22-dev-'))
+      try {
+        const entryPath = path.join(tmpDir, 'entry.tsx')
+        fs.writeFileSync(
+          entryPath,
+          [
+            "export { hydrate, render } from '@solidjs/web'",
+            "export { flush } from 'solid-js'",
+            "export { sharedConfig } from 'solid-js/internal'",
+            "export { SliderPrehydrationFixture } from " + JSON.stringify(path.resolve('src/internals/ssr-hydration.fixtures.tsx')),
+          ].join('\\n'),
+        )
+        await build({
+          configFile: false,
+          logLevel: 'silent',
+          mode: 'development',
+          resolve: { conditions: ['browser', 'development', 'import'] },
+          plugins: [solid({ solid: { generate: 'dom', hydratable: true }, refresh: false })],
+          build: {
+            outDir: tmpDir,
+            emptyOutDir: false,
+            minify: false,
+            lib: { entry: entryPath, formats: ['es'], fileName: 'runner' },
+          },
+        })
+
+        const dom = new JSDOM('<!doctype html><html><body><div id="app"></div><div id="csr"></div></body></html>')
+        for (const key of [
+          'window', 'document', 'Node', 'Element', 'HTMLElement', 'SVGElement',
+          'Comment', 'Text', 'DocumentFragment', 'CustomEvent', 'Event',
+          'MutationObserver', 'getComputedStyle',
+        ]) {
+          globalThis[key] = dom.window[key]
+        }
+        globalThis.requestAnimationFrame = (cb) => setTimeout(cb, 0)
+        globalThis.cancelAnimationFrame = (id) => clearTimeout(id)
+        globalThis._$HY = { events: [], completed: new WeakSet(), r: {}, done: false }
+
+        const mod = await import(pathToFileURL(path.join(tmpDir, 'runner.js')).href)
+        const container = document.getElementById('app')
+        container.innerHTML = html
+        const controlBefore = container.querySelector('[data-testid="ssr-slider-control"]')
+        const indicatorBefore = container.querySelector('[data-testid="ssr-slider-indicator"]')
+        const thumb0Before = container.querySelector('[data-testid="ssr-slider-thumb-0"]')
+        const thumb1Before = container.querySelector('[data-testid="ssr-slider-thumb-1"]')
+        const scriptBefore = container.querySelector('script')
+
+        const warnings = []
+        const errors = []
+        const origWarn = console.warn
+        const origError = console.error
+        console.warn = (...args) => warnings.push(args.map(String).join(' '))
+        console.error = (...args) => errors.push(args.map(String).join(' '))
+
+        const dispose = mod.hydrate(
+          () => mod.SliderPrehydrationFixture({ nonce: 'strict-slider-nonce', thumbAlignment: 'edge' }),
+          container,
+        )
+        mod.flush()
+
+        console.warn = origWarn
+        console.error = origError
+
+        const csrContainer = document.getElementById('csr')
+        const disposeCsr = mod.render(
+          () => mod.SliderPrehydrationFixture({ nonce: 'strict-slider-nonce', thumbAlignment: 'edge' }),
+          csrContainer,
+        )
+        mod.flush()
+
+        process.stdout.write(JSON.stringify({
+          warnings,
+          errors,
+          sameControl: container.querySelector('[data-testid="ssr-slider-control"]') === controlBefore,
+          sameIndicator: container.querySelector('[data-testid="ssr-slider-indicator"]') === indicatorBefore,
+          sameThumb0: container.querySelector('[data-testid="ssr-slider-thumb-0"]') === thumb0Before,
+          sameThumb1: container.querySelector('[data-testid="ssr-slider-thumb-1"]') === thumb1Before,
+          scriptClaimed: Boolean(scriptBefore && globalThis._$HY.completed.has(scriptBefore)),
+          unclaimedKeys: mod.sharedConfig?.registry ? [...mod.sharedConfig.registry.keys()] : [],
+          scriptConnectedAfter: Boolean(scriptBefore?.isConnected),
+          scriptCountAfter: container.querySelectorAll('script').length,
+          csrScriptCount: csrContainer.querySelectorAll('script').length,
+        }))
+
+        dispose()
+        disposeCsr()
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    `
+    const raw = execFileSync(process.execPath, ['--input-type=module', '-e', devHydrateScript], {
+      cwd: process.cwd(),
+      env: { ...process.env, SSR_HTML: snapshots.sliderEdgeNonced },
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
+    })
+    const result = JSON.parse(raw) as {
+      warnings: Array<string>
+      errors: Array<string>
+      sameControl: boolean
+      sameIndicator: boolean
+      sameThumb0: boolean
+      sameThumb1: boolean
+      scriptClaimed: boolean
+      unclaimedKeys: Array<string>
+      scriptConnectedAfter: boolean
+      scriptCountAfter: number
+      csrScriptCount: number
+    }
+
+    expect(result.warnings).toEqual([])
+    expect(result.errors).toEqual([])
+    expect(result.sameControl).toBe(true)
+    expect(result.sameIndicator).toBe(true)
+    expect(result.sameThumb0).toBe(true)
+    expect(result.sameThumb1).toBe(true)
+    expect(result.scriptClaimed).toBe(true)
+    expect(result.unclaimedKeys).toEqual([])
+    expect(result.scriptConnectedAfter).toBe(false)
+    expect(result.scriptCountAfter).toBe(0)
+    expect(result.csrScriptCount).toBe(0)
+  }, 30_000)
 
   it('hydrates native Portal alongside sibling elements without mismatch and mounts portal on client', () => {
     const container = document.createElement('div')

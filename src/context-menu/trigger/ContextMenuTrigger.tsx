@@ -3,7 +3,7 @@ import { createEffect, createSignal, omit, onCleanup, untrack } from 'solid-js'
 
 import { attachEventListener } from '../../internals/event-listener'
 import { composeHandlers } from '../../internals/events'
-import { containsComposed } from '../../internals/overlay/dom'
+import { containsComposed, getEventTarget, isNode } from '../../internals/overlay/dom'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import { createTimeout } from '../../internals/timeout-manager'
@@ -41,10 +41,11 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
   const longPressTimeout = createTimeout()
   const allowMouseUpTimeout = createTimeout()
   let allowMouseUp = false
-  let mouseUpAbortController: AbortController | null = null
+  let removeMouseUpListener: (() => void) | null = null
 
   onCleanup(() => {
-    mouseUpAbortController?.abort()
+    removeMouseUpListener?.()
+    removeMouseUpListener = null
   })
 
   function handleLongPress(x: number, y: number, event: MouseEvent | TouchEvent) {
@@ -69,35 +70,39 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
     event.stopPropagation()
     handleLongPress(event.clientX, event.clientY, event)
 
-    mouseUpAbortController?.abort()
-    const controller = new AbortController()
-    mouseUpAbortController = controller
-    const doc = untrack(el)?.ownerDocument ?? document
+    removeMouseUpListener?.()
+    removeMouseUpListener = null
 
-    doc.addEventListener(
-      'mouseup',
-      (mouseEvent) => {
-        menuCtx.allowMouseUpTriggerState.allow = false
-        if (!allowMouseUp) {
-          return
-        }
-        allowMouseUpTimeout.clear()
-        allowMouseUp = false
+    const doc =
+      untrack(el)?.ownerDocument ??
+      (isNode(event.currentTarget) ? event.currentTarget.ownerDocument : null) ??
+      document
+    const handleMouseUp = (mouseEvent: MouseEvent) => {
+      removeMouseUpListener = null
+      menuCtx.allowMouseUpTriggerState.allow = false
+      if (!allowMouseUp) {
+        return
+      }
+      allowMouseUpTimeout.clear()
+      allowMouseUp = false
 
-        const target = mouseEvent.target as Node | null
-        const posEl = untrack(menuCtx.positionerElement)
-        if (posEl && target && containsComposed(posEl, target)) {
-          return
-        }
-        const rootId = untrack(ctxMenu.rootId)
-        if (rootId && target && findRootOwnerId(target) === rootId) {
-          return
-        }
+      const rawTarget = getEventTarget(mouseEvent)
+      const target = isNode(rawTarget) ? rawTarget : null
+      const posEl = untrack(menuCtx.positionerElement)
+      if (posEl && target && containsComposed(posEl, target)) {
+        return
+      }
+      const rootId = untrack(ctxMenu.rootId)
+      if (rootId && target && findRootOwnerId(target) === rootId) {
+        return
+      }
 
-        menuCtx.setOpen(false, REASONS.cancelOpen, mouseEvent)
-      },
-      { once: true, signal: controller.signal },
-    )
+      menuCtx.setOpen(false, REASONS.cancelOpen, mouseEvent)
+    }
+    doc.addEventListener('mouseup', handleMouseUp, { once: true })
+    removeMouseUpListener = () => {
+      doc.removeEventListener('mouseup', handleMouseUp)
+    }
   }
 
   function cancelLongPress() {
@@ -146,24 +151,29 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
     }
   }
 
-  createEffect(menuCtx.disabled, (isDisabled) => {
-    if (isDisabled) {
-      return
-    }
-    return attachEventListener(document, 'contextmenu', (event: MouseEvent) => {
-      const target = event.target as Node | null
-      const trigEl = untrack(el)
-      const backdropEl = ctxMenu.getBackdropElement()
-      const internalBackdropEl = ctxMenu.getInternalBackdropElement()
-      if (
-        (trigEl && target && containsComposed(trigEl, target)) ||
-        (backdropEl && target && containsComposed(backdropEl, target)) ||
-        (internalBackdropEl && target && containsComposed(internalBackdropEl, target))
-      ) {
-        event.preventDefault()
+  createEffect(
+    () => [menuCtx.disabled(), el()] as const,
+    ([isDisabled, trigEl]) => {
+      if (isDisabled) {
+        return
       }
-    })
-  })
+      const doc = trigEl?.ownerDocument ?? document
+      return attachEventListener(doc, 'contextmenu', (event: MouseEvent) => {
+        const rawTarget = getEventTarget(event)
+        const target = isNode(rawTarget) ? rawTarget : null
+        const currentTrigEl = untrack(el)
+        const backdropEl = ctxMenu.getBackdropElement()
+        const internalBackdropEl = ctxMenu.getInternalBackdropElement()
+        if (
+          (currentTrigEl && target && containsComposed(currentTrigEl, target)) ||
+          (backdropEl && target && containsComposed(backdropEl, target)) ||
+          (internalBackdropEl && target && containsComposed(internalBackdropEl, target))
+        ) {
+          event.preventDefault()
+        }
+      })
+    },
+  )
 
   const state: ContextMenuTriggerState = {
     get open() {
