@@ -480,7 +480,7 @@
     "build": "tsdown",
     "test": "vitest run",
     "test:browser": "playwright test",
-    "lint": "oxlint --disable-nested-config --fix --max-warnings 0 --report-unused-disable-directives",
+    "lint": "oxlint --disable-nested-config --fix --max-warnings 0 --report-unused-disable-directives && pnpm run docs:check-console",
     "format": "oxfmt --disable-nested-config",
     "typecheck": "tsrs --noEmit --fast",
     "qa": "pnpm run lint && pnpm run format && pnpm run typecheck",
@@ -492,7 +492,7 @@
     "docs:validate": "node scripts/generate-docs-api.mjs --check",
     "docs:check-console": "node scripts/check-docs-console.mjs",
     "prepublishOnly": "pnpm run build",
-    "release": "pnpm qa && pnpm docs:check-console && pnpm test && bumpp --all"
+    "release": "pnpm qa && pnpm test && bumpp --all"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0"
