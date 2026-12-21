@@ -195,12 +195,23 @@ export function createOverlayModalEffects(options: CreateOverlayModalEffectsOpti
         }
         return null
       }
-      pendingPopupCheck = null
       const physicalDoc = popup.ownerDocument
       if (resolvedDoc && resolvedDoc !== physicalDoc) {
         prevAriaHideTarget = null
+        if (pendingPopupCheck !== popup) {
+          pendingPopupCheck = popup
+          queueMicrotask(() => {
+            if (pendingPopupCheck === popup) {
+              pendingPopupCheck = null
+              if (popup.isConnected && popup.ownerDocument === resolvedDoc) {
+                setConnectionTick((n) => n + 1)
+              }
+            }
+          })
+        }
         return null
       }
+      pendingPopupCheck = null
       if (
         prevAriaHideTarget &&
         prevAriaHideTarget.popup === popup &&

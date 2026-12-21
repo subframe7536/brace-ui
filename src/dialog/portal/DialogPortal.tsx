@@ -68,8 +68,7 @@ export function DialogPortal(props: DialogPortalProps): JSX.Element {
     }
     const inheritedDoc = parentPortalDocument()
     if (inheritedDoc) {
-      const currentNode = portalNode()
-      return currentNode?.isConnected ? currentNode.ownerDocument : inheritedDoc
+      return inheritedDoc
     }
     return mount()?.ownerDocument ?? undefined
   })
