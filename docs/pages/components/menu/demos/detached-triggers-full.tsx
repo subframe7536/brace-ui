@@ -35,16 +35,28 @@ type MenuKey = keyof typeof MENUS
 
 const demoMenu = Menu.createHandle<MenuKey>()
 
-export function DetachedTriggersFullMenuDemo(): JSX.Element {
+export default function MenuDetachedTriggersFullDemo(): JSX.Element {
   return (
     <div class="flex flex-wrap items-center gap-2">
-      <Menu.Trigger handle={demoMenu} payload={'library' as const} class={triggerClass}>
+      <Menu.Trigger
+        handle={demoMenu}
+        payload={'library' as const}
+        class="flex h-8 items-center justify-center rounded-none border border-neutral-950 bg-white px-3 text-sm font-normal text-neutral-950 select-none hover:bg-neutral-100 active:bg-neutral-200 data-pressed:bg-neutral-100 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800 dark:active:bg-neutral-700 dark:data-pressed:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
+      >
         Library
       </Menu.Trigger>
-      <Menu.Trigger handle={demoMenu} payload={'playback' as const} class={triggerClass}>
+      <Menu.Trigger
+        handle={demoMenu}
+        payload={'playback' as const}
+        class="flex h-8 items-center justify-center rounded-none border border-neutral-950 bg-white px-3 text-sm font-normal text-neutral-950 select-none hover:bg-neutral-100 active:bg-neutral-200 data-pressed:bg-neutral-100 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800 dark:active:bg-neutral-700 dark:data-pressed:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
+      >
         Playback
       </Menu.Trigger>
-      <Menu.Trigger handle={demoMenu} payload={'share' as const} class={triggerClass}>
+      <Menu.Trigger
+        handle={demoMenu}
+        payload={'share' as const}
+        class="flex h-8 items-center justify-center rounded-none border border-neutral-950 bg-white px-3 text-sm font-normal text-neutral-950 select-none hover:bg-neutral-100 active:bg-neutral-200 data-pressed:bg-neutral-100 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800 dark:active:bg-neutral-700 dark:data-pressed:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
+      >
         Share
       </Menu.Trigger>
 
@@ -54,10 +66,10 @@ export function DetachedTriggersFullMenuDemo(): JSX.Element {
             <Menu.Positioner
               sideOffset={8}
               align="start"
-              class="outline-none h-(--positioner-height) w-(--positioner-width) max-w-(--available-width) transition-[top,left,right,bottom,transform] duration-[0.35s] ease-[cubic-bezier(0.22,1,0.36,1)] data-[instant]:transition-none"
+              class="outline-none h-[var(--positioner-height)] w-[var(--positioner-width)] max-w-[var(--available-width)] transition-[top,left,right,bottom,transform] duration-[0.35s] ease-[cubic-bezier(0.22,1,0.36,1)] data-instant:transition-none"
             >
-              <Menu.Popup class="relative h-(--popup-height,auto) w-(--popup-width,auto) py-1 origin-(--transform-origin) border border-neutral-950 bg-white text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 outline-none transition-[width,height,opacity,scale] duration-[0.35s] ease-[cubic-bezier(0.22,1,0.36,1)] data-[starting-style]:scale-90 data-[starting-style]:opacity-0 data-[ending-style]:scale-90 data-[ending-style]:opacity-0 data-[instant]:transition-none dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none">
-                <Menu.Viewport class="relative h-full w-full overflow-clip p-0 [&_[data-current]]:w-(--popup-width) [&_[data-current]]:translate-x-0 [&_[data-current]]:opacity-100 [&_[data-current]]:transition-[translate,opacity] [&_[data-current]]:duration-[350ms,175ms] [&_[data-current]]:ease-[cubic-bezier(0.22,1,0.36,1)] [&_[data-current][data-starting-style]]:data-[activation-direction~='left']:-translate-x-1/2 [&_[data-current][data-starting-style]]:data-[activation-direction~='left']:opacity-0 [&_[data-current][data-starting-style]]:data-[activation-direction~='right']:translate-x-1/2 [&_[data-current][data-starting-style]]:data-[activation-direction~='right']:opacity-0 [&_[data-previous]]:w-(--popup-width) [&_[data-previous]]:translate-x-0 [&_[data-previous]]:opacity-100 [&_[data-previous]]:transition-[translate,opacity] [&_[data-previous]]:duration-[350ms,175ms] [&_[data-previous]]:ease-[cubic-bezier(0.22,1,0.36,1)] [&_[data-previous][data-ending-style]]:data-[activation-direction~='left']:translate-x-1/2 [&_[data-previous][data-ending-style]]:data-[activation-direction~='left']:opacity-0 [&_[data-previous][data-ending-style]]:data-[activation-direction~='right']:-translate-x-1/2 [&_[data-previous][data-ending-style]]:data-[activation-direction~='right']:opacity-0">
+              <Menu.Popup class="relative h-[var(--popup-height,auto)] w-[var(--popup-width,auto)] py-1 origin-[var(--transform-origin)] border border-neutral-950 bg-white text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 outline-none transition-[width,height,opacity,scale] duration-[0.35s] ease-[cubic-bezier(0.22,1,0.36,1)] data-starting-style:scale-90 data-starting-style:opacity-0 data-ending-style:scale-90 data-ending-style:opacity-0 data-instant:transition-none dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none">
+                <Menu.Viewport class="relative h-full w-full overflow-clip p-0 [&_[data-current]]:w-[var(--popup-width)] [&_[data-current]]:translate-x-0 [&_[data-current]]:opacity-100 [&_[data-current]]:transition-[translate,opacity] [&_[data-current]]:duration-[350ms,175ms] [&_[data-current]]:ease-[cubic-bezier(0.22,1,0.36,1)] data-[activation-direction~='left']:[&_[data-current][data-starting-style]]:-translate-x-1/2 data-[activation-direction~='left']:[&_[data-current][data-starting-style]]:opacity-0 data-[activation-direction~='right']:[&_[data-current][data-starting-style]]:translate-x-1/2 data-[activation-direction~='right']:[&_[data-current][data-starting-style]]:opacity-0 [&_[data-previous]]:w-[var(--popup-width)] [&_[data-previous]]:translate-x-0 [&_[data-previous]]:opacity-100 [&_[data-previous]]:transition-[translate,opacity] [&_[data-previous]]:duration-[350ms,175ms] [&_[data-previous]]:ease-[cubic-bezier(0.22,1,0.36,1)] data-[activation-direction~='left']:[&_[data-previous][data-ending-style]]:translate-x-1/2 data-[activation-direction~='left']:[&_[data-previous][data-ending-style]]:opacity-0 data-[activation-direction~='right']:[&_[data-previous][data-ending-style]]:-translate-x-1/2 data-[activation-direction~='right']:[&_[data-previous][data-ending-style]]:opacity-0">
                   <Show when={ctx.payload}>
                     {(key) => (
                       <For each={MENUS[key()].groups}>
@@ -70,7 +82,11 @@ export function DetachedTriggersFullMenuDemo(): JSX.Element {
                                 </Menu.GroupLabel>
                               </Show>
                               <For each={group}>
-                                {(item) => <Menu.Item class={itemClass}>{item}</Menu.Item>}
+                                {(item) => (
+                                  <Menu.Item class="flex cursor-default py-2 pr-8 pl-4 text-sm leading-4 outline-none select-none data-highlighted:relative data-highlighted:z-0 data-highlighted:text-white data-highlighted:before:absolute data-highlighted:before:inset-x-1 data-highlighted:before:inset-y-0 data-highlighted:before:z-[-1] data-highlighted:before:bg-neutral-950 data-highlighted:before:content-[''] dark:data-highlighted:text-neutral-950 dark:data-highlighted:before:bg-white">
+                                    {item}
+                                  </Menu.Item>
+                                )}
                               </For>
                             </Menu.Group>
                             <Show when={groupIndex() < MENUS[key()].groups.length - 1}>
@@ -90,8 +106,3 @@ export function DetachedTriggersFullMenuDemo(): JSX.Element {
     </div>
   )
 }
-
-const triggerClass =
-  'flex h-8 items-center justify-center rounded-none border border-neutral-950 bg-white px-3 text-sm font-normal text-neutral-950 select-none hover:bg-neutral-100 active:bg-neutral-200 data-[pressed]:bg-neutral-100 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800 dark:active:bg-neutral-700 dark:data-[pressed]:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white'
-const itemClass =
-  "flex cursor-default py-2 pr-8 pl-4 text-sm leading-4 outline-none select-none data-[highlighted]:relative data-[highlighted]:z-0 data-[highlighted]:text-white data-[highlighted]:before:absolute data-[highlighted]:before:inset-x-1 data-[highlighted]:before:inset-y-0 data-[highlighted]:before:z-[-1] data-[highlighted]:before:bg-neutral-950 data-[highlighted]:before:content-[''] dark:data-[highlighted]:text-neutral-950 dark:data-[highlighted]:before:bg-white"

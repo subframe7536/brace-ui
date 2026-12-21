@@ -1,14 +1,14 @@
 import type { JSX } from '@solidjs/web'
 import { Checkbox } from 'brace-ui/checkbox'
 
-export function CheckboxBasicDemo() {
+export default function ExampleCheckbox() {
   return (
     <label class="flex items-center gap-2 text-sm font-normal text-neutral-950 dark:text-white">
       <Checkbox.Root
         defaultChecked
-        class="flex size-4 shrink-0 items-center justify-center border rounded-none p-0 border-neutral-950 bg-white text-white dark:border-white dark:bg-neutral-950 dark:text-neutral-950 data-[checked]:bg-neutral-950 data-[checked]:text-white dark:data-[checked]:bg-white dark:data-[checked]:text-neutral-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
+        class="flex size-4 shrink-0 items-center justify-center border rounded-none p-0 border-neutral-950 bg-white text-white dark:border-white dark:bg-neutral-950 dark:text-neutral-950 data-checked:bg-neutral-950 data-checked:text-white dark:data-checked:bg-white dark:data-checked:text-neutral-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
       >
-        <Checkbox.Indicator class="flex data-[unchecked]:hidden">
+        <Checkbox.Indicator class="flex data-unchecked:hidden">
           <CheckIcon />
         </Checkbox.Indicator>
       </Checkbox.Root>
@@ -26,7 +26,7 @@ function CheckIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
       fill="none"
       stroke="currentColor"
       {...props}
-      class={['block', props.class]}
+      style={{ display: 'block' }}
     >
       <path d="m2.5 8.5 4 4 7-9" />
     </svg>

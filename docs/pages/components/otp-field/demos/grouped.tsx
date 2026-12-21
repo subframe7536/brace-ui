@@ -5,7 +5,7 @@ const OTP_LENGTH = 6
 const FIRST_GROUP = [0, 1, 2]
 const SECOND_GROUP = [3, 4, 5]
 
-export function OTPFieldGroupedDemo() {
+export default function OTPFieldGroupedDemo() {
   const id = createUniqueId()
 
   return (

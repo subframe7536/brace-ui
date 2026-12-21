@@ -1,14 +1,12 @@
+import './deduplicate.css'
+
 import type { JSX } from '@solidjs/web'
 import { Toast } from 'brace-ui/toast'
 import { For } from 'solid-js'
 
-export function DeduplicateToastDemo(): JSX.Element {
+export default function PulseToast(): JSX.Element {
   return (
     <Toast.Provider>
-      <style>{`
-        @keyframes toast-pulse-even { 0%, 100% { scale: 1; } 50% { scale: 1.04; } }
-        @keyframes toast-pulse-odd { 0%, 100% { scale: 1; } 50% { scale: 1.04; } }
-      `}</style>
       <PulseToastButton />
       <Toast.Portal>
         <Toast.Viewport class="fixed top-auto right-[1rem] bottom-[1rem] z-1 mx-auto w-[calc(100vw-2rem)] sm:right-[2rem] sm:bottom-[2rem] sm:w-[22.5rem]">

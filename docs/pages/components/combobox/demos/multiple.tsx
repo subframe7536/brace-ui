@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Combobox } from 'brace-ui/combobox'
 import { For } from 'solid-js'
 
-export function MultipleComboboxDemo(): JSX.Element {
+export default function ExampleMultipleCombobox(): JSX.Element {
   const id = 'combobox-multiple-langs'
 
   return (
@@ -24,7 +24,7 @@ export function MultipleComboboxDemo(): JSX.Element {
                 <For each={value}>
                   {(language) => (
                     <Combobox.Chip
-                      class="group flex min-h-[calc(1.5rem-2px)] cursor-default items-center gap-1 overflow-hidden bg-neutral-100 py-0 pr-[0.2rem] pl-[0.4rem] text-sm leading-none text-neutral-950 outline-none focus-within:bg-neutral-950 focus-within:text-white data-[highlighted]:bg-neutral-950 data-[highlighted]:text-white dark:bg-neutral-800 dark:text-white dark:focus-within:bg-white dark:focus-within:text-neutral-950 dark:data-[highlighted]:bg-white dark:data-[highlighted]:text-neutral-950"
+                      class="group flex min-h-[calc(1.5rem-2px)] cursor-default items-center gap-1 overflow-hidden bg-neutral-100 py-0 pr-[0.2rem] pl-[0.4rem] text-sm leading-none text-neutral-950 outline-none focus-within:bg-neutral-950 focus-within:text-white [@media(hover:hover)]:data-highlighted:bg-neutral-950 [@media(hover:hover)]:data-highlighted:text-white dark:bg-neutral-800 dark:text-white dark:focus-within:bg-white dark:focus-within:text-neutral-950 dark:[@media(hover:hover)]:data-highlighted:bg-white dark:[@media(hover:hover)]:data-highlighted:text-neutral-950"
                       aria-label={language.value}
                       aria-description="Press Backspace or Delete to remove"
                     >
@@ -56,7 +56,7 @@ export function MultipleComboboxDemo(): JSX.Element {
 
       <Combobox.Portal>
         <Combobox.Positioner class="z-50 outline-none" sideOffset={4}>
-          <Combobox.Popup class="w-(--anchor-width) max-h-[min(var(--available-height),24.5rem)] max-w-(--available-width) origin-(--transform-origin) overflow-y-auto overscroll-contain border border-neutral-950 bg-white py-1 text-neutral-950 shadow-[0.25rem_0.25rem_0_rgb(0_0_0_/_12%)] transition-[scale,opacity] data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none">
+          <Combobox.Popup class="w-[var(--anchor-width)] max-h-[min(var(--available-height),24.5rem)] max-w-[var(--available-width)] origin-[var(--transform-origin)] overflow-y-auto overscroll-contain border border-neutral-950 bg-white py-1 text-neutral-950 shadow-[0.25rem_0.25rem_0_rgb(0_0_0_/_12%)] transition-[scale,opacity] data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none">
             <Combobox.Empty>
               <div class="py-2 pr-4 pl-2 text-sm leading-4 text-neutral-500 dark:text-neutral-400">
                 No languages found.
@@ -65,7 +65,7 @@ export function MultipleComboboxDemo(): JSX.Element {
             <Combobox.List>
               {(language: ProgrammingLanguage) => (
                 <Combobox.Item
-                  class="grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 p-2 text-sm leading-4 outline-none select-none data-[selected]:relative data-[selected]:z-0 data-[selected]:text-neutral-950 data-[selected]:before:content-[''] data-[selected]:before:absolute data-[selected]:before:inset-0 data-[selected]:before:z-[-1] data-[highlighted]:relative data-[highlighted]:z-0 data-[highlighted]:text-white data-[highlighted]:before:content-[''] data-[highlighted]:before:absolute data-[highlighted]:before:inset-0 data-[highlighted]:before:z-[-1] data-[highlighted]:before:bg-neutral-950 dark:data-[selected]:text-white dark:data-[highlighted]:text-neutral-950 dark:data-[highlighted]:before:bg-white"
+                  class="grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 p-2 text-sm leading-4 outline-none select-none data-selected:relative data-selected:z-0 data-selected:text-neutral-950 data-selected:before:absolute data-selected:before:inset-0 data-selected:before:z-[-1] [@media(hover:hover)]:data-highlighted:relative [@media(hover:hover)]:data-highlighted:z-0 [@media(hover:hover)]:data-highlighted:text-white [@media(hover:hover)]:data-highlighted:before:absolute [@media(hover:hover)]:data-highlighted:before:inset-0 [@media(hover:hover)]:data-highlighted:before:z-[-1] [@media(hover:hover)]:data-highlighted:before:bg-neutral-950 dark:data-selected:text-white dark:[@media(hover:hover)]:data-highlighted:text-neutral-950 dark:[@media(hover:hover)]:data-highlighted:before:bg-white"
                   value={language}
                 >
                   <Combobox.ItemIndicator class="col-start-1">
@@ -90,7 +90,7 @@ function CheckIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      class="block"
+      style={{ display: 'block' }}
       {...props}
     >
       <path d="m2.5 8.5 4 4 7-9" />
@@ -108,7 +108,7 @@ function XIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
       stroke="currentColor"
       stroke-linecap="square"
       stroke-linejoin="round"
-      class="block"
+      style={{ display: 'block' }}
       {...props}
     >
       <path d="m4.5 4.5 7 7m-7 0 7-7" />

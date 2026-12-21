@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Toast } from 'brace-ui/toast'
 import { For } from 'solid-js'
 
-export function UndoToastDemo(): JSX.Element {
+export default function UndoToastExample(): JSX.Element {
   return (
     <Toast.Provider>
       <Form />

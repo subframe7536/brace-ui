@@ -24,7 +24,11 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     pool: 'vmThreads',
-    include: ['src/**/*.{test,spec}.?(c|m)[jt]s?(x)', 'docs/build/**/*.{test,spec}.ts'],
+    include: [
+      'src/**/*.{test,spec}.?(c|m)[jt]s?(x)',
+      'docs/build/**/*.{test,spec}.ts',
+      'scripts/demo-presentation.test.mjs',
+    ],
     exclude: [...configDefaults.exclude],
     setupFiles: ['./src/test-util/jsdom-exit-animation.ts'],
     globals: true,

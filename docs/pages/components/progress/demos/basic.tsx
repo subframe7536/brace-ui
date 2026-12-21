@@ -1,7 +1,7 @@
 import { Progress } from 'brace-ui/progress'
 import { createSignal, onSettled } from 'solid-js'
 
-export function ProgressBasicDemo() {
+export default function ExampleProgress() {
   const [value, setValue] = createSignal(20)
 
   // Simulate changes

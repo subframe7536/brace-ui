@@ -21,7 +21,7 @@ import {
 
 type DemoVirtualizer = ReturnType<typeof createVirtualizer>
 
-export function VirtualizedAutocompleteDemo(): JSX.Element {
+export default function ExampleVirtualizedAutocomplete(): JSX.Element {
   let virtualizer: DemoVirtualizer | null = null
 
   return (
@@ -53,7 +53,7 @@ export function VirtualizedAutocompleteDemo(): JSX.Element {
 
       <Autocomplete.Portal>
         <Autocomplete.Positioner class="outline-hidden" sideOffset={4}>
-          <Autocomplete.Popup class="w-(--anchor-width) max-w-(--available-width) border border-neutral-950 bg-white text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none">
+          <Autocomplete.Popup class="w-[var(--anchor-width)] max-w-[var(--available-width)] border border-neutral-950 bg-white text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none">
             <Autocomplete.Empty>
               <div class="py-3 px-2 text-sm leading-4 text-neutral-500 dark:text-neutral-400">
                 No items found.
@@ -103,7 +103,7 @@ function VirtualizedList(props: { onVirtualizer: (virtualizer: DemoVirtualizer |
       <div
         role="presentation"
         ref={(el) => setScrollElement(el)}
-        class="h-[min(22.5rem,var(--total-size))] max-h-(--available-height) overflow-auto overscroll-contain scroll-py-1"
+        class="h-[min(22.5rem,var(--total-size))] max-h-[var(--available-height)] overflow-auto overscroll-contain scroll-py-1"
         style={{ '--total-size': `${virtualizer.totalSize()}px` }}
       >
         <div
@@ -122,7 +122,7 @@ function VirtualizedList(props: { onVirtualizer: (virtualizer: DemoVirtualizer |
                       data-index={virtualItem.index}
                       ref={virtualizer.measureElement}
                       value={resolvedItem()}
-                      class="flex cursor-default py-2 pr-2 pl-2 text-sm leading-4 outline-hidden select-none data-[highlighted]:relative data-[highlighted]:z-0 data-[highlighted]:text-white data-[highlighted]:before:content-[''] data-[highlighted]:before:absolute data-[highlighted]:before:inset-x-0 data-[highlighted]:before:inset-y-0 data-[highlighted]:before:z-[-1] data-[highlighted]:before:bg-neutral-950 dark:data-[highlighted]:text-neutral-950 dark:data-[highlighted]:before:bg-white"
+                      class="flex cursor-default py-2 pr-2 pl-2 text-sm leading-4 outline-hidden select-none data-highlighted:relative data-highlighted:z-0 data-highlighted:text-white data-highlighted:before:absolute data-highlighted:before:inset-x-0 data-highlighted:before:inset-y-0 data-highlighted:before:z-[-1] data-highlighted:before:bg-neutral-950 dark:data-highlighted:text-neutral-950 dark:data-highlighted:before:bg-white"
                       aria-setsize={filteredItems().length}
                       aria-posinset={virtualItem.index + 1}
                       style={{

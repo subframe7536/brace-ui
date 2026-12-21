@@ -4,7 +4,7 @@ import { createUniqueId, For } from 'solid-js'
 const OTP_LENGTH = 6
 const SLOTS = Array.from({ length: OTP_LENGTH }, (_, index) => index)
 
-export function OTPFieldBasicDemo() {
+export default function ExampleOTPField() {
   const id = createUniqueId()
   const descriptionId = `${id}-description`
 

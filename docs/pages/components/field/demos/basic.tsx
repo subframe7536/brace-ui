@@ -1,6 +1,6 @@
 import { Field } from 'brace-ui/field'
 
-export function FieldBasicDemo() {
+export default function ExampleField() {
   return (
     <Field.Root class="flex w-full max-w-64 flex-col items-start gap-1">
       <Field.Label class="text-sm font-bold text-neutral-950 dark:text-white">Name</Field.Label>

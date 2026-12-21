@@ -6,6 +6,8 @@ import path from 'node:path'
 
 import { parseSync } from 'vite'
 
+import { analyzeDemoPresentation, compareDemoPresentation } from './demo-presentation.mjs'
+
 const __dirname = import.meta.dirname
 const ROOT = path.resolve(__dirname, '..')
 const SRC_DIR = path.join(ROOT, 'src')
@@ -1272,6 +1274,15 @@ function resolveBaseDemoSourceFile(baseDemoDir) {
   return null
 }
 
+// Solid keeps the same interactive button mounted when its inner icon changes,
+// so toggling it cannot discard keyboard focus. Base UI branches at the button.
+const ALLOWED_DEMO_STRUCTURE = {
+  'toggle/hero': [
+    ['/Toggle[1]:render/button[1]/HeartOutlineIcon[2]', undefined, 'HeartOutlineIcon'],
+    ['/Toggle[1]:render/button[2]', 'button', undefined],
+  ],
+}
+
 function checkDocsExamples(mod, docSubdir, docSlug, docContent) {
   const baseDemosDir = path.join(BASE_UI_DOCS, docSubdir, docSlug, 'demos')
   const localDemosDir = path.join(DOCS_DIR, 'pages', docSubdir, docSlug, 'demos')
@@ -1296,6 +1307,7 @@ function checkDocsExamples(mod, docSubdir, docSlug, docContent) {
   const missingDemos = []
   const matchedDetails = []
   let contentDriftCount = 0
+  let presentationDriftCount = 0
 
   for (const baseName of baseDemoNames) {
     const baseFile = resolveBaseDemoSourceFile(path.join(baseDemosDir, baseName))
@@ -1364,6 +1376,29 @@ function checkDocsExamples(mod, docSubdir, docSlug, docContent) {
       }
     }
 
+    const rawPresentationDiffs = compareDemoPresentation(
+      baseFile
+        ? analyzeDemoPresentation(baseFile, readTextIfExists(baseFile) ?? '')
+        : { error: 'no upstream demo entry found' },
+      analyzeDemoPresentation(localFile, readTextIfExists(localFile) ?? ''),
+      baseFile !== null && path.basename(path.dirname(baseFile)) === 'tailwind',
+    )
+    const allowances = ALLOWED_DEMO_STRUCTURE[`${mod}/${baseName}`] ?? []
+    const acceptedPresentationDiffs = rawPresentationDiffs.filter(
+      (diff) =>
+        diff.kind === 'structure' &&
+        allowances.some(
+          ([location, expected, actual]) =>
+            diff.location === location && diff.expected === expected && diff.actual === actual,
+        ),
+    )
+    const presentationDiffs = rawPresentationDiffs.filter(
+      (diff) => !acceptedPresentationDiffs.includes(diff),
+    )
+    if (presentationDiffs.length > 0) {
+      presentationDriftCount += 1
+    }
+
     const hasDrift = missingParts.length > 0 || missingApis.length > 0 || missingProps.length > 0
     if (hasDrift) {
       contentDriftCount += 1
@@ -1375,6 +1410,12 @@ function checkDocsExamples(mod, docSubdir, docSlug, docContent) {
       missingParts,
       missingApis,
       missingProps,
+      presentationDiffs,
+      acceptedPresentationDiffs,
+      styleBaseline:
+        baseFile !== null && path.basename(path.dirname(baseFile)) === 'tailwind'
+          ? 'tailwind'
+          : null,
     })
   }
 
@@ -1407,6 +1448,7 @@ function checkDocsExamples(mod, docSubdir, docSlug, docContent) {
     unreferencedDemos,
     manualDemoCodeBlocks,
     contentDriftCount,
+    presentationDriftCount,
     matchedDetails,
   }
 }
@@ -1932,6 +1974,7 @@ function checkModule(mod, context) {
         unreferencedDemos: [],
         manualDemoCodeBlocks: 0,
         contentDriftCount: 0,
+        presentationDriftCount: 0,
         matchedDetails: [],
       }
 
@@ -1957,6 +2000,13 @@ function checkModule(mod, context) {
     issues.push({
       category: 'docs-examples',
       message: `Example content differs from Base UI in ${examples.contentDriftCount}/${examples.matchedCount} matched demos (${drifted.join(', ')})`,
+    })
+  }
+  if (examples.presentationDriftCount > 0) {
+    const drifted = examples.matchedDetails.filter((d) => d.presentationDiffs.length > 0)
+    issues.push({
+      category: 'docs-presentation',
+      message: `Demo JSX, classes or exports differ (${drifted.length}/${examples.matchedCount}): ${drifted.map((d) => d.baseDemo).join(', ')}`,
     })
   }
   if (examples.unreferencedDemos.length > 0) {
@@ -2095,7 +2145,7 @@ function main() {
         '  - data-* attributes (*DataAttributes.ts keys & values)',
         '  - CSS variables (*CssVars.ts keys & values)',
         '  - colocated test suites, test case coverage (it/test counts), & prop:* test groups',
-        '  - MDX docs, API tables, nav entries, and demos',
+        '  - MDX docs, API tables, nav entries, and demo JSX trees / Tailwind classes',
         '',
         'Options:',
         '  -c, --component <name>  Check a single module (e.g. select, toast)',
@@ -2160,6 +2210,10 @@ function main() {
   const totalLocalCases = migrated.reduce((sum, r) => sum + r.counts.localTestCases, 0)
   const totalBaseExamples = migrated.reduce((sum, r) => sum + r.counts.baseExamples, 0)
   const totalMatchedExamples = migrated.reduce((sum, r) => sum + r.counts.matchedExamples, 0)
+  const totalPresentationDrift = migrated.reduce(
+    (sum, r) => sum + r.examples.presentationDriftCount,
+    0,
+  )
   const totalDriftedExamples = migrated.reduce((sum, r) => sum + r.counts.driftedExamples, 0)
   const overallTestCoveragePct =
     totalBaseCases > 0 ? Math.round((totalLocalCases / totalBaseCases) * 100) : 100
@@ -2183,6 +2237,7 @@ function main() {
             totalBaseExamples,
             totalMatchedExamples,
             totalDriftedExamples,
+            totalPresentationDrift,
           },
           unmigrated,
           globalIssues,
@@ -2197,7 +2252,7 @@ function main() {
       `Base UI AST Parity Check — ${migrated.length}/${baseModules.length} modules migrated (${cleanCount} clean, ${withGaps.length} with gaps, ${unmigrated.length} not yet migrated)`,
     )
     console.log(
-      `Totals: missing props=${totalMissingProps}, missing state fields=${totalMissingState}, test cases=${totalLocalCases}/${totalBaseCases} (${overallTestCoveragePct}%), docs examples=${totalMatchedExamples}/${totalBaseExamples} (${totalDriftedExamples} with content drift)\n`,
+      `Totals: missing props=${totalMissingProps}, missing state fields=${totalMissingState}, test cases=${totalLocalCases}/${totalBaseCases} (${overallTestCoveragePct}%), docs examples=${totalMatchedExamples}/${totalBaseExamples} (${totalDriftedExamples} with API drift; ${totalPresentationDrift} with JSX/class drift)\n`,
     )
 
     if (globalIssues.length > 0) {
@@ -2240,6 +2295,17 @@ function main() {
           }
           if (diffs.length > 0) {
             console.log(`      * demo ${d.baseDemo} (${d.localDemo}.tsx): ${diffs.join(' | ')}`)
+          }
+          for (const diff of d.presentationDiffs) {
+            const details =
+              diff.kind === 'dynamic-class'
+                ? 'dynamic class cannot be verified statically'
+                : diff.kind === 'analysis'
+                  ? diff.actual
+                  : `expected ${JSON.stringify(diff.expected)}, got ${JSON.stringify(diff.actual)}`
+            console.log(
+              `      * demo ${d.baseDemo} (${d.localDemo}.tsx) ${diff.kind}${diff.location ? ` at ${diff.location}` : ''}: ${details}`,
+            )
           }
         }
       }

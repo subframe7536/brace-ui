@@ -43,3 +43,16 @@ jobs:
           else
             pnpm run test
           fi
+
+  docs-parity:
+    name: Docs parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: git submodule update --init --depth 1 ref/base-ui
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@24
+          cache: true
+      - run: pnpm run docs:generate
+      - run: pnpm run check:parity

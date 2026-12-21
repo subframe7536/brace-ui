@@ -1,20 +1,11 @@
 import { AlertDialog } from 'brace-ui/alert-dialog'
-import { For, createSignal } from 'solid-js'
+import { createSignal } from 'solid-js'
 
 type AlertPayload = { message: string }
 
 const demoAlertDialog = AlertDialog.createHandle<AlertPayload>()
 
-const TRIGGERS = [
-  { id: 'alert-trigger-1', label: 'Discard', message: 'Discard draft?', danger: true },
-  { id: 'alert-trigger-2', label: 'Delete', message: 'Delete project?', danger: true },
-  { id: 'alert-trigger-3', label: 'Sign out', message: 'Sign out?', danger: false },
-] as const
-
-const buttonClass =
-  'flex h-8 items-center justify-center gap-2 border border-neutral-950 dark:border-white bg-white dark:bg-neutral-950 px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 dark:text-white select-none hover:not-data-[disabled]:bg-neutral-100 dark:hover:not-data-[disabled]:bg-neutral-800 active:not-data-[disabled]:bg-neutral-200 dark:active:not-data-[disabled]:bg-neutral-700 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-[disabled]:border-neutral-500 data-[disabled]:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-[disabled]:border-neutral-400 dark:data-[disabled]:text-neutral-400'
-
-export function AlertDialogDetachedTriggersControlledDemo() {
+export default function AlertDialogDetachedTriggersControlledDemo() {
   const [open, setOpen] = createSignal(false)
   const [triggerId, setTriggerId] = createSignal<string | null>(null)
 
@@ -26,22 +17,36 @@ export function AlertDialogDetachedTriggersControlledDemo() {
   return (
     <>
       <div class="flex flex-wrap gap-2 justify-center">
-        <For each={TRIGGERS}>
-          {(trigger) => (
-            <AlertDialog.Trigger
-              class={[buttonClass, { 'text-red-700 dark:text-red-400': trigger.danger }]}
-              handle={demoAlertDialog}
-              id={trigger.id}
-              payload={{ message: trigger.message }}
-            >
-              {trigger.label}
-            </AlertDialog.Trigger>
-          )}
-        </For>
+        <AlertDialog.Trigger
+          class="flex h-8 items-center justify-center gap-2 border border-neutral-950 dark:border-white bg-white dark:bg-neutral-950 px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 dark:text-white select-none hover:not-data-disabled:bg-neutral-100 dark:hover:not-data-disabled:bg-neutral-800 active:not-data-disabled:bg-neutral-200 dark:active:not-data-disabled:bg-neutral-700 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-disabled:border-neutral-500 data-disabled:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400 text-red-700 dark:text-red-400"
+          handle={demoAlertDialog}
+          id="alert-trigger-1"
+          payload={{ message: 'Discard draft?' }}
+        >
+          Discard
+        </AlertDialog.Trigger>
+
+        <AlertDialog.Trigger
+          class="flex h-8 items-center justify-center gap-2 border border-neutral-950 dark:border-white bg-white dark:bg-neutral-950 px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 dark:text-white select-none hover:not-data-disabled:bg-neutral-100 dark:hover:not-data-disabled:bg-neutral-800 active:not-data-disabled:bg-neutral-200 dark:active:not-data-disabled:bg-neutral-700 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-disabled:border-neutral-500 data-disabled:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400 text-red-700 dark:text-red-400"
+          handle={demoAlertDialog}
+          id="alert-trigger-2"
+          payload={{ message: 'Delete project?' }}
+        >
+          Delete
+        </AlertDialog.Trigger>
+
+        <AlertDialog.Trigger
+          class="flex h-8 items-center justify-center gap-2 border border-neutral-950 dark:border-white bg-white dark:bg-neutral-950 px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 dark:text-white select-none hover:not-data-disabled:bg-neutral-100 dark:hover:not-data-disabled:bg-neutral-800 active:not-data-disabled:bg-neutral-200 dark:active:not-data-disabled:bg-neutral-700 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-disabled:border-neutral-500 data-disabled:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400"
+          handle={demoAlertDialog}
+          id="alert-trigger-3"
+          payload={{ message: 'Sign out?' }}
+        >
+          Sign out
+        </AlertDialog.Trigger>
 
         <button
           type="button"
-          class={buttonClass}
+          class="flex h-8 items-center justify-center gap-2 border border-neutral-950 dark:border-white bg-white dark:bg-neutral-950 px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 dark:text-white select-none hover:not-data-disabled:bg-neutral-100 dark:hover:not-data-disabled:bg-neutral-800 active:not-data-disabled:bg-neutral-200 dark:active:not-data-disabled:bg-neutral-700 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-disabled:border-neutral-500 data-disabled:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400"
           onClick={() => {
             setTriggerId('alert-trigger-2')
             setOpen(true)
@@ -59,8 +64,8 @@ export function AlertDialogDetachedTriggersControlledDemo() {
       >
         {(ctx) => (
           <AlertDialog.Portal>
-            <AlertDialog.Backdrop class="fixed inset-0 bg-black opacity-20 transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 dark:opacity-50 supports-[-webkit-touch-callout:none]:absolute supports-[-webkit-touch-callout:none]:min-h-dvh" />
-            <AlertDialog.Popup class="fixed top-1/2 left-1/2 -mt-8 flex w-96 max-w-[calc(100%-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 bg-white dark:bg-neutral-950 p-4 text-neutral-950 dark:text-white border border-neutral-950 dark:border-white shadow-[0.25rem_0.25rem_0] shadow-black/12 dark:shadow-none transition-[scale,opacity] duration-100 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0">
+            <AlertDialog.Backdrop class="fixed inset-0 bg-black opacity-20 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 dark:opacity-50 supports-[-webkit-touch-callout:none]:absolute supports-[-webkit-touch-callout:none]:min-h-dvh" />
+            <AlertDialog.Popup class="fixed top-1/2 left-1/2 -mt-8 flex w-96 max-w-[calc(100%-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 bg-white dark:bg-neutral-950 p-4 text-neutral-950 dark:text-white border border-neutral-950 dark:border-white shadow-[0.25rem_0.25rem_0] shadow-black/12 dark:shadow-none transition-[scale,opacity] duration-100 ease-out data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0">
               <div class="flex flex-col gap-1">
                 <AlertDialog.Title class="text-base font-bold">
                   {ctx.payload?.message ?? 'Are you sure?'}
@@ -70,8 +75,10 @@ export function AlertDialogDetachedTriggersControlledDemo() {
                 </AlertDialog.Description>
               </div>
               <div class="flex justify-end gap-3">
-                <AlertDialog.Close class={buttonClass}>Cancel</AlertDialog.Close>
-                <AlertDialog.Close class={[buttonClass, 'text-red-700 dark:text-red-400']}>
+                <AlertDialog.Close class="flex h-8 items-center justify-center gap-2 border border-neutral-950 dark:border-white bg-white dark:bg-neutral-950 px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 dark:text-white select-none hover:not-data-disabled:bg-neutral-100 dark:hover:not-data-disabled:bg-neutral-800 active:not-data-disabled:bg-neutral-200 dark:active:not-data-disabled:bg-neutral-700 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-disabled:border-neutral-500 data-disabled:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400">
+                  Cancel
+                </AlertDialog.Close>
+                <AlertDialog.Close class="flex h-8 items-center justify-center gap-2 border border-neutral-950 dark:border-white bg-white dark:bg-neutral-950 px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 dark:text-white select-none hover:not-data-disabled:bg-neutral-100 dark:hover:not-data-disabled:bg-neutral-800 active:not-data-disabled:bg-neutral-200 dark:active:not-data-disabled:bg-neutral-700 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-disabled:border-neutral-500 data-disabled:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400 text-red-700 dark:text-red-400">
                   Confirm
                 </AlertDialog.Close>
               </div>

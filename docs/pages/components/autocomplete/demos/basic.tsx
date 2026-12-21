@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Autocomplete } from 'brace-ui/autocomplete'
 
-export function BasicAutocompleteDemo(): JSX.Element {
+export default function ExampleAutocomplete(): JSX.Element {
   return (
     <Autocomplete.Root items={tags}>
       <label class="flex flex-col gap-1 text-sm font-bold text-neutral-950 dark:text-white">
@@ -14,16 +14,16 @@ export function BasicAutocompleteDemo(): JSX.Element {
 
       <Autocomplete.Portal>
         <Autocomplete.Positioner class="outline-hidden" sideOffset={4}>
-          <Autocomplete.Popup class="w-(--anchor-width) max-w-(--available-width) border border-neutral-950 bg-white text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none">
+          <Autocomplete.Popup class="w-[var(--anchor-width)] max-w-[var(--available-width)] border border-neutral-950 bg-white text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none">
             <Autocomplete.Empty>
               <div class="py-4 pr-4 pl-2 text-sm leading-4 text-neutral-500 dark:text-neutral-400">
                 No tags found.
               </div>
             </Autocomplete.Empty>
-            <Autocomplete.List class="outline-0 overflow-y-auto scroll-py-[0.25rem] overscroll-contain max-h-[min(22.5rem,var(--available-height))] data-[empty]:p-0">
+            <Autocomplete.List class="outline-0 overflow-y-auto scroll-py-[0.25rem] py-1 overscroll-contain max-h-[min(22.5rem,var(--available-height))] data-empty:p-0">
               {(tag: Tag) => (
                 <Autocomplete.Item
-                  class="flex cursor-default items-center gap-2 py-2 pr-2 pl-2 text-sm leading-4 outline-hidden select-none data-[highlighted]:relative data-[highlighted]:z-0 data-[highlighted]:text-white data-[highlighted]:before:content-[''] data-[highlighted]:before:absolute data-[highlighted]:before:inset-x-0 data-[highlighted]:before:inset-y-0 data-[highlighted]:before:z-[-1] data-[highlighted]:before:bg-neutral-950 dark:data-[highlighted]:text-neutral-950 dark:data-[highlighted]:before:bg-white"
+                  class="flex cursor-default items-center gap-2 py-2 pr-2 pl-2 text-sm leading-4 outline-hidden select-none data-highlighted:relative data-highlighted:z-0 data-highlighted:text-white data-highlighted:before:absolute data-highlighted:before:inset-x-0 data-highlighted:before:inset-y-0 data-highlighted:before:z-[-1] data-highlighted:before:bg-neutral-950 dark:data-highlighted:text-neutral-950 dark:data-highlighted:before:bg-white"
                   value={tag}
                 >
                   {tag.value}

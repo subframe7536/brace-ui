@@ -1,6 +1,6 @@
 import { Meter } from 'brace-ui/meter'
 
-export function MeterBasicDemo() {
+export default function ExampleMeter() {
   return (
     <Meter.Root class="grid max-w-full w-60 grid-cols-2 gap-y-2" value={24}>
       <Meter.Label class="text-sm font-normal text-neutral-950 dark:text-white">

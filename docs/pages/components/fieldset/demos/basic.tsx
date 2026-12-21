@@ -1,7 +1,7 @@
 import { Field } from 'brace-ui/field'
 import { Fieldset } from 'brace-ui/fieldset'
 
-export function FieldsetBasicDemo() {
+export default function ExampleField() {
   return (
     <Fieldset.Root class="flex w-full max-w-64 flex-col gap-4">
       <Fieldset.Legend class="border-b border-neutral-950 text-base font-bold text-neutral-950 dark:border-white dark:text-white">

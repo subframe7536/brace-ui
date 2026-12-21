@@ -1,6 +1,6 @@
 import { Slider } from 'brace-ui/slider'
 
-export function SliderVerticalDemo() {
+export default function VerticalSlider() {
   return (
     <Slider.Root orientation="vertical" defaultValue={35}>
       <Slider.Control class="flex touch-none select-none data-[orientation=vertical]:h-32 data-[orientation=vertical]:px-3">

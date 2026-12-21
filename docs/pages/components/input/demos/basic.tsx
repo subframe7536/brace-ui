@@ -1,6 +1,6 @@
 import { Input } from 'brace-ui/input'
 
-export function InputBasicDemo() {
+export default function ExampleInput() {
   return (
     <label class="flex flex-col items-start gap-1 text-sm font-bold text-neutral-950 dark:text-white">
       Name

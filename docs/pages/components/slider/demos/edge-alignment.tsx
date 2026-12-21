@@ -1,6 +1,6 @@
 import { Slider } from 'brace-ui/slider'
 
-export function SliderEdgeAlignmentDemo() {
+export default function EdgeAlignedThumb() {
   return (
     <Slider.Root thumbAlignment="edge" defaultValue={25}>
       <Slider.Control class="flex w-56 touch-none items-center py-3 select-none">
