@@ -438,6 +438,125 @@ describe('nested Dialog/Drawer Portal DOM placement', () => {
     frameB.iframe.remove()
   })
 
+  it('syncs scroll lock, ARIA, focus, and Escape when outer container clears A -> default host body -> A', async () => {
+    const prevHostOverflow = document.body.style.overflow
+    const prevHostPaddingRight = document.body.style.paddingRight
+    const hostBg = document.createElement('main')
+    hostBg.textContent = 'Host background'
+    document.body.append(hostBg)
+    document.body.style.overflow = 'scroll'
+    document.body.style.paddingRight = '6px'
+
+    const frameA = createSameOriginIframe()
+    frameA.doc.body.style.overflow = 'auto'
+    frameA.doc.body.style.paddingRight = '12px'
+
+    const [parentContainer, setParentContainer] = createSignal<HTMLElement | undefined>(
+      frameA.doc.body,
+    )
+    const [parentOpen, setParentOpen] = createSignal(true)
+    const [childOpen, setChildOpen] = createSignal(true)
+
+    const { unmount } = render(() => (
+      <Dialog.Root open={parentOpen()} onOpenChange={setParentOpen}>
+        <Dialog.Portal container={parentContainer()} data-testid="host-fallback-parent-portal">
+          <Dialog.Popup data-testid="host-fallback-parent-popup">
+            <Dialog.Title>Outer</Dialog.Title>
+            <Drawer.Root open={childOpen()} onOpenChange={setChildOpen}>
+              <Drawer.Portal data-testid="host-fallback-child-portal">
+                <Drawer.Viewport>
+                  <Drawer.Popup data-testid="host-fallback-child-popup">
+                    <Drawer.Title>Inner</Drawer.Title>
+                  </Drawer.Popup>
+                </Drawer.Viewport>
+              </Drawer.Portal>
+            </Drawer.Root>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+
+    try {
+      await flushMicrotasks()
+
+      // Initially in iframe A
+      expect(frameA.doc.body.style.overflow).toBe('hidden')
+      expect(frameA.bg.getAttribute('aria-hidden')).toBe('true')
+      expect(document.body.style.overflow).toBe('scroll')
+      expect(document.body.style.paddingRight).toBe('6px')
+      expect(hostBg.hasAttribute('aria-hidden')).toBe(false)
+
+      // Clear explicit iframe A container -> default host body (mount() === undefined)
+      setParentContainer(undefined)
+      flush()
+      await flushMicrotasks()
+
+      const hostParentPortal = document.body.querySelector(
+        '[data-testid="host-fallback-parent-portal"]',
+      )!
+      const hostChildPortal = document.body.querySelector(
+        '[data-testid="host-fallback-child-portal"]',
+      )!
+      const hostParentPopup = document.body.querySelector(
+        '[data-testid="host-fallback-parent-popup"]',
+      )!
+      const hostChildPopup = document.body.querySelector(
+        '[data-testid="host-fallback-child-popup"]',
+      )!
+      expect(hostParentPortal).toBeTruthy()
+      expect(hostParentPortal.contains(hostChildPortal)).toBe(true)
+      expect(hostChildPortal.parentElement).toBe(hostParentPortal)
+      expect(frameA.doc.body.style.overflow).toBe('auto')
+      expect(frameA.doc.body.style.paddingRight).toBe('12px')
+      expect(frameA.bg.hasAttribute('aria-hidden')).toBe(false)
+      expect(document.body.style.overflow).toBe('hidden')
+      expect(document.body.style.getPropertyPriority('overflow')).toBe('important')
+      expect(hostBg.getAttribute('aria-hidden')).toBe('true')
+      expect(isAriaHiddenInAncestry(hostParentPopup, document.body)).toBe(true)
+      expect(isAriaHiddenInAncestry(hostChildPopup, document.body)).toBe(false)
+      expect(document.activeElement).toBe(hostChildPopup)
+
+      // Escape on iframe A does nothing while mounted in host document
+      fireEvent.keyDown(frameA.doc, { key: 'Escape' })
+      flush()
+      expect(parentOpen()).toBe(true)
+      expect(childOpen()).toBe(true)
+
+      // Move back to iframe A
+      setParentContainer(frameA.doc.body)
+      flush()
+      await flushMicrotasks()
+
+      expect(document.body.style.overflow).toBe('scroll')
+      expect(document.body.style.paddingRight).toBe('6px')
+      expect(hostBg.hasAttribute('aria-hidden')).toBe(false)
+      expect(frameA.doc.body.style.overflow).toBe('hidden')
+      expect(frameA.bg.getAttribute('aria-hidden')).toBe('true')
+
+      // First Escape on A closes inner Drawer; second closes outer Dialog and restores A
+      fireEvent.keyDown(frameA.doc, { key: 'Escape' })
+      flush()
+      expect(childOpen()).toBe(false)
+      expect(parentOpen()).toBe(true)
+
+      fireEvent.keyDown(frameA.doc, { key: 'Escape' })
+      flush()
+      await flushMicrotasks()
+      expect(parentOpen()).toBe(false)
+      expect(frameA.doc.body.style.overflow).toBe('auto')
+      expect(frameA.doc.body.style.paddingRight).toBe('12px')
+      expect(frameA.bg.hasAttribute('aria-hidden')).toBe(false)
+    } finally {
+      unmount()
+      flush()
+      await flushMicrotasks()
+      document.body.style.overflow = prevHostOverflow
+      document.body.style.paddingRight = prevHostPaddingRight
+      hostBg.remove()
+      frameA.iframe.remove()
+    }
+  })
+
   it('keeps scroll lock on the physical document on A -> B -> A, preserves overlapping locks, and restores authored inline styles', async () => {
     const frameA = createSameOriginIframe()
     const frameB = createSameOriginIframe()

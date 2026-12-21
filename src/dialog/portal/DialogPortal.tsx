@@ -1,4 +1,4 @@
-import { Portal } from '@solidjs/web'
+import { Portal, isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createMemo, createSignal, omit } from 'solid-js'
 
@@ -58,7 +58,8 @@ export function DialogPortal(props: DialogPortalProps): JSX.Element {
 
   // Propagate the reactive physical destination document through DialogPortalContext so inferred
   // nested children rebind scroll lock, ARIA, Escape, and overlay-stack state even if Solid keeps
-  // the same wrapper/popup DOM object across parent iframe migrations (A -> B -> A).
+  // the same wrapper/popup DOM object across parent iframe migrations (A -> B -> A) or when the
+  // outer portal clears back to the default host body mount (mount() === undefined).
   const portalDocument = createMemo<Document | undefined>(() => {
     if (!canRenderPortal()) {
       return undefined
@@ -70,7 +71,11 @@ export function DialogPortal(props: DialogPortalProps): JSX.Element {
     if (inheritedDoc) {
       return inheritedDoc
     }
-    return mount()?.ownerDocument ?? undefined
+    return (
+      mount()?.ownerDocument ??
+      ctx.triggerElement()?.ownerDocument ??
+      (!isServer && typeof document !== 'undefined' ? document : undefined)
+    )
   })
   const resolvedPortalNode = () => (canRenderPortal() ? portalNode() : undefined)
 
