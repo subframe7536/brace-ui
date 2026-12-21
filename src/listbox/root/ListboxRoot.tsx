@@ -434,11 +434,26 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
       })
     }
 
+    const previousIndex = currentActiveIndex
+    const focusedItem =
+      currentItemFocused && previousIndex !== null ? elements[previousIndex] : undefined
+    const movedIndex = focusedItem && nextMap.get(focusedItem)
     elements = nextElements
     setIndexMap(nextMap)
     rendered.replaceAll(nextEntries)
     rendered.reportDuplicates()
     itemsDirty = false
+    // Moving a keyed DOM node can drop focus to the body without firing blur.
+    // Restore only that same option, never a replacement or an outside focus.
+    if (
+      focusedItem &&
+      movedIndex !== undefined &&
+      movedIndex !== previousIndex &&
+      !untrack(disabled) &&
+      getActiveElement(focusedItem) === focusedItem.ownerDocument.body
+    ) {
+      focus.moveTo(movedIndex, undefined)
+    }
     focus.itemsChanged((el) => nextMap.get(el as HTMLElement))
     reportHighlightedItem(true)
   }

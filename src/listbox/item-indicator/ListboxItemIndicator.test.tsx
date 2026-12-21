@@ -189,3 +189,26 @@ describe('<Listbox.ItemIndicator />', () => {
     expect(renderedRefs).toEqual([defaultEl])
   })
 })
+
+describe('persistent indicator', () => {
+  describe('prop: keepMounted', () => {
+    it('keeps the same element when selection is toggled twice', () => {
+      render(() => (
+        <Listbox.Root multiple>
+          <Listbox.List>
+            <Listbox.Item value="a">
+              <Listbox.ItemIndicator keepMounted data-testid="indicator" />
+            </Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>
+      ))
+      const indicator = screen.getByTestId('indicator')
+      const item = screen.getByRole('option')
+      fireEvent.click(item)
+      expect(indicator.hasAttribute('data-selected')).toBe(true)
+      fireEvent.click(item)
+      expect(screen.getByTestId('indicator')).toBe(indicator)
+      expect(indicator.hasAttribute('data-selected')).toBe(false)
+    })
+  })
+})

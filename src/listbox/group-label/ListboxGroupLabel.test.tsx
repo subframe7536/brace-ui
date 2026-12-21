@@ -23,3 +23,16 @@ describe('<Listbox.GroupLabel />', () => {
     expect(group.getAttribute('aria-labelledby')).toBe('custom-group-label')
   })
 })
+
+it('allows the group name to remain visible to assistive technology', () => {
+  render(() => (
+    <Listbox.Root>
+      <Listbox.List>
+        <Listbox.Group>
+          <Listbox.GroupLabel aria-hidden="false">Fruit</Listbox.GroupLabel>
+        </Listbox.Group>
+      </Listbox.List>
+    </Listbox.Root>
+  ))
+  expect(screen.getByText('Fruit').getAttribute('aria-hidden')).toBe('false')
+})
