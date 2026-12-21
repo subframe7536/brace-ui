@@ -1,142 +1,260 @@
-import { containsComposed, getComposedElementAncestors, getComposedElementChildren } from './dom'
-import { containsOverlayContentAbove } from './overlay-stack'
+import { untrack } from 'solid-js'
 
-interface AriaHiddenState {
-  count: number
-  previousValue: string | null
-}
+import { containsComposed, getComposedElementAncestors, getComposedElementChildren } from './dom'
+import {
+  findOverlayStackIndex,
+  getOverlayStackEntries,
+  subscribeOverlayStack,
+} from './overlay-stack'
+
+const EXEMPT_SELECTOR =
+  '[data-live-announcer="true"], [data-react-aria-top-layer="true"], [aria-live]:not([aria-live="off" i])'
+const FALLBACK_EXEMPT_SELECTOR = '[data-live-announcer="true"], [data-react-aria-top-layer="true"]'
 
 interface AriaHideLayer {
-  hiddenElements: Set<Element>
-  observer: MutationObserver
   root: HTMLElement
   target: Element
-  walk: (element: Element) => void
-  observe: () => void
 }
 
-const ariaHiddenStates = new WeakMap<Element, AriaHiddenState>()
-const ariaHideLayers = new WeakMap<Document, Array<AriaHideLayer>>()
+interface DocumentAriaHideState {
+  layers: Array<AriaHideLayer>
+  ownedHidden: Map<Element, string | null>
+  observer: MutationObserver | null
+  unsubscribeStack: (() => void) | null
+  pendingSyncScheduled: boolean
+}
+
+const documentStates = new WeakMap<Document, DocumentAriaHideState>()
+
+function isExemptElement(element: Element): boolean {
+  try {
+    return element.matches(EXEMPT_SELECTOR)
+  } catch {
+    return element.matches(FALLBACK_EXEMPT_SELECTOR)
+  }
+}
+
+function collectExemptElements(root: HTMLElement): Array<Element> {
+  try {
+    return Array.from(root.querySelectorAll(EXEMPT_SELECTOR))
+  } catch {
+    return Array.from(root.querySelectorAll(FALLBACK_EXEMPT_SELECTOR))
+  }
+}
+
+function restoreAriaHidden(element: Element, previousValue: string | null): void {
+  if (element.getAttribute('aria-hidden') !== 'true') {
+    return
+  }
+  if (previousValue === null) {
+    element.removeAttribute('aria-hidden')
+  } else {
+    element.setAttribute('aria-hidden', previousValue)
+  }
+}
+
+function selectActiveLayer(
+  ownerDocument: Document,
+  layers: ReadonlyArray<AriaHideLayer>,
+): { layer: AriaHideLayer; stackIndex: number } | null {
+  let topStacked: { layer: AriaHideLayer; stackIndex: number; order: number } | null = null
+  let topUnstacked: { layer: AriaHideLayer; order: number } | null = null
+
+  for (let order = 0; order < layers.length; order++) {
+    const layer = layers[order]!
+    if (!containsComposed(layer.root, layer.target)) {
+      continue
+    }
+
+    const stackIndex = findOverlayStackIndex(ownerDocument, layer.target)
+    if (stackIndex >= 0) {
+      if (
+        !topStacked ||
+        stackIndex > topStacked.stackIndex ||
+        (stackIndex === topStacked.stackIndex && order > topStacked.order)
+      ) {
+        topStacked = { layer, stackIndex, order }
+      }
+    } else {
+      topUnstacked = { layer, order }
+    }
+  }
+
+  if (topStacked) {
+    if (topUnstacked && topUnstacked.order > topStacked.order) {
+      return { layer: topUnstacked.layer, stackIndex: -1 }
+    }
+    return { layer: topStacked.layer, stackIndex: topStacked.stackIndex }
+  }
+
+  if (topUnstacked) {
+    return { layer: topUnstacked.layer, stackIndex: -1 }
+  }
+
+  return null
+}
+
+function syncDocumentAriaHide(
+  ownerDocument: Document,
+  state: DocumentAriaHideState,
+  deferNewHidesWhenPending = false,
+): void {
+  const active = selectActiveLayer(ownerDocument, state.layers)
+
+  if (!active) {
+    state.observer?.disconnect()
+    for (const [element, previousValue] of state.ownedHidden) {
+      restoreAriaHidden(element, previousValue)
+    }
+    state.ownedHidden.clear()
+
+    if (state.layers.length === 0) {
+      state.unsubscribeStack?.()
+      state.unsubscribeStack = null
+      state.observer = null
+      state.pendingSyncScheduled = false
+      documentStates.delete(ownerDocument)
+    }
+    return
+  }
+
+  const { layer: activeLayer, stackIndex: activeStackIndex } = active
+  const { root, target } = activeLayer
+
+  let hasPendingAboveOverlay = false
+  const keepTargets: Array<Element> = [target]
+  if (activeStackIndex >= 0) {
+    const overlayStack = getOverlayStackEntries(ownerDocument)
+    for (let index = activeStackIndex + 1; index < overlayStack.length; index++) {
+      const content = untrack(() => overlayStack[index]?.contentElement())
+      if (content && containsComposed(root, content)) {
+        keepTargets.push(content)
+      } else {
+        hasPendingAboveOverlay = true
+      }
+    }
+  }
+
+  for (const exempt of collectExemptElements(root)) {
+    keepTargets.push(exempt)
+  }
+
+  const stopSet = new Set<Element>(keepTargets)
+  const keepAncestors = new Set<Element>()
+  for (const keepTarget of keepTargets) {
+    for (const ancestor of getComposedElementAncestors(keepTarget)) {
+      if (ancestor === root) {
+        break
+      }
+      keepAncestors.add(ancestor)
+    }
+  }
+
+  const nextHidden = new Set<Element>()
+  const collect = (parent: Element): void => {
+    for (const child of getComposedElementChildren(parent)) {
+      if (child.localName === 'script' || stopSet.has(child)) {
+        continue
+      }
+      if (keepAncestors.has(child)) {
+        collect(child)
+        continue
+      }
+      if (isExemptElement(child)) {
+        continue
+      }
+      nextHidden.add(child)
+    }
+  }
+  collect(root)
+
+  for (const [element, previousValue] of state.ownedHidden) {
+    if (!nextHidden.has(element)) {
+      state.ownedHidden.delete(element)
+      restoreAriaHidden(element, previousValue)
+    }
+  }
+
+  if (deferNewHidesWhenPending && hasPendingAboveOverlay) {
+    if (!state.pendingSyncScheduled) {
+      state.pendingSyncScheduled = true
+      queueMicrotask(() => {
+        state.pendingSyncScheduled = false
+        if (documentStates.get(ownerDocument) === state) {
+          syncDocumentAriaHide(ownerDocument, state, false)
+        }
+      })
+    }
+  } else {
+    for (const element of nextHidden) {
+      if (state.ownedHidden.has(element)) {
+        continue
+      }
+      const previousValue = element.getAttribute('aria-hidden')
+      if (previousValue === 'true') {
+        continue
+      }
+      state.ownedHidden.set(element, previousValue)
+      element.setAttribute('aria-hidden', 'true')
+    }
+  }
+
+  if (!state.observer) {
+    const MutationObserverCtor =
+      ownerDocument.defaultView?.MutationObserver ??
+      (typeof MutationObserver !== 'undefined' ? MutationObserver : undefined)
+    if (MutationObserverCtor) {
+      state.observer = new MutationObserverCtor((records) => {
+        for (const record of records) {
+          if (record.type !== 'childList' || record.addedNodes.length === 0) {
+            continue
+          }
+          for (const addedNode of record.addedNodes) {
+            if (addedNode.nodeType === 1) {
+              syncDocumentAriaHide(ownerDocument, state, false)
+              return
+            }
+          }
+        }
+      })
+    }
+  }
+
+  if (state.observer) {
+    state.observer.disconnect()
+    state.observer.observe(root, { childList: true, subtree: true })
+    for (const ancestor of keepAncestors) {
+      if (ancestor.shadowRoot && containsComposed(root, ancestor)) {
+        state.observer.observe(ancestor.shadowRoot, { childList: true, subtree: true })
+      }
+    }
+  }
+}
 
 export function acquireAriaHideOutside(
   target: Element,
   root: HTMLElement = target.ownerDocument.body,
 ): () => void {
   const ownerDocument = root.ownerDocument
-  let layers = ariaHideLayers.get(ownerDocument)
-  if (!layers) {
-    layers = []
-    ariaHideLayers.set(ownerDocument, layers)
-  }
-  const hiddenElements = new Set<Element>()
-  const temporarilyUnhiddenAncestors = new Set<Element>()
-
-  for (const ancestor of getComposedElementAncestors(target)) {
-    if (ancestor === root) {
-      break
+  let state = documentStates.get(ownerDocument)
+  if (!state) {
+    state = {
+      layers: [],
+      ownedHidden: new Map(),
+      observer: null,
+      unsubscribeStack: null,
+      pendingSyncScheduled: false,
     }
-    if (ariaHiddenStates.has(ancestor) && ancestor.getAttribute('aria-hidden') === 'true') {
-      ancestor.removeAttribute('aria-hidden')
-      temporarilyUnhiddenAncestors.add(ancestor)
-    }
+    documentStates.set(ownerDocument, state)
+    const currentState = state
+    currentState.unsubscribeStack = subscribeOverlayStack(ownerDocument, () => {
+      syncDocumentAriaHide(ownerDocument, currentState, true)
+    })
   }
 
-  const hide = (element: Element): void => {
-    if (hiddenElements.has(element)) {
-      return
-    }
-
-    const currentState = ariaHiddenStates.get(element)
-    if (currentState) {
-      currentState.count += 1
-      hiddenElements.add(element)
-      return
-    }
-
-    const previousValue = element.getAttribute('aria-hidden')
-    if (previousValue === 'true') {
-      return
-    }
-
-    element.setAttribute('aria-hidden', 'true')
-    ariaHiddenStates.set(element, { count: 1, previousValue })
-    hiddenElements.add(element)
-  }
-
-  const walk = (element: Element): void => {
-    if (containsComposed(target, element)) {
-      return
-    }
-
-    if (containsComposed(element, target)) {
-      for (const child of getComposedElementChildren(element)) {
-        walk(child)
-      }
-      return
-    }
-
-    if (
-      containsOverlayContentAbove(target, element) ||
-      element.matches('[data-live-announcer="true"], [data-react-aria-top-layer="true"]')
-    ) {
-      return
-    }
-
-    hide(element)
-  }
-
-  layers.at(-1)?.observer.disconnect()
-
-  for (const child of root.children) {
-    walk(child)
-  }
-
-  const MutationObserverConstructor =
-    ownerDocument.defaultView?.MutationObserver ?? MutationObserver
-  const observer = new MutationObserverConstructor((records) => {
-    for (const record of records) {
-      if (record.type !== 'childList') {
-        continue
-      }
-
-      const mutationTarget = record.target
-      if (mutationTarget.nodeType === 1) {
-        let insideHidden = false
-        for (
-          let current: Node | null = mutationTarget;
-          current;
-          current =
-            current.parentNode ??
-            (current.nodeType === 11 && 'host' in current ? (current as ShadowRoot).host : null)
-        ) {
-          if (current.nodeType === 1 && hiddenElements.has(current as Element)) {
-            insideHidden = true
-            break
-          }
-        }
-        if (insideHidden) {
-          continue
-        }
-      }
-
-      for (const addedNode of record.addedNodes) {
-        if (addedNode.nodeType === 1) {
-          walk(addedNode as Element)
-        }
-      }
-    }
-  })
-  const observe = (): void => {
-    observer.observe(root, { childList: true, subtree: true })
-    for (const ancestor of getComposedElementAncestors(target)) {
-      if (ancestor.shadowRoot && containsComposed(root, ancestor)) {
-        observer.observe(ancestor.shadowRoot, { childList: true, subtree: true })
-      }
-    }
-  }
-  const layer: AriaHideLayer = { hiddenElements, observer, root, target, walk, observe }
-  layers.push(layer)
-  observe()
+  const layer: AriaHideLayer = { root, target }
+  state.layers.push(layer)
+  syncDocumentAriaHide(ownerDocument, state, false)
 
   let released = false
 
@@ -144,50 +262,16 @@ export function acquireAriaHideOutside(
     if (released) {
       return
     }
-
     released = true
-    observer.disconnect()
 
-    for (const ancestor of temporarilyUnhiddenAncestors) {
-      if (ariaHiddenStates.has(ancestor)) {
-        ancestor.setAttribute('aria-hidden', 'true')
-      }
+    const currentState = documentStates.get(ownerDocument)
+    if (!currentState) {
+      return
     }
-    temporarilyUnhiddenAncestors.clear()
-
-    for (const element of hiddenElements) {
-      const state = ariaHiddenStates.get(element)
-      if (!state) {
-        continue
-      }
-
-      state.count -= 1
-      if (state.count > 0) {
-        continue
-      }
-
-      if (state.previousValue === null) {
-        element.removeAttribute('aria-hidden')
-      } else {
-        element.setAttribute('aria-hidden', state.previousValue)
-      }
-      ariaHiddenStates.delete(element)
-    }
-
-    const index = layers.indexOf(layer)
-    const wasTopLayer = index === layers.length - 1
+    const index = currentState.layers.indexOf(layer)
     if (index !== -1) {
-      layers.splice(index, 1)
+      currentState.layers.splice(index, 1)
     }
-
-    if (wasTopLayer) {
-      const previousLayer = layers.at(-1)
-      if (previousLayer) {
-        for (const child of previousLayer.root.children) {
-          previousLayer.walk(child)
-        }
-        previousLayer.observe()
-      }
-    }
+    syncDocumentAriaHide(ownerDocument, currentState, false)
   }
 }

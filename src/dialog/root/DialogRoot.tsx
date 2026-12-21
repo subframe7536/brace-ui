@@ -379,6 +379,7 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     popupElement,
     shouldLockScroll: overlayPolicy.shouldLockScroll,
     shouldAriaHide: overlayPolicy.shouldAriaHide,
+    ownerDocument: resolvedOwnerDocument,
     exemptScrollElement: viewportElement,
   })
 
