@@ -37,6 +37,7 @@ import { compareItemEquality } from '../../internals/item-equality'
 import type { ItemEqualityComparer } from '../../internals/item-equality'
 import { compareDomPosition } from '../../internals/overlay/dom'
 import { acquireInteractionTypeTracker } from '../../internals/overlay/focus'
+import { getPressPopupInstantType } from '../../internals/overlay/instant'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
 import { REASONS } from '../../internals/reasons'
@@ -282,6 +283,17 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     onChange(nextOpen, eventDetails) {
       props.onOpenChange?.(nextOpen, eventDetails)
     },
+  })
+
+  // Only consume a request when the matching open state actually commits.
+  let pendingOpen: { target: boolean; details: SelectRootOpenChangeEventDetails } | undefined
+  const instant = createMemo(() => {
+    const isOpen = open()
+    const request = pendingOpen
+    if (!request || request.target !== isOpen || request.details.isCanceled) {
+      return undefined
+    }
+    return getPressPopupInstantType(isOpen, request.details.reason, request.details.event)
   })
 
   const [unmountPrevented, setUnmountPrevented] = createSignal<boolean>((prev) =>
@@ -588,7 +600,24 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
         preventUnmountFlag.add(openDetails)
       },
     })
-    setOpenState(nextOpen, openDetails)
+    const request = { target: nextOpen, details: openDetails }
+    pendingOpen = request
+    const clearPending = () => {
+      if (pendingOpen === request) {
+        pendingOpen = undefined
+      }
+    }
+    try {
+      if (setOpenState(nextOpen, openDetails)) {
+        // Expire ignored controlled requests before a later prop update.
+        queueMicrotask(clearPending)
+      } else {
+        clearPending()
+      }
+    } catch (error) {
+      clearPending()
+      throw error
+    }
     if (!openDetails.isCanceled) {
       if (!nextOpen && preventUnmountFlag.has(openDetails)) {
         setUnmountPrevented(true)
@@ -892,7 +921,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     setOpenMethod: (method) => setOpenMethod(() => method),
     selection: { allowSelectedMouseUp: false, allowUnselectedMouseUp: false, dragY: 0 },
     setAlignItemWithTriggerActive,
-    instant: () => undefined,
+    instant,
     filter: filterContextValue,
     fieldState: field.state,
     layerEntry,

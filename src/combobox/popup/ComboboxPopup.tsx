@@ -372,7 +372,7 @@ export function ComboboxPopup(props: ComboboxPopupProps): JSX.Element {
       return empty()
     },
     get instant() {
-      return undefined
+      return ctx.instantType()
     },
   }
 

@@ -111,6 +111,25 @@ describe('<PreviewCard.Root />', () => {
   })
 
   describe('data-instant', () => {
+    it('does not mark an outside press as an Escape dismissal', () => {
+      render(() => (
+        <PreviewCard.Root defaultOpen>
+          <PreviewCard.Trigger href="#">Link</PreviewCard.Trigger>
+          <PreviewCard.Portal keepMounted>
+            <PreviewCard.Positioner>
+              <PreviewCard.Popup data-testid="popup" />
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      ))
+      const popup = screen.getByTestId('popup')
+      expect(popup.hasAttribute('data-open')).toBe(true)
+      fireEvent.pointerDown(document.body, { button: 0, pointerType: 'mouse' })
+      fireEvent.pointerUp(document.body, { button: 0, pointerType: 'mouse' })
+      fireEvent.click(document.body, { detail: 1 })
+      expect(popup.hasAttribute('data-open')).toBe(false)
+      expect(popup.hasAttribute('data-instant')).toBe(false)
+    })
     it('is focus when the card opens from trigger focus', () => {
       render(() => (
         <PreviewCard.Root>

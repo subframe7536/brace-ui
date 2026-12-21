@@ -192,6 +192,12 @@ export function PreviewCardRoot<Payload = unknown>(
       if (nextOpen) {
         openedByHover = eventDetails.reason === REASONS.triggerHover
       } else {
+        if (
+          eventDetails.reason === REASONS.escapeKey ||
+          eventDetails.reason === REASONS.triggerPress
+        ) {
+          setInstantType('dismiss')
+        }
         openedByHover = false
         setInlineRectCoords(undefined)
       }
@@ -370,7 +376,6 @@ export function PreviewCardRoot<Payload = unknown>(
     createDetails: (reason, event) =>
       createOverlayChangeEventDetails(reason, event, untrack(triggerElement)),
     onDismiss(_reason, _event, details) {
-      setInstantType('dismiss')
       setOpen(false, details)
     },
   })

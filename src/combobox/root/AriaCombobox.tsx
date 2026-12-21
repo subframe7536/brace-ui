@@ -45,6 +45,7 @@ import {
   getLastInteractionType,
 } from '../../internals/overlay/focus'
 import type { InteractionType } from '../../internals/overlay/focus'
+import { getPressPopupInstantType } from '../../internals/overlay/instant'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
 import { scrollIntoViewWithin } from '../../internals/overlay/scroll-into-view'
@@ -1001,12 +1002,11 @@ export function AriaCombobox<
         setUnmountPrevented(true)
       },
     })
-    const nextInstantType: 'click' | 'dismiss' | undefined =
-      !nextOpen && openDetails.reason === 'escape-key'
-        ? 'dismiss'
-        : nextOpen && openDetails.reason === 'list-navigation'
-          ? 'click'
-          : undefined
+    const nextInstantType = getPressPopupInstantType(
+      nextOpen,
+      openDetails.reason,
+      openDetails.event,
+    )
     const interactionToken = ++pendingAcceptedInteractionToken
     const clearPendingIfCurrent = () => {
       if (pendingAcceptedInteraction?.token === interactionToken) {

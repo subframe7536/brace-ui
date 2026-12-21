@@ -1256,7 +1256,7 @@ describe('<Tooltip.Root />', () => {
       render(() => (
         <Tooltip.Root onOpenChange={onOpenChange}>
           <Tooltip.Trigger delay={0}>Toggle</Tooltip.Trigger>
-          <Tooltip.Portal>
+          <Tooltip.Portal keepMounted>
             <Tooltip.Positioner>
               <Tooltip.Popup>Content</Tooltip.Popup>
             </Tooltip.Positioner>
@@ -1269,7 +1269,7 @@ describe('<Tooltip.Root />', () => {
       expect(screen.getByText('Content')).not.toBeNull()
 
       fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
-      expect(screen.queryByText('Content')).toBeNull()
+      expect(screen.getByText('Content').getAttribute('data-instant')).toBe('dismiss')
       expect(onOpenChange).toHaveBeenLastCalledWith(
         false,
         expect.objectContaining({ reason: REASONS.triggerPress }),

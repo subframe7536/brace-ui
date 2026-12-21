@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { flush } from 'solid-js'
+import { Portal } from '@solidjs/web'
+import { createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Listbox } from '../index'
@@ -119,5 +120,198 @@ describe('<Listbox.Item />', () => {
       expect(enabledClick).toHaveBeenCalledTimes(1)
       expect(onValueChange).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('option activation', () => {
+  describe('prop: value', () => {
+    it('commits the latest item value without remounting', () => {
+      const [value, setValue] = createSignal('a')
+      const change = vi.fn<(value: unknown) => void>()
+      render(() => (
+        <Listbox.Root onValueChange={change}>
+          <Listbox.List>
+            <Listbox.Item value={value()} />
+          </Listbox.List>
+        </Listbox.Root>
+      ))
+      const item = screen.getByRole('option')
+      setValue('b')
+      flush()
+      fireEvent.click(item)
+      expect(change.mock.calls[0]?.[0]).toBe('b')
+    })
+    it('matches object values by identity', () => {
+      const value = { id: 1 }
+      render(() => (
+        <Listbox.Root defaultValue={value}>
+          <Listbox.List>
+            <Listbox.Item value={{ id: 1 }}>Copy</Listbox.Item>
+            <Listbox.Item value={value}>Original</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>
+      ))
+      expect(screen.getByRole('option', { selected: true }).textContent).toBe('Original')
+    })
+    it('preserves a falsy numeric value on press', () => {
+      const change = vi.fn<(value: unknown) => void>()
+      render(() => (
+        <Listbox.Root onValueChange={change}>
+          <Listbox.List>
+            <Listbox.Item value={0} />
+          </Listbox.List>
+        </Listbox.Root>
+      ))
+      fireEvent.click(screen.getByRole('option'))
+      expect(change.mock.calls[0]?.[0]).toBe(0)
+    })
+  })
+  describe('prop: disabled', () => {
+    it('prevents the default click action', () => {
+      render(() => (
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item disabled value="a" />
+          </Listbox.List>
+        </Listbox.Root>
+      ))
+      expect(fireEvent.click(screen.getByRole('option'))).toBe(false)
+    })
+    it('lets unrelated key presses through', () => {
+      render(() => (
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item disabled value="a" />
+          </Listbox.List>
+        </Listbox.Root>
+      ))
+      expect(fireEvent.keyDown(screen.getByRole('option'), { key: 'F2' })).toBe(true)
+    })
+    it('does not disable a portaled control', () => {
+      const click = vi.fn<() => void>()
+      render(() => (
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item disabled value="a">
+              <Portal>
+                <button onClick={click}>Edit</button>
+              </Portal>
+            </Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>
+      ))
+      expect(fireEvent.click(screen.getByRole('button'))).toBe(true)
+      expect(click).toHaveBeenCalledOnce()
+    })
+    it('keeps a portaled editor usable after disabling its owner', () => {
+      const [disabled, setDisabled] = createSignal(false)
+      render(() => (
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item disabled={disabled()} value="a">
+              <Portal>
+                <input />
+              </Portal>
+            </Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>
+      ))
+      const input = screen.getByRole('textbox')
+      input.focus()
+      setDisabled(true)
+      flush()
+      expect(fireEvent.keyDown(input, { key: ' ' })).toBe(true)
+      expect(document.activeElement).toBe(input)
+    })
+  })
+  describe('prop: nativeButton', () => {
+    it('does not submit its parent form', () => {
+      const submit = vi.fn<() => void>()
+      render(() => (
+        <form onSubmit={submit}>
+          <Listbox.Root>
+            <Listbox.List>
+              <Listbox.Item nativeButton render={(props) => <button {...props} />} value="a" />
+            </Listbox.List>
+          </Listbox.Root>
+        </form>
+      ))
+      const item = screen.getByRole('option')
+      expect(item.getAttribute('type')).toBe('button')
+      fireEvent.click(item)
+      expect(submit).not.toHaveBeenCalled()
+    })
+    it('supports native activation by click', () => {
+      render(() => (
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item nativeButton render={(props) => <button {...props} />} value="a" />
+          </Listbox.List>
+        </Listbox.Root>
+      ))
+      const item = screen.getByRole('option')
+      item.click()
+      flush()
+      expect(item.getAttribute('aria-selected')).toBe('true')
+    })
+  })
+  it('distinguishes child clicks from portaled actions', () => {
+    const change = vi.fn<(value: unknown) => void>()
+    render(() => (
+      <Listbox.Root onValueChange={change}>
+        <Listbox.List>
+          <Listbox.Item value="a">
+            <span>Apple</span>
+            <Portal>
+              <button>Edit</button>
+            </Portal>
+          </Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>
+    ))
+    fireEvent.click(screen.getByRole('button'))
+    expect(change).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Apple'))
+    expect(change).toHaveBeenCalledOnce()
+  })
+  function mouseDown(modifiers: MouseEventInit, multiple = true) {
+    render(() => (
+      <Listbox.Root multiple={multiple}>
+        <Listbox.List>
+          <Listbox.Item value="a" />
+        </Listbox.List>
+      </Listbox.Root>
+    ))
+    return fireEvent.mouseDown(screen.getByRole('option'), modifiers)
+  }
+  it('prevents text selection for range presses', () => {
+    expect(mouseDown({ shiftKey: true })).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('option'))
+  })
+  it('prevents text selection on Ctrl+press', () => {
+    expect(mouseDown({ ctrlKey: true })).toBe(false)
+  })
+  it('leaves modified presses to the browser in single mode', () => {
+    expect(mouseDown({ metaKey: true }, false)).toBe(true)
+  })
+  it('leaves secondary button presses alone', () => {
+    expect(mouseDown({ shiftKey: true, button: 2 })).toBe(true)
+  })
+  it('resets the repeat guard when a held Space is released', () => {
+    const change = vi.fn<(value: unknown) => void>()
+    render(() => (
+      <Listbox.Root multiple onValueChange={change}>
+        <Listbox.List>
+          <Listbox.Item value="a" />
+        </Listbox.List>
+      </Listbox.Root>
+    ))
+    const item = screen.getByRole('option')
+    item.focus()
+    fireEvent.keyDown(item, { key: ' ', repeat: true })
+    fireEvent.keyUp(item, { key: ' ' })
+    change.mockClear()
+    fireEvent.click(item)
+    expect(change).toHaveBeenCalledOnce()
   })
 })

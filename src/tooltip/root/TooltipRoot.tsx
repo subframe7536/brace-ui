@@ -171,6 +171,14 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
     notifyOnTriggerSwitchWhileOpen: true,
     onOpenChange: (nextOpen, eventDetails) => props.onOpenChange?.(nextOpen, eventDetails),
     onOpenChangeComplete: (nextOpen) => props.onOpenChangeComplete?.(nextOpen),
+    onOpenCommitted(nextOpen, details) {
+      if (
+        !nextOpen &&
+        (details.reason === REASONS.triggerPress || details.reason === REASONS.escapeKey)
+      ) {
+        setInstantType('dismiss')
+      }
+    },
     onOpenWillCommit(nextOpen) {
       if (nextOpen) {
         hover.cancelClose()
@@ -279,7 +287,6 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
     outsidePress: false,
     createDetails: (reason, event) => createOverlayChangeEventDetails(reason, event),
     onDismiss(_reason, _event, details) {
-      setInstantType('dismiss')
       setOpen(false, details)
     },
   })

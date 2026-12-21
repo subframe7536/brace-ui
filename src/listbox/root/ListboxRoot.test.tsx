@@ -558,3 +558,1010 @@ describe('<Listbox.Root />', () => {
     }
   })
 })
+
+describe('listbox interactions', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  function setup(
+    options: {
+      multiple?: boolean | 'opt-in'
+      defaultValue?: string | Array<string>
+      value?: string | Array<string> | null
+      disabled?: boolean
+      inactive?: Array<string>
+      activateOnFocus?: boolean
+      horizontal?: boolean
+      rtl?: boolean
+      items?: Array<string>
+      cancel?: boolean
+    } = {},
+  ) {
+    const [items, setItems] = createSignal(
+      options.items ?? ['Apple', 'Apricot', 'Berry', 'Cherry', 'Date'],
+    )
+    const [inactive, setInactive] = createSignal(options.inactive ?? [])
+    const [multiple, setMultiple] = createSignal(options.multiple ?? false)
+    const [value, setValue] = createSignal(options.value)
+    const [disabled, setDisabled] = createSignal(options.disabled ?? false)
+    const [activate, setActivate] = createSignal(options.activateOnFocus ?? false)
+    const change = vi.fn<(value: unknown, details: ListboxRootChangeEventDetails) => void>(
+      (_, details) => {
+        if (options.cancel) {
+          details.cancel()
+        }
+      },
+    )
+    const highlight = vi.fn<(_: unknown, details: ListboxRootHighlightEventDetails) => void>()
+    const outsideKey = vi.fn<() => void>()
+    render(() => (
+      <DirectionProvider direction={options.rtl ? 'rtl' : 'ltr'}>
+        <div onKeyDown={outsideKey}>
+          <Listbox.Root<string, boolean | 'opt-in'>
+            multiple={multiple()}
+            disabled={disabled()}
+            activateOnFocus={activate()}
+            defaultValue={options.defaultValue}
+            value={value()}
+            orientation={options.horizontal ? 'horizontal' : 'vertical'}
+            onValueChange={change}
+            onItemHighlighted={highlight}
+          >
+            <Listbox.List>
+              <For each={items()}>
+                {(item) => (
+                  <Listbox.Item value={item} disabled={inactive().includes(item)}>
+                    {item}
+                  </Listbox.Item>
+                )}
+              </For>
+            </Listbox.List>
+          </Listbox.Root>
+          <button>Outside</button>
+        </div>
+      </DirectionProvider>
+    ))
+    function replace(next: Array<string>) {
+      setItems(next)
+      flush()
+    }
+    return {
+      change,
+      highlight,
+      outsideKey,
+      replace,
+      setInactive,
+      setMultiple,
+      setValue,
+      setDisabled,
+      setActivate,
+    }
+  }
+  function option(name: string) {
+    return screen.getByText(name)
+  }
+  function focus(name: string) {
+    option(name).focus()
+    flush()
+  }
+  function click(name: string, mods: MouseEventInit = {}) {
+    fireEvent.click(option(name), { detail: 1, ...mods })
+  }
+  function press(key: string, mods: KeyboardEventInit = {}) {
+    const target = document.activeElement!
+    const allowed = fireEvent.keyDown(target, { key, ...mods })
+    fireEvent.keyUp(target, { key, ...mods })
+    return allowed
+  }
+  function selectedNames() {
+    return screen.queryAllByRole('option', { selected: true }).map((el) => el.textContent)
+  }
+  function tabStops() {
+    return screen.getAllByRole('option').filter((el) => el.tabIndex === 0)
+  }
+  const shift = { shiftKey: true }
+  const ctrl = { ctrlKey: true }
+  const extend = { ...ctrl, ...shift }
+
+  describe('prop: defaultValue', () => {
+    it('starts with no selection when omitted', () => {
+      setup()
+      expect(selectedNames()).toEqual([])
+    })
+    it('renders the selected item without notifying a change', () => {
+      const { change } = setup({ defaultValue: 'Berry' })
+      expect(selectedNames()).toEqual(['Berry'])
+      expect(change).not.toHaveBeenCalled()
+    })
+    it('initializes several nonadjacent items', () => {
+      setup({ multiple: true, defaultValue: ['Apple', 'Date'] })
+      expect(selectedNames()).toEqual(['Apple', 'Date'])
+    })
+    it('waits for an initially missing option to render', () => {
+      const { replace } = setup({ defaultValue: 'Pear' })
+      expect(selectedNames()).toEqual([])
+      replace(['Apple', 'Pear'])
+      expect(selectedNames()).toEqual(['Pear'])
+      expect(tabStops()).toEqual([option('Pear')])
+    })
+    it('does not reapply the initial value when items remount', () => {
+      const { replace } = setup({ defaultValue: 'Apple' })
+      click('Date')
+      replace([])
+      replace(['Apple', 'Date'])
+      expect(selectedNames()).toEqual(['Date'])
+    })
+  })
+  describe('prop: value', () => {
+    it('takes precedence over the default', () => {
+      setup({ defaultValue: 'Apple', value: 'Berry' })
+      expect(selectedNames()).toEqual(['Berry'])
+    })
+    it('reports a request but waits for the owner to accept it', () => {
+      const { change, setValue } = setup({ value: 'Apple' })
+      click('Berry')
+      expect(selectedNames()).toEqual(['Apple'])
+      expect(change.mock.calls[0]?.[0]).toBe('Berry')
+      setValue('Berry')
+      flush()
+      expect(selectedNames()).toEqual(['Berry'])
+    })
+    it('accepts an external reset to null', () => {
+      const { setValue } = setup({ value: 'Apple' })
+      setValue(null)
+      flush()
+      expect(selectedNames()).toEqual([])
+    })
+    it('does not notify on external changes', () => {
+      const { change, setValue } = setup({ value: 'Apple' })
+      setValue('Apricot')
+      flush()
+      expect(change).not.toHaveBeenCalled()
+      expect(tabStops()).toEqual([option('Apricot')])
+    })
+    it('keeps keyboard focus when the owner changes selection', () => {
+      const { setValue } = setup({ value: 'Apple' })
+      focus('Berry')
+      setValue('Date')
+      flush()
+      expect(document.activeElement).toBe(option('Berry'))
+      expect(selectedNames()).toEqual(['Date'])
+    })
+    it('tracks external additions and removals in multiple mode', () => {
+      const { setValue } = setup({ multiple: true, value: ['Date', 'Berry'] })
+      setValue(['Berry', 'Cherry'])
+      flush()
+      expect(selectedNames()).toEqual(['Berry', 'Cherry'])
+    })
+    it('uses the controlled selection for each independent toggle', () => {
+      const { change } = setup({ multiple: true, value: ['Apple'] })
+      click('Berry')
+      click('Date')
+      expect(change.mock.calls.map(([v]) => v)).toEqual([
+        ['Apple', 'Berry'],
+        ['Apple', 'Date'],
+      ])
+      expect(selectedNames()).toEqual(['Apple'])
+    })
+    it('keeps a controlled selection when the option is filtered out and restored', () => {
+      const { replace } = setup({ value: 'Date' })
+      replace(['Apple'])
+      expect(selectedNames()).toEqual([])
+      replace(['Date', 'Apple'])
+      expect(selectedNames()).toEqual(['Date'])
+    })
+  })
+  describe('prop: multiple', () => {
+    it('wraps a single selection when enabled', () => {
+      const { setMultiple } = setup({ defaultValue: 'Berry' })
+      setMultiple(true)
+      flush()
+      click('Date')
+      expect(selectedNames()).toEqual(['Berry', 'Date'])
+    })
+    it('starts empty on switching from empty single mode', () => {
+      const { setMultiple } = setup()
+      setMultiple(true)
+      flush()
+      expect(selectedNames()).toEqual([])
+      click('Date')
+      expect(selectedNames()).toEqual(['Date'])
+    })
+    it('retains the first selected value when switching to single mode', () => {
+      const { setMultiple } = setup({ multiple: true, defaultValue: ['Date', 'Apple'] })
+      setMultiple(false)
+      flush()
+      expect(selectedNames()).toEqual(['Date'])
+    })
+    it('converts an empty array to an empty single selection', () => {
+      const { setMultiple } = setup({ multiple: true })
+      setMultiple(false)
+      flush()
+      expect(selectedNames()).toEqual([])
+      click('Apple')
+      expect(selectedNames()).toEqual(['Apple'])
+    })
+    it('changes the plain press policy without discarding existing values', () => {
+      const { setMultiple } = setup({ multiple: true, defaultValue: ['Apple', 'Berry'] })
+      setMultiple('opt-in')
+      flush()
+      expect(selectedNames()).toEqual(['Apple', 'Berry'])
+      click('Date')
+      expect(selectedNames()).toEqual(['Date'])
+    })
+    it('removes only the pressed option on a second click', () => {
+      setup({ multiple: true })
+      click('Apple')
+      click('Berry')
+      click('Apple')
+      expect(selectedNames()).toEqual(['Berry'])
+    })
+    it('toggles the focused item on consecutive Space presses', () => {
+      setup({ multiple: true })
+      focus('Apricot')
+      press(' ')
+      expect(selectedNames()).toEqual(['Apricot'])
+      press(' ')
+      expect(selectedNames()).toEqual([])
+    })
+    it('toggles with Enter without moving focus', () => {
+      setup({ multiple: true, defaultValue: ['Apple'] })
+      focus('Date')
+      press('Enter')
+      expect(selectedNames()).toEqual(['Apple', 'Date'])
+      expect(document.activeElement).toBe(option('Date'))
+    })
+    it('replaces on a plain opt-in press', () => {
+      setup({ multiple: 'opt-in', defaultValue: ['Apple', 'Date'] })
+      click('Berry')
+      expect(selectedNames()).toEqual(['Berry'])
+    })
+    it('adds on Ctrl+click in opt-in mode', () => {
+      setup({ multiple: 'opt-in', defaultValue: ['Apple'] })
+      click('Berry', ctrl)
+      expect(selectedNames()).toEqual(['Apple', 'Berry'])
+    })
+    it('removes on Cmd+click in opt-in mode', () => {
+      setup({ multiple: 'opt-in', defaultValue: ['Apple', 'Berry'] })
+      click('Apple', { metaKey: true })
+      expect(selectedNames()).toEqual(['Berry'])
+    })
+    it('keeps a disabled selected value when replacing other values', () => {
+      setup({ multiple: 'opt-in', inactive: ['Apple'], defaultValue: ['Apple', 'Berry'] })
+      click('Date')
+      expect(selectedNames()).toEqual(['Apple', 'Date'])
+    })
+  })
+  describe('prop: onValueChange', () => {
+    it('identifies a pointer selection and provides the click event', () => {
+      const { change } = setup()
+      click('Apple')
+      expect(change).toHaveBeenCalledWith(
+        'Apple',
+        expect.objectContaining({
+          reason: 'item-press',
+          event: expect.objectContaining({ type: 'click' }),
+        }),
+      )
+    })
+    it('does not emit when pressing the selected single item', () => {
+      const { change } = setup({ defaultValue: 'Apple' })
+      click('Apple')
+      expect(change).not.toHaveBeenCalled()
+    })
+    it('reports typeahead activation as list navigation', () => {
+      const { change } = setup({ activateOnFocus: true })
+      focus('Apple')
+      press('c')
+      expect(change).toHaveBeenCalledWith(
+        'Cherry',
+        expect.objectContaining({ reason: 'list-navigation' }),
+      )
+    })
+    it('reports a keyboard range as navigation', () => {
+      const { change } = setup({ multiple: true })
+      focus('Berry')
+      press('ArrowDown', shift)
+      expect(change).toHaveBeenCalledWith(
+        ['Berry', 'Cherry'],
+        expect.objectContaining({ reason: 'list-navigation' }),
+      )
+    })
+    it('reports a pointer range as an item press', () => {
+      const { change } = setup({ multiple: true })
+      click('Apple')
+      click('Berry', shift)
+      expect(change.mock.calls.at(-1)?.[1].reason).toBe('item-press')
+    })
+    it('allows canceling an Enter press', () => {
+      const { change } = setup({ cancel: true })
+      focus('Apple')
+      press('Enter')
+      expect(change).toHaveBeenCalledOnce()
+      expect(selectedNames()).toEqual([])
+    })
+    it('allows canceling select all', () => {
+      const { change } = setup({ multiple: true, cancel: true, defaultValue: ['Berry'] })
+      focus('Berry')
+      press('a', ctrl)
+      expect(change).toHaveBeenCalledOnce()
+      expect(selectedNames()).toEqual(['Berry'])
+    })
+    it('moves focus even if the navigation value is rejected', () => {
+      setup({ cancel: true, activateOnFocus: true, defaultValue: 'Berry' })
+      focus('Berry')
+      press('ArrowDown')
+      expect(document.activeElement).toBe(option('Cherry'))
+      expect(selectedNames()).toEqual(['Berry'])
+    })
+    it('does not move a range anchor after a canceled press', () => {
+      const { change } = setup({ multiple: true })
+      click('Apple')
+      change.mockImplementationOnce((_, details) => details.cancel())
+      click('Date')
+      click('Berry', shift)
+      expect(selectedNames()).toEqual(['Apple', 'Apricot', 'Berry'])
+    })
+    it('does not emit on a second select all', () => {
+      const { change } = setup({ multiple: true })
+      focus('Apple')
+      press('a', ctrl)
+      press('a', ctrl)
+      expect(change).toHaveBeenCalledOnce()
+    })
+  })
+  describe('prop: onItemHighlighted', () => {
+    it('does not report selection as focus on mount', () => {
+      const { highlight } = setup({ defaultValue: 'Date' })
+      expect(highlight).not.toHaveBeenCalled()
+    })
+    it('reports programmatic focus with the rendered index', () => {
+      const { highlight } = setup()
+      focus('Cherry')
+      expect(highlight).toHaveBeenCalledWith(
+        'Cherry',
+        expect.objectContaining({ reason: 'none', index: 3 }),
+      )
+    })
+    it('reports a keyboard move without an intermediate blur', () => {
+      const { highlight } = setup()
+      focus('Apple')
+      highlight.mockClear()
+      press('End')
+      expect(highlight).toHaveBeenCalledExactlyOnceWith(
+        'Date',
+        expect.objectContaining({ reason: 'keyboard', index: 4 }),
+      )
+    })
+    it('reports a typeahead match as keyboard focus', () => {
+      const { highlight } = setup()
+      focus('Apple')
+      press('b')
+      expect(highlight).toHaveBeenLastCalledWith(
+        'Berry',
+        expect.objectContaining({ reason: 'keyboard', index: 2 }),
+      )
+    })
+    it('reports leaving the list at index minus one', () => {
+      const { highlight } = setup()
+      focus('Apple')
+      focus('Outside')
+      expect(highlight).toHaveBeenLastCalledWith(
+        undefined,
+        expect.objectContaining({ reason: 'none', index: -1 }),
+      )
+    })
+    it('does not repeat a highlight on boundary navigation', () => {
+      const { highlight } = setup()
+      focus('Apple')
+      press('ArrowUp')
+      expect(highlight).toHaveBeenCalledOnce()
+    })
+    it('reports disabled options reached by keyboard', () => {
+      const { highlight } = setup({ inactive: ['Apricot'] })
+      focus('Apple')
+      press('ArrowDown')
+      expect(highlight.mock.calls.at(-1)?.[0]).toBe('Apricot')
+    })
+    it('does not report hover while outside the list', () => {
+      const { highlight } = setup()
+      focus('Outside')
+      fireEvent.pointerMove(option('Berry'), { pointerType: 'mouse' })
+      expect(highlight).not.toHaveBeenCalled()
+    })
+    it('reports the replacement at the same position after removal', () => {
+      const { highlight, replace } = setup()
+      focus('Berry')
+      replace(['Apple', 'Apricot', 'Cherry'])
+      expect(highlight).toHaveBeenLastCalledWith('Cherry', expect.objectContaining({ index: 2 }))
+    })
+  })
+  describe('prop: disabled', () => {
+    it('blocks pointer selection', () => {
+      const { change } = setup({ disabled: true })
+      click('Berry')
+      expect(change).not.toHaveBeenCalled()
+      expect(selectedNames()).toEqual([])
+    })
+    it('removes all options from the tab order', () => {
+      setup({ disabled: true })
+      expect(screen.getAllByRole('option').every((el) => el.tabIndex === -1)).toBe(true)
+    })
+    it('marks every option unavailable', () => {
+      setup({ disabled: true })
+      expect(
+        screen.getAllByRole('option').every((el) => el.getAttribute('aria-disabled') === 'true'),
+      ).toBe(true)
+    })
+    it('keeps focus on the list when focused by script', () => {
+      setup({ disabled: true })
+      const list = screen.getByRole('listbox')
+      list.focus()
+      expect(document.activeElement).toBe(list)
+    })
+    it('ignores select all', () => {
+      setup({ disabled: true, multiple: true })
+      focus('Berry')
+      press('a', ctrl)
+      expect(selectedNames()).toEqual([])
+    })
+    it('does not type ahead', () => {
+      setup({ disabled: true })
+      focus('Apple')
+      press('b')
+      expect(document.activeElement).toBe(option('Apple'))
+    })
+    it('restores the selected tab stop when enabled', () => {
+      const { setDisabled } = setup({ disabled: true, defaultValue: 'Berry' })
+      setDisabled(false)
+      flush()
+      expect(tabStops()).toEqual([option('Berry')])
+    })
+    it('keeps selection when disabling a list', () => {
+      const { setDisabled } = setup({ defaultValue: 'Date' })
+      setDisabled(true)
+      flush()
+      expect(selectedNames()).toEqual(['Date'])
+    })
+  })
+  describe('prop: activateOnFocus', () => {
+    it('does not activate programmatic focus', () => {
+      setup({ activateOnFocus: true })
+      focus('Berry')
+      expect(selectedNames()).toEqual([])
+    })
+    it('activates the first item on Home', () => {
+      setup({ activateOnFocus: true })
+      focus('Berry')
+      press('Home')
+      expect(selectedNames()).toEqual(['Apple'])
+    })
+    it('replaces enabled selections on End', () => {
+      setup({ multiple: true, activateOnFocus: true, defaultValue: ['Berry', 'Cherry'] })
+      focus('Apple')
+      press('End')
+      expect(selectedNames()).toEqual(['Date'])
+    })
+    it('preserves disabled selections on navigation to an enabled option', () => {
+      setup({
+        multiple: 'opt-in',
+        activateOnFocus: true,
+        inactive: ['Apple'],
+        defaultValue: ['Apple', 'Date'],
+      })
+      focus('Cherry')
+      press('ArrowUp')
+      expect(selectedNames()).toEqual(['Apple', 'Berry'])
+    })
+    it('clears multiple selection at a disabled destination', () => {
+      setup({
+        multiple: true,
+        activateOnFocus: true,
+        inactive: ['Cherry'],
+        defaultValue: ['Berry', 'Date'],
+      })
+      focus('Berry')
+      press('ArrowDown')
+      expect(document.activeElement).toBe(option('Cherry'))
+      expect(selectedNames()).toEqual([])
+    })
+    it('moves without selecting on Ctrl+Arrow', () => {
+      setup({ multiple: true, activateOnFocus: true, defaultValue: ['Berry'] })
+      focus('Berry')
+      press('ArrowUp', ctrl)
+      expect(document.activeElement).toBe(option('Apricot'))
+      expect(selectedNames()).toEqual(['Berry'])
+    })
+    it('activates a match when typing', () => {
+      setup({ activateOnFocus: true })
+      focus('Apple')
+      press('d')
+      expect(selectedNames()).toEqual(['Date'])
+    })
+    it('can be enabled while focused without resetting the selection', () => {
+      const { setActivate } = setup({ defaultValue: 'Apple' })
+      focus('Berry')
+      setActivate(true)
+      flush()
+      expect(selectedNames()).toEqual(['Apple'])
+      press('ArrowDown')
+      expect(selectedNames()).toEqual(['Cherry'])
+    })
+    it('can be disabled without resetting the last activated item', () => {
+      const { setActivate } = setup({ activateOnFocus: true })
+      focus('Berry')
+      press('ArrowDown')
+      setActivate(false)
+      flush()
+      press('End')
+      expect(document.activeElement).toBe(option('Date'))
+      expect(selectedNames()).toEqual(['Cherry'])
+    })
+    it('anchors the next Shift+press at the activated item', () => {
+      setup({ multiple: 'opt-in', activateOnFocus: true })
+      focus('Apple')
+      press('ArrowDown')
+      click('Cherry', shift)
+      expect(selectedNames()).toEqual(['Apricot', 'Berry', 'Cherry'])
+    })
+  })
+  describe('keyboard navigation', () => {
+    it('does not wrap Down at the last item', () => {
+      setup()
+      focus('Date')
+      expect(press('ArrowDown')).toBe(false)
+      expect(document.activeElement).toBe(option('Date'))
+    })
+    it('keeps the first item on Up', () => {
+      setup()
+      focus('Apple')
+      expect(press('ArrowUp')).toBe(false)
+      expect(document.activeElement).toBe(option('Apple'))
+    })
+    it('prevents Shift+Arrow from scrolling in single mode', () => {
+      setup()
+      focus('Berry')
+      expect(press('ArrowDown', shift)).toBe(false)
+      expect(document.activeElement).toBe(option('Berry'))
+      expect(selectedNames()).toEqual([])
+    })
+    it('leaves horizontal keys alone in a vertical list', () => {
+      setup()
+      focus('Berry')
+      expect(press('ArrowRight')).toBe(true)
+      expect(document.activeElement).toBe(option('Berry'))
+    })
+    it('leaves vertical keys alone in a horizontal list', () => {
+      setup({ horizontal: true })
+      focus('Berry')
+      expect(press('ArrowUp')).toBe(true)
+      expect(document.activeElement).toBe(option('Berry'))
+    })
+    it('moves forward on Right in horizontal LTR', () => {
+      setup({ horizontal: true })
+      focus('Berry')
+      press('ArrowRight')
+      expect(document.activeElement).toBe(option('Cherry'))
+    })
+    it('moves backward on Left in horizontal LTR', () => {
+      setup({ horizontal: true })
+      focus('Berry')
+      press('ArrowLeft')
+      expect(document.activeElement).toBe(option('Apricot'))
+    })
+    it('uses DOM order for Home even in horizontal RTL', () => {
+      setup({ horizontal: true, rtl: true })
+      focus('Berry')
+      press('Home')
+      expect(document.activeElement).toBe(option('Apple'))
+    })
+    it('uses DOM order for End even in horizontal RTL', () => {
+      setup({ horizontal: true, rtl: true })
+      focus('Berry')
+      press('End')
+      expect(document.activeElement).toBe(option('Date'))
+    })
+    it('moves to disabled options without selecting them', () => {
+      setup({ inactive: ['Berry'], defaultValue: 'Apricot' })
+      focus('Apricot')
+      press('ArrowDown')
+      expect(document.activeElement).toBe(option('Berry'))
+      expect(selectedNames()).toEqual(['Apricot'])
+    })
+    it('keeps a multi-selection on plain navigation by default', () => {
+      setup({ multiple: true, defaultValue: ['Apple', 'Date'] })
+      focus('Apple')
+      press('ArrowDown')
+      expect(selectedNames()).toEqual(['Apple', 'Date'])
+      expect(document.activeElement).toBe(option('Apricot'))
+    })
+    it('moves the roving tab stop along with keyboard focus', () => {
+      setup()
+      focus('Apple')
+      press('End')
+      expect(tabStops()).toEqual([option('Date')])
+    })
+  })
+  describe('range selection', () => {
+    it('uses the first selected item before any press', () => {
+      setup({ multiple: true, defaultValue: ['Berry', 'Date'] })
+      click('Apple', shift)
+      expect(selectedNames()).toEqual(['Apple', 'Apricot', 'Berry', 'Date'])
+    })
+    it('starts at the first enabled option without a selection', () => {
+      setup({ multiple: true, inactive: ['Apple'] })
+      click('Cherry', shift)
+      expect(selectedNames()).toEqual(['Apricot', 'Berry', 'Cherry'])
+    })
+    it('extends a range backwards', () => {
+      setup({ multiple: true })
+      click('Cherry')
+      click('Apricot', shift)
+      expect(selectedNames()).toEqual(['Apricot', 'Berry', 'Cherry'])
+    })
+    it('shrinks an existing range on Shift+click', () => {
+      setup({ multiple: true })
+      click('Apple')
+      click('Date', shift)
+      click('Berry', shift)
+      expect(selectedNames()).toEqual(['Apple', 'Apricot', 'Berry'])
+    })
+    it('reverses a range without losing independent selections', () => {
+      setup({ multiple: true, defaultValue: ['Date'] })
+      click('Berry')
+      click('Apple', shift)
+      click('Cherry', shift)
+      expect(selectedNames()).toEqual(['Berry', 'Cherry', 'Date'])
+    })
+    it('only adds on Ctrl+Shift+click inside a fully selected range', () => {
+      setup({ multiple: true })
+      click('Apple')
+      click('Date', shift)
+      click('Berry', extend)
+      expect(selectedNames()).toEqual(['Apple', 'Apricot', 'Berry', 'Cherry', 'Date'])
+    })
+    it('retains the original anchor on Ctrl+Shift+click', () => {
+      setup({ multiple: 'opt-in' })
+      click('Berry')
+      click('Date', extend)
+      click('Apple', extend)
+      expect(selectedNames()).toEqual(['Apple', 'Apricot', 'Berry', 'Cherry', 'Date'])
+    })
+    it('does not anchor a range on a disabled press', () => {
+      setup({ multiple: true, inactive: ['Cherry'] })
+      click('Apple')
+      click('Cherry')
+      click('Date', shift)
+      expect(selectedNames()).toEqual(['Apple', 'Apricot', 'Berry', 'Date'])
+    })
+    it('skips disabled options in a pointer range', () => {
+      setup({ multiple: true, inactive: ['Berry'] })
+      click('Apricot')
+      click('Cherry', shift)
+      expect(selectedNames()).toEqual(['Apricot', 'Cherry'])
+    })
+    it('continues a pointer range with Shift+Arrow', () => {
+      setup({ multiple: true })
+      click('Apricot')
+      click('Berry', shift)
+      focus('Berry')
+      press('ArrowDown', shift)
+      expect(selectedNames()).toEqual(['Apricot', 'Berry', 'Cherry'])
+    })
+    it('extends a keyboard range with Shift+click', () => {
+      setup({ multiple: true })
+      focus('Apricot')
+      press('ArrowDown', shift)
+      click('Date', shift)
+      expect(selectedNames()).toEqual(['Apricot', 'Berry', 'Cherry', 'Date'])
+    })
+    it('shrinks on returning toward the keyboard anchor', () => {
+      setup({ multiple: true })
+      focus('Berry')
+      press('ArrowDown', shift)
+      press('ArrowUp', shift)
+      expect(selectedNames()).toEqual(['Berry'])
+    })
+    it('extends to the previous option with Shift+Left in LTR', () => {
+      setup({ multiple: true, horizontal: true })
+      focus('Berry')
+      press('ArrowLeft', shift)
+      expect(selectedNames()).toEqual(['Apricot', 'Berry'])
+    })
+    it('extends to the next option with Shift+Left in RTL', () => {
+      setup({ multiple: true, horizontal: true, rtl: true })
+      focus('Berry')
+      press('ArrowLeft', shift)
+      expect(selectedNames()).toEqual(['Berry', 'Cherry'])
+    })
+    it('focuses a disabled range endpoint without selecting it', () => {
+      setup({ multiple: true, inactive: ['Cherry'] })
+      focus('Berry')
+      press('ArrowDown', shift)
+      expect(document.activeElement).toBe(option('Cherry'))
+      expect(selectedNames()).toEqual(['Berry'])
+    })
+    it('preserves selection across a range of only disabled options', () => {
+      setup({ multiple: true, inactive: ['Berry', 'Cherry'], defaultValue: ['Date'] })
+      focus('Berry')
+      press('ArrowDown', shift)
+      expect(selectedNames()).toEqual(['Date'])
+    })
+    it('adds through the first item with Ctrl+Shift+Home', () => {
+      setup({ multiple: true, inactive: ['Apricot'], defaultValue: ['Date'] })
+      focus('Berry')
+      press('Home', extend)
+      expect(document.activeElement).toBe(option('Apple'))
+      expect(selectedNames()).toEqual(['Apple', 'Berry', 'Date'])
+    })
+    it('adds through the last item with Ctrl+Shift+End', () => {
+      setup({ multiple: true, defaultValue: ['Apple'] })
+      focus('Berry')
+      press('End', extend)
+      expect(document.activeElement).toBe(option('Date'))
+      expect(selectedNames()).toEqual(['Apple', 'Berry', 'Cherry', 'Date'])
+    })
+    it('starts a new range at a typeahead match', () => {
+      setup({ multiple: true })
+      click('Apple')
+      focus('Apple')
+      press('c')
+      press('ArrowDown', shift)
+      expect(selectedNames()).toEqual(['Apple', 'Cherry', 'Date'])
+    })
+    it('preserves a range member disabled before shrinking', () => {
+      const { setInactive } = setup({ multiple: true })
+      click('Apple')
+      click('Date', shift)
+      setInactive(['Cherry'])
+      flush()
+      click('Apricot', shift)
+      expect(selectedNames()).toEqual(['Apple', 'Apricot', 'Cherry'])
+    })
+    it('retains filtered-out values when shrinking', () => {
+      const { replace } = setup({ multiple: true })
+      click('Apple')
+      click('Date', shift)
+      replace(['Apple', 'Berry', 'Date'])
+      click('Berry', shift)
+      replace(['Apple', 'Apricot', 'Berry', 'Cherry', 'Date'])
+      expect(selectedNames()).toEqual(['Apple', 'Apricot', 'Berry', 'Cherry'])
+    })
+    it('discards absent values on select all', () => {
+      const { change } = setup({ multiple: true, defaultValue: ['Pear'] })
+      focus('Apple')
+      press('a', ctrl)
+      expect(change.mock.calls[0]?.[0]).toEqual(['Apple', 'Apricot', 'Berry', 'Cherry', 'Date'])
+    })
+    it('preserves absent values when adding to the end', () => {
+      const { change } = setup({ multiple: true, defaultValue: ['Pear'] })
+      focus('Cherry')
+      press('End', extend)
+      expect(change.mock.calls[0]?.[0]).toEqual(['Pear', 'Cherry', 'Date'])
+    })
+    it('selects enabled options with Cmd+A', () => {
+      setup({ multiple: 'opt-in', inactive: ['Berry'] })
+      focus('Cherry')
+      press('a', { metaKey: true })
+      expect(selectedNames()).toEqual(['Apple', 'Apricot', 'Cherry', 'Date'])
+    })
+  })
+  describe('typeahead sessions', () => {
+    it('narrows the search as letters arrive', () => {
+      setup()
+      focus('Date')
+      press('a')
+      press('p')
+      press('r')
+      expect(document.activeElement).toBe(option('Apricot'))
+    })
+    it('retains the current match while the prefix still matches', () => {
+      setup()
+      focus('Date')
+      press('a')
+      press('p')
+      expect(document.activeElement).toBe(option('Apple'))
+    })
+    it('cycles through repeated initials', () => {
+      setup()
+      focus('Date')
+      press('a')
+      press('a')
+      expect(document.activeElement).toBe(option('Apricot'))
+      press('a')
+      expect(document.activeElement).toBe(option('Apple'))
+    })
+    it('starts a new prefix after a pause', () => {
+      vi.useFakeTimers()
+      setup()
+      focus('Apple')
+      press('b')
+      vi.advanceTimersByTime(600)
+      press('c')
+      expect(document.activeElement).toBe(option('Cherry'))
+    })
+    it('lets Space activate after the search timeout', () => {
+      vi.useFakeTimers()
+      setup()
+      focus('Apple')
+      press('b')
+      vi.advanceTimersByTime(600)
+      press(' ')
+      expect(selectedNames()).toEqual(['Berry'])
+    })
+    it('does not activate when Space continues a multiword search', () => {
+      setup({ items: ['Red', 'Red Apple', 'Blue'] })
+      focus('Blue')
+      press('r')
+      press('e')
+      press('d')
+      press(' ')
+      expect(document.activeElement).toBe(option('Red Apple'))
+      expect(selectedNames()).toEqual([])
+    })
+    it('ends the search on Enter', () => {
+      setup()
+      focus('Apple')
+      press('b')
+      press('Enter')
+      press('d')
+      expect(selectedNames()).toEqual(['Berry'])
+      expect(document.activeElement).toBe(option('Date'))
+    })
+    it('preserves the search across Shift', () => {
+      setup()
+      focus('Date')
+      press('a')
+      press('Shift', shift)
+      press('P', shift)
+      press('r')
+      expect(document.activeElement).toBe(option('Apricot'))
+    })
+    it('starts over after an arrow moves focus', () => {
+      setup()
+      focus('Apple')
+      press('b')
+      press('ArrowDown')
+      press('d')
+      expect(document.activeElement).toBe(option('Date'))
+    })
+    it('starts over after leaving the list', () => {
+      setup()
+      focus('Apple')
+      press('b')
+      focus('Outside')
+      focus('Berry')
+      press('c')
+      expect(document.activeElement).toBe(option('Cherry'))
+    })
+    it('stops matching keys before outer key handlers', () => {
+      const { outsideKey } = setup()
+      focus('Apple')
+      press('c')
+      expect(outsideKey).not.toHaveBeenCalled()
+    })
+    it('allows unmatched keys to bubble', () => {
+      const { outsideKey } = setup()
+      focus('Apple')
+      press('z')
+      expect(outsideKey).toHaveBeenCalledOnce()
+      expect(document.activeElement).toBe(option('Apple'))
+    })
+    it('ignores Alt shortcuts', () => {
+      setup()
+      focus('Apple')
+      press('d', { altKey: true })
+      expect(document.activeElement).toBe(option('Apple'))
+    })
+    it('matches newly rendered text', () => {
+      const { replace } = setup()
+      focus('Apple')
+      replace(['Apple', 'Pear'])
+      press('p')
+      expect(document.activeElement).toBe(option('Pear'))
+    })
+  })
+  describe('tab stop and changing collections', () => {
+    it('defaults to the first enabled item', () => {
+      setup({ inactive: ['Apple', 'Apricot'] })
+      expect(tabStops()).toEqual([option('Berry')])
+    })
+    it('allows a selected disabled item to hold the tab stop', () => {
+      setup({ inactive: ['Berry'], defaultValue: 'Berry' })
+      expect(tabStops()).toEqual([option('Berry')])
+    })
+    it('uses the first selected item in document order', () => {
+      setup({ multiple: true, defaultValue: ['Date', 'Apricot'] })
+      expect(tabStops()).toEqual([option('Apricot')])
+    })
+    it('keeps the selected tab stop across prepends', () => {
+      const { replace } = setup({ defaultValue: 'Berry' })
+      replace(['Pear', 'Apple', 'Berry'])
+      expect(tabStops()).toEqual([option('Berry')])
+    })
+    it('falls back to the first item when the selected value disappears', () => {
+      const { replace } = setup({ defaultValue: 'Date' })
+      replace(['Apple', 'Berry'])
+      expect(tabStops()).toEqual([option('Apple')])
+    })
+    it('moves the tab stop when its item becomes disabled', () => {
+      const { setInactive } = setup()
+      setInactive(['Apple'])
+      flush()
+      expect(tabStops()).toEqual([option('Apricot')])
+    })
+    it('moves to the first item to become enabled', () => {
+      const { setInactive } = setup({ items: ['Apple', 'Berry'], inactive: ['Apple', 'Berry'] })
+      setInactive(['Apple'])
+      flush()
+      expect(tabStops()).toEqual([option('Berry')])
+    })
+    it('returns the tab stop to selection after focus leaves', () => {
+      setup({ defaultValue: 'Berry' })
+      focus('Date')
+      focus('Outside')
+      expect(tabStops()).toEqual([option('Berry')])
+    })
+    it('clears highlight when leaving and restores it on return', () => {
+      setup()
+      focus('Berry')
+      focus('Outside')
+      expect(option('Berry').hasAttribute('data-highlighted')).toBe(false)
+      focus('Berry')
+      expect(option('Berry').hasAttribute('data-highlighted')).toBe(true)
+    })
+    it('keeps focus when a preceding option is removed', () => {
+      const { replace } = setup()
+      focus('Berry')
+      replace(['Apricot', 'Berry', 'Cherry'])
+      expect(document.activeElement).toBe(option('Berry'))
+      expect(tabStops()).toEqual([option('Berry')])
+    })
+    it('moves to the preceding item when the last option disappears', () => {
+      const { replace } = setup()
+      focus('Date')
+      replace(['Apple', 'Apricot', 'Berry', 'Cherry'])
+      expect(document.activeElement).toBe(option('Cherry'))
+    })
+    it('holds focus on the list when all options are removed', () => {
+      const { replace } = setup()
+      focus('Date')
+      replace([])
+      expect(document.activeElement).toBe(screen.getByRole('listbox'))
+    })
+    it('preserves the range anchor when an earlier option is removed', () => {
+      const { replace } = setup({ multiple: true })
+      click('Berry')
+      replace(['Apricot', 'Berry', 'Cherry', 'Date'])
+      click('Date', shift)
+      expect(selectedNames()).toEqual(['Berry', 'Cherry', 'Date'])
+    })
+    it('does not reclaim outside focus when a previously focused item moves', async () => {
+      const { replace } = setup()
+      focus('Berry')
+      focus('Outside')
+      replace(['Berry', 'Apple', 'Apricot', 'Cherry', 'Date'])
+      await Promise.resolve()
+      flush()
+      expect(document.activeElement).toBe(option('Outside'))
+      expect(option('Berry').hasAttribute('data-highlighted')).toBe(false)
+    })
+    it('keeps the highlight on a reordered item', async () => {
+      const { replace, highlight } = setup()
+      focus('Berry')
+      highlight.mockClear()
+      replace(['Berry', 'Apple', 'Apricot', 'Cherry', 'Date'])
+      await Promise.resolve()
+      flush()
+      expect(document.activeElement).toBe(option('Berry'))
+      expect(option('Berry').hasAttribute('data-highlighted')).toBe(true)
+      expect(tabStops()).toEqual([option('Berry')])
+      expect(highlight).toHaveBeenCalledExactlyOnceWith(
+        'Berry',
+        expect.objectContaining({ index: 0 }),
+      )
+      press('ArrowDown')
+      expect(document.activeElement).toBe(option('Apple'))
+    })
+  })
+})

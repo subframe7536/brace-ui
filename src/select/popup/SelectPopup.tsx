@@ -421,6 +421,7 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
       defaultTag="div"
       state={state}
       id={fallbackId()}
+      data-instant={ctx.instant()}
       role={filterCtx ? 'dialog' : ctx.hasExplicitList() ? 'presentation' : 'listbox'}
       aria-multiselectable={
         !filterCtx && !ctx.hasExplicitList() && ctx.multiple() ? 'true' : undefined

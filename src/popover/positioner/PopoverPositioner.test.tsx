@@ -43,7 +43,7 @@ describe('<Popover.Positioner />', () => {
 
     it('is cleared while moving between detached triggers, then becomes "trigger-change"', async () => {
       renderDetachedPopover()
-      fireEvent.click(screen.getByRole('button', { name: 'First' }))
+      fireEvent.click(screen.getByRole('button', { name: 'First' }), { detail: 1 })
       const positioner = screen.getByTestId('positioner')
       expect(positioner.hasAttribute('data-instant')).toBe(false)
 
@@ -118,7 +118,7 @@ describe('<Popover.Positioner />', () => {
       await nextFrame()
       expect(popup.hasAttribute('data-instant')).toBe(false)
 
-      fireEvent.click(screen.getByRole('button', { name: 'Second' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Second' }), { detail: 1 })
       await nextFrame()
       expect(screen.getByTestId('popup').hasAttribute('data-instant')).toBe(false)
     })

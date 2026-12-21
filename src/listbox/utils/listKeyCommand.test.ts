@@ -161,3 +161,72 @@ describe('listKeyCommand', () => {
     ).toBe(false)
   })
 })
+
+describe('command boundaries and platform shortcuts', () => {
+  function command(key: string, mods: Partial<ListKey> = {}, ctx: Partial<ListKeyContext> = {}) {
+    return resolveListKeyCommand(
+      createKey({ key, ...mods }),
+      createContext({ multiple: true, ...ctx }),
+    )
+  }
+  it('ignores navigation in an empty list', () => {
+    expect(command('End', {}, { count: 0 })).toBeNull()
+  })
+  it('starts at zero when no tab stop has registered', () => {
+    expect(command('ArrowDown', {}, { currentIndex: null })).toEqual({
+      type: 'move',
+      index: 1,
+      focusOnly: false,
+    })
+  })
+  it('owns Home at the first item', () => {
+    expect(command('Home', {}, { currentIndex: 0 })).toEqual({ type: 'none' })
+  })
+  it('does not wrap Shift+Down at the end', () => {
+    expect(command('ArrowDown', { shiftKey: true }, { currentIndex: 3 })).toEqual({ type: 'none' })
+  })
+  it('cannot extend without an anchor', () => {
+    expect(command('ArrowUp', { shiftKey: true }, { currentIndex: null })).toEqual({ type: 'none' })
+  })
+  it('ignores perpendicular arrows with Shift', () => {
+    expect(command('ArrowRight', { shiftKey: true })).toBeNull()
+  })
+  it('extends backward in horizontal RTL', () => {
+    expect(
+      command('ArrowRight', { shiftKey: true }, { rtl: true, orientation: 'horizontal' }),
+    ).toEqual({ type: 'extend', index: 0 })
+  })
+  it('ignores Ctrl+Arrow in independent toggle mode', () => {
+    expect(command('ArrowDown', { ctrlKey: true })).toBeNull()
+  })
+  it('reserves Ctrl+Arrow for macOS', () => {
+    expect(command('ArrowDown', { ctrlKey: true }, { mac: true, multiple: 'opt-in' })).toBeNull()
+  })
+  it('does not combine Option and Cmd to move focus', () => {
+    expect(
+      command('ArrowUp', { altKey: true, metaKey: true }, { mac: true, activateOnFocus: true }),
+    ).toBeNull()
+  })
+  it('selects to the start on Cmd+Shift+Home', () => {
+    expect(command('Home', { metaKey: true, shiftKey: true })).toEqual({
+      type: 'selectRange',
+      from: 0,
+      to: 1,
+      focusIndex: 0,
+    })
+  })
+  it('cannot select to the end without focus', () => {
+    expect(command('End', { ctrlKey: true, shiftKey: true }, { currentIndex: null })).toEqual({
+      type: 'none',
+    })
+  })
+  it('recognizes uppercase A with Caps Lock', () => {
+    expect(command('A', { ctrlKey: true })).toEqual({ type: 'selectAll' })
+  })
+  it('respects a remapped Latin key at KeyA', () => {
+    expect(command('q', { code: 'KeyA', ctrlKey: true })).toBeNull()
+  })
+  it('leaves AltGr+A to the keyboard layout', () => {
+    expect(command('a', { altKey: true, ctrlKey: true })).toBeNull()
+  })
+})
