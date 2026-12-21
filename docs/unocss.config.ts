@@ -2,6 +2,7 @@ import lucideIcons from '@iconify-json/lucide/icons.json' with { type: 'json' }
 import { defineConfig, presetIcons, presetWind4, transformerVariantGroup } from '@subf/unocss'
 import type { PresetWind4Theme } from '@subf/unocss'
 
+import { normalizeDataVariants } from './build/data-variants.ts'
 import { getDocsShikiCss } from './build/shiki.ts'
 
 const shortcuts = {
@@ -35,7 +36,19 @@ const shortcuts = {
 export default defineConfig<PresetWind4Theme>({
   shortcuts,
   safelist: Object.keys(shortcuts),
+  preprocess: normalizeDataVariants,
+  postprocess: (util) => {
+    // Tailwind creates the pseudo-element even when no content utility is written.
+    if (
+      /::(?:before|after)\b/.test(util.selector) &&
+      !util.entries.some(([name]) => name === 'content')
+    ) {
+      util.entries.unshift(['content', 'var(--un-content, "")'])
+    }
+  },
   rules: [
+    [/^will-change-\[(.+)\]$/, ([, value]) => ({ 'will-change': value?.replaceAll('_', ' ') })],
+    [/^transform-\[(.+)\]$/, ([, value]) => ({ transform: value?.replaceAll('_', ' ') })],
     [
       /^transition-\[(.+)\]$/,
       ([, props]) => ({

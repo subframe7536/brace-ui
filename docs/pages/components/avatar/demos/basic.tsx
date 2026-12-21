@@ -1,6 +1,6 @@
 import { Avatar } from 'brace-ui/avatar'
 
-export function AvatarBasicDemo() {
+export default function ExampleAvatar() {
   return (
     <div class="flex gap-4">
       <Avatar.Root class="inline-flex size-8 items-center justify-center overflow-hidden rounded-full bg-neutral-200 align-middle text-sm leading-none font-normal text-neutral-950 select-none dark:bg-neutral-800 dark:text-white">

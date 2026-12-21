@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { PasswordField } from 'brace-ui/password-field'
 import { createUniqueId } from 'solid-js'
 
-export function PasswordFieldAnimateIconPathDemo() {
+export default function ExamplePasswordFieldAnimateIconPath() {
   const id = createUniqueId()
   return (
     <div class="flex w-full max-w-64 flex-col items-start gap-1">
@@ -17,7 +17,7 @@ export function PasswordFieldAnimateIconPathDemo() {
           />
           <PasswordField.Toggle
             aria-label="Show password"
-            class="grid h-full aspect-square shrink-0 place-items-center rounded-none border-none bg-transparent text-inherit select-none hover:not-data-[disabled]:bg-neutral-100 active:not-data-[disabled]:bg-neutral-200 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:hover:not-data-[disabled]:bg-neutral-800 dark:active:not-data-[disabled]:bg-neutral-700 dark:focus-visible:outline-white"
+            class="grid h-full aspect-square shrink-0 place-items-center rounded-none border-none bg-transparent text-inherit select-none hover:not-data-disabled:bg-neutral-100 active:not-data-disabled:bg-neutral-200 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:hover:not-data-disabled:bg-neutral-800 dark:active:not-data-disabled:bg-neutral-700 dark:focus-visible:outline-white"
           >
             <PasswordField.ToggleIndicator class="group">
               <EyeIcon class="block" />
@@ -31,8 +31,6 @@ export function PasswordFieldAnimateIconPathDemo() {
 
 function EyeIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
   const maskId = createUniqueId()
-  const slashClassName =
-    '[stroke-dashoffset:0] transition-[stroke-dashoffset] duration-150 ease-in-out group-data-[revealed]:[stroke-dashoffset:1] group-data-[revealed]:ease-linear motion-reduce:transition-none'
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" {...props}>
       <mask id={maskId}>
@@ -43,14 +41,19 @@ function EyeIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
           stroke-width="1.5"
           pathLength="1"
           stroke-dasharray="1"
-          class={slashClassName}
+          class="[stroke-dashoffset:0] transition-[stroke-dashoffset] duration-150 ease-in-out group-data-revealed:[stroke-dashoffset:1] group-data-revealed:ease-linear motion-reduce:transition-none"
         />
       </mask>
       <g mask={`url(#${maskId})`}>
         <path d="M1.333 8s2.334-4.667 6.667-4.667S14.667 8 14.667 8 12.333 12.667 8 12.667 1.333 8 1.333 8Z" />
         <circle cx="8" cy="8" r="2.5" />
       </g>
-      <path d="M2 2l12 12" pathLength="1" stroke-dasharray="1" class={slashClassName} />
+      <path
+        d="M2 2l12 12"
+        pathLength="1"
+        stroke-dasharray="1"
+        class="[stroke-dashoffset:0] transition-[stroke-dashoffset] duration-150 ease-in-out group-data-revealed:[stroke-dashoffset:1] group-data-revealed:ease-linear motion-reduce:transition-none"
+      />
     </svg>
   )
 }

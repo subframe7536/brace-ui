@@ -5,7 +5,7 @@ import { createSignal, For, Show } from 'solid-js'
 
 const anchoredToastManager = Toast.createToastManager()
 
-export function AnchoredToastDemo(): JSX.Element {
+export default function ExampleToast(): JSX.Element {
   return (
     <Toast.Provider toastManager={anchoredToastManager}>
       <AnchoredToasts />
@@ -39,7 +39,7 @@ function CopyButton(): JSX.Element {
       ref={(el) => {
         buttonEl = el
       }}
-      class="flex h-8 w-8 items-center justify-center rounded-none border border-neutral-950 bg-white text-neutral-950 select-none hover:not-data-[disabled]:bg-neutral-100 active:not-data-[disabled]:bg-neutral-200 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 disabled:border-neutral-500 disabled:text-neutral-500 data-[disabled]:border-neutral-500 data-[disabled]:text-neutral-500 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:not-data-[disabled]:bg-neutral-800 dark:active:not-data-[disabled]:bg-neutral-700 dark:focus-visible:outline-white dark:data-[disabled]:border-neutral-400 dark:data-[disabled]:text-neutral-400"
+      class="flex h-8 w-8 items-center justify-center rounded-none border border-neutral-950 bg-white text-neutral-950 select-none hover:not-data-disabled:bg-neutral-100 active:not-data-disabled:bg-neutral-200 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:not-data-disabled:bg-neutral-800 dark:active:not-data-disabled:bg-neutral-700 data-disabled:border-neutral-500 data-disabled:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
       onClick={handleCopy}
       aria-label="Copy to clipboard"
       disabled={copied()}
@@ -62,7 +62,7 @@ function AnchoredToasts(): JSX.Element {
             <Toast.Positioner toast={toast} class="z-[calc(1000-var(--toast-index))]">
               <Toast.Root
                 toast={toast}
-                class="w-max origin-(--transform-origin) border border-neutral-950 bg-white px-2 py-1 text-sm text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 transition-[scale,opacity] duration-100 ease-out focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none dark:focus-visible:outline-white"
+                class="w-max border border-neutral-950 bg-white px-2 py-1 text-sm text-neutral-950 origin-[var(--transform-origin)] shadow-[0.25rem_0.25rem_0] shadow-black/12 transition-[scale,opacity] duration-100 ease-out data-ending-style:opacity-0 data-ending-style:scale-[0.98] data-starting-style:opacity-0 data-starting-style:scale-[0.98] dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
               >
                 <Toast.Content>
                   <Toast.Description />
@@ -85,7 +85,7 @@ function ClipboardIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
       fill="none"
       stroke="currentColor"
       stroke-width="1.5"
-      class="block"
+      style={{ display: 'block' }}
       {...props}
     >
       <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
@@ -102,7 +102,7 @@ function CheckIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      class="block"
+      style={{ display: 'block' }}
       {...props}
     >
       <path d="m2.5 8.5 4 4 7-9" />

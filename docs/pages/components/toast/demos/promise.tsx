@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Toast } from 'brace-ui/toast'
 import { For } from 'solid-js'
 
-export function PromiseToastDemo(): JSX.Element {
+export default function PromiseToastExample(): JSX.Element {
   return (
     <Toast.Provider>
       <PromiseDemo />

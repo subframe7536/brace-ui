@@ -6,7 +6,7 @@ const MIN = 0
 const MAX = 100
 const MARKS = [0, 25, 50, 75, 100]
 
-export function SliderMarksDemo(): JSX.Element {
+export default function MarksSlider(): JSX.Element {
   return (
     <Slider.Root class="w-56" defaultValue={40} min={MIN} max={MAX}>
       <Slider.Control class="flex touch-none items-center py-2.5 select-none">

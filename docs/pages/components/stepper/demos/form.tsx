@@ -1,7 +1,7 @@
 import { Button } from 'brace-ui/button'
 import { Field } from 'brace-ui/field'
 import { Form } from 'brace-ui/form'
-import type { FormActions, FormValues } from 'brace-ui/form'
+import type { FormActions } from 'brace-ui/form'
 import { Stepper } from 'brace-ui/stepper'
 import type { StepperValue } from 'brace-ui/stepper'
 import { Show, createSignal } from 'solid-js'
@@ -26,7 +26,7 @@ export function StepperFormDemo() {
   const [username, setUsername] = createSignal('')
   const [bio, setBio] = createSignal('')
   const [statusMessage, setStatusMessage] = createSignal<string | null>(null)
-  const [submitted, setSubmitted] = createSignal<FormValues | null>(null)
+  const [submitted, setSubmitted] = createSignal<Form.Values | null>(null)
 
   const validateStep = (currentValue: StepperValue): boolean => {
     if (currentValue === 'account') {

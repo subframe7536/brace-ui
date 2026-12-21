@@ -12,7 +12,7 @@ function isCustomToast(
   return (toast.data as Partial<CustomToastData> | undefined)?.userId !== undefined
 }
 
-export function CustomToastDemo(): JSX.Element {
+export default function CustomToastExample(): JSX.Element {
   return (
     <Toast.Provider>
       <CustomToast />

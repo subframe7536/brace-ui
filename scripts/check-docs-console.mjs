@@ -97,6 +97,9 @@ const origError = console.error
 const viteServer = await createServer({
   root: docsRoot,
   configFile: path.join(docsRoot, 'vite.config.ts'),
+  // This probe uses only SSR and a separate Vitest browser runtime. Do not let
+  // client dependency discovery invalidate the module runner mid-render.
+  optimizeDeps: { noDiscovery: true, include: [] },
   server: { middlewareMode: true },
   logLevel: 'silent',
 })

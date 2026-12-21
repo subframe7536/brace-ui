@@ -21,7 +21,7 @@ import {
 
 type DemoVirtualizer = ReturnType<typeof createVirtualizer>
 
-export function VirtualizedComboboxDemo(): JSX.Element {
+export default function ExampleVirtualizedCombobox(): JSX.Element {
   const [open, setOpen] = createSignal(false)
   let virtualizer: DemoVirtualizer | null = null
 
@@ -54,8 +54,8 @@ export function VirtualizedComboboxDemo(): JSX.Element {
       </label>
 
       <Combobox.Portal>
-        <Combobox.Positioner class="z-50 outline-none" sideOffset={4}>
-          <Combobox.Popup class="w-(--anchor-width) max-w-(--available-width) border border-neutral-950 bg-white text-neutral-950 shadow-[0.25rem_0.25rem_0_rgb(0_0_0_/_12%)] dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none">
+        <Combobox.Positioner class="outline-none" sideOffset={4}>
+          <Combobox.Popup class="w-[var(--anchor-width)] max-w-[var(--available-width)] border border-neutral-950 bg-white text-neutral-950 shadow-[0.25rem_0.25rem_0_rgb(0_0_0_/_12%)] dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none">
             <Combobox.Empty>
               <div class="py-3 px-2 text-sm leading-4 text-neutral-500 dark:text-neutral-400">
                 No items found.
@@ -109,7 +109,7 @@ function VirtualizedList(props: {
       <div
         role="presentation"
         ref={(el) => setScrollElement(el)}
-        class="h-[min(22.5rem,var(--total-size))] max-h-(--available-height) overflow-auto overscroll-contain scroll-py-1"
+        class="h-[min(22.5rem,var(--total-size))] max-h-[var(--available-height)] overflow-auto overscroll-contain scroll-py-1"
         style={{ '--total-size': `${virtualizer.totalSize()}px` }}
       >
         <div
@@ -128,7 +128,7 @@ function VirtualizedList(props: {
                       data-index={virtualItem.index}
                       ref={virtualizer.measureElement}
                       value={resolvedItem()}
-                      class="grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 p-2 text-sm leading-4 outline-none select-none data-[highlighted]:relative data-[highlighted]:z-0 data-[highlighted]:text-white data-[highlighted]:before:content-[''] data-[highlighted]:before:absolute data-[highlighted]:before:inset-0 data-[highlighted]:before:z-[-1] data-[highlighted]:before:bg-neutral-950 dark:data-[highlighted]:text-neutral-950 dark:data-[highlighted]:before:bg-white"
+                      class="grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 p-2 text-sm leading-4 outline-none select-none data-highlighted:relative data-highlighted:z-0 data-highlighted:text-white data-highlighted:before:absolute data-highlighted:before:inset-0 data-highlighted:before:z-[-1] data-highlighted:before:bg-neutral-950 dark:data-highlighted:text-neutral-950 dark:data-highlighted:before:bg-white"
                       aria-setsize={filteredItems().length}
                       aria-posinset={virtualItem.index + 1}
                       style={{
@@ -244,7 +244,7 @@ function CheckIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      class="block"
+      style={{ display: 'block' }}
       {...props}
     >
       <path d="m2.5 8.5 4 4 7-9" />

@@ -38,15 +38,20 @@ function renderLanguages(value: unknown) {
   return `${first ?? list[0]}${additional}`
 }
 
-export function FilterSelectDemo(): JSX.Element {
+export default function ExampleSelectFilter(): JSX.Element {
   return (
     <div class="flex flex-wrap gap-4">
       <div class="flex flex-col items-start gap-1">
         <Select.FilterProvider>
           <Select.Root items={countries}>
-            <Select.Label class={labelClass}>Country</Select.Label>
-            <Select.Trigger class={triggerClass}>
-              <Select.Value class={valueClass} placeholder="Select country" />
+            <Select.Label class="cursor-default text-sm font-bold text-neutral-950 dark:text-white">
+              Country
+            </Select.Label>
+            <Select.Trigger class="flex h-8 min-w-48 items-center justify-between gap-3 pl-2 pr-1 text-sm leading-none whitespace-nowrap border border-neutral-950 dark:border-white bg-white dark:bg-neutral-950 text-neutral-950 dark:text-white select-none hover:not-data-disabled:bg-neutral-100 dark:hover:not-data-disabled:bg-neutral-800 active:not-data-disabled:bg-neutral-200 dark:active:not-data-disabled:bg-neutral-700 data-disabled:border-neutral-500 data-disabled:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400 data-pressed:bg-neutral-100 dark:data-pressed:bg-neutral-800 font-normal focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white">
+              <Select.Value
+                class="data-placeholder:text-neutral-500 dark:data-placeholder:text-neutral-400"
+                placeholder="Select country"
+              />
               <Select.Icon>
                 <CaretUpDownIcon />
               </Select.Icon>
@@ -68,9 +73,13 @@ export function FilterSelectDemo(): JSX.Element {
       <div class="flex flex-col items-start gap-1">
         <Select.FilterProvider>
           <Select.Root multiple items={languages} defaultValue={['en']}>
-            <Select.Label class={labelClass}>Languages</Select.Label>
-            <Select.Trigger class={triggerClass}>
-              <Select.Value class={valueClass}>{renderLanguages}</Select.Value>
+            <Select.Label class="cursor-default text-sm font-bold text-neutral-950 dark:text-white">
+              Languages
+            </Select.Label>
+            <Select.Trigger class="flex h-8 min-w-48 items-center justify-between gap-3 pl-2 pr-1 text-sm leading-none whitespace-nowrap border border-neutral-950 dark:border-white bg-white dark:bg-neutral-950 text-neutral-950 dark:text-white select-none hover:not-data-disabled:bg-neutral-100 dark:hover:not-data-disabled:bg-neutral-800 active:not-data-disabled:bg-neutral-200 dark:active:not-data-disabled:bg-neutral-700 data-disabled:border-neutral-500 data-disabled:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400 data-pressed:bg-neutral-100 dark:data-pressed:bg-neutral-800 font-normal focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white">
+              <Select.Value class="data-placeholder:text-neutral-500 dark:data-placeholder:text-neutral-400">
+                {renderLanguages}
+              </Select.Value>
               <Select.Icon>
                 <CaretUpDownIcon />
               </Select.Icon>
@@ -101,22 +110,27 @@ interface FilterablePopupProps {
 
 function FilterablePopup(props: FilterablePopupProps) {
   return (
-    <Select.Popup class={popupClass}>
-      <div class={inputContainerClass}>
+    <Select.Popup class="min-w-[var(--anchor-width)] origin-[var(--transform-origin)] bg-clip-padding border border-neutral-950 bg-white text-neutral-950 outline-hidden shadow-[0.25rem_0.25rem_0] shadow-black/12 transition-[scale,opacity] duration-100 ease-out data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none">
+      <div class="flex items-center border-b border-neutral-300 has-data-highlighted:border-neutral-950 has-data-highlighted:ring-1 has-data-highlighted:ring-neutral-950 has-data-highlighted:ring-inset dark:border-neutral-700 dark:has-data-highlighted:border-white dark:has-data-highlighted:ring-white">
         <Select.Input
-          class={inputClass}
+          class="min-h-8 w-0 flex-1 bg-transparent px-2.5 text-sm leading-none outline-hidden placeholder:text-neutral-500 dark:placeholder:text-neutral-400"
           aria-label={props.inputLabel}
           placeholder={props.placeholder}
         />
-        <Select.Clear class={clearClass}>
+        <Select.Clear class="flex size-8 items-center justify-center bg-transparent">
           <ClearIcon />
         </Select.Clear>
       </div>
-      <Select.Empty class={emptyClass}>{props.emptyText}</Select.Empty>
-      <Select.List class={listClass}>
+      <Select.Empty class="p-3 text-sm text-neutral-500 dark:text-neutral-400">
+        {props.emptyText}
+      </Select.Empty>
+      <Select.List class="relative max-h-[min(16rem,calc(var(--available-height)-2.0625rem))] overflow-y-auto py-1 outline-hidden scroll-py-1 empty:py-0">
         <For each={props.items}>
           {({ label, value }) => (
-            <Select.Item value={value} class={itemClass}>
+            <Select.Item
+              value={value}
+              class="grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 py-1.5 pr-4 pl-2.5 text-sm outline-hidden select-none data-highlighted:bg-neutral-950 data-highlighted:text-white dark:data-highlighted:bg-white dark:data-highlighted:text-neutral-950"
+            >
               <Select.ItemIndicator class="col-start-1">
                 <CheckIcon />
               </Select.ItemIndicator>
@@ -129,26 +143,16 @@ function FilterablePopup(props: FilterablePopupProps) {
   )
 }
 
-const labelClass = 'cursor-default text-sm font-bold text-neutral-950 dark:text-white'
-const valueClass = 'data-[placeholder]:text-neutral-500 dark:data-[placeholder]:text-neutral-400'
-const triggerClass =
-  'flex h-8 min-w-48 items-center justify-between gap-3 pl-2 pr-1 text-sm leading-none whitespace-nowrap border border-neutral-950 dark:border-white bg-white dark:bg-neutral-950 text-neutral-950 dark:text-white select-none hover:not-data-[disabled]:bg-neutral-100 dark:hover:not-data-[disabled]:bg-neutral-800 active:not-data-[disabled]:bg-neutral-200 dark:active:not-data-[disabled]:bg-neutral-700 data-[disabled]:border-neutral-500 data-[disabled]:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-[disabled]:border-neutral-400 dark:data-[disabled]:text-neutral-400 data-[pressed]:bg-neutral-100 dark:data-[pressed]:bg-neutral-800 font-normal focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white'
-const popupClass =
-  'min-w-(--anchor-width) origin-(--transform-origin) bg-clip-padding border border-neutral-950 bg-white text-neutral-950 outline-hidden shadow-[0.25rem_0.25rem_0] shadow-black/12 transition-[scale,opacity] duration-100 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none'
-const inputContainerClass =
-  'flex items-center border-b border-neutral-300 has-data-[highlighted]:border-neutral-950 has-data-[highlighted]:ring-1 has-data-[highlighted]:ring-neutral-950 has-data-[highlighted]:ring-inset dark:border-neutral-700 dark:has-data-[highlighted]:border-white dark:has-data-[highlighted]:ring-white'
-const inputClass =
-  'min-h-8 w-0 flex-1 bg-transparent px-2.5 text-sm leading-none outline-hidden placeholder:text-neutral-500 dark:placeholder:text-neutral-400'
-const clearClass = 'flex size-8 items-center justify-center bg-transparent'
-const emptyClass = 'p-3 text-sm text-neutral-500 dark:text-neutral-400'
-const listClass =
-  'relative max-h-[min(16rem,calc(var(--available-height)-2.0625rem))] overflow-y-auto py-1 outline-hidden scroll-py-1 empty:py-0'
-const itemClass =
-  'grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 py-1.5 pr-4 pl-2.5 text-sm outline-hidden select-none data-[highlighted]:bg-neutral-950 data-[highlighted]:text-white dark:data-[highlighted]:bg-white dark:data-[highlighted]:text-neutral-950'
-
 function CaretUpDownIcon(props: JSX.IntrinsicElements['svg']) {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" class="block" {...props}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      style={{ display: 'block' }}
+      {...props}
+    >
       <path d="M11 10H5l3 3.5zm0-4H5l3-3.5z" />
     </svg>
   )
@@ -162,7 +166,7 @@ function CheckIcon(props: JSX.IntrinsicElements['svg']) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      class="block"
+      style={{ display: 'block' }}
       {...props}
     >
       <path d="m2.5 8.5 4 4 7-9" />
@@ -178,7 +182,7 @@ function ClearIcon(props: JSX.IntrinsicElements['svg']) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      class="block"
+      style={{ display: 'block' }}
       {...props}
     >
       <path d="m3.5 3.5 9 9m0-9-9 9" />

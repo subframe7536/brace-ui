@@ -1,6 +1,6 @@
 import { Separator } from 'brace-ui/separator'
 
-export function SeparatorBasicDemo() {
+export default function ExampleSeparator() {
   return (
     <div class="flex gap-4 text-nowrap">
       <a

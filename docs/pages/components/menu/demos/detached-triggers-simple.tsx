@@ -1,18 +1,15 @@
 import type { JSX } from '@solidjs/web'
 import { Menu } from 'brace-ui/menu'
-import { For } from 'solid-js'
 
 const demoMenu = Menu.createHandle()
 
-const PRIMARY_ACTIONS = ['Rename', 'Duplicate', 'Move to folder'] as const
-
-export function DetachedTriggersSimpleMenuDemo(): JSX.Element {
+export default function MenuDetachedTriggersSimpleDemo() {
   return (
     <>
       <Menu.Trigger
         handle={demoMenu}
         aria-label="Project actions"
-        class="flex size-8 items-center justify-center rounded-none border border-neutral-950 bg-white text-neutral-950 select-none hover:not-data-[disabled]:bg-neutral-100 active:not-data-[disabled]:bg-neutral-200 data-[pressed]:bg-neutral-100 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:not-data-[disabled]:bg-neutral-800 dark:active:not-data-[disabled]:bg-neutral-700 data-[disabled]:border-neutral-500 data-[disabled]:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-[disabled]:border-neutral-400 dark:data-[disabled]:text-neutral-400 dark:data-[pressed]:bg-neutral-800 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
+        class="flex size-8 items-center justify-center rounded-none border border-neutral-950 bg-white text-neutral-950 select-none hover:not-data-disabled:bg-neutral-100 active:not-data-disabled:bg-neutral-200 data-pressed:bg-neutral-100 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:not-data-disabled:bg-neutral-800 dark:active:not-data-disabled:bg-neutral-700 data-disabled:border-neutral-500 data-disabled:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400 dark:data-pressed:bg-neutral-800 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
       >
         <EllipsisHorizontalIcon />
       </Menu.Trigger>
@@ -21,12 +18,12 @@ export function DetachedTriggersSimpleMenuDemo(): JSX.Element {
         <Menu.Portal>
           <Menu.Positioner sideOffset={8} align="start" class="outline-hidden">
             <Menu.Popup class={popupClass}>
-              <For each={PRIMARY_ACTIONS}>
-                {(action) => <Menu.Item class={itemClass}>{action}</Menu.Item>}
-              </For>
+              <Menu.Item class={itemClass}>Rename</Menu.Item>
+              <Menu.Item class={itemClass}>Duplicate</Menu.Item>
+              <Menu.Item class={itemClass}>Move to folder</Menu.Item>
               <Menu.Separator class="mx-1 my-1 h-px bg-neutral-950 dark:bg-white" />
               <Menu.Item class={itemClass}>Archive</Menu.Item>
-              <Menu.Item class={[itemClass, 'text-red-600']}>Delete</Menu.Item>
+              <Menu.Item class={`${itemClass} text-red-600`}>Delete</Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
@@ -36,13 +33,20 @@ export function DetachedTriggersSimpleMenuDemo(): JSX.Element {
 }
 
 const popupClass =
-  'relative origin-(--transform-origin) border border-neutral-950 bg-white py-1 text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 outline-hidden transition-[scale,opacity] duration-100 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none'
+  'relative origin-[var(--transform-origin)] border border-neutral-950 bg-white py-1 text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 outline-hidden transition-[scale,opacity] duration-100 ease-out data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none'
 const itemClass =
-  "flex cursor-default py-2 pr-8 pl-4 text-sm leading-4 outline-hidden select-none data-[highlighted]:relative data-[highlighted]:z-0 data-[highlighted]:text-white data-[highlighted]:before:absolute data-[highlighted]:before:inset-x-1 data-[highlighted]:before:inset-y-0 data-[highlighted]:before:z-[-1] data-[highlighted]:before:bg-neutral-950 data-[highlighted]:before:content-[''] data-[disabled]:text-neutral-500 dark:data-[highlighted]:text-neutral-950 dark:data-[highlighted]:before:bg-white dark:data-[disabled]:text-neutral-400"
+  "flex cursor-default py-2 pr-8 pl-4 text-sm leading-4 outline-hidden select-none data-highlighted:relative data-highlighted:z-0 data-highlighted:text-white data-highlighted:before:absolute data-highlighted:before:inset-x-1 data-highlighted:before:inset-y-0 data-highlighted:before:z-[-1] data-highlighted:before:bg-neutral-950 data-highlighted:before:content-[''] data-disabled:text-neutral-500 dark:data-highlighted:text-neutral-950 dark:data-highlighted:before:bg-white dark:data-disabled:text-neutral-400"
 
-function EllipsisHorizontalIcon(): JSX.Element {
+function EllipsisHorizontalIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" class="block">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      {...props}
+      style={{ display: 'block' }}
+    >
       <circle cx="3" cy="8" r="1" />
       <circle cx="8" cy="8" r="1" />
       <circle cx="13" cy="8" r="1" />

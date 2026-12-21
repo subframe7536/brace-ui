@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Autocomplete } from 'brace-ui/autocomplete'
 import { Show, createMemo, createSignal } from 'solid-js'
 
-export function AsyncAutocompleteDemo(): JSX.Element {
+export default function ExampleAsyncAutocomplete(): JSX.Element {
   const [searchValue, setSearchValue] = createSignal('')
   const [searchResults, setSearchResults] = createSignal<Array<Movie>>([])
   const [error, setError] = createSignal<string | null>(null)
@@ -88,7 +88,7 @@ export function AsyncAutocompleteDemo(): JSX.Element {
       <Autocomplete.Portal hidden={!statusContent()}>
         <Autocomplete.Positioner class="outline-hidden" sideOffset={4} align="start">
           <Autocomplete.Popup
-            class="w-(--anchor-width) max-w-(--available-width) border border-neutral-950 bg-white text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none"
+            class="w-[var(--anchor-width)] max-w-[var(--available-width)] border border-neutral-950 bg-white text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none"
             aria-busy={isPending() ? 'true' : undefined}
           >
             <div class="max-h-[min(var(--available-height),22.5rem)] overflow-y-auto overscroll-contain py-1 scroll-pt-1 scroll-pb-1">
@@ -104,12 +104,12 @@ export function AsyncAutocompleteDemo(): JSX.Element {
               <Autocomplete.List>
                 {(movie: Movie) => (
                   <Autocomplete.Item
-                    class="group flex cursor-default py-2 pr-2 pl-2 text-sm leading-4 outline-hidden select-none data-[highlighted]:relative data-[highlighted]:z-0 data-[highlighted]:text-white data-[highlighted]:before:content-[''] data-[highlighted]:before:absolute data-[highlighted]:before:inset-x-0 data-[highlighted]:before:inset-y-0 data-[highlighted]:before:z-[-1] data-[highlighted]:before:bg-neutral-950 dark:data-[highlighted]:text-neutral-950 dark:data-[highlighted]:before:bg-white"
+                    class="group flex cursor-default py-2 pr-2 pl-2 text-sm leading-4 outline-hidden select-none data-highlighted:relative data-highlighted:z-0 data-highlighted:text-white data-highlighted:before:absolute data-highlighted:before:inset-x-0 data-highlighted:before:inset-y-0 data-highlighted:before:z-[-1] data-highlighted:before:bg-neutral-950 dark:data-highlighted:text-neutral-950 dark:data-highlighted:before:bg-white"
                     value={movie}
                   >
                     <span class="flex w-full flex-col gap-1">
                       <span class="font-bold leading-5">{movie.title}</span>
-                      <span class="text-sm leading-4 text-neutral-500 dark:text-neutral-400 group-data-[highlighted]:text-neutral-300 dark:group-data-[highlighted]:text-neutral-500">
+                      <span class="text-sm leading-4 text-neutral-500 dark:text-neutral-400 group-data-highlighted:text-neutral-300 dark:group-data-highlighted:text-neutral-500">
                         {movie.year}
                       </span>
                     </span>

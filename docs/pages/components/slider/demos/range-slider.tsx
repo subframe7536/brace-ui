@@ -1,6 +1,6 @@
 import { Slider } from 'brace-ui/slider'
 
-export function SliderRangeDemo() {
+export default function RangeSlider() {
   return (
     <Slider.Root defaultValue={[25, 45]}>
       <Slider.Control class="flex w-56 touch-none items-center py-3 select-none">

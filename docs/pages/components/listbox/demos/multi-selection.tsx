@@ -13,7 +13,7 @@ const LABELS = [
   { label: 'Tests', value: 'tests' },
 ] as const
 
-export function ListboxMultiSelectionDemo() {
+export default function ExampleListboxMultiSelection() {
   const [value, setValue] = createSignal<Array<string>>(['bug', 'performance'])
 
   return (
@@ -30,7 +30,7 @@ export function ListboxMultiSelectionDemo() {
             {(item) => (
               <Listbox.Item
                 value={item.value}
-                class="grid cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white hover:bg-neutral-100 dark:hover:bg-neutral-800 data-[disabled]:text-neutral-500 dark:data-[disabled]:text-neutral-400"
+                class="grid cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white hover:bg-neutral-100 dark:hover:bg-neutral-800 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
               >
                 <Listbox.ItemIndicator class="col-start-1">
                   <CheckIcon />
@@ -47,7 +47,14 @@ export function ListboxMultiSelectionDemo() {
 
 function CheckIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" class="block">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      style={{ display: 'block' }}
+    >
       <path d="m2.5 8.5 4 4 7-9" />
     </svg>
   )

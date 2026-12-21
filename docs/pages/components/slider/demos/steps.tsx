@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Slider } from 'brace-ui/slider'
 
-export function SliderStepsDemo(): JSX.Element {
+export default function StepsSlider(): JSX.Element {
   return (
     <Slider.Root
       class="grid w-56 grid-cols-2"

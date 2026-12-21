@@ -4,6 +4,7 @@ packages:
 minimumReleaseAgeExclude:
   - '@subf/*'
   - solid-file-router
+  - vite@8.4.5
 
 publicHoistPattern:
   - '*oxlint*'

@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { Combobox } from 'brace-ui/combobox'
 import { Show, createMemo, createSignal } from 'solid-js'
 
-export function AsyncSingleComboboxDemo(): JSX.Element {
+export default function ExampleAsyncSingleCombobox(): JSX.Element {
   const id = 'combobox-async-single'
 
   const [searchResults, setSearchResults] = createSignal<Array<DirectoryUser>>([])
@@ -114,7 +114,7 @@ export function AsyncSingleComboboxDemo(): JSX.Element {
     >
       <div class="relative flex flex-col gap-1 text-sm leading-5 font-bold text-neutral-950 dark:text-white">
         <label for={id}>Assign reviewer</label>
-        <Combobox.InputGroup class="relative h-8 w-64 border border-neutral-950 bg-white dark:bg-neutral-950 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-neutral-950 dark:focus-within:outline-white dark:border-white md:w-80 [&>input]:pr-[calc(0.5rem+2rem)] [&:has(.combobox-clear)>input]:pr-[calc(0.5rem+2rem*2)]">
+        <Combobox.InputGroup class="relative h-8 w-64 border border-neutral-950 bg-white dark:bg-neutral-950 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-neutral-950 dark:focus-within:outline-white dark:border-white md:w-80 [&>input]:pr-[calc(0.5rem+2rem)] has-[.combobox-clear]:[&>input]:pr-[calc(0.5rem+2rem*2)]">
           <Combobox.Input
             id={id}
             placeholder="e.g. Michael"
@@ -138,9 +138,9 @@ export function AsyncSingleComboboxDemo(): JSX.Element {
       </div>
 
       <Combobox.Portal>
-        <Combobox.Positioner class="z-50 outline-none" sideOffset={4}>
+        <Combobox.Positioner class="outline-none" sideOffset={4}>
           <Combobox.Popup
-            class="w-(--anchor-width) max-w-(--available-width) origin-(--transform-origin) border border-neutral-950 bg-white text-neutral-950 shadow-[0.25rem_0.25rem_0_rgb(0_0_0_/_12%)] transition-[scale,opacity] data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:transition-none dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none"
+            class="w-[var(--anchor-width)] max-w-[var(--available-width)] origin-[var(--transform-origin)] border border-neutral-950 bg-white text-neutral-950 shadow-[0.25rem_0.25rem_0_rgb(0_0_0_/_12%)] transition-[scale,opacity] data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:transition-none dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none"
             aria-busy={isPending() ? 'true' : undefined}
           >
             <div class="max-h-[min(var(--available-height),22.5rem)] overflow-y-auto overscroll-contain py-1 scroll-pt-1 scroll-pb-1">
@@ -166,7 +166,7 @@ export function AsyncSingleComboboxDemo(): JSX.Element {
                 {(user: DirectoryUser) => (
                   <Combobox.Item
                     value={user}
-                    class="grid cursor-default grid-cols-[1rem_1fr] items-start gap-2 px-2 py-2 text-sm leading-[1.2rem] outline-none select-none data-[highlighted]:relative data-[highlighted]:z-0 data-[highlighted]:text-neutral-950 data-[highlighted]:before:content-[''] data-[highlighted]:before:absolute data-[highlighted]:before:inset-0 data-[highlighted]:before:z-[-1] data-[highlighted]:before:bg-neutral-100 dark:data-[highlighted]:text-white dark:data-[highlighted]:before:bg-neutral-800"
+                    class="grid cursor-default grid-cols-[1rem_1fr] items-start gap-2 px-2 py-2 text-sm leading-[1.2rem] outline-none select-none [@media(hover:hover)]:data-highlighted:relative [@media(hover:hover)]:data-highlighted:z-0 [@media(hover:hover)]:data-highlighted:text-neutral-950 [@media(hover:hover)]:data-highlighted:before:absolute [@media(hover:hover)]:data-highlighted:before:inset-0 [@media(hover:hover)]:data-highlighted:before:z-[-1] [@media(hover:hover)]:data-highlighted:before:bg-neutral-100 dark:[@media(hover:hover)]:data-highlighted:text-white dark:[@media(hover:hover)]:data-highlighted:before:bg-neutral-800"
                   >
                     <Combobox.ItemIndicator class="col-start-1 mt-1">
                       <CheckIcon />
@@ -198,7 +198,7 @@ function CheckIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      class="block"
+      style={{ display: 'block' }}
       {...props}
     >
       <path d="m2.5 8.5 4 4 7-9" />
@@ -216,7 +216,7 @@ function XIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
       stroke="currentColor"
       stroke-linecap="square"
       stroke-linejoin="round"
-      class="block"
+      style={{ display: 'block' }}
       {...props}
     >
       <path d="m4.5 4.5 7 7m-7 0 7-7" />
@@ -226,7 +226,14 @@ function XIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
 
 function CaretDownIcon(props: JSX.SvgSVGAttributes<SVGSVGElement>) {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" class="block" {...props}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      style={{ display: 'block' }}
+      {...props}
+    >
       <path d="M12 6H4l4 4.5z" />
     </svg>
   )

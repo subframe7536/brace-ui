@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { DirectionProvider } from 'brace-ui/direction-provider'
 import { Slider } from 'brace-ui/slider'
 
-export function DirectionProviderDemo(): JSX.Element {
+export default function ExampleDirectionProvider(): JSX.Element {
   return (
     <div dir="rtl">
       <DirectionProvider direction="rtl">

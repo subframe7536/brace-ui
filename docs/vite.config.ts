@@ -25,6 +25,15 @@ const docsBase = normalizeBase(process.env.DOCS_BASE)
 
 export default defineConfig({
   base: docsBase,
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          inlineChunks: { maxSize: 24 * 1024 },
+        },
+      },
+    },
+  },
   plugins: [
     createDocsSearchPlugin(docsRoot),
     createDocsLlmsPlugin(docsRoot),

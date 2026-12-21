@@ -65,7 +65,7 @@ function createInvalidFeedback() {
   }
 }
 
-export function OTPFieldCustomSanitizeDemo(): JSX.Element {
+export default function OTPFieldCustomNormalizeDemo(): JSX.Element {
   const id = createUniqueId()
   const descriptionId = `${id}-description`
 

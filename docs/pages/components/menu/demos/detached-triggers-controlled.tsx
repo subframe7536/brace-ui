@@ -28,7 +28,7 @@ type MenuKey = keyof typeof MENUS
 
 const demoMenu = Menu.createHandle<MenuKey>()
 
-export function DetachedTriggersControlledMenuDemo(): JSX.Element {
+export default function MenuDetachedTriggersControlledDemo(): JSX.Element {
   const [open, setOpen] = createSignal(false)
   const [activeTrigger, setActiveTrigger] = createSignal<string | null>(null)
 
@@ -46,7 +46,7 @@ export function DetachedTriggersControlledMenuDemo(): JSX.Element {
           handle={demoMenu}
           payload={'library' as const}
           id="menu-trigger-1"
-          class={triggerClass}
+          class="flex h-8 items-center justify-center gap-2 rounded-none border border-neutral-950 bg-white px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 select-none hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white active:bg-neutral-200 data-pressed:bg-neutral-100 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800 dark:active:bg-neutral-700 dark:data-pressed:bg-neutral-800"
         >
           Library
         </Menu.Trigger>
@@ -54,7 +54,7 @@ export function DetachedTriggersControlledMenuDemo(): JSX.Element {
           handle={demoMenu}
           payload={'playback' as const}
           id="menu-trigger-2"
-          class={triggerClass}
+          class="flex h-8 items-center justify-center gap-2 rounded-none border border-neutral-950 bg-white px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 select-none hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white active:bg-neutral-200 data-pressed:bg-neutral-100 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800 dark:active:bg-neutral-700 dark:data-pressed:bg-neutral-800"
         >
           Playback
         </Menu.Trigger>
@@ -62,14 +62,14 @@ export function DetachedTriggersControlledMenuDemo(): JSX.Element {
           handle={demoMenu}
           payload={'share' as const}
           id="menu-trigger-3"
-          class={triggerClass}
+          class="flex h-8 items-center justify-center gap-2 rounded-none border border-neutral-950 bg-white px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 select-none hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white active:bg-neutral-200 data-pressed:bg-neutral-100 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800 dark:active:bg-neutral-700 dark:data-pressed:bg-neutral-800"
         >
           Share
         </Menu.Trigger>
 
         <button
           type="button"
-          class={triggerClass}
+          class="flex h-8 items-center justify-center gap-2 rounded-none border border-neutral-950 bg-white px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 select-none hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white active:bg-neutral-200 data-pressed:bg-neutral-100 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800 dark:active:bg-neutral-700 dark:data-pressed:bg-neutral-800"
           onClick={() => {
             setActiveTrigger('menu-trigger-2')
             setOpen(true)
@@ -88,12 +88,15 @@ export function DetachedTriggersControlledMenuDemo(): JSX.Element {
         {(ctx) => (
           <Menu.Portal>
             <Menu.Positioner sideOffset={8} align="start" class="outline-hidden">
-              <Menu.Popup class={popupClass}>
+              <Menu.Popup class="relative origin-[var(--transform-origin)] border border-neutral-950 bg-white py-1 text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 outline-hidden transition-[scale,opacity] duration-100 ease-out data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none">
                 <Show when={ctx.payload}>
                   {(key) => (
                     <For each={MENUS[key()]}>
                       {(item) => (
-                        <Menu.Item class={itemClass} onClick={item.onClick}>
+                        <Menu.Item
+                          class="flex cursor-default py-2 pr-8 pl-4 text-sm leading-4 outline-hidden select-none data-highlighted:relative data-highlighted:z-0 data-highlighted:text-white data-highlighted:before:absolute data-highlighted:before:inset-x-1 data-highlighted:before:inset-y-0 data-highlighted:before:z-[-1] data-highlighted:before:bg-neutral-950 data-highlighted:before:content-[''] data-disabled:text-neutral-500 dark:data-highlighted:text-neutral-950 dark:data-highlighted:before:bg-white dark:data-disabled:text-neutral-400"
+                          onClick={item.onClick}
+                        >
                           {item.label}
                         </Menu.Item>
                       )}
@@ -108,10 +111,3 @@ export function DetachedTriggersControlledMenuDemo(): JSX.Element {
     </>
   )
 }
-
-const itemClass =
-  "flex cursor-default py-2 pr-8 pl-4 text-sm leading-4 outline-hidden select-none data-[highlighted]:relative data-[highlighted]:z-0 data-[highlighted]:text-white data-[highlighted]:before:absolute data-[highlighted]:before:inset-x-1 data-[highlighted]:before:inset-y-0 data-[highlighted]:before:z-[-1] data-[highlighted]:before:bg-neutral-950 data-[highlighted]:before:content-[''] data-[disabled]:text-neutral-500 dark:data-[highlighted]:text-neutral-950 dark:data-[highlighted]:before:bg-white dark:data-[disabled]:text-neutral-400"
-const triggerClass =
-  'flex h-8 items-center justify-center gap-2 rounded-none border border-neutral-950 bg-white px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 select-none hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white active:bg-neutral-200 data-[pressed]:bg-neutral-100 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800 dark:active:bg-neutral-700 dark:data-[pressed]:bg-neutral-800'
-const popupClass =
-  'relative origin-(--transform-origin) border border-neutral-950 bg-white py-1 text-neutral-950 shadow-[0.25rem_0.25rem_0] shadow-black/12 outline-hidden transition-[scale,opacity] duration-100 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 dark:border-white dark:bg-neutral-950 dark:text-white dark:shadow-none'

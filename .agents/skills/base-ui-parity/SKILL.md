@@ -148,3 +148,9 @@ Confirm:
 - Both library build (`tsdown`) and docs prerender build (`docs:build`) succeed.
 
 Commit changes using Conventional Commits (`<type>(<scope>): <description>`, lowercase imperative English, no trailing period), grouping logical layers cleanly (e.g. `feat(<component>): ...`, `test(<component>): ...`, `docs(<component>): ...`).
+
+## Comparable documentation demos
+
+For each matched upstream demo, keep the upstream default-exported component name and use a default import in the MDX page. Start with the pinned Tailwind example when one exists. Keep the JSX node order, wrappers, and class tokens (including their order) comparable. Use Solid's class prop and native reactive control flow; use upstream data-* tokens without adding UnoCSS brackets.
+
+Review docs-presentation findings in check:parity --verbose or --json independently of the API demo report. A CSS Modules-only demo has a JSX/export baseline, but no directly comparable utility class baseline. A dynamic class expression that cannot be evaluated statically is reported rather than silently accepted.
