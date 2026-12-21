@@ -321,14 +321,15 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     }
   }
 
+  let lastObservedOwnerDoc: Document | undefined
   const resolvedOwnerDocument = createMemo(() => {
     ownerDocTick()
     const portalDoc = portalDocument()
     const popup = popupElement()
-    if (popup && popup.isConnected) {
-      return popup.ownerDocument
-    }
-    return portalDoc ?? popup?.ownerDocument
+    const next =
+      popup && popup.isConnected ? popup.ownerDocument : (portalDoc ?? popup?.ownerDocument)
+    lastObservedOwnerDoc = next
+    return next
   })
 
   createEffect(portalDocument, (doc) => {
@@ -337,11 +338,7 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     }
     queueMicrotask(() => {
       const popup = untrack(popupElement)
-      if (
-        popup?.isConnected &&
-        popup.ownerDocument === doc &&
-        untrack(resolvedOwnerDocument) !== doc
-      ) {
+      if (popup?.isConnected && popup.ownerDocument === doc && lastObservedOwnerDoc !== doc) {
         syncOwnerDocument()
       }
     })
