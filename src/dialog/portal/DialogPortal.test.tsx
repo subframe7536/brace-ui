@@ -26,6 +26,44 @@ describe('dialog.Portal', () => {
     container.remove()
   })
 
+  it('composes user ref with internal portalNode tracking and supports custom render prop', async () => {
+    const userRef = vi.fn<(node: HTMLElement) => void>()
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const doc = frame.contentDocument!
+
+    const { unmount } = render(() => (
+      <Dialog.Root defaultOpen>
+        <Dialog.Portal
+          container={doc.body}
+          ref={userRef}
+          render={(props) => <section {...props} data-custom-portal="" />}
+        >
+          <Dialog.Popup>
+            <Dialog.Root defaultOpen>
+              <Dialog.Portal data-testid="child-in-custom">
+                <Dialog.Popup>Child</Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+    flush()
+    await Promise.resolve()
+    flush()
+
+    const outer = doc.querySelector<HTMLElement>('[data-custom-portal]')!
+    const inner = doc.querySelector('[data-testid="child-in-custom"]')!
+    expect(outer).toBeTruthy()
+    expect(outer.tagName).toBe('SECTION')
+    expect(userRef).toHaveBeenCalledWith(outer)
+    expect(inner.parentElement).toBe(outer)
+
+    unmount()
+    frame.remove()
+  })
+
   it('throws a descriptive error when a portaled part is rendered without <Dialog.Portal>', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -82,10 +120,30 @@ describe('dialog internal backdrop', () => {
 })
 
 describe('nested Dialog/Drawer Portal DOM placement', () => {
-  function createSameOriginIframe(): { iframe: HTMLIFrameElement; doc: Document } {
+  function createSameOriginIframe(): {
+    iframe: HTMLIFrameElement
+    doc: Document
+    bg: HTMLDivElement
+  } {
     const iframe = document.createElement('iframe')
     document.body.append(iframe)
-    return { iframe, doc: iframe.contentDocument! }
+    const doc = iframe.contentDocument!
+    const bg = doc.createElement('div')
+    bg.setAttribute('data-testid', 'iframe-bg')
+    bg.textContent = 'iframe background'
+    doc.body.append(bg)
+    return { iframe, doc, bg }
+  }
+
+  function isAriaHiddenInAncestry(node: Element, boundary: Element): boolean {
+    let current: Element | null = node
+    while (current && current !== boundary) {
+      if (current.getAttribute('aria-hidden') === 'true') {
+        return true
+      }
+      current = current.parentElement
+    }
+    return false
   }
 
   async function flushMicrotasks(): Promise<void> {
@@ -96,18 +154,22 @@ describe('nested Dialog/Drawer Portal DOM placement', () => {
 
   it('mounts nested defaultOpen Dialog -> Dialog inside the parent portal wrapper node in an iframe', async () => {
     const { iframe, doc } = createSameOriginIframe()
-    const onOuterClick = vi.fn()
+    const onOuterAction = vi.fn<() => void>()
+    const onInnerAction = vi.fn<() => void>()
 
     const { unmount } = render(() => (
       <Dialog.Root defaultOpen>
         <Dialog.Portal container={doc.body} data-testid="outer-portal">
-          <Dialog.Popup data-testid="outer-popup" onClick={onOuterClick}>
+          <Dialog.Popup data-testid="outer-popup">
             <Dialog.Title>Outer</Dialog.Title>
+            <button type="button" data-testid="outer-action" onClick={onOuterAction}>
+              Outer Action
+            </button>
             <Dialog.Root defaultOpen>
               <Dialog.Portal data-testid="inner-portal">
                 <Dialog.Popup data-testid="inner-popup">
                   <Dialog.Title>Inner</Dialog.Title>
-                  <button type="button" data-testid="inner-action">
+                  <button type="button" data-testid="inner-action" onClick={onInnerAction}>
                     Inner Action
                   </button>
                 </Dialog.Popup>
@@ -120,6 +182,8 @@ describe('nested Dialog/Drawer Portal DOM placement', () => {
     await flushMicrotasks()
 
     const outerPortal = doc.querySelector('[data-testid="outer-portal"]')!
+    const outerPopup = doc.querySelector('[data-testid="outer-popup"]')!
+    const outerAction = doc.querySelector<HTMLButtonElement>('[data-testid="outer-action"]')!
     const innerPortal = doc.querySelector('[data-testid="inner-portal"]')!
     const innerPopup = doc.querySelector('[data-testid="inner-popup"]')!
     const innerAction = doc.querySelector<HTMLButtonElement>('[data-testid="inner-action"]')!
@@ -131,14 +195,19 @@ describe('nested Dialog/Drawer Portal DOM placement', () => {
     expect(innerPortal.parentElement).toBe(outerPortal)
     expect(document.body.querySelector('[data-testid="inner-portal"]')).toBeNull()
     expect(doc.activeElement).toBe(innerAction)
+    expect(isAriaHiddenInAncestry(outerAction, doc.body)).toBe(true)
+    expect(isAriaHiddenInAncestry(innerPopup, doc.body)).toBe(false)
 
+    // Clicking inner action activates inner button and does not activate lower-layer outer action button.
     fireEvent.click(innerAction)
-    expect(onOuterClick).not.toHaveBeenCalled()
+    expect(onInnerAction).toHaveBeenCalledTimes(1)
+    expect(onOuterAction).not.toHaveBeenCalled()
 
     fireEvent.keyDown(doc, { key: 'Escape' })
     flush()
     expect(doc.querySelector('[data-testid="inner-popup"]')).toBeNull()
-    expect(doc.querySelector('[data-testid="outer-popup"]')).toBeTruthy()
+    expect(outerPopup.isConnected).toBe(true)
+    expect(isAriaHiddenInAncestry(outerAction, doc.body)).toBe(false)
 
     fireEvent.keyDown(doc, { key: 'Escape' })
     flush()
@@ -237,6 +306,132 @@ describe('nested Dialog/Drawer Portal DOM placement', () => {
     expect(frameAPortal.contains(overridePortal)).toBe(false)
     expect(nullPortal.parentElement).toBe(document.body)
     expect(frameAPortal.contains(nullPortal)).toBe(false)
+
+    unmount()
+    frameA.iframe.remove()
+    frameB.iframe.remove()
+  })
+
+  it('keeps nested parent+child scroll lock, ARIA, Escape, and sibling refcounts in sync across A -> B -> A', async () => {
+    const frameA = createSameOriginIframe()
+    const frameB = createSameOriginIframe()
+
+    frameA.doc.body.style.overflow = 'auto'
+    frameA.doc.body.style.paddingRight = '12px'
+    frameB.doc.body.style.overflow = 'scroll'
+    frameB.doc.body.style.paddingRight = '8px'
+
+    const [parentContainer, setParentContainer] = createSignal<HTMLElement>(frameA.doc.body)
+    const [parentOpen, setParentOpen] = createSignal(true)
+    const [childOpen, setChildOpen] = createSignal(true)
+    const [siblingAOpen, setSiblingAOpen] = createSignal(true)
+
+    const { unmount } = render(() => (
+      <>
+        <Dialog.Root open={siblingAOpen()} onOpenChange={setSiblingAOpen}>
+          <Dialog.Portal container={frameA.doc.body} data-testid="sibling-a-portal">
+            <Dialog.Popup data-testid="sibling-a-popup">
+              <Dialog.Title>Sibling A</Dialog.Title>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+
+        <Dialog.Root open={parentOpen()} onOpenChange={setParentOpen}>
+          <Dialog.Portal container={parentContainer()} data-testid="migrating-parent-portal">
+            <Dialog.Popup data-testid="migrating-parent-popup">
+              <Dialog.Title>Migrating Parent</Dialog.Title>
+              <Drawer.Root open={childOpen()} onOpenChange={setChildOpen}>
+                <Drawer.Portal data-testid="migrating-child-portal">
+                  <Drawer.Viewport>
+                    <Drawer.Popup data-testid="migrating-child-popup">
+                      <Drawer.Title>Migrating Child</Drawer.Title>
+                    </Drawer.Popup>
+                  </Drawer.Viewport>
+                </Drawer.Portal>
+              </Drawer.Root>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </>
+    ))
+    await flushMicrotasks()
+
+    // Initial state in A
+    let parentPortal = frameA.doc.querySelector('[data-testid="migrating-parent-portal"]')!
+    let childPortal = frameA.doc.querySelector('[data-testid="migrating-child-portal"]')!
+    expect(parentPortal.contains(childPortal)).toBe(true)
+    expect(childPortal.parentElement).toBe(parentPortal)
+    expect(frameA.doc.body.style.overflow).toBe('hidden')
+    expect(frameA.bg.getAttribute('aria-hidden')).toBe('true')
+    expect(frameB.doc.body.style.overflow).toBe('scroll')
+    expect(frameB.bg.hasAttribute('aria-hidden')).toBe(false)
+
+    // Move parent (+ inferred child) A -> B
+    setParentContainer(frameB.doc.body)
+    flush()
+    await flushMicrotasks()
+
+    parentPortal = frameB.doc.querySelector('[data-testid="migrating-parent-portal"]')!
+    childPortal = frameB.doc.querySelector('[data-testid="migrating-child-portal"]')!
+    const childPopupB = frameB.doc.querySelector('[data-testid="migrating-child-popup"]')!
+    const parentPopupB = frameB.doc.querySelector('[data-testid="migrating-parent-popup"]')!
+    expect(parentPortal.contains(childPortal)).toBe(true)
+    expect(childPortal.parentElement).toBe(parentPortal)
+    expect(childPopupB.ownerDocument).toBe(frameB.doc)
+    expect(frameB.doc.body.style.overflow).toBe('hidden')
+    expect(frameB.bg.getAttribute('aria-hidden')).toBe('true')
+    expect(isAriaHiddenInAncestry(parentPopupB, frameB.doc.body)).toBe(true)
+    expect(isAriaHiddenInAncestry(childPopupB, frameB.doc.body)).toBe(false)
+    // Sibling lock in A keeps A locked
+    expect(frameA.doc.body.style.overflow).toBe('hidden')
+
+    // Escape on A closes sibling only, never the migrated parent+child on B
+    fireEvent.keyDown(frameA.doc, { key: 'Escape' })
+    flush()
+    await flushMicrotasks()
+    expect(siblingAOpen()).toBe(false)
+    expect(parentOpen()).toBe(true)
+    expect(childOpen()).toBe(true)
+    expect(frameA.doc.body.style.overflow).toBe('auto')
+    expect(frameA.doc.body.style.paddingRight).toBe('12px')
+    expect(frameA.bg.hasAttribute('aria-hidden')).toBe(false)
+
+    // Move parent (+ inferred child) B -> A
+    setParentContainer(frameA.doc.body)
+    flush()
+    await flushMicrotasks()
+
+    parentPortal = frameA.doc.querySelector('[data-testid="migrating-parent-portal"]')!
+    childPortal = frameA.doc.querySelector('[data-testid="migrating-child-portal"]')!
+    expect(parentPortal.contains(childPortal)).toBe(true)
+    expect(childPortal.parentElement).toBe(parentPortal)
+    expect(frameB.doc.body.style.overflow).toBe('scroll')
+    expect(frameB.doc.body.style.paddingRight).toBe('8px')
+    expect(frameB.bg.hasAttribute('aria-hidden')).toBe(false)
+    expect(frameA.doc.body.style.overflow).toBe('hidden')
+    expect(frameA.bg.getAttribute('aria-hidden')).toBe('true')
+
+    // Escape on B does nothing after migration back to A
+    fireEvent.keyDown(frameB.doc, { key: 'Escape' })
+    flush()
+    expect(parentOpen()).toBe(true)
+    expect(childOpen()).toBe(true)
+
+    // First Escape on A closes only top child Drawer
+    fireEvent.keyDown(frameA.doc, { key: 'Escape' })
+    flush()
+    expect(childOpen()).toBe(false)
+    expect(parentOpen()).toBe(true)
+    expect(frameA.doc.body.style.overflow).toBe('hidden')
+
+    // Second Escape on A closes parent Dialog and restores A completely
+    fireEvent.keyDown(frameA.doc, { key: 'Escape' })
+    flush()
+    await flushMicrotasks()
+    expect(parentOpen()).toBe(false)
+    expect(frameA.doc.body.style.overflow).toBe('auto')
+    expect(frameA.doc.body.style.paddingRight).toBe('12px')
+    expect(frameA.bg.hasAttribute('aria-hidden')).toBe(false)
 
     unmount()
     frameA.iframe.remove()

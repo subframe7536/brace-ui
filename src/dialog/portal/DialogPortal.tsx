@@ -37,24 +37,42 @@ export function DialogPortal(props: DialogPortalProps): JSX.Element {
   const rest = omit(props, 'container', 'keepMounted', 'ref', 'children')
   const [portalNode, setPortalNode] = createSignal<HTMLElement | undefined>(undefined)
 
+  const inheritsParentPortal = () => props.container === undefined && Boolean(parentPortal)
+  const parentPortalNode = () => (inheritsParentPortal() ? parentPortal?.portalNode?.() : undefined)
+  const parentPortalDocument = () =>
+    inheritsParentPortal() ? parentPortal?.portalDocument?.() : undefined
+
   const canRenderPortal = () =>
-    shouldRender() &&
-    (props.container !== undefined || !parentPortal || Boolean(parentPortal.portalNode?.()))
+    shouldRender() && (!inheritsParentPortal() || Boolean(parentPortalNode()))
 
   const mount = createMemo<Element | ShadowRoot | undefined>(() => {
     if (props.container) {
       return props.container
     }
-    if (props.container === undefined) {
-      const parentPortalNode = parentPortal?.portalNode?.()
-      if (parentPortalNode) {
-        return parentPortalNode
-      }
+    const inheritedNode = parentPortalNode()
+    if (inheritedNode) {
+      return inheritedNode
     }
     return resolvePortalMount(props.container, ctx.triggerElement())
   })
 
-  const portalDocument = createMemo(() => (canRenderPortal() ? mount()?.ownerDocument : undefined))
+  // Propagate the reactive physical destination document through DialogPortalContext so inferred
+  // nested children rebind scroll lock, ARIA, Escape, and overlay-stack state even if Solid keeps
+  // the same wrapper/popup DOM object across parent iframe migrations (A -> B -> A).
+  const portalDocument = createMemo<Document | undefined>(() => {
+    if (!canRenderPortal()) {
+      return undefined
+    }
+    if (props.container) {
+      return props.container.ownerDocument ?? undefined
+    }
+    const inheritedDoc = parentPortalDocument()
+    if (inheritedDoc) {
+      const currentNode = portalNode()
+      return currentNode?.isConnected ? currentNode.ownerDocument : inheritedDoc
+    }
+    return mount()?.ownerDocument ?? undefined
+  })
   const resolvedPortalNode = () => (canRenderPortal() ? portalNode() : undefined)
 
   createEffect(
@@ -70,6 +88,7 @@ export function DialogPortal(props: DialogPortalProps): JSX.Element {
             return keepMounted()
           },
           portalNode: resolvedPortalNode,
+          portalDocument,
         }}
       >
         <Portal mount={mount()}>
