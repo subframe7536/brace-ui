@@ -88,16 +88,74 @@ export interface CreateOverlayModalEffectsOptions {
  * driven by a `ResolvedOverlayPolicy`.
  */
 export function createOverlayModalEffects(options: CreateOverlayModalEffectsOptions): void {
+  const [connectionTick, setConnectionTick] = createSignal(0)
+  let pendingScrollCheck: HTMLElement | null = null
+  let prevScrollLockTarget: {
+    target: HTMLElement
+    doc: Document
+    exemptElement: HTMLElement | null
+  } | null = null
+  let pendingPopupCheck: HTMLElement | null = null
+  let prevAriaHideTarget: { popup: HTMLElement; doc: Document } | null = null
+
   createEffect(
     () => {
+      connectionTick()
       if (!options.active() || !options.shouldLockScroll()) {
+        pendingScrollCheck = null
+        prevScrollLockTarget = null
         return null
       }
       const target = options.popupElement() ?? options.scrollLockTarget?.() ?? null
       if (!target) {
+        pendingScrollCheck = null
+        prevScrollLockTarget = null
         return null
       }
-      return { target, exemptElement: options.exemptScrollElement?.() ?? null }
+      const resolvedDoc = options.ownerDocument?.()
+      if (!target.isConnected) {
+        prevScrollLockTarget = null
+        if (pendingScrollCheck !== target) {
+          pendingScrollCheck = target
+          queueMicrotask(() => {
+            if (pendingScrollCheck === target) {
+              pendingScrollCheck = null
+              if (target.isConnected) {
+                setConnectionTick((n) => n + 1)
+              }
+            }
+          })
+        }
+        return null
+      }
+      const physicalDoc = target.ownerDocument
+      if (resolvedDoc && resolvedDoc !== physicalDoc) {
+        prevScrollLockTarget = null
+        if (pendingScrollCheck !== target) {
+          pendingScrollCheck = target
+          queueMicrotask(() => {
+            if (pendingScrollCheck === target) {
+              pendingScrollCheck = null
+              if (target.isConnected && target.ownerDocument === resolvedDoc) {
+                setConnectionTick((n) => n + 1)
+              }
+            }
+          })
+        }
+        return null
+      }
+      pendingScrollCheck = null
+      const exemptElement = options.exemptScrollElement?.() ?? null
+      if (
+        prevScrollLockTarget &&
+        prevScrollLockTarget.target === target &&
+        prevScrollLockTarget.doc === physicalDoc &&
+        prevScrollLockTarget.exemptElement === exemptElement
+      ) {
+        return prevScrollLockTarget
+      }
+      prevScrollLockTarget = { target, doc: physicalDoc, exemptElement }
+      return prevScrollLockTarget
     },
     (resolved) => {
       if (!resolved) {
@@ -106,10 +164,6 @@ export function createOverlayModalEffects(options: CreateOverlayModalEffectsOpti
       return acquireBodyScrollLock(resolved.target, { exemptElement: resolved.exemptElement })
     },
   )
-
-  const [connectionTick, setConnectionTick] = createSignal(0)
-  let pendingPopupCheck: HTMLElement | null = null
-  let prevAriaHideTarget: { popup: HTMLElement; doc: Document } | null = null
 
   createEffect(
     () => {

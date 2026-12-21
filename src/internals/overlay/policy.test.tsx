@@ -105,4 +105,66 @@ describe('resolveOverlayPolicy & createOverlayModalEffects', () => {
     sibling.remove()
     popup.remove()
   })
+
+  it('rebinds scroll lock on document adoption while keeping exempt viewport unlocked', async () => {
+    const iframeA = document.createElement('iframe')
+    const iframeB = document.createElement('iframe')
+    document.body.append(iframeA, iframeB)
+    const docA = iframeA.contentDocument!
+    const docB = iframeB.contentDocument!
+
+    docA.body.style.overflow = 'auto'
+    docB.body.style.overflow = 'scroll'
+
+    const viewport = docA.createElement('div')
+    viewport.style.overflow = 'auto'
+    const popup = docA.createElement('div')
+    viewport.append(popup)
+    docA.body.append(viewport)
+
+    const [ownerDoc, setOwnerDoc] = createSignal<Document>(docA)
+
+    let dispose!: () => void
+    createRoot((d) => {
+      dispose = d
+      createOverlayModalEffects({
+        active: () => true,
+        popupElement: () => popup,
+        shouldLockScroll: () => true,
+        shouldAriaHide: () => false,
+        ownerDocument: ownerDoc,
+        exemptScrollElement: () => viewport,
+      })
+    })
+    flush()
+
+    expect(docA.body.style.overflow).toBe('hidden')
+    expect(viewport.style.overflow).toBe('auto')
+    expect(docB.body.style.overflow).toBe('scroll')
+
+    // Adopt the exact same popup node into iframe B
+    docB.body.append(popup)
+    setOwnerDoc(docB)
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(docA.body.style.overflow).toBe('auto')
+    expect(docB.body.style.overflow).toBe('hidden')
+
+    // Adopt back into iframe A
+    viewport.append(popup)
+    setOwnerDoc(docA)
+    flush()
+    await Promise.resolve()
+    flush()
+
+    expect(docB.body.style.overflow).toBe('scroll')
+    expect(docA.body.style.overflow).toBe('hidden')
+    expect(viewport.style.overflow).toBe('auto')
+
+    dispose()
+    iframeA.remove()
+    iframeB.remove()
+  })
 })
