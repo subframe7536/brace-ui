@@ -27,6 +27,7 @@ import {
   resolveOverlayFocusTarget,
 } from '../../internals/overlay/focus'
 import type { ResolvedFocusAction } from '../../internals/overlay/focus'
+import { queueNestedInitialFocus } from '../../internals/overlay/initial-focus'
 import { createOutsidePressHandlers } from '../../internals/overlay/outside-press'
 import type { OutsidePressMode } from '../../internals/overlay/outside-press'
 import {
@@ -193,27 +194,46 @@ export function createDialogPopupBehavior(
       const openInteraction = ctx.resolveInteractionType
         ? ctx.resolveInteractionType(true)
         : getLastInteractionType(doc, openReason ?? null, openEvent)
+      let initialFocusCurrent = true
       let resolvedInitAction: ResolvedFocusAction | undefined
-      const applyInitialFocus = (): void => {
-        resolvedInitAction ??= resolveOverlayFocusTarget(
+      const isInitialFocusCurrent = (): boolean =>
+        initialFocusCurrent && untrack(ctx.open) && untrack(el) === node && node.isConnected
+      const readInitialFocus = (): (() => boolean) | undefined => {
+        if (!isInitialFocusCurrent()) {
+          return
+        }
+        lastInitialFocusDoc = node.ownerDocument
+        const action = (resolvedInitAction ??= resolveOverlayFocusTarget(
           untrack(options.initialFocus),
           openInteraction,
-        )
-        if (resolvedInitAction.type === 'element') {
-          focusWithoutScrolling(resolvedInitAction.element)
-        } else if (resolvedInitAction.type === 'default') {
-          if (openInteraction === 'touch' || options.defaultInitialFocus === 'popup') {
+        ))
+        if (action.type === 'none') {
+          return
+        }
+        return () => {
+          if (!isInitialFocusCurrent()) {
+            return false
+          }
+          if (action.type === 'element') {
+            focusWithoutScrolling(action.element)
+          } else if (openInteraction === 'touch' || options.defaultInitialFocus === 'popup') {
             focusWithoutScrolling(node)
           } else {
             focusContent(node)
           }
+          return true
+        }
+      }
+      const applyInitialFocus = (): void => {
+        if (!queueNestedInitialFocus(ctx.layerEntry, readInitialFocus)) {
+          readInitialFocus()?.()
         }
       }
       reapplyInitialFocus = applyInitialFocus
       if (node.isConnected) {
         lastInitialFocusDoc = node.ownerDocument
         applyInitialFocus()
-      } else {
+      } else if (!queueNestedInitialFocus(ctx.layerEntry, readInitialFocus)) {
         lastInitialFocusDoc = undefined
         queueMicrotask(() => {
           if (
@@ -229,6 +249,7 @@ export function createDialogPopupBehavior(
       }
 
       return () => {
+        initialFocusCurrent = false
         lastInitialFocusDoc = undefined
         reapplyInitialFocus = undefined
         clearOutsidePressFocusTimer()

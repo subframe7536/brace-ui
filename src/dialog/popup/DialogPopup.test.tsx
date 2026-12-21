@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@solidjs/testing-library'
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
 import { Show, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AlertDialog } from '../../alert-dialog'
+import { Drawer } from '../../drawer'
 import { Dialog } from '../index'
 
 describe('dialog.Popup', () => {
@@ -160,6 +161,87 @@ describe('dialog.Popup', () => {
       before.focus()
       fireEvent.click(screen.getByRole('button', { name: 'Open' }))
       expect(document.activeElement).toBe(before)
+    })
+
+    it.each(['target', 'skip', 'return-false'] as const)(
+      'resolves each nested initialFocus outside-in before moving focus (%s)',
+      async (innerMode) => {
+        const events: Array<string> = []
+        const readOuter = () => {
+          events.push('read outer')
+          return screen.getByTestId('outer-target')
+        }
+        const readInner = () => {
+          events.push('read inner')
+          return innerMode === 'return-false' ? false : screen.getByTestId('inner-target')
+        }
+
+        render(() => (
+          <Dialog.Root defaultOpen>
+            <Dialog.Portal container={document.body}>
+              <Dialog.Popup initialFocus={readOuter}>
+                <button data-testid="outer-target" onFocus={() => events.push('focus outer')}>
+                  Outer
+                </button>
+                <Drawer.Root defaultOpen>
+                  <Drawer.Portal container={document.body}>
+                    <Drawer.Viewport>
+                      <Drawer.Popup initialFocus={innerMode === 'skip' ? false : readInner}>
+                        <button
+                          data-testid="inner-target"
+                          onFocus={() => events.push('focus inner')}
+                        >
+                          Inner
+                        </button>
+                      </Drawer.Popup>
+                    </Drawer.Viewport>
+                  </Drawer.Portal>
+                </Drawer.Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        ))
+
+        const target = innerMode === 'target' ? 'inner' : 'outer'
+        await waitFor(() => {
+          expect(events).toEqual([
+            'read outer',
+            ...(innerMode === 'skip' ? [] : ['read inner']),
+            `focus ${target}`,
+          ])
+          expect(document.activeElement).toBe(screen.getByTestId(`${target}-target`))
+        })
+      },
+    )
+
+    it('does not focus a nested popup that was unmounted before pending autofocus', async () => {
+      const [visible, setVisible] = createSignal(true)
+      const readFocus = vi.fn<() => HTMLElement>(() => screen.getByText('Inner'))
+
+      render(() => (
+        <Show when={visible()}>
+          <Dialog.Root defaultOpen>
+            <Dialog.Portal>
+              <Dialog.Popup initialFocus={false} finalFocus={false}>
+                <Dialog.Root defaultOpen>
+                  <Dialog.Portal>
+                    <Dialog.Popup initialFocus={readFocus} finalFocus={false}>
+                      <button>Inner</button>
+                    </Dialog.Popup>
+                  </Dialog.Portal>
+                </Dialog.Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </Show>
+      ))
+
+      flush(() => setVisible(false))
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+      expect(readFocus).not.toHaveBeenCalled()
+      expect(screen.queryByText('Inner')).toBeNull()
     })
 
     it('keeps initial focus and trap-focus tab cycling inside the popup when wrapped by a display: contents ancestor', () => {
