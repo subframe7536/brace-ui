@@ -1,5 +1,13 @@
+import { isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, flush, untrack } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createRenderEffect,
+  createSignal,
+  flush,
+  untrack,
+} from 'solid-js'
 import type { Accessor } from 'solid-js'
 
 import { createControllableValue } from '../../internals/controllable-value'
@@ -11,6 +19,7 @@ import {
 } from '../../internals/overlay/focus'
 import type { InteractionType } from '../../internals/overlay/focus'
 import { useOverlayHandle } from '../../internals/overlay/handle'
+import { beginNestedInitialFocus } from '../../internals/overlay/initial-focus'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
 import {
@@ -353,6 +362,13 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
   }
 
   if (parentDialog) {
+    if (!isServer) {
+      createRenderEffect(open, (isOpen) => {
+        if (isOpen) {
+          beginNestedInitialFocus(layerEntry)
+        }
+      })
+    }
     createEffect(open, (isOpen) => {
       if (!isOpen) {
         return
@@ -379,6 +395,7 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     popupElement,
     shouldLockScroll: overlayPolicy.shouldLockScroll,
     shouldAriaHide: overlayPolicy.shouldAriaHide,
+    ownerDocument: resolvedOwnerDocument,
     exemptScrollElement: viewportElement,
   })
 

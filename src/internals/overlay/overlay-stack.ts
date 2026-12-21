@@ -10,7 +10,10 @@ export interface OverlayStackEntry {
   parent?: OverlayStackEntry | undefined
 }
 
+type OverlayStackListener = () => void
+
 const overlayStacks = new WeakMap<Document, Array<OverlayStackEntry>>()
+const overlayStackListeners = new WeakMap<Document, Set<OverlayStackListener>>()
 
 function getOverlayDocument(entry: OverlayStackEntry): Document | undefined {
   const explicitDocument =
@@ -23,10 +26,13 @@ function getOverlayDocument(entry: OverlayStackEntry): Document | undefined {
   )
 }
 
-function getOverlayStack(entry: OverlayStackEntry): Array<OverlayStackEntry> {
+function getOverlayStack(entry: OverlayStackEntry): {
+  ownerDocument: Document | undefined
+  stack: Array<OverlayStackEntry>
+} {
   const ownerDocument = getOverlayDocument(entry)
   if (!ownerDocument) {
-    return []
+    return { ownerDocument: undefined, stack: [] }
   }
 
   let stack = overlayStacks.get(ownerDocument)
@@ -34,7 +40,67 @@ function getOverlayStack(entry: OverlayStackEntry): Array<OverlayStackEntry> {
     stack = []
     overlayStacks.set(ownerDocument, stack)
   }
-  return stack
+  return { ownerDocument, stack }
+}
+
+function notifyOverlayStackChange(ownerDocument: Document | undefined): void {
+  if (!ownerDocument) {
+    return
+  }
+  const listeners = overlayStackListeners.get(ownerDocument)
+  if (!listeners || listeners.size === 0) {
+    return
+  }
+  for (const listener of Array.from(listeners)) {
+    listener()
+  }
+}
+
+export function subscribeOverlayStack(
+  ownerDocument: Document,
+  listener: OverlayStackListener,
+): () => void {
+  let listeners = overlayStackListeners.get(ownerDocument)
+  if (!listeners) {
+    listeners = new Set()
+    overlayStackListeners.set(ownerDocument, listeners)
+  }
+  listeners.add(listener)
+
+  return () => {
+    const current = overlayStackListeners.get(ownerDocument)
+    current?.delete(listener)
+    if (current && current.size === 0) {
+      overlayStackListeners.delete(ownerDocument)
+    }
+  }
+}
+
+export function getOverlayStackEntries(ownerDocument: Document): ReadonlyArray<OverlayStackEntry> {
+  return overlayStacks.get(ownerDocument) ?? []
+}
+
+export function findOverlayStackIndex(ownerDocument: Document, target: Node): number {
+  const overlayStack = overlayStacks.get(ownerDocument)
+  if (!overlayStack || overlayStack.length === 0) {
+    return -1
+  }
+
+  for (let index = overlayStack.length - 1; index >= 0; index--) {
+    const content = untrack(() => overlayStack[index]?.contentElement())
+    if (content === target) {
+      return index
+    }
+  }
+
+  for (let index = overlayStack.length - 1; index >= 0; index--) {
+    const content = untrack(() => overlayStack[index]?.contentElement())
+    if (content && containsComposed(content, target)) {
+      return index
+    }
+  }
+
+  return -1
 }
 
 function isDescendantEntry(candidate: OverlayStackEntry, ancestor: OverlayStackEntry): boolean {
@@ -58,7 +124,7 @@ export function pushOverlayLayer(
   entry: OverlayStackEntry,
   options?: PushOverlayLayerOptions,
 ): () => void {
-  const overlayStack = getOverlayStack(entry)
+  const { ownerDocument, stack: overlayStack } = getOverlayStack(entry)
   const existingIndex = overlayStack.indexOf(entry)
   if (existingIndex !== -1) {
     overlayStack.splice(existingIndex, 1)
@@ -71,17 +137,19 @@ export function pushOverlayLayer(
   } else {
     overlayStack.push(entry)
   }
+  notifyOverlayStackChange(ownerDocument)
 
   return () => {
     const index = overlayStack.indexOf(entry)
     if (index !== -1) {
       overlayStack.splice(index, 1)
+      notifyOverlayStackChange(ownerDocument)
     }
   }
 }
 
 export function isTopOverlay(entry: OverlayStackEntry): boolean {
-  const overlayStack = getOverlayStack(entry)
+  const { stack: overlayStack } = getOverlayStack(entry)
   return overlayStack.at(-1) === entry
 }
 
@@ -99,7 +167,7 @@ export function isInsideOverlayLayer(entry: OverlayStackEntry, target: Node): bo
 }
 
 function isInsideDescendantOverlay(entry: OverlayStackEntry, target: Node): boolean {
-  const overlayStack = getOverlayStack(entry)
+  const { stack: overlayStack } = getOverlayStack(entry)
   const index = overlayStack.indexOf(entry)
   if (index === -1) {
     return false
@@ -123,11 +191,11 @@ function isInsideDescendantOverlay(entry: OverlayStackEntry, target: Node): bool
 
 export function containsOverlayContentAbove(target: Node, branch: Element): boolean {
   const ownerDocument = target.ownerDocument
-  const overlayStack = ownerDocument ? (overlayStacks.get(ownerDocument) ?? []) : []
-  const ownerIndex = overlayStack.findIndex((entry) => {
-    const content = untrack(entry.contentElement)
-    return Boolean(content && containsComposed(content, target))
-  })
+  if (!ownerDocument) {
+    return false
+  }
+  const overlayStack = overlayStacks.get(ownerDocument) ?? []
+  const ownerIndex = findOverlayStackIndex(ownerDocument, target)
 
   if (ownerIndex === -1) {
     return false

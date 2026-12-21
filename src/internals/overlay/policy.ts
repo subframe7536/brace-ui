@@ -1,4 +1,4 @@
-import { createEffect } from 'solid-js'
+import { createEffect, createSignal } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
 import { acquireAriaHideOutside } from './aria-hide'
@@ -75,6 +75,8 @@ export interface CreateOverlayModalEffectsOptions {
   popupElement: Accessor<HTMLElement | undefined>
   shouldLockScroll: Accessor<boolean>
   shouldAriaHide: Accessor<boolean>
+  /** Optional settled owner document accessor for portals that migrate across documents. */
+  ownerDocument?: Accessor<Document | undefined>
   /** Optional fallback element for scroll-lock document resolution when popup is not yet mounted. */
   scrollLockTarget?: Accessor<HTMLElement | undefined>
   /** Optional overlay-owned scroll container (e.g. Dialog/Drawer viewport) exempt from locking. */
@@ -105,18 +107,65 @@ export function createOverlayModalEffects(options: CreateOverlayModalEffectsOpti
     },
   )
 
+  const [connectionTick, setConnectionTick] = createSignal(0)
+  let pendingPopupCheck: HTMLElement | null = null
+  let prevAriaHideTarget: { popup: HTMLElement; doc: Document } | null = null
+
   createEffect(
     () => {
+      connectionTick()
       if (!options.active() || !options.shouldAriaHide()) {
+        pendingPopupCheck = null
+        prevAriaHideTarget = null
         return null
       }
-      return options.popupElement() ?? null
-    },
-    (popup) => {
+      const popup = options.popupElement()
       if (!popup) {
+        pendingPopupCheck = null
+        prevAriaHideTarget = null
+        return null
+      }
+      const resolvedDoc = options.ownerDocument?.()
+      if (!popup.isConnected) {
+        prevAriaHideTarget = null
+        if (pendingPopupCheck !== popup) {
+          pendingPopupCheck = popup
+          queueMicrotask(() => {
+            if (pendingPopupCheck === popup) {
+              pendingPopupCheck = null
+              if (popup.isConnected) {
+                setConnectionTick((n) => n + 1)
+              }
+            }
+          })
+        }
+        return null
+      }
+      pendingPopupCheck = null
+      const physicalDoc = popup.ownerDocument
+      if (resolvedDoc && resolvedDoc !== physicalDoc) {
+        prevAriaHideTarget = null
+        return null
+      }
+      if (
+        prevAriaHideTarget &&
+        prevAriaHideTarget.popup === popup &&
+        prevAriaHideTarget.doc === physicalDoc
+      ) {
+        return prevAriaHideTarget
+      }
+      prevAriaHideTarget = { popup, doc: physicalDoc }
+      return prevAriaHideTarget
+    },
+    (resolved) => {
+      if (!resolved) {
         return
       }
-      return acquireAriaHideOutside(popup)
+      const body = resolved.doc.body
+      if (!body) {
+        return
+      }
+      return acquireAriaHideOutside(resolved.popup, body)
     },
   )
 }
