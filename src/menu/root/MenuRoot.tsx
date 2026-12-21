@@ -18,6 +18,7 @@ import { containsComposed, isNode } from '../../internals/overlay/dom'
 import { getTabbableNearElement } from '../../internals/overlay/focus-guards'
 import { useOverlayHandle } from '../../internals/overlay/handle'
 import { createHoverController } from '../../internals/overlay/hover'
+import { getPressPopupInstantType } from '../../internals/overlay/instant'
 import { isTopOverlay, pushOverlayLayer } from '../../internals/overlay/overlay-stack'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import {
@@ -189,29 +190,6 @@ export interface MenuRootInternalProps<Payload = unknown> extends MenuRootProps<
 /**
  * @internal
  */
-/**
- * The `instantType` of a menu opened or closed by `reason`, like upstream's
- * `getPressPopupInstantType`. A keyboard or assistive-technology press (a `detail === 0` click) on
- * the trigger or an item and an arrow-key open skip the transition, and so does a close with
- * Escape or an arrow key. A mouse press keeps it.
- */
-function getPressPopupInstantType(
-  nextOpen: boolean,
-  reason: MenuRootChangeEventReason,
-  event: Event | undefined,
-): 'click' | 'dismiss' | undefined {
-  const isKeyboardClick =
-    (reason === REASONS.triggerPress || reason === REASONS.itemPress) &&
-    (event as MouseEvent | undefined)?.detail === 0
-  if (isKeyboardClick || (nextOpen && reason === REASONS.listNavigation)) {
-    return 'click'
-  }
-  if (!nextOpen && (reason === REASONS.escapeKey || reason === REASONS.listNavigation)) {
-    return 'dismiss'
-  }
-  return undefined
-}
-
 export function MenuRootInternal<Payload = unknown>(
   props: MenuRootInternalProps<Payload>,
 ): JSX.Element {
@@ -761,6 +739,17 @@ export function MenuRootInternal<Payload = unknown>(
       return false
     }
 
+    const p = untrack(parent)
+    const instant =
+      options?.instant ??
+      (p.type === 'menubar' &&
+      (reason === REASONS.triggerFocus ||
+        reason === REASONS.focusOut ||
+        reason === REASONS.triggerHover ||
+        reason === REASONS.listNavigation ||
+        reason === REASONS.siblingOpen)
+        ? 'group'
+        : getPressPopupInstantType(nextOpen, reason, event))
     if (nextOpen) {
       setUnmountPrevented(false)
       // A contextmenu event can also have detail 0, but its pointer is already active.
@@ -771,7 +760,7 @@ export function MenuRootInternal<Payload = unknown>(
         markTriggerChangeAfterMove()
       } else {
         triggerSwitchGen += 1
-        setInstantType(options?.instant ?? getPressPopupInstantType(true, reason, event))
+        setInstantType(instant)
       }
       if (triggerEl) {
         setTriggerElement(triggerEl)
@@ -790,7 +779,7 @@ export function MenuRootInternal<Payload = unknown>(
       cancelHoverTimers()
       closeAllSubmenus(reason, event)
       setOpenReason(reason)
-      setInstantType(options?.instant ?? getPressPopupInstantType(false, reason, event))
+      setInstantType(instant)
       setStickIfOpen(false)
       setHighlightedIndex(null, REASONS.none, event, false)
       if (preventUnmount) {
@@ -798,7 +787,6 @@ export function MenuRootInternal<Payload = unknown>(
       }
     }
 
-    const p = untrack(parent)
     if (p.type === 'menubar') {
       p.context.onSubmenuOpenChange(contextValue, nextOpen, reason, event)
     }

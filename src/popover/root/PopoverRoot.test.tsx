@@ -1649,14 +1649,18 @@ describe('<Popover.Root />', () => {
   })
 
   describe('focus guards', () => {
-    function GuardedPopover(props: { modal?: boolean; withClose?: boolean }) {
+    function GuardedPopover(props: {
+      modal?: boolean
+      withClose?: boolean
+      keepMounted?: boolean
+    }) {
       return (
         <div>
           <input data-testid="before" />
           <Popover.Root defaultOpen modal={props.modal}>
             <Popover.Trigger data-testid="trigger">Toggle</Popover.Trigger>
             <input data-testid="after" />
-            <Popover.Portal>
+            <Popover.Portal keepMounted={props.keepMounted}>
               <Popover.Positioner>
                 <Popover.Popup data-testid="popup">
                   <input data-testid="inside" />
@@ -1707,6 +1711,13 @@ describe('<Popover.Root />', () => {
 
       expect(document.activeElement).toBe(screen.getByTestId('after'))
       expect(screen.queryByTestId('popup')).toBeNull()
+    })
+
+    it('marks a focus-out close as instant', () => {
+      render(() => <GuardedPopover keepMounted />)
+      const popup = screen.getByTestId('popup')
+      tabOnto(popup.nextElementSibling, screen.getByTestId('inside'))
+      expect(popup.getAttribute('data-instant')).toBe('focus')
     })
 
     it('returns to the trigger when shift-tabbing from the start of the popup', () => {
@@ -3110,11 +3121,12 @@ describe('<Popover.Root />', () => {
       ))
 
       const trigger = screen.getByRole('button', { name: 'Toggle' })
-      fireEvent.click(trigger)
+      fireEvent.click(trigger, { detail: 0 })
+      expect(screen.getByTestId('popup').getAttribute('data-instant')).toBe('click')
       fireEvent.keyDown(document, { key: 'Escape' })
       expect(screen.getByTestId('popup').getAttribute('data-instant')).toBe('dismiss')
 
-      fireEvent.click(trigger)
+      fireEvent.click(trigger, { detail: 1 })
       expect(screen.getByTestId('popup').hasAttribute('data-instant')).toBe(false)
     })
 

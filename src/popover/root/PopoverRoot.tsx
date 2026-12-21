@@ -4,6 +4,7 @@ import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 import { containsComposed } from '../../internals/overlay/dom'
 import { acquireInteractionTypeTracker } from '../../internals/overlay/focus'
 import { createHoverController } from '../../internals/overlay/hover'
+import { getPressPopupInstantType } from '../../internals/overlay/instant'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
 import {
@@ -163,13 +164,11 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
       cancelHoverOpen()
     },
     onOpenCommitted(nextOpen, eventDetails) {
-      if (nextOpen) {
-        setInstantType(undefined)
-      } else if (eventDetails.reason === REASONS.escapeKey) {
-        setInstantType('dismiss')
-      } else {
-        setInstantType(undefined)
-      }
+      setInstantType(
+        eventDetails.reason === REASONS.focusOut
+          ? 'focus'
+          : getPressPopupInstantType(nextOpen, eventDetails.reason, eventDetails.event),
+      )
     },
   })
 

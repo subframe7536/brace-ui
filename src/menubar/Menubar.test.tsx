@@ -178,6 +178,7 @@ describe('<Menubar />', () => {
       fireEvent.pointerEnter(editTrigger, { pointerType: 'mouse' })
       expect(screen.getByRole('menuitem', { name: 'Undo' })).toBeTruthy()
       expect(screen.queryByRole('menuitem', { name: 'New' })).toBeNull()
+      expect(screen.getByRole('menu').getAttribute('data-instant')).toBe('group')
     })
 
     it('opens nested submenu on click inside open menubar menu', () => {

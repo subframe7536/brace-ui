@@ -714,13 +714,16 @@ describe('<Combobox.Popup />', () => {
     expect(popup.hasAttribute('data-instant')).toBe(false)
   })
 
-  it('does not set data-instant when a mouse click on an item closes the popup', () => {
+  it.each([
+    [0, 'click'],
+    [1, null],
+  ] as const)('maps item click detail %s to instant %s', (detail, expected) => {
     render(() => (
       <Combobox.Root items={['Apple', 'Banana']} defaultOpen>
         <Combobox.Input />
         <Combobox.Portal keepMounted>
           <Combobox.Positioner>
-            <Combobox.Popup data-testid="popup">
+            <Combobox.Popup data-testid="popup" class={(state) => state.instant ?? 'normal'}>
               <Combobox.List>
                 {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
               </Combobox.List>
@@ -731,10 +734,11 @@ describe('<Combobox.Popup />', () => {
     ))
     flush()
 
-    fireEvent.click(screen.getByRole('option', { name: 'Apple' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Apple' }), { detail })
     flush()
 
-    expect(screen.getByTestId('popup').getAttribute('data-instant')).toBeNull()
+    expect(screen.getByTestId('popup').getAttribute('data-instant')).toBe(expected)
+    expect(screen.getByTestId('popup').className).toBe(expected ?? 'normal')
   })
 
   it('supports custom render prop, class function, and style function', () => {

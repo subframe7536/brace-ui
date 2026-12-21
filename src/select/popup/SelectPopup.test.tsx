@@ -6,6 +6,97 @@ import { REASONS } from '../../internals/reasons'
 import { Select } from '../index'
 
 describe('select.Popup', () => {
+  it.each(['Enter', 'ArrowDown'])(
+    'marks %s opens on both parts and Escape closes on exit',
+    (key) => {
+      render(() => (
+        <Select.Root>
+          <Select.Trigger data-testid="trigger" />
+          <Select.Portal keepMounted>
+            <Select.Positioner data-testid="positioner">
+              <Select.Popup data-testid="popup">
+                <Select.Item value="a">A</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ))
+      fireEvent.keyDown(screen.getByTestId('trigger'), { key })
+      const popup = screen.getByTestId('popup')
+      expect(popup.getAttribute('data-instant')).toBe('click')
+      expect(screen.getByTestId('positioner').getAttribute('data-instant')).toBe('click')
+      fireEvent.keyDown(popup, { key: 'Escape' })
+      expect(popup.getAttribute('data-instant')).toBe('dismiss')
+    },
+  )
+
+  it.each([true, false])(
+    'expires ignored controlled keyboard requests (cancel=%s)',
+    async (cancel) => {
+      const [open, setOpen] = createSignal(false)
+      render(() => (
+        <Select.Root
+          open={open()}
+          onOpenChange={(_, details) => {
+            if (cancel) {
+              details.cancel()
+            }
+          }}
+        >
+          <Select.Trigger data-testid="trigger" />
+          <Select.Portal keepMounted>
+            <Select.Positioner>
+              <Select.Popup data-testid="popup" />
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ))
+      fireEvent.keyDown(screen.getByTestId('trigger'), { key: 'ArrowDown' })
+      await Promise.resolve()
+      setOpen(true)
+      flush()
+      expect(screen.getByTestId('popup').hasAttribute('data-instant')).toBe(false)
+    },
+  )
+
+  it.each(['mouse', 'keyboard'])(
+    'maps %s selection and clears the marker on external reopen',
+    (method) => {
+      const [open, setOpen] = createSignal(false)
+      render(() => (
+        <Select.Root open={open()} onOpenChange={setOpen}>
+          <Select.Trigger data-testid="trigger" />
+          <Select.Portal keepMounted>
+            <Select.Positioner>
+              <Select.Popup data-testid="popup">
+                <Select.Item value="a">A</Select.Item>
+                <Select.Item value="b">B</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ))
+      fireEvent.mouseDown(screen.getByTestId('trigger'), { detail: 1 })
+      const popup = screen.getByTestId('popup')
+      expect(open()).toBe(true)
+      expect(popup.hasAttribute('data-instant')).toBe(false)
+      if (method === 'mouse') {
+        const option = screen.getByRole('option', { name: 'B' })
+        fireEvent.pointerDown(option, { pointerType: 'mouse' })
+        fireEvent.mouseDown(option, { detail: 1 })
+        fireEvent.click(option, { detail: 1 })
+      } else {
+        fireEvent.keyDown(popup, { key: 'ArrowDown' })
+        fireEvent.keyDown(popup, { key: 'Enter' })
+      }
+      expect(open()).toBe(false)
+      expect(popup.getAttribute('data-instant')).toBe(method === 'keyboard' ? 'click' : null)
+      setOpen(true)
+      flush()
+      expect(popup.hasAttribute('data-instant')).toBe(false)
+    },
+  )
+
   it('returns to the trigger on Shift+Tab during exit', () => {
     const [open, setOpen] = createSignal(true)
     render(() => (
