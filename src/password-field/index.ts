@@ -1,5 +1,4 @@
 export * as PasswordField from './index.parts'
-export * as PasswordFieldPreview from './index.parts'
 
 export type * from './root/PasswordFieldRoot'
 export type * from './group/PasswordFieldGroup'
@@ -11,8 +10,3 @@ export * as PasswordFieldGroupDataAttributes from './group/PasswordFieldGroupDat
 export * as PasswordFieldInputDataAttributes from './input/PasswordFieldInputDataAttributes'
 export * as PasswordFieldToggleDataAttributes from './toggle/PasswordFieldToggleDataAttributes'
 export * as PasswordFieldToggleIndicatorDataAttributes from './toggle-indicator/PasswordFieldToggleIndicatorDataAttributes'
-
-export * as PasswordFieldPreviewGroupDataAttributes from './group/PasswordFieldGroupDataAttributes'
-export * as PasswordFieldPreviewInputDataAttributes from './input/PasswordFieldInputDataAttributes'
-export * as PasswordFieldPreviewToggleDataAttributes from './toggle/PasswordFieldToggleDataAttributes'
-export * as PasswordFieldPreviewToggleIndicatorDataAttributes from './toggle-indicator/PasswordFieldToggleIndicatorDataAttributes'

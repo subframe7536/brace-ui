@@ -7,17 +7,9 @@ import { Field } from '../../field'
 import { Fieldset } from '../../fieldset'
 import { Form } from '../../form'
 import { REASONS } from '../../internals/reasons'
-import { PasswordField, PasswordFieldPreview } from '../index'
+import { PasswordField } from '../index'
 
 describe('<PasswordField.Root />', () => {
-  it('exports both PasswordField and PasswordFieldPreview namespaces', () => {
-    expect(PasswordField.Root).toBe(PasswordFieldPreview.Root)
-    expect(PasswordField.Input).toBe(PasswordFieldPreview.Input)
-    expect(PasswordField.Toggle).toBe(PasswordFieldPreview.Toggle)
-    expect(PasswordField.Group).toBe(PasswordFieldPreview.Group)
-    expect(PasswordField.ToggleIndicator).toBe(PasswordFieldPreview.ToggleIndicator)
-  })
-
   describe('visibility state', () => {
     it('is hidden by default', () => {
       render(() => (

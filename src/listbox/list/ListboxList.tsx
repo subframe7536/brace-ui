@@ -253,7 +253,7 @@ export function ListboxList(props: ListboxListProps): JSX.Element {
       }}
       onKeyDown={(event) => {
         const baseEvent = ensureBaseUIEvent(event)
-        invokeHandlers(baseEvent, props.onKeyDown, () => {})
+        invokeHandlers(baseEvent, props.onKeyDown)
         handleKeyDown(baseEvent)
       }}
       {...rest}

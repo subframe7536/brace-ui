@@ -75,7 +75,7 @@ export function BreadcrumbsLink(props: BreadcrumbsLinkProps): JSX.Element {
           event.preventDefault()
           return
         }
-        invokeHandlers(event, props.onClick, () => {})
+        invokeHandlers(event, props.onClick)
       }}
     />
   )

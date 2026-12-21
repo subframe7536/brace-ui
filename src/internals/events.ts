@@ -40,14 +40,14 @@ export function invokeHandlers<TElement, E extends Event>(
     | JSX.EventHandlerUnion<TElement, BaseUIEvent<E>>
     | JSX.EventHandlerUnion<TElement, E>
     | undefined,
-  internalHandler: (event: BaseUIEvent<E> & { currentTarget: TElement; target: Element }) => void,
+  internalHandler?: (event: BaseUIEvent<E> & { currentTarget: TElement; target: Element }) => void,
 ): void {
   if (!userHandler) {
     const baseEvent = ensureBaseUIEvent(event) as BaseUIEvent<E> & {
       currentTarget: TElement
       target: Element
     }
-    if (!baseEvent.baseUIHandlerPrevented) {
+    if (internalHandler && !baseEvent.baseUIHandlerPrevented) {
       internalHandler(baseEvent)
     }
     return
@@ -57,7 +57,7 @@ export function invokeHandlers<TElement, E extends Event>(
     target: Element
   }
   callHandler(baseEvent, userHandler)
-  if (!baseEvent.baseUIHandlerPrevented) {
+  if (internalHandler && !baseEvent.baseUIHandlerPrevented) {
     internalHandler(baseEvent)
   }
 }

@@ -546,7 +546,6 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
             invokeHandlers(
               event as MouseEvent & { currentTarget: HTMLButtonElement; target: Element },
               props.onClick,
-              () => {},
             )
             return
           }
@@ -562,7 +561,6 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
             invokeHandlers(
               event as MouseEvent & { currentTarget: HTMLButtonElement; target: Element },
               props.onClick,
-              () => {},
             )
             return
           }

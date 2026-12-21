@@ -1441,7 +1441,9 @@ function checkModule(mod, context) {
   const canonicalizeBaseIndexName = (name) =>
     mod === 'listbox' && name.startsWith('ListboxPreview')
       ? `Listbox${name.slice('ListboxPreview'.length)}`
-      : name
+      : mod === 'password-field' && name.startsWith('PasswordFieldPreview')
+        ? `PasswordField${name.slice('PasswordFieldPreview'.length)}`
+        : name
   const baseIndexExports = parseExportedNames(baseIndexPath).map(canonicalizeBaseIndexName)
   const localIndexExports = parseExportedNames(localIndexPath)
   const indexExportDiff = diffSets(baseIndexExports, localIndexExports)
