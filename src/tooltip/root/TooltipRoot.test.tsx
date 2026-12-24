@@ -580,6 +580,66 @@ describe('<Tooltip.Root />', () => {
   })
 
   describe('prop: disabled', () => {
+    it('reopens when re-enabled if the disabled close was canceled', () => {
+      const [disabled, setDisabled] = createSignal(false)
+
+      render(() => (
+        <Tooltip.Root
+          defaultOpen
+          disabled={disabled()}
+          onOpenChange={(open, details) => {
+            if (!open && details.reason === REASONS.disabled) {
+              details.cancel()
+            }
+          }}
+        >
+          <Tooltip.Trigger delay={0}>Toggle</Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup>Content</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      ))
+      expect(screen.queryByText('Content')).not.toBeNull()
+
+      setDisabled(true)
+      flush()
+      expect(screen.queryByText('Content')).toBeNull()
+
+      setDisabled(false)
+      flush()
+      expect(screen.queryByText('Content')).not.toBeNull()
+    })
+
+    it('keeps the tooltip disabled when the root is disabled and the trigger opts back in', () => {
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+
+      render(() => (
+        <Tooltip.Root disabled onOpenChange={onOpenChange}>
+          <Tooltip.Trigger disabled={false} delay={0}>
+            Toggle
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup>Content</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      ))
+
+      const trigger = screen.getByRole('button', { name: 'Toggle' })
+      expect(trigger.hasAttribute('data-trigger-disabled')).toBe(true)
+
+      fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+      fireEvent.mouseEnter(trigger)
+      fireEvent.mouseMove(trigger)
+      flush()
+
+      expect(screen.queryByText('Content')).toBeNull()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+
     it('prevents opening on hover when disabled is true', () => {
       render(() => (
         <Tooltip.Root disabled>
