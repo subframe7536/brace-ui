@@ -343,7 +343,11 @@ function isElementVisibleAndEnabled(element: HTMLElement): boolean {
       return typeof element.checkVisibility === 'function' ? element.checkVisibility() : false
     }
 
-    if (ancestor !== element && ancestor.localName === 'details' && !ancestor.hasAttribute('open')) {
+    if (
+      ancestor !== element &&
+      ancestor.localName === 'details' &&
+      !ancestor.hasAttribute('open')
+    ) {
       const summary = Array.from(ancestor.children).find((child) => child.localName === 'summary')
       if (summary === undefined || (element !== summary && !summary.contains(element))) {
         return false
