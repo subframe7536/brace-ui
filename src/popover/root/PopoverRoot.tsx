@@ -261,6 +261,23 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRootProps<Payload>)
       setStickIfOpen(false)
     }
   })
+  // Like upstream, the patient-click guard re-arms once the popup unmounts, so a popover reopened
+  // without a trigger keeps the press of a trigger that last opened it by hover sticky. A popup
+  // last opened by a press still toggles closed on the next press.
+  let lastOpenWasHover = false
+  createEffect(
+    () => (open() ? openReason() : undefined),
+    (reason) => {
+      if (reason !== undefined && reason !== REASONS.none) {
+        lastOpenWasHover = reason === REASONS.triggerHover
+      }
+    },
+  )
+  createEffect(mounted, (isMounted) => {
+    if (!isMounted && lastOpenWasHover) {
+      stickIfOpenState = true
+    }
+  })
 
   createEffect(disabled, (isDisabled) => {
     if (isDisabled) {
