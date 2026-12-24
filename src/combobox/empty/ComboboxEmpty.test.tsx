@@ -24,7 +24,7 @@ describe('<Combobox.Empty />', () => {
     flush()
 
     const empty = screen.getByTestId('empty')
-    expect(empty.textContent).toBe('No results')
+    expect(empty.textContent?.replace('\u2060', '')).toBe('No results')
     expect(empty.getAttribute('role')).toBe('status')
     expect(empty.getAttribute('aria-live')).toBe('polite')
     expect(empty.getAttribute('aria-atomic')).toBe('true')
@@ -70,7 +70,7 @@ describe('<Combobox.Empty />', () => {
     ))
     flush()
 
-    expect(screen.getByTestId('empty').textContent).toBe('No results')
+    expect(screen.getByTestId('empty').textContent?.replace('\u2060', '')).toBe('No results')
   })
 
   it('does not render when the search query matches an item', () => {
@@ -173,6 +173,6 @@ describe('<Combobox.Empty />', () => {
     const empty = screen.getByTestId('custom-empty')
     expect(empty.tagName).toBe('P')
     expect(screen.getByRole('status')).toBe(empty)
-    expect(empty.textContent).toBe('No results')
+    expect(empty.textContent?.replace('\u2060', '')).toBe('No results')
   })
 })

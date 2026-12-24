@@ -335,7 +335,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox items={[]} defaultOpen withEmpty />)
       flush()
       expect(screen.queryAllByRole('option')).toHaveLength(0)
-      expect(screen.getByTestId('empty').textContent).toBe('No results')
+      expect(screen.getByTestId('empty').textContent?.replace('\u2060', '')).toBe('No results')
     })
 
     it('renders static children inside Combobox.List when items prop is omitted', () => {
@@ -1913,7 +1913,7 @@ describe('<Combobox.Root />', () => {
       flush()
 
       expect(screen.queryAllByRole('option')).toHaveLength(0)
-      expect(screen.getByTestId('empty').textContent).toBe('No results')
+      expect(screen.getByTestId('empty').textContent?.replace('\u2060', '')).toBe('No results')
     })
 
     it('shows all items when custom filter returns true for all items', () => {
@@ -2117,7 +2117,7 @@ describe('<Combobox.Root />', () => {
       flush()
 
       expect(screen.queryAllByRole('option')).toHaveLength(0)
-      expect(screen.getByTestId('empty').textContent).toBe('No results')
+      expect(screen.getByTestId('empty').textContent?.replace('\u2060', '')).toBe('No results')
     })
 
     it('selects an item from filteredItems and updates value', () => {
@@ -2393,7 +2393,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox limit={0} defaultOpen withEmpty />)
       flush()
       expect(screen.queryAllByRole('option')).toHaveLength(0)
-      expect(screen.getByTestId('empty').textContent).toBe('No results')
+      expect(screen.getByTestId('empty').textContent?.replace('\u2060', '')).toBe('No results')
     })
 
     it('applies limit after filtering so matching items beyond initial slice appear', () => {

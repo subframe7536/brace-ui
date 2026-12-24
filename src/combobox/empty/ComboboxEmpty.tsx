@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { omit, Show } from 'solid-js'
 
+import { createInitialLiveRegionTextMutation } from '../../internals/initial-live-region-text-mutation'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { useComboboxRootContext } from '../root/ComboboxRootContext'
@@ -20,10 +21,18 @@ export interface ComboboxEmptyProps extends BaseUIComponentProps<'div', Combobox
 export function ComboboxEmpty(props: ComboboxEmptyProps): JSX.Element {
   const ctx = useComboboxRootContext()
 
-  const rest = omit(props, 'children')
+  const rest = omit(props, 'children', 'ref')
+  const emptyRef = createInitialLiveRegionTextMutation<HTMLDivElement>()
 
   return (
-    <Render defaultTag="div" role="status" aria-live="polite" aria-atomic="true" {...rest}>
+    <Render
+      defaultTag="div"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      {...rest}
+      ref={[props.ref, emptyRef]}
+    >
       <Show when={ctx.filteredItems().length === 0}>{props.children}</Show>
     </Render>
   )

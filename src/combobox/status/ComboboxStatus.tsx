@@ -1,5 +1,7 @@
 import type { JSX } from '@solidjs/web'
+import { omit } from 'solid-js'
 
+import { createInitialLiveRegionTextMutation } from '../../internals/initial-live-region-text-mutation'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
 
@@ -15,7 +17,19 @@ export interface ComboboxStatusProps extends BaseUIComponentProps<'div', Combobo
  * Documentation: [Base UI Combobox](https://base-ui.com/react/components/combobox)
  */
 export function ComboboxStatus(props: ComboboxStatusProps): JSX.Element {
-  return <Render defaultTag="div" role="status" aria-live="polite" aria-atomic="true" {...props} />
+  const rest = omit(props, 'ref')
+  const statusRef = createInitialLiveRegionTextMutation<HTMLDivElement>()
+
+  return (
+    <Render
+      defaultTag="div"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      {...rest}
+      ref={[props.ref, statusRef]}
+    />
+  )
 }
 
 export namespace ComboboxStatus {

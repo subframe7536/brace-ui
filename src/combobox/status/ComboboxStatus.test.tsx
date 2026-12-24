@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { Combobox } from '../index'
 
@@ -17,7 +17,7 @@ describe('<Combobox.Status />', () => {
     expect(status).toBe(screen.getByTestId('status'))
     expect(status.getAttribute('aria-live')).toBe('polite')
     expect(status.getAttribute('aria-atomic')).toBe('true')
-    expect(status.textContent).toBe('3 results available')
+    expect(status.textContent?.replace('\u2060', '')).toBe('3 results available')
   })
 
   it('renders inside popup only when combobox opens', () => {
@@ -41,7 +41,7 @@ describe('<Combobox.Status />', () => {
     expect(screen.queryByTestId('status')).toBeNull()
     fireEvent.click(screen.getByTestId('input'))
     flush()
-    expect(screen.getByTestId('status').textContent).toBe('Searching…')
+    expect(screen.getByTestId('status').textContent?.replace('\u2060', '')).toBe('Searching…')
   })
 
   it('updates content reactively after the live region has mounted', () => {
@@ -97,7 +97,7 @@ describe('<Combobox.Status />', () => {
     const status = screen.getByTestId('custom-status')
     expect(status.tagName).toBe('P')
     expect(screen.getByRole('status')).toBe(status)
-    expect(status.textContent).toBe('Searching…')
+    expect(status.textContent?.replace('\u2060', '')).toBe('Searching…')
   })
 
   it('supports render prop, class function, and style function', () => {
@@ -119,6 +119,27 @@ describe('<Combobox.Status />', () => {
     expect(status.tagName).toBe('SPAN')
     expect(status.className).toBe('status-cls')
     expect(status.style.fontSize).toBe('12px')
-    expect(status.textContent).toBe('Ready')
+    expect(status.textContent?.replace('\u2060', '')).toBe('Ready')
+  })
+})
+
+describe('<Combobox.Status /> initial live region mutation', () => {
+  it('marks the first announcement with a word joiner and restores it after 200ms', () => {
+    vi.useFakeTimers()
+    try {
+      render(() => (
+        <Combobox.Root items={['A']} open>
+          <Combobox.Status>Loading</Combobox.Status>
+        </Combobox.Root>
+      ))
+      flush()
+
+      const text = screen.getByRole('status').firstChild as Text
+      expect(text.nodeValue).toBe('Loading\u2060')
+      vi.advanceTimersByTime(200)
+      expect(text.nodeValue).toBe('Loading')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
