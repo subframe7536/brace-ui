@@ -2550,3 +2550,75 @@ describe('<NavigationMenu.Root />', () => {
     })
   })
 })
+
+describe('<NavigationMenu.Root /> manual exit and hover press parity', () => {
+  it('keeps the opt-out when focus leaves the trigger during a manual exit', () => {
+    let actions: NavigationMenuRootActions | undefined
+    const onOpenChangeComplete = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <div>
+        <BasicMenu
+          defaultValue="item-1"
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChangeComplete={onOpenChangeComplete}
+          onValueChange={(value, details) => {
+            if (value == null) {
+              details.preventUnmountOnClose()
+            }
+          }}
+        />
+        <button data-testid="outside">Outside</button>
+      </div>
+    ))
+    const trigger = screen.getByTestId('trigger-1')
+    trigger.focus()
+    actions?.close()
+    flush()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+    const outside = screen.getByTestId('outside')
+    fireEvent.focusOut(trigger, { relatedTarget: outside })
+    fireEvent.blur(trigger, { relatedTarget: outside })
+    outside.focus()
+    fireEvent.pointerDown(outside)
+    flush()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+    expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false)
+    actions?.unmount()
+    flush()
+    expect(screen.queryByTestId('popup')).toBeNull()
+    expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1)
+  })
+
+  it('closes after pointerdown on a link in a hover-open popup when pointer leaves', () => {
+    vi.useFakeTimers()
+    try {
+      render(() => <BasicMenu />)
+      const trigger1 = screen.getByTestId('trigger-1')
+      fireEvent.pointerEnter(trigger1, { pointerType: 'mouse' })
+      fireEvent.mouseEnter(trigger1)
+      fireEvent.mouseMove(trigger1)
+      vi.advanceTimersByTime(OPEN_DELAY + 10)
+      flush()
+      expect(screen.queryByTestId('content-1')).not.toBeNull()
+      const popup = screen.getByTestId('positioner')
+      const link = screen.getByText('Link 1')
+      fireEvent.pointerLeave(trigger1, { pointerType: 'mouse' })
+      fireEvent.mouseLeave(trigger1, { relatedTarget: link })
+      fireEvent.pointerEnter(popup, { pointerType: 'mouse' })
+      fireEvent.mouseEnter(popup)
+      fireEvent.mouseMove(link, { clientX: 5, clientY: 5 })
+      fireEvent.pointerDown(link, { pointerType: 'mouse' })
+      fireEvent.pointerLeave(popup, { pointerType: 'mouse' })
+      fireEvent.mouseLeave(popup, { relatedTarget: document.body })
+      fireEvent.mouseMove(document.body, { clientX: 900, clientY: 900 })
+      vi.advanceTimersByTime(CLOSE_DELAY + 500)
+      flush()
+      expect(screen.queryByTestId('content-1')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
