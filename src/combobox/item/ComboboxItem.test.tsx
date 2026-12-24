@@ -966,7 +966,7 @@ describe('<Combobox.Item /> virtualized registration', () => {
       return (
         <>
           <For each={items.slice(2, 4)}>
-            {(item) => <Combobox.Item value={item()}>{item()}</Combobox.Item>}
+            {(item) => <Combobox.Item value={item}>{item}</Combobox.Item>}
           </For>
         </>
       )
