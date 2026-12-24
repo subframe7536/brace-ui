@@ -176,6 +176,12 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
     if (untrack(disabled) || untrack(readOnly)) {
       return
     }
+    // Autofill may omit `inputType` (Chrome, a plain `Event`) or report `insertReplacementText`
+    // (Firefox). It updates the value but must not open the popup as if the user had typed.
+    const inputType = 'inputType' in nativeEvent ? (nativeEvent as InputEvent).inputType : undefined
+    const autofillLike =
+      nativeEvent.type === 'input' && (inputType === undefined || inputType === 'insertReplacementText')
+    const shouldOpenOnInput = !autofillLike || isComposing || isAndroidComposing
     const reason = nextValue === '' ? 'input-clear' : 'input-change'
     const details = createChangeEventDetails(reason, nativeEvent)
     ctx.setInputValue(nextValue, details)
@@ -184,7 +190,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
       if (nextValue === '' && untrack(ctx.selectionMode) === 'single') {
         ctx.setSelectedValue(null, createChangeEventDetails('input-clear', nativeEvent))
       }
-      if (!untrack(ctx.open) && !untrack(ctx.inline)) {
+      if (shouldOpenOnInput && !untrack(ctx.open) && !untrack(ctx.inline)) {
         ctx.setOpen(true, createChangeEventDetails(reason, nativeEvent, untrack(el)))
       }
     }
