@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { AlertDialog } from '../../alert-dialog'
 import { REASONS } from '../../internals/reasons'
+import { NumberField } from '../../number-field'
 import { Popover } from '../../popover'
 import { Select } from '../../select'
 import { Dialog } from '../index'
@@ -1007,6 +1008,83 @@ describe('dialog.Root', () => {
   })
 
   describe('outside press and shadow DOM', () => {
+    it('suppresses only the click of a press that starts inside and ends on the document', async () => {
+      const handleOpenChange = vi.fn<(...args: Array<any>) => any>()
+
+      render(() => (
+        <Dialog.Root defaultOpen modal onOpenChange={handleOpenChange}>
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="dialog-popup">Content</Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ))
+
+      const popup = screen.getByTestId('dialog-popup')
+
+      fireEvent.pointerDown(popup, { pointerType: 'mouse', button: 0 })
+      fireEvent.mouseDown(popup, { button: 0 })
+      fireEvent.pointerUp(document, { pointerType: 'mouse', button: 0 })
+      fireEvent.mouseUp(document, { button: 0 })
+      fireEvent.click(document)
+
+      expect(screen.queryByRole('dialog')).not.toBeNull()
+      expect(handleOpenChange).not.toHaveBeenCalled()
+
+      fireEvent.pointerDown(document, { pointerType: 'mouse', button: 0 })
+      fireEvent.mouseDown(document, { button: 0 })
+      fireEvent.pointerUp(document, { pointerType: 'mouse', button: 0 })
+      fireEvent.mouseUp(document, { button: 0 })
+      fireEvent.click(document)
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull()
+      })
+      expect(handleOpenChange.mock.calls[0]?.[1]?.reason).toBe(REASONS.outsidePress)
+    })
+
+    it('dismisses on first outside click after NumberField scrub interaction (pointer lock path)', async () => {
+      const originalRequestPointerLock = Element.prototype.requestPointerLock
+      const requestPointerLockSpy = vi.fn(() => Promise.resolve())
+
+      try {
+        Element.prototype.requestPointerLock =
+          requestPointerLockSpy as unknown as typeof originalRequestPointerLock
+
+        render(() => (
+          <Dialog.Root defaultOpen modal={false}>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <NumberField.Root defaultValue={100}>
+                  <NumberField.ScrubArea data-testid="scrub-area">
+                    <span>Amount</span>
+                  </NumberField.ScrubArea>
+                  <NumberField.Input aria-label="Amount" />
+                </NumberField.Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        ))
+
+        const scrubArea = screen.getByTestId('scrub-area')
+
+        fireEvent.pointerDown(scrubArea, { pointerType: 'mouse', button: 0 })
+        fireEvent.mouseDown(scrubArea, { button: 0 })
+        fireEvent.pointerUp(document.body, { pointerType: 'mouse', button: 0 })
+        fireEvent.mouseUp(document.body, { button: 0 })
+        // The prevented press start suppresses only the synthetic click emitted in the same tick.
+        await new Promise((resolve) => setTimeout(resolve, 0))
+
+        fireEvent.click(document.body)
+
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog')).toBeNull()
+        })
+        expect(requestPointerLockSpy).toHaveBeenCalledTimes(1)
+      } finally {
+        Element.prototype.requestPointerLock = originalRequestPointerLock
+      }
+    })
+
     it('does not dismiss when pressing inside the popup', () => {
       const handleOpenChange = vi.fn<(...args: Array<any>) => any>()
 
@@ -1135,6 +1213,55 @@ describe('dialog.Root', () => {
         expect(screen.queryByTestId('b')).toBeNull()
       })
       expect(screen.queryByTestId('a')).not.toBeNull()
+    })
+
+    it('closes a popover opened during a nested dialog, not the parent, on Escape after the nested dialog closes', async () => {
+      const onPopoverOpenChange = vi.fn<(...args: Array<any>) => any>()
+      const [nestedOpen, setNestedOpen] = createSignal(true)
+      const [popoverOpen, setPopoverOpen] = createSignal(false)
+
+      // The parent dialog stops handling Escape while its nested dialog is open.
+      render(() => (
+        <>
+          <Dialog.Root defaultOpen modal={false}>
+            <Dialog.Portal>
+              <Dialog.Popup initialFocus={false} data-testid="parent">
+                <Dialog.Root open={nestedOpen()} modal={false}>
+                  <Dialog.Portal>
+                    <Dialog.Popup initialFocus={false} data-testid="nested" />
+                  </Dialog.Portal>
+                </Dialog.Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+          <Popover.Root open={popoverOpen()} onOpenChange={onPopoverOpenChange}>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup initialFocus={false} data-testid="popover" />
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </>
+      ))
+      expect(screen.getByTestId('nested')).not.toBeNull()
+
+      setPopoverOpen(true)
+      flush()
+      expect(screen.getByTestId('popover')).not.toBeNull()
+
+      setNestedOpen(false)
+      flush()
+      await waitFor(() => {
+        expect(screen.queryByTestId('nested')).toBeNull()
+      })
+      expect(document.activeElement).toBe(document.body)
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+
+      expect(onPopoverOpenChange).toHaveBeenCalledTimes(1)
+      expect(onPopoverOpenChange.mock.calls[0]?.[0]).toBe(false)
+      expect(onPopoverOpenChange.mock.calls[0]?.[1]?.reason).toBe(REASONS.escapeKey)
+      expect(screen.queryByTestId('parent')).not.toBeNull()
     })
 
     it('tracks nested dialogs and closes only the top dialog on Escape', () => {
