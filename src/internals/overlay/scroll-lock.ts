@@ -34,8 +34,23 @@ function saveInlineStyles(element: HTMLElement, properties: Array<string>): () =
   }
 }
 
+function isWebKitEngine(win: Window): boolean {
+  const ua = win.navigator?.userAgent ?? ''
+  return /AppleWebKit/i.test(ua) && !/Chrome|Chromium|Edg|Android/i.test(ua)
+}
+
 function lockScroller(element: HTMLElement, isPage: boolean): () => void {
   const ownerDocument = element.ownerDocument
+  const win = ownerDocument.defaultView
+
+  // Pinch-zoom in Safari shifts the layout when overflow changes. Skip the page lock then.
+  if (isPage && win && isWebKitEngine(win) && (win.visualViewport?.scale ?? 1) !== 1) {
+    return () => undefined
+  }
+
+  // Overflow changes can reset the scroll offset in some engines, so restore it on release.
+  const scrollTop = element.scrollTop
+  const scrollLeft = element.scrollLeft
   const measured = isPage ? ownerDocument.documentElement : element
   const padded = isPage ? ownerDocument.body : element
   const restores = [...new Set([element, measured, padded])].map((target) =>
@@ -43,22 +58,43 @@ function lockScroller(element: HTMLElement, isPage: boolean): () => void {
   )
   const measure = () => (isPage ? measured.offsetWidth : measured.clientWidth)
 
-  const width = measure()
-  element.style.setProperty('overflow', 'hidden', 'important')
-  if (measure() > width) {
-    measured.style.setProperty('scrollbar-gutter', 'stable')
-    const shift = measure() - width
-    if (shift > 0) {
-      const padding = Number.parseFloat(
-        ownerDocument.defaultView?.getComputedStyle(padded).paddingRight ?? '0',
-      )
-      padded.style.paddingRight = `${(Number.isNaN(padding) ? 0 : padding) + shift}px`
+  const lock = () => {
+    const width = measure()
+    element.style.setProperty('overflow', 'hidden', 'important')
+    if (measure() > width) {
+      measured.style.setProperty('scrollbar-gutter', 'stable')
+      const shift = measure() - width
+      if (shift > 0) {
+        const padding = Number.parseFloat(win?.getComputedStyle(padded).paddingRight ?? '0')
+        padded.style.paddingRight = `${(Number.isNaN(padding) ? 0 : padding) + shift}px`
+      }
+    }
+  }
+  const unlock = () => {
+    for (const restore of restores) {
+      restore()
     }
   }
 
+  lock()
+
+  // Scrollbar width can change with the window (zoom, rotation, devtools), so measure again.
+  const onResize = () => {
+    unlock()
+    lock()
+  }
+  if (isPage) {
+    win?.addEventListener('resize', onResize)
+  }
+
   return () => {
-    for (const restore of restores) {
-      restore()
+    win?.removeEventListener?.('resize', onResize)
+    unlock()
+    if (element.scrollTop !== scrollTop) {
+      element.scrollTop = scrollTop
+    }
+    if (element.scrollLeft !== scrollLeft) {
+      element.scrollLeft = scrollLeft
     }
   }
 }
