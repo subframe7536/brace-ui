@@ -1,5 +1,5 @@
 import { render, screen } from '@solidjs/testing-library'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Select } from '../index'
 
@@ -223,6 +223,101 @@ describe('select.Positioner', () => {
     expect(pos.style.bottom).toBe('')
     expect(pos.style.height).toBe('554px')
     expect(list.scrollTop).toBe(0)
+  })
+
+  it('falls back to anchored positioning when WebKit is pinch-zoomed', async () => {
+    mockViewport(1200, 900)
+    const userAgent = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue(
+        'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
+      )
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: {
+        scale: 2,
+        width: 1200,
+        height: 900,
+        offsetLeft: 0,
+        offsetTop: 0,
+        pageLeft: 0,
+        pageTop: 0,
+        addEventListener() {},
+        removeEventListener() {},
+      },
+    })
+
+    let posEl: HTMLElement | undefined
+    render(() => (
+      <Select.Root defaultOpen defaultValue="shanghai">
+        <Select.Trigger
+          data-testid="trigger"
+          ref={(el) => {
+            el.getBoundingClientRect = () => new DOMRect(400, 600, 240, 32)
+          }}
+        >
+          <Select.Value
+            data-testid="value"
+            ref={(el) => {
+              el.getBoundingClientRect = () => new DOMRect(409, 608, 160, 16)
+            }}
+          />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner
+            data-testid="pos"
+            ref={(el) => {
+              posEl = el
+              el.getBoundingClientRect = () => new DOMRect(0, 0, 260, 554)
+            }}
+          >
+            <Select.Popup data-testid="popup">
+              <Select.List
+                data-testid="list"
+                ref={(el) => {
+                  Object.defineProperty(el, 'scrollHeight', { configurable: true, get: () => 554 })
+                  Object.defineProperty(el, 'clientHeight', {
+                    configurable: true,
+                    get: () => {
+                      const h = Number.parseFloat(posEl?.style.height || '')
+                      return Number.isFinite(h) ? Math.min(554, h) : 554
+                    },
+                  })
+                }}
+              >
+                <Select.Item value="pago">
+                  <Select.ItemText>UTC-11:00 — Pago Pago</Select.ItemText>
+                </Select.Item>
+                <Select.Item value="shanghai">
+                  <Select.ItemText
+                    ref={(el) => {
+                      el.getBoundingClientRect = () => new DOMRect(28, 424, 160, 16)
+                    }}
+                  >
+                    UTC+08:00 — Shanghai
+                  </Select.ItemText>
+                </Select.Item>
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ))
+
+    await Promise.resolve()
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 25)
+    })
+
+    try {
+      const pos = screen.getByTestId('pos')
+      expect(pos.style.height).toBe('')
+      expect(pos.style.bottom).toBe('')
+      expect(pos.getAttribute('data-side')).not.toBe('none')
+    } finally {
+      userAgent.mockRestore()
+      Reflect.deleteProperty(window, 'visualViewport')
+    }
   })
 
   it('anchors to bottom and scrolls when the list overflows beneath the trigger', async () => {

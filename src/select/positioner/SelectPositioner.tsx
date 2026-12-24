@@ -7,6 +7,7 @@ import { useOptionalDirectionContext } from '../../internals/direction-context'
 import { createElementSetterRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { attachEventListener } from '../../internals/event-listener'
+import { isWebKitEngine } from '../../internals/overlay/dom'
 import { useFloatingPosition } from '../../internals/overlay/floating'
 import { InternalBackdrop } from '../../internals/overlay/internal-backdrop'
 import { REASONS } from '../../internals/reasons'
@@ -453,7 +454,10 @@ export function SelectPositioner(props: SelectPositionerProps): JSX.Element {
             (scrollHeight > 0 &&
               Math.ceil(height) + SCROLL_EDGE_TOLERANCE_PX < Math.min(scrollHeight, minHeight))
 
-          if (fallbackToAnchor) {
+          // Safari doesn't position the popup correctly when pinch-zoomed.
+          const isPinchZoomed = (win.visualViewport?.scale ?? 1) !== 1 && isWebKitEngine()
+
+          if (fallbackToAnchor || isPinchZoomed) {
             clearAlignStyles(positioner, popup)
             setControlledAlign(false)
             return
