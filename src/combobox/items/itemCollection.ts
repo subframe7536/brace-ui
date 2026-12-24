@@ -31,6 +31,7 @@ export function findCollectionItem<Item, Value>(
  */
 export declare class ComboboxItemCollection<in out Item, Value = Item> {
   private constructor()
+  // oxlint-disable-next-line no-unused-private-class-members -- type-only nominal brand
   private readonly __itemCollectionBrand: (item: Item) => Value
 }
 

@@ -533,11 +533,25 @@ describe('<Resizable.Root />', () => {
     setPanelSizes([panelA, panelB], 500)
 
     const handle = getByRole('separator')
-    const setPointerCapture = vi.fn<(pointerId: number) => void>()
-    const releasePointerCapture = vi.fn<(pointerId: number) => void>()
+    let capturedPointerId: number | null = null
+    const setPointerCapture = vi.fn<(pointerId: number) => void>((pointerId) => {
+      capturedPointerId = pointerId
+    })
+    const hasPointerCapture = vi.fn<(pointerId: number) => boolean>(
+      (pointerId) => capturedPointerId === pointerId,
+    )
+    const releasePointerCapture = vi.fn<(pointerId: number) => void>((pointerId) => {
+      if (capturedPointerId === pointerId) {
+        capturedPointerId = null
+      }
+    })
     Object.defineProperty(handle, 'setPointerCapture', {
       configurable: true,
       value: setPointerCapture,
+    })
+    Object.defineProperty(handle, 'hasPointerCapture', {
+      configurable: true,
+      value: hasPointerCapture,
     })
     Object.defineProperty(handle, 'releasePointerCapture', {
       configurable: true,
@@ -587,10 +601,11 @@ describe('<Resizable.Root />', () => {
     fireEvent.pointerMove(window, { clientX: 600, clientY: 10, pointerId: 10 })
     expect(panelBasis(panelA)).toBeCloseTo(60, 3)
 
-    // lostpointercapture ends drag and commits
+    // lostpointercapture fires after the browser has already released capture, so cleanup ends drag and commits without calling releasePointerCapture
+    capturedPointerId = null
     fireEvent(handle, new PointerEvent('lostpointercapture', { pointerId: 10, bubbles: true }))
     expect(handle.hasAttribute('data-dragging')).toBe(false)
-    expect(releasePointerCapture).toHaveBeenCalledWith(10)
+    expect(releasePointerCapture).not.toHaveBeenCalled()
     expect(onValueCommitted).toHaveBeenCalledTimes(1)
     expect(onValueCommitted.mock.calls[0]?.[0]).toEqual({ a: 60, b: 40 })
   })

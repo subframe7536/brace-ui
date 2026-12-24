@@ -11,6 +11,7 @@ import { DialogHandle } from '../dialog/store/DialogHandle'
 export class AlertDialogHandle<Payload = unknown> extends DialogHandle<Payload> {
   // Nominal brand: makes this handle type distinct from `DialogHandle` and sibling handles so they
   // can't be passed interchangeably. Type-only; has no runtime presence.
+  // oxlint-disable-next-line no-unused-private-class-members -- type-only nominal brand
   declare private readonly __alertDialogBrand: never
 }
 
