@@ -112,6 +112,51 @@ describe('<Form />', () => {
     expect(document.activeElement).toBe(checkboxA)
   })
 
+  it('keeps the registration-order focus fallback stable across disconnected trees', () => {
+    const firstHost = document.createElement('div')
+    const secondHost = document.createElement('div')
+    const firstContainer = document.createElement('div')
+    const secondContainer = document.createElement('div')
+    const firstRoot = firstHost.attachShadow({ mode: 'open' })
+    const secondRoot = secondHost.attachShadow({ mode: 'open' })
+    firstRoot.append(firstContainer)
+    secondRoot.append(secondContainer)
+    document.body.append(firstHost, secondHost)
+
+    try {
+      render(() => (
+        <Form>
+          <Portal mount={firstContainer}>
+            <Field.Root name="a">
+              <Checkbox.Root required data-testid="a" />
+            </Field.Root>
+          </Portal>
+          <Portal mount={secondContainer}>
+            <Field.Root name="b">
+              <Checkbox.Root required data-testid="b" />
+            </Field.Root>
+          </Portal>
+          <button type="submit">Submit</button>
+        </Form>
+      ))
+
+      const checkboxA = firstContainer.querySelector<HTMLElement>('[data-testid="a"]')!
+      const form = screen.getByRole('button', { name: 'Submit' }).closest('form')!
+
+      fireEvent.submit(form)
+      expect(firstRoot.activeElement).toBe(checkboxA)
+
+      fireEvent.click(checkboxA)
+      fireEvent.click(checkboxA)
+      fireEvent.submit(form)
+
+      expect(firstRoot.activeElement).toBe(checkboxA)
+    } finally {
+      firstHost.remove()
+      secondHost.remove()
+    }
+  })
+
   it('focuses the first invalid field in document order when keyed fields are reordered', () => {
     const [names, setNames] = createSignal(['a', 'b'])
 
