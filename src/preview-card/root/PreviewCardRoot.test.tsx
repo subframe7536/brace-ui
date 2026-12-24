@@ -716,6 +716,103 @@ describe('<PreviewCard.Root />', () => {
   })
 
   describe('nested preview card interactions', () => {
+    it('keeps the parent open when press starts in nested popup and ends outside', () => {
+      render(() => (
+        <div>
+          <button type="button" data-testid="outside">
+            Outside
+          </button>
+          <PreviewCard.Root defaultOpen>
+            <PreviewCard.Trigger href="#">Parent</PreviewCard.Trigger>
+            <PreviewCard.Portal>
+              <PreviewCard.Positioner>
+                <PreviewCard.Popup data-testid="parent-popup">
+                  <PreviewCard.Root defaultOpen>
+                    <PreviewCard.Trigger href="#">Child</PreviewCard.Trigger>
+                    <PreviewCard.Portal>
+                      <PreviewCard.Positioner>
+                        <PreviewCard.Popup data-testid="child-popup">Child content</PreviewCard.Popup>
+                      </PreviewCard.Positioner>
+                    </PreviewCard.Portal>
+                  </PreviewCard.Root>
+                </PreviewCard.Popup>
+              </PreviewCard.Positioner>
+            </PreviewCard.Portal>
+          </PreviewCard.Root>
+        </div>
+      ))
+
+      expect(screen.queryByTestId('parent-popup')).not.toBeNull()
+      expect(screen.queryByTestId('child-popup')).not.toBeNull()
+
+      fireEvent.pointerDown(screen.getByTestId('child-popup'), { pointerType: 'mouse', button: 0 })
+      fireEvent.click(screen.getByTestId('outside'))
+      flush()
+
+      expect(screen.queryByTestId('parent-popup')).not.toBeNull()
+      expect(screen.queryByTestId('child-popup')).not.toBeNull()
+    })
+
+    it('keeps the parent open and re-opens the child when re-entering after partial close', () => {
+      vi.useFakeTimers()
+
+      render(() => (
+        <PreviewCard.Root defaultOpen>
+          <PreviewCard.Trigger href="#" data-testid="parent-trigger">
+            Parent
+          </PreviewCard.Trigger>
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner>
+              <PreviewCard.Popup data-testid="parent-popup">
+                <div>Parent content</div>
+                <PreviewCard.Root>
+                  <PreviewCard.Trigger href="#" data-testid="child-trigger">
+                    Child
+                  </PreviewCard.Trigger>
+                  <PreviewCard.Portal>
+                    <PreviewCard.Positioner>
+                      <PreviewCard.Popup data-testid="child-popup">Child content</PreviewCard.Popup>
+                    </PreviewCard.Positioner>
+                  </PreviewCard.Portal>
+                </PreviewCard.Root>
+              </PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      ))
+
+      const parentPositioner = screen.getByTestId('parent-popup').parentElement!
+      const childTrigger = screen.getByTestId('child-trigger')
+
+      fireEvent.mouseEnter(childTrigger)
+      fireEvent.mouseMove(childTrigger)
+      vi.advanceTimersByTime(OPEN_DELAY)
+      flush()
+
+      const childPositioner = screen.getByTestId('child-popup').parentElement!
+      fireEvent.mouseLeave(childPositioner)
+      fireEvent.mouseLeave(parentPositioner)
+      fireEvent.mouseMove(document.body)
+
+      vi.advanceTimersByTime(CLOSE_DELAY / 2)
+      flush()
+      fireEvent.mouseEnter(parentPositioner)
+
+      vi.advanceTimersByTime(CLOSE_DELAY)
+      flush()
+
+      expect(screen.queryByTestId('parent-popup')).not.toBeNull()
+      expect(screen.queryByTestId('child-popup')).toBeNull()
+
+      fireEvent.mouseEnter(childTrigger)
+      fireEvent.mouseMove(childTrigger)
+      vi.advanceTimersByTime(OPEN_DELAY)
+      flush()
+
+      expect(screen.queryByTestId('parent-popup')).not.toBeNull()
+      expect(screen.queryByTestId('child-popup')).not.toBeNull()
+    })
+
     it('keeps parent open when clicking or hovering nested trigger', () => {
       render(() => (
         <PreviewCard.Root defaultOpen>
