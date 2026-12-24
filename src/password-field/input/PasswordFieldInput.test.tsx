@@ -623,5 +623,74 @@ describe('<PasswordField.Input />', () => {
       expect(onClearErrors).toHaveBeenCalledTimes(1)
       expect(validate).toHaveBeenCalledTimes(1)
     })
+
+    it('keeps an explicit id when rendering a Base UI Input', () => {
+      const [id, setId] = createSignal('password')
+
+      render(() => (
+        <Field.Root>
+          <label for={id()}>Password</label>
+          <PasswordField.Root>
+            <PasswordField.Input id={id()} render={(p) => <Input {...p} />} />
+            <PasswordField.Toggle aria-label="Show password" />
+          </PasswordField.Root>
+        </Field.Root>
+      ))
+      flush()
+
+      const input = document.querySelector('input')!
+      const toggle = screen.getByRole('button', { name: 'Show password' })
+      expect(input.id).toBe('password')
+      expect(document.querySelector('label')!.control).toBe(input)
+      expect(toggle.getAttribute('aria-controls')).toBe(input.id)
+
+      setId('new-password')
+      flush()
+
+      expect(input.id).toBe('new-password')
+      expect(document.querySelector('label')!.control).toBe(input)
+      expect(toggle.getAttribute('aria-controls')).toBe(input.id)
+    })
+
+    it('lets a render element show Field parts next to a Base UI Input', () => {
+      render(() => (
+        <Field.Root>
+          <PasswordField.Root>
+            <PasswordField.Input
+              render={(p) => (
+                <div>
+                  <Input {...p} />
+                  <Field.Error match data-testid="error">
+                    Required
+                  </Field.Error>
+                </div>
+              )}
+            />
+          </PasswordField.Root>
+        </Field.Root>
+      ))
+      flush()
+
+      expect(screen.getByTestId('error').textContent).toBe('Required')
+    })
+
+    it("passes the Field's state to the class callback of a Base UI Input in a render element", () => {
+      render(() => (
+        <Field.Root invalid>
+          <PasswordField.Root>
+            <PasswordField.Input
+              render={(p) => (
+                <Input {...p} class={(state) => (state.valid === false ? 'invalid' : 'valid')} />
+              )}
+            />
+          </PasswordField.Root>
+        </Field.Root>
+      ))
+      flush()
+
+      const input = document.querySelector('input')!
+      expect(input.getAttribute('aria-invalid')).toBe('true')
+      expect(input.classList.contains('invalid')).toBe(true)
+    })
   })
 })

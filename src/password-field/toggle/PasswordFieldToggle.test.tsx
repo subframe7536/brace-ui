@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { BaseUIEvent } from '../../internals/types'
 import { PasswordField, PasswordFieldToggleDataAttributes } from '../index'
 
 describe('<PasswordField.Toggle />', () => {
@@ -273,6 +274,24 @@ describe('<PasswordField.Toggle />', () => {
     const toggle = screen.getByRole('button', { name: 'Show password' })
     expect(toggle.getAttribute('data-rev')).toBe('true')
     expect(capturedRef).toBe(toggle)
+  })
+
+  it('does not toggle when a consumer click handler calls preventBaseUIHandler', () => {
+    render(() => (
+      <PasswordField.Root>
+        <PasswordField.Input data-testid="input" />
+        <PasswordField.Toggle
+          aria-label="Show password"
+          onClick={(event) => (event as BaseUIEvent<MouseEvent>).preventBaseUIHandler()}
+        />
+      </PasswordField.Root>
+    ))
+    flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
+    flush()
+
+    expect(screen.getByTestId('input').getAttribute('type')).toBe('password')
   })
 
   it('throws a descriptive error when rendered outside <PasswordField.Root>', () => {
