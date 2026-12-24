@@ -220,6 +220,10 @@ const FOCUSABLE_SELECTOR_PARTS = [
 
 const FOCUSABLE_SELECTOR = /* @__PURE__ */ FOCUSABLE_SELECTOR_PARTS.join(',')
 
+function tabRank(element: HTMLElement): number {
+  return element.tabIndex > 0 ? element.tabIndex : Number.POSITIVE_INFINITY
+}
+
 export function getFocusableElements(container: HTMLElement): Array<HTMLElement> {
   const candidates = getComposedElementDescendants(container).filter(
     (element): element is HTMLElement =>
@@ -252,13 +256,12 @@ export function getFocusableElements(container: HTMLElement): Array<HTMLElement>
 
   // Positive `tabindex` values come first in ascending order, then DOM order (stable sort).
   if (tabbable.some((element) => element.tabIndex > 0)) {
-    const rank = (element: HTMLElement): number =>
-      element.tabIndex > 0 ? element.tabIndex : Number.POSITIVE_INFINITY
     return tabbable
       .map((element, index) => ({ element, index }))
       .sort((a, b) => {
-        const diff = rank(a.element) - rank(b.element)
-        return diff === 0 || Number.isNaN(diff) ? a.index - b.index : diff
+        const ra = tabRank(a.element)
+        const rb = tabRank(b.element)
+        return ra === rb ? a.index - b.index : ra < rb ? -1 : 1
       })
       .map(({ element }) => element)
   }
