@@ -532,6 +532,8 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
       initialSizes: resolved(),
       panels: specs,
     })
+    // Always consume the key so reaching a min/max boundary does not scroll the page.
+    event.preventDefault()
     if (!hasSizeChange(resolved(), next)) {
       return
     }
@@ -539,7 +541,6 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
     if (applyLayout(next, REASONS.keyboard, event)) {
       commitLayout(next, REASONS.keyboard, event)
     }
-    event.preventDefault()
   }
 
   function toggleHandleCollapse(precedingIndex: number, event: KeyboardEvent): boolean {
@@ -574,7 +575,7 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
   }
 
   function handleKeyDown(precedingIndex: number, event: KeyboardEvent): void {
-    if (precedingIndex < 0) {
+    if (precedingIndex < 0 || event.ctrlKey || event.metaKey) {
       return
     }
 

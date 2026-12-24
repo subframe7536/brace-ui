@@ -138,6 +138,8 @@ export interface ResizableHandleProps extends BaseUIComponentProps<'div', Resiza
 /**
  * Draggable and keyboard-accessible divider between two `Resizable.Panel` siblings.
  * Renders a `<div>` element with `role="separator"`.
+ * The separator has no default accessible name. Pass `aria-label` or `aria-labelledby`
+ * to describe what it resizes.
  */
 export function ResizableHandle(props: ResizableHandleProps): JSX.Element {
   const ctx = useResizableRootContext()

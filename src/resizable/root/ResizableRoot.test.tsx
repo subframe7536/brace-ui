@@ -205,6 +205,87 @@ describe('<Resizable.Root />', () => {
     expect(panelBasis(rtlPanelA)).toBeCloseTo(60, 3)
   })
 
+  it('prevents default at min/max boundaries so the page does not scroll', () => {
+    const { container, getByRole } = render(() => (
+      <Resizable.Root defaultValue={{ a: 50, b: 50 }} step={10}>
+        <Resizable.Panel id="a" min={20} max={80}>
+          A
+        </Resizable.Panel>
+        <Resizable.Handle />
+        <Resizable.Panel id="b">B</Resizable.Panel>
+      </Resizable.Root>
+    ))
+
+    const panelA = container.querySelector<HTMLElement>('#a')!
+    const handle = getByRole('separator')
+
+    expect(fireEvent.keyDown(handle, { key: 'End' })).toBe(false)
+    expect(panelBasis(panelA)).toBeCloseTo(80, 3)
+    expect(fireEvent.keyDown(handle, { key: 'ArrowRight' })).toBe(false)
+    expect(fireEvent.keyDown(handle, { key: 'End' })).toBe(false)
+    expect(panelBasis(panelA)).toBeCloseTo(80, 3)
+
+    expect(fireEvent.keyDown(handle, { key: 'Home' })).toBe(false)
+    expect(fireEvent.keyDown(handle, { key: 'ArrowLeft' })).toBe(false)
+    expect(panelBasis(panelA)).toBeCloseTo(20, 3)
+
+    expect(fireEvent.keyDown(handle, { key: 'a' })).toBe(true)
+  })
+
+  it('does not prevent default for disabled handles', () => {
+    const { getByRole } = render(() => (
+      <Resizable.Root defaultValue={{ a: 50, b: 50 }}>
+        <Resizable.Panel id="a">A</Resizable.Panel>
+        <Resizable.Handle disabled />
+        <Resizable.Panel id="b">B</Resizable.Panel>
+      </Resizable.Root>
+    ))
+
+    expect(fireEvent.keyDown(getByRole('separator'), { key: 'ArrowRight' })).toBe(true)
+  })
+
+  it('ignores keys with Ctrl or Meta held but keeps Alt and Shift semantics', () => {
+    const { container, getByRole } = render(() => (
+      <Resizable.Root defaultValue={{ a: 50, b: 50 }} step={10}>
+        <Resizable.Panel id="a">A</Resizable.Panel>
+        <Resizable.Handle />
+        <Resizable.Panel id="b">B</Resizable.Panel>
+      </Resizable.Root>
+    ))
+
+    const panelA = container.querySelector<HTMLElement>('#a')!
+    const handle = getByRole('separator')
+
+    for (const modifier of ['ctrlKey', 'metaKey'] as const) {
+      for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End', 'Enter']) {
+        expect(fireEvent.keyDown(handle, { key, [modifier]: true })).toBe(true)
+      }
+    }
+    expect(panelBasis(panelA)).toBeCloseTo(50, 3)
+
+    expect(fireEvent.keyDown(handle, { key: 'ArrowRight', shiftKey: true })).toBe(false)
+    expect(panelBasis(panelA)).toBeGreaterThan(50)
+  })
+
+  it('forwards aria-label and aria-labelledby to the separator', () => {
+    const { getByRole } = render(() => (
+      <>
+        <span id="lbl">Sidebar width</span>
+        <Resizable.Root>
+          <Resizable.Panel id="a">A</Resizable.Panel>
+          <Resizable.Handle aria-label="Resize sidebar" />
+          <Resizable.Panel id="b">B</Resizable.Panel>
+          <Resizable.Handle aria-labelledby="lbl" />
+          <Resizable.Panel id="c">C</Resizable.Panel>
+        </Resizable.Root>
+      </>
+    ))
+    const [first, second] = [...document.querySelectorAll('[role="separator"]')]
+    expect(first!.getAttribute('aria-label')).toBe('Resize sidebar')
+    expect(second!.getAttribute('aria-labelledby')).toBe('lbl')
+    expect(getByRole('separator', { name: 'Resize sidebar' })).toBe(first)
+  })
+
   it('supports vertical orientation with ArrowUp and ArrowDown', () => {
     const { container, getByRole } = render(() => (
       <Resizable.Root defaultValue={{ top: 40, bottom: 60 }} orientation="vertical" step={10}>
