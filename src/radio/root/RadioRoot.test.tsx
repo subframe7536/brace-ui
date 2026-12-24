@@ -366,7 +366,9 @@ describe('<Radio.Root />', () => {
 
 describe('<Radio.Root /> change event details', () => {
   it('should report keyboard modifier event properties when calling onValueChange', () => {
-    const handleChange = vi.fn((_value: unknown, eventDetails: any) => eventDetails)
+    const handleChange = vi.fn<(value: unknown, eventDetails: any) => any>(
+      (_value, eventDetails) => eventDetails,
+    )
     render(() => (
       <RadioGroup onValueChange={handleChange}>
         <Radio.Root value="a" aria-label="a" />

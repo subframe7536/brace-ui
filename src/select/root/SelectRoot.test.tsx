@@ -1288,7 +1288,7 @@ describe('select.Root', () => {
 
     it('ignores `unmount` while the popup is open', () => {
       let actions: SelectRootActions | undefined
-      const onOpenChangeComplete = vi.fn()
+      const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
       render(() => (
         <Popup
           defaultOpen
@@ -1304,13 +1304,15 @@ describe('select.Root', () => {
       flush()
 
       expect(screen.getByRole('listbox')).toBe(popup)
-      expect(screen.getByRole('combobox', { hidden: true }).getAttribute('aria-expanded')).toBe('true')
+      expect(screen.getByRole('combobox', { hidden: true }).getAttribute('aria-expanded')).toBe(
+        'true',
+      )
       expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false)
     })
 
     it('unmounts when `close` and `unmount` are called in one batch', () => {
       let actions: SelectRootActions | undefined
-      const onOpenChangeComplete = vi.fn()
+      const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
       render(() => (
         <Popup
           defaultOpen
@@ -1332,7 +1334,7 @@ describe('select.Root', () => {
 
     it('completes closing once when `unmount` is called twice in one batch', () => {
       let actions: SelectRootActions | undefined
-      const onOpenChangeComplete = vi.fn()
+      const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
       render(() => (
         <Popup
           defaultOpen
@@ -1357,7 +1359,7 @@ describe('select.Root', () => {
 
     it('does not repeat the completion when `unmount` follows an automatic unmount', () => {
       let actions: SelectRootActions | undefined
-      const onOpenChangeComplete = vi.fn()
+      const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
       render(() => (
         <Popup
           defaultOpen
@@ -1394,7 +1396,9 @@ describe('select.Root', () => {
 
       fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
       flush()
-      expect(screen.getByRole('combobox', { hidden: true }).getAttribute('aria-expanded')).toBe('true')
+      expect(screen.getByRole('combobox', { hidden: true }).getAttribute('aria-expanded')).toBe(
+        'true',
+      )
       cancel = false
       fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
       flush()
@@ -1403,7 +1407,7 @@ describe('select.Root', () => {
 
     it('still unmounts on a later close after `unmount` was called while open', () => {
       let actions: SelectRootActions | undefined
-      const onOpenChangeComplete = vi.fn()
+      const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
       render(() => (
         <Popup
           defaultOpen

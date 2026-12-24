@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { createSignal, flush, For } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { CheckboxGroup } from '../../checkbox-group'
@@ -1968,9 +1968,11 @@ describe('<Checkbox.Root /> grouped parent forced indeterminate', () => {
         <button onClick={() => setIndeterminate(false)}>unforce</button>
         <CheckboxGroup value={value()} onValueChange={setValue} allValues={allValues}>
           <Checkbox.Root parent indeterminate={indeterminate()} data-testid="parent" />
-          {allValues.map((v) => (
-            <Checkbox.Root value={v} disabled={v === props.disabledValue} data-testid={v} />
-          ))}
+          <For each={allValues}>
+            {(v) => (
+              <Checkbox.Root value={v} disabled={v === props.disabledValue} data-testid={v} />
+            )}
+          </For>
         </CheckboxGroup>
       </div>
     )
@@ -2032,7 +2034,7 @@ describe('<Checkbox.Root /> grouped parent forced indeterminate', () => {
   })
 
   it('ignores a hidden input click canceled before it is handled', () => {
-    const handleCheckedChange = vi.fn()
+    const handleCheckedChange = vi.fn<(...args: Array<any>) => any>()
     render(() => <Checkbox.Root onCheckedChange={handleCheckedChange} />)
 
     const checkbox = screen.getByRole('checkbox')
@@ -2048,7 +2050,9 @@ describe('<Checkbox.Root /> grouped parent forced indeterminate', () => {
 
 describe('<Checkbox.Root /> change event details', () => {
   it('should report keyboard modifier event properties when calling onCheckedChange', () => {
-    const handleChange = vi.fn((_checked: boolean, eventDetails: any) => eventDetails)
+    const handleChange = vi.fn<(checked: boolean, eventDetails: any) => any>(
+      (_checked, eventDetails) => eventDetails,
+    )
     render(() => <Checkbox.Root onCheckedChange={handleChange} />)
 
     fireEvent.click(screen.getByRole('checkbox'), { shiftKey: true })
@@ -2059,7 +2063,9 @@ describe('<Checkbox.Root /> change event details', () => {
   })
 
   it('reports the change event when the hidden input changes without a click', () => {
-    const handleChange = vi.fn((_checked: boolean, eventDetails: any) => eventDetails)
+    const handleChange = vi.fn<(checked: boolean, eventDetails: any) => any>(
+      (_checked, eventDetails) => eventDetails,
+    )
     render(() => <Checkbox.Root onCheckedChange={handleChange} />)
 
     const input = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!

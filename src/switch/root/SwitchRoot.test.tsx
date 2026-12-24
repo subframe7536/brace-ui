@@ -870,7 +870,9 @@ describe('<Switch.Root />', () => {
 
 describe('<Switch.Root /> change event details', () => {
   it('should report keyboard modifier event properties when calling onCheckedChange', () => {
-    const handleChange = vi.fn((_checked: boolean, eventDetails: any) => eventDetails)
+    const handleChange = vi.fn<(checked: boolean, eventDetails: any) => any>(
+      (_checked, eventDetails) => eventDetails,
+    )
     render(() => <Switch.Root onCheckedChange={handleChange} />)
 
     fireEvent.click(screen.getByRole('switch'), { metaKey: true })

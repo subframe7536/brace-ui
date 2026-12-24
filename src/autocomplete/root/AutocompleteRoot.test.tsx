@@ -1318,8 +1318,8 @@ describe('<Autocomplete.Root />', () => {
 
     it('ignores actionsRef unmount() while the popup is open', () => {
       let actions: Autocomplete.Root.Actions | undefined
-      const onOpenChange = vi.fn()
-      const onOpenChangeComplete = vi.fn()
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+      const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
       render(() => (
         <TestAutocomplete
           defaultOpen
@@ -1343,7 +1343,7 @@ describe('<Autocomplete.Root />', () => {
 
     it('defers onOpenChangeComplete(false) until actionsRef unmount() after an opt-out', () => {
       let actions: Autocomplete.Root.Actions | undefined
-      const onOpenChangeComplete = vi.fn()
+      const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
       render(() => (
         <TestAutocomplete
           defaultOpen

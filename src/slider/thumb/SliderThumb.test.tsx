@@ -238,8 +238,8 @@ describe('<Slider.Thumb />', () => {
 
   describe('keyboard navigation', () => {
     it('does not commit NaN when more thumbs are rendered than values', () => {
-      const onValueChange = vi.fn()
-      const onValueCommitted = vi.fn()
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+      const onValueCommitted = vi.fn<(...args: Array<any>) => any>()
       render(() => (
         <Slider.Root
           defaultValue={[10, 20]}

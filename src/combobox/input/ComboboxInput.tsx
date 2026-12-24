@@ -180,7 +180,8 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
     // (Firefox). It updates the value but must not open the popup as if the user had typed.
     const inputType = 'inputType' in nativeEvent ? (nativeEvent as InputEvent).inputType : undefined
     const autofillLike =
-      nativeEvent.type === 'input' && (inputType === undefined || inputType === 'insertReplacementText')
+      nativeEvent.type === 'input' &&
+      (inputType === undefined || inputType === 'insertReplacementText')
     const shouldOpenOnInput = !autofillLike || isComposing || isAndroidComposing
     const reason = nextValue === '' ? 'input-clear' : 'input-change'
     const details = createChangeEventDetails(reason, nativeEvent)
