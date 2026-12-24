@@ -1949,3 +1949,99 @@ describe('<Checkbox.Root />', () => {
     })
   })
 })
+
+describe('<Checkbox.Root /> grouped parent forced indeterminate', () => {
+  const allValues = ['a', 'b', 'c']
+
+  function getCheckedValues() {
+    return allValues.filter(
+      (value) => screen.getByTestId(value).getAttribute('aria-checked') === 'true',
+    )
+  }
+
+  function App(props: { disabledValue?: string }) {
+    const [value, setValue] = createSignal<Array<string>>([])
+    const [indeterminate, setIndeterminate] = createSignal(false)
+    return (
+      <div>
+        <button onClick={() => setIndeterminate(true)}>force</button>
+        <button onClick={() => setIndeterminate(false)}>unforce</button>
+        <CheckboxGroup value={value()} onValueChange={setValue} allValues={allValues}>
+          <Checkbox.Root parent indeterminate={indeterminate()} data-testid="parent" />
+          {allValues.map((v) => (
+            <Checkbox.Root value={v} disabled={v === props.disabledValue} data-testid={v} />
+          ))}
+        </CheckboxGroup>
+      </div>
+    )
+  }
+
+  function cycleToNone() {
+    const parent = screen.getByTestId('parent')
+
+    fireEvent.click(screen.getByTestId('a'))
+    fireEvent.click(parent)
+    expect(getCheckedValues()).toEqual(allValues)
+
+    fireEvent.click(parent)
+    expect(getCheckedValues()).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: 'force' }))
+    expect(parent.getAttribute('aria-checked')).toBe('mixed')
+
+    return parent
+  }
+
+  it('returns to the mixed value once no longer forced after a full cycle', () => {
+    render(() => <App />)
+    const parent = cycleToNone()
+
+    fireEvent.click(screen.getByRole('button', { name: 'unforce' }))
+    expect(parent.getAttribute('aria-checked')).toBe('false')
+
+    fireEvent.click(parent)
+    expect(getCheckedValues()).toEqual(['a'])
+  })
+
+  it('checks every child while forced indeterminate after a full cycle', () => {
+    render(() => <App />)
+    const parent = cycleToNone()
+
+    fireEvent.click(parent)
+    expect(getCheckedValues()).toEqual(allValues)
+  })
+
+  it('keeps the cycle when forced indeterminate while already mixed', () => {
+    // An unchecked disabled child keeps the group mixed once all others are checked.
+    render(() => <App disabledValue="a" />)
+
+    const parent = screen.getByTestId('parent')
+
+    fireEvent.click(screen.getByTestId('b'))
+    fireEvent.click(parent)
+    expect(parent.getAttribute('aria-checked')).toBe('mixed')
+    expect(getCheckedValues()).toEqual(['b', 'c'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'force' }))
+    fireEvent.click(parent)
+    expect(getCheckedValues()).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: 'unforce' }))
+    fireEvent.click(parent)
+    expect(getCheckedValues()).toEqual(['b'])
+  })
+
+  it('ignores a hidden input click canceled before it is handled', () => {
+    const handleCheckedChange = vi.fn()
+    render(() => <Checkbox.Root onCheckedChange={handleCheckedChange} />)
+
+    const checkbox = screen.getByRole('checkbox')
+    const input = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+    event.preventDefault()
+    fireEvent(input, event)
+
+    expect(handleCheckedChange).not.toHaveBeenCalled()
+    expect(checkbox.getAttribute('aria-checked')).toBe('false')
+  })
+})
