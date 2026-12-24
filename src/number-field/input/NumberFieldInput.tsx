@@ -330,6 +330,11 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
     const isStepKey = event.key === 'ArrowUp' || event.key === 'ArrowDown'
 
     if (
+      // Allow composition events (e.g., pinyin). `isComposing` does not work in Safari
+      // (https://bugs.webkit.org/show_bug.cgi?id=165004), and the legacy `which` is not populated
+      // from `keyCode` on every platform, so check all three signals.
+      event.isComposing ||
+      event.keyCode === 229 ||
       event.which === 229 ||
       (event.altKey && !isStepKey) ||
       event.ctrlKey ||
