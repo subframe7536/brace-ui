@@ -11,7 +11,11 @@ import {
   useSetFieldFocused,
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
-import { dispatchClickWithModifiers, HiddenInput } from '../../internals/hidden-input'
+import {
+  createInputClickTracker,
+  dispatchClickWithModifiers,
+  HiddenInput,
+} from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
   useLabelableContext,
@@ -300,12 +304,15 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
     }
   }
 
+  const inputClick = createInputClickTracker()
+
   const handleInputClick = (
     event: MouseEvent & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
     if (untrack(readOnly) || untrack(disabled)) {
       event.preventDefault()
     }
+    inputClick.track(event)
     event.stopPropagation()
   }
 
@@ -325,7 +332,7 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
       return
     }
 
-    const details = createChangeEventDetails(REASONS.none, event)
+    const details = createChangeEventDetails(REASONS.none, inputClick.take(event))
     groupContext?.setCheckedValue(props.value, details)
 
     if (groupContext) {

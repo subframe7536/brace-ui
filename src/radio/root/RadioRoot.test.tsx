@@ -363,3 +363,20 @@ describe('<Radio.Root />', () => {
     })
   })
 })
+
+describe('<Radio.Root /> change event details', () => {
+  it('should report keyboard modifier event properties when calling onValueChange', () => {
+    const handleChange = vi.fn((_value: unknown, eventDetails: any) => eventDetails)
+    render(() => (
+      <RadioGroup onValueChange={handleChange}>
+        <Radio.Root value="a" aria-label="a" />
+        <Radio.Root value="b" aria-label="b" />
+      </RadioGroup>
+    ))
+
+    fireEvent.click(screen.getByRole('radio', { name: 'b' }), { shiftKey: true })
+
+    expect(handleChange.mock.calls.length).toBe(1)
+    expect(handleChange.mock.results[0]?.value.event.shiftKey).toBe(true)
+  })
+})
