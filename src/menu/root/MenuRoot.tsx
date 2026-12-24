@@ -287,6 +287,14 @@ export function MenuRootInternal<Payload = unknown>(
     setUnmountPreventedSignal(next)
   }
 
+  // A controlled `open` change bypasses `setOpen`'s close branch, so drop the stale open event
+  // here too. Otherwise a later external open would see the old (e.g. hover) event.
+  createEffect(open, (isOpen) => {
+    if (!isOpen) {
+      openEvent = undefined
+    }
+  })
+
   // Keep Menubar's hasSubmenuOpen in sync when menu open is controlled externally.
   // Registered early so hasSubmenuOpen clears before focus-restoration effects run on close.
   createEffect(

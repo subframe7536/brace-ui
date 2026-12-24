@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { flush } from 'solid-js'
+import { createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Menu } from '../index'
@@ -162,6 +162,45 @@ describe('<Menu.SubmenuTrigger /> press semantics', () => {
     fireEvent.mouseOut(trigger, { relatedTarget: document.body })
     vi.advanceTimersByTime(300)
     flush()
+    expect(screen.queryByText('Nested')).toBeNull()
+  })
+
+  it('forgets a hover open event when a controlled submenu is closed and reopened externally', () => {
+    vi.useFakeTimers()
+    const [open, setOpen] = createSignal(false)
+    render(() => (
+      <Menu.Root defaultOpen>
+        <Menu.Positioner>
+          <Menu.Popup>
+            <Menu.SubmenuRoot open={open()} onOpenChange={setOpen}>
+              <Menu.SubmenuTrigger delay={0}>More</Menu.SubmenuTrigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>Nested</Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.SubmenuRoot>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Root>
+    ))
+    const trigger = screen.getByText('More')
+    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    vi.advanceTimersByTime(1)
+    flush()
+    expect(screen.getByText('Nested')).toBeTruthy()
+
+    // Close and reopen from outside, without going through the submenu's own `setOpen`.
+    setOpen(false)
+    flush()
+    vi.advanceTimersByTime(50)
+    flush()
+    setOpen(true)
+    flush()
+    expect(screen.getByText('Nested')).toBeTruthy()
+
+    // The stale hover event must not make this first press stick the submenu open.
+    press(trigger, 'touch')
     expect(screen.queryByText('Nested')).toBeNull()
   })
 })
