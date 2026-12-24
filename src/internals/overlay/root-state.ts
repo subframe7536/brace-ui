@@ -406,8 +406,8 @@ export function createDetachedOverlayRoot<
 
   // A disabled popup is never presented. When the disabled close is canceled, the requested open
   // state stays `true` so the popup reappears once it is enabled again.
-  const disabledOption = options.disabled
-  const presentedOpen = disabledOption ? createMemo(() => !disabledOption() && open()) : open
+  const isDisabled = (): boolean => options.disabled?.() ?? false
+  const presentedOpen = createMemo(() => !isDisabled() && open())
 
   const transition = createTransitionStatus({
     open: presentedOpen,
