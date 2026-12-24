@@ -96,27 +96,37 @@ export function getElementAtPoint(
   return null
 }
 
-function isScrollableOnAxis(element: HTMLElement, axis: ScrollAxis): boolean {
+function isScrollableOnAxis(
+  element: HTMLElement,
+  axis: ScrollAxis,
+  allowOverflowIntent = false,
+): boolean {
   const win = ownerWindow(element)
   const style = win.getComputedStyle(element)
   const overflow = axis === 'vertical' ? style.overflowY : style.overflowX
   if (!/(auto|scroll|overlay)/.test(overflow)) {
     return false
   }
+  // When `allowOverflowIntent` is true, a container that overflows only once extra space is
+  // added (e.g. drawer keyboard scroll slack) still counts, as long as it has layout size on
+  // the axis.
   if (axis === 'vertical') {
-    return element.scrollHeight > element.clientHeight
+    return allowOverflowIntent
+      ? element.clientHeight > 0
+      : element.scrollHeight > element.clientHeight
   }
-  return element.scrollWidth > element.clientWidth
+  return allowOverflowIntent ? element.clientWidth > 0 : element.scrollWidth > element.clientWidth
 }
 
 export function findScrollableAncestor(
   target: EventTarget | null,
   boundary: HTMLElement,
   axis: ScrollAxis,
+  allowOverflowIntent = false,
 ): HTMLElement | null {
   let current: Node | null = isNode(target) ? target : null
   while (current && current !== boundary) {
-    if (isHTMLElement(current) && isScrollableOnAxis(current, axis)) {
+    if (isHTMLElement(current) && isScrollableOnAxis(current, axis, allowOverflowIntent)) {
       return current
     }
     current = getComposedParent(current)
@@ -128,12 +138,13 @@ export function findScrollableTouchTarget(
   target: EventTarget | null,
   boundary: HTMLElement,
   axis: ScrollAxis,
+  allowOverflowIntent = false,
 ): HTMLElement | null {
-  const ancestor = findScrollableAncestor(target, boundary, axis)
+  const ancestor = findScrollableAncestor(target, boundary, axis, allowOverflowIntent)
   if (ancestor) {
     return ancestor
   }
-  if (isHTMLElement(boundary) && isScrollableOnAxis(boundary, axis)) {
+  if (isHTMLElement(boundary) && isScrollableOnAxis(boundary, axis, allowOverflowIntent)) {
     return boundary
   }
   return null

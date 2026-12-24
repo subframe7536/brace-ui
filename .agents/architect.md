@@ -41,6 +41,7 @@ brace-ui (Base UI-compatible surface + headless extensions)
 │   │   ├── events                  # composeHandlers + event.preventBaseUIHandler()
 │   │   ├── event-listener          # Managed DOM event subscriptions
 │   │   ├── timeout-manager         # Cancellable timers (delays, press-and-hold, toast)
+│   │   ├── animation-frame         # Cancellable single-slot requestAnimationFrame scheduler (drawer virtual keyboard)
 │   │   ├── highlight-projection    # O(1) pure signal-based highlighted item tracking (Menu/Select/Combobox)
 │   │   └── utils / types           # createId, EMPTY_STATE, clamp, callHandler, mergeClass/mergeStyles (Render-internal), BaseUIComponentProps
 │   ├── Transition & Animation
