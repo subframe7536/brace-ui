@@ -2045,3 +2045,27 @@ describe('<Checkbox.Root /> grouped parent forced indeterminate', () => {
     expect(checkbox.getAttribute('aria-checked')).toBe('false')
   })
 })
+
+describe('<Checkbox.Root /> change event details', () => {
+  it('should report keyboard modifier event properties when calling onCheckedChange', () => {
+    const handleChange = vi.fn((_checked: boolean, eventDetails: any) => eventDetails)
+    render(() => <Checkbox.Root onCheckedChange={handleChange} />)
+
+    fireEvent.click(screen.getByRole('checkbox'), { shiftKey: true })
+
+    expect(handleChange.mock.calls.length).toBe(1)
+    expect(handleChange.mock.results[0]?.value.event.shiftKey).toBe(true)
+    expect(handleChange.mock.results[0]?.value.event.type).toBe('click')
+  })
+
+  it('reports the change event when the hidden input changes without a click', () => {
+    const handleChange = vi.fn((_checked: boolean, eventDetails: any) => eventDetails)
+    render(() => <Checkbox.Root onCheckedChange={handleChange} />)
+
+    const input = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    input.checked = true
+    fireEvent.change(input)
+
+    expect(handleChange.mock.results[0]?.value.event.type).toBe('change')
+  })
+})

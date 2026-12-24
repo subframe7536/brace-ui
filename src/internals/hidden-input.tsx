@@ -28,6 +28,36 @@ export function dispatchClickWithModifiers(input: HTMLInputElement, event: Mouse
   input.click()
 }
 
+/**
+ * Pairs a hidden checkable input's `change` event with the `click` that caused it. React derives
+ * checkbox and radio `onChange` from the click, so Base UI change details expose the click's
+ * modifier keys (e.g. `event.shiftKey` for range selection). The native `change` event carries
+ * none of them.
+ */
+export function createInputClickTracker(): {
+  track: (event: MouseEvent) => void
+  take: (fallback: Event) => Event
+} {
+  let pending: MouseEvent | undefined
+  return {
+    track(event) {
+      pending = event
+      // `change` fires synchronously during the click's activation behavior. Expire the click
+      // afterwards in case no `change` follows (a canceled click or an already checked radio).
+      setTimeout(() => {
+        if (pending === event) {
+          pending = undefined
+        }
+      })
+    },
+    take(fallback) {
+      const source = pending && !pending.defaultPrevented ? pending : fallback
+      pending = undefined
+      return source
+    },
+  }
+}
+
 export function HiddenInput(props: HiddenInputProps): JSX.Element {
   const rest = omit(props, 'style', 'visuallyHidden', 'ref', 'tabindex', 'aria-hidden')
   const initialValue = untrack(() => props.value)
