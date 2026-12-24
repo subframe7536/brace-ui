@@ -2501,6 +2501,7 @@ export function AriaCombobox<
     form,
     grid,
     virtualized,
+    logicalVirtualized: isLogicalVirtualized,
     inline,
     modal,
     resetInputOnBlur,

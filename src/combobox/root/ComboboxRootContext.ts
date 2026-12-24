@@ -93,6 +93,8 @@ export interface ComboboxRootContextValue {
   form: Accessor<string | undefined>
   grid: Accessor<boolean>
   virtualized: Accessor<boolean>
+  /** Whether virtualized items are resolved to indexes through the logical filtered items. */
+  logicalVirtualized: Accessor<boolean>
   inline: Accessor<boolean>
   modal: Accessor<boolean>
   resetInputOnBlur: Accessor<boolean>
