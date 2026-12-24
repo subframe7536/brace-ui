@@ -226,10 +226,19 @@ function getDetailsSummary(details: Element): Element | undefined {
 }
 
 /**
- * Browsers report `tabIndex === -1` for these elements even though they take part in
- * sequential focus navigation, so treat them as `0` (matches upstream `getTabIndex`).
+ * Browsers report `tabIndex === -1` for these elements when no `tabindex` attribute is set even
+ * though they take part in sequential focus navigation, so treat them as `0` (matches upstream
+ * `getTabIndex`). An explicit `tabindex` attribute (such as `tabindex="-1"`) still takes
+ * precedence.
  */
 function getTabIndex(element: HTMLElement): number {
+  const attr = element.getAttribute('tabindex')
+  if (attr !== null) {
+    const parsed = Number.parseInt(attr, 10)
+    if (!Number.isNaN(parsed)) {
+      return parsed
+    }
+  }
   const tabIndex = element.tabIndex
   if (tabIndex < 0) {
     const name = element.localName

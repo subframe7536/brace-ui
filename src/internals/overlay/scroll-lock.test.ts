@@ -162,6 +162,23 @@ describe('acquireBodyScrollLock', () => {
     expect(document.documentElement.style.overflow).toBe('auto')
   })
 
+  it('waits for an external overflow:clip lock on html before taking over', async () => {
+    const ref = document.createElement('div')
+    document.body.append(ref)
+    document.documentElement.style.overflow = 'clip'
+
+    const release = acquireBodyScrollLock(ref)
+    expect(document.documentElement.style.getPropertyPriority('overflow')).toBe('')
+
+    document.documentElement.style.overflow = ''
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.body.style.getPropertyPriority('overflow')).toBe('important')
+    release()
+  })
+
   it('does not restore a foreign lock when released before taking over', () => {
     const ref = document.createElement('div')
     document.body.append(ref)
@@ -186,5 +203,15 @@ describe('acquireBodyScrollLock', () => {
     expect(document.body.style.overflow).toBe('')
     release()
     Object.defineProperty(navigator, 'userAgent', { configurable: true, value: originalUA })
+  })
+
+  it('still locks the page when pinch-zoomed outside WebKit', () => {
+    const ref = document.createElement('div')
+    document.body.append(ref)
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: { scale: 2 } })
+
+    const release = acquireBodyScrollLock(ref)
+    expect(document.body.style.overflow).toBe('hidden')
+    release()
   })
 })

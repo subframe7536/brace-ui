@@ -1,3 +1,5 @@
+import { isWebKitEngine } from './dom'
+
 const SCROLLABLE_OVERFLOW = /(auto|scroll|overlay)/
 const SCROLL_LOCK_PROPERTIES = [
   'overflow',
@@ -34,21 +36,10 @@ function saveInlineStyles(element: HTMLElement, properties: Array<string>): () =
   }
 }
 
-function isWebKitEngine(win: Window): boolean {
-  // Blink only ships the unprefixed `backdrop-filter`, WebKit (Safari, all iOS browsers) also
-  // supports the prefixed name. The UA check covers environments without `CSS.supports`.
-  const css = (win as Window & { CSS?: { supports?: (declaration: string) => boolean } }).CSS
-  if (typeof css?.supports === 'function' && css.supports('-webkit-backdrop-filter:none')) {
-    return true
-  }
-  const ua = win.navigator?.userAgent ?? ''
-  return /AppleWebKit/i.test(ua) && !/Chrome|Chromium|Edg|Android/i.test(ua)
-}
-
 // The viewport's overflow comes from <html> when it establishes its own scroll container and
 // propagates from <body> otherwise.
 function getViewportScroller(html: HTMLElement, body: HTMLElement): HTMLElement {
-  return hasScrollableOverflow(html) || /hidden/.test(getOverflow(html)) ? html : body
+  return hasScrollableOverflow(html) || /hidden|clip/.test(getOverflow(html)) ? html : body
 }
 
 function getOverflow(element: HTMLElement): string {
@@ -104,8 +95,8 @@ function lockScroller(element: HTMLElement, isPage: boolean): () => void {
   }
 
   // Overflow changes can reset the scroll offset in some engines, so restore it on release.
-  const scrollTop = element.scrollTop
-  const scrollLeft = element.scrollLeft
+  let targetTop = element.scrollTop
+  let targetLeft = element.scrollLeft
   const measured = isPage ? ownerDocument.documentElement : element
   const padded = isPage ? ownerDocument.body : element
   const restores = [...new Set([element, measured, padded])].map((target) =>
@@ -137,14 +128,14 @@ function lockScroller(element: HTMLElement, isPage: boolean): () => void {
 
   // Locking can reset the offset in some engines. Put it back and remember what the locked
   // state reports, so scrolling done while locked can be told apart on release.
-  if (element.scrollTop !== scrollTop) {
-    element.scrollTop = scrollTop
+  if (element.scrollTop !== targetTop) {
+    element.scrollTop = targetTop
   }
-  if (element.scrollLeft !== scrollLeft) {
-    element.scrollLeft = scrollLeft
+  if (element.scrollLeft !== targetLeft) {
+    element.scrollLeft = targetLeft
   }
-  const lockedTop = element.scrollTop
-  const lockedLeft = element.scrollLeft
+  let lockedTop = element.scrollTop
+  let lockedLeft = element.scrollLeft
 
   // The scrollbar width changes with zoom or devtools, which resizes the window width. Height-only
   // resizes (mobile URL bar collapsing) cannot change it, so they must not unlock and relock.
@@ -154,8 +145,22 @@ function lockScroller(element: HTMLElement, isPage: boolean): () => void {
       return
     }
     lastWidth = win?.innerWidth
+    if (element.scrollTop !== lockedTop) {
+      targetTop = element.scrollTop
+    }
+    if (element.scrollLeft !== lockedLeft) {
+      targetLeft = element.scrollLeft
+    }
     unlock()
     lock()
+    if (element.scrollTop !== targetTop) {
+      element.scrollTop = targetTop
+    }
+    if (element.scrollLeft !== targetLeft) {
+      element.scrollLeft = targetLeft
+    }
+    lockedTop = element.scrollTop
+    lockedLeft = element.scrollLeft
   }
   if (isPage && !hasOverlayScrollbars) {
     win?.addEventListener('resize', onResize)
@@ -164,8 +169,8 @@ function lockScroller(element: HTMLElement, isPage: boolean): () => void {
   return () => {
     win?.removeEventListener?.('resize', onResize)
     // Keep the offset when it was changed while locked (programmatic scrolling).
-    const nextTop = element.scrollTop !== lockedTop ? element.scrollTop : scrollTop
-    const nextLeft = element.scrollLeft !== lockedLeft ? element.scrollLeft : scrollLeft
+    const nextTop = element.scrollTop !== lockedTop ? element.scrollTop : targetTop
+    const nextLeft = element.scrollLeft !== lockedLeft ? element.scrollLeft : targetLeft
     unlock()
     if (element.scrollTop !== nextTop) {
       element.scrollTop = nextTop

@@ -47,6 +47,17 @@ describe('getFocusableElements edge cases', () => {
     expect(ids).toEqual(['a', 'v', 'e'])
   })
 
+  it('excludes details, audio, video and contenteditable with an explicit tabindex="-1"', () => {
+    document.body.innerHTML = `<div id="c"><details id="d" tabindex="-1">text</details><audio controls id="a" tabindex="-1"></audio><video controls id="v" tabindex="-1"></video><div contenteditable id="e" tabindex="-1"></div><button id="b"></button></div>`
+    const c = document.getElementById('c')!
+    Object.defineProperty(c.querySelector('#e'), 'isContentEditable', {
+      configurable: true,
+      value: true,
+    })
+    const ids = getFocusableElements(c).map((el) => el.id)
+    expect(ids).toEqual(['b'])
+  })
+
   it('excludes display: contents candidates but keeps their descendants', () => {
     document.body.innerHTML = `<div id="c"><div id="w" tabindex="0" style="display:contents"><button id="b"></button></div></div>`
     const w = document.getElementById('w')!
