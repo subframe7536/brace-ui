@@ -434,6 +434,41 @@ describe('<ContextMenu.Root />', () => {
     })
   })
 
+  describe('prop: finalFocus', () => {
+    it.each([
+      ['omitted', undefined],
+      ['true', true],
+      ['a callback returning true', () => true],
+    ])(
+      'restores focus to the previously focused element when finalFocus is %s',
+      (_name, finalFocus) => {
+        render(() => (
+          <>
+            <button data-testid="surface">Surface</button>
+            <ContextMenu.Root>
+              <ContextMenu.Trigger>Area</ContextMenu.Trigger>
+              <ContextMenu.Portal>
+                <ContextMenu.Positioner>
+                  <ContextMenu.Popup finalFocus={finalFocus as any}>
+                    <ContextMenu.Item>Item</ContextMenu.Item>
+                  </ContextMenu.Popup>
+                </ContextMenu.Positioner>
+              </ContextMenu.Portal>
+            </ContextMenu.Root>
+          </>
+        ))
+
+        const surface = screen.getByTestId('surface')
+        surface.focus()
+        fireEvent.contextMenu(screen.getByText('Area'))
+        expect(screen.getByRole('menu')).toBeTruthy()
+        fireEvent.keyDown(document, { key: 'Escape' })
+        flush()
+        expect(document.activeElement).toBe(surface)
+      },
+    )
+  })
+
   describe('prop: preventScroll', () => {
     it('locks body scroll by default when open and releases it on close', () => {
       render(() => (

@@ -111,7 +111,10 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
     let target: HTMLElement | null | undefined
     if (action.type === 'element') {
       target = action.element
-    } else if (typeof finalFocus === 'function' || finalFocus === true) {
+    } else if (
+      (typeof finalFocus === 'function' || finalFocus === true) &&
+      untrack(ctx.parent).type !== 'context-menu'
+    ) {
       target = untrack(ctx.triggerElement)
     } else if (untrack(ctx.parent).type === 'context-menu') {
       // Return focus to the previously focused surface unless focus already moved elsewhere.
