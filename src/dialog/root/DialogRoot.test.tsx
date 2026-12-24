@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
-import { Show, createSignal, flush } from 'solid-js'
+import { For, Show, createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AlertDialog } from '../../alert-dialog'
@@ -1103,6 +1103,40 @@ describe('dialog.Root', () => {
   })
 
   describe('nested and sibling dialogs', () => {
+    it('closes the newest sibling dialog on Escape after an older one remounts its popup', async () => {
+      const [popupKey, setPopupKey] = createSignal(0)
+      render(() => (
+        <>
+          <Dialog.Root defaultOpen>
+            <Dialog.Portal>
+              <For each={[popupKey()]}>
+                {() => <Dialog.Popup initialFocus={false} data-testid="a" />}
+              </For>
+            </Dialog.Portal>
+          </Dialog.Root>
+          <Dialog.Root defaultOpen>
+            <Dialog.Portal>
+              <Dialog.Popup initialFocus={false} data-testid="b" />
+            </Dialog.Portal>
+          </Dialog.Root>
+        </>
+      ))
+
+      // Neither popup takes focus, so the remount can't move it and Escape reaches the document.
+      const popupA = screen.getByTestId('a')
+      setPopupKey(1)
+      flush()
+      expect(screen.getByTestId('a')).not.toBe(popupA)
+      expect(document.activeElement).toBe(document.body)
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('b')).toBeNull()
+      })
+      expect(screen.queryByTestId('a')).not.toBeNull()
+    })
+
     it('tracks nested dialogs and closes only the top dialog on Escape', () => {
       render(() => (
         <Dialog.Root defaultOpen>
