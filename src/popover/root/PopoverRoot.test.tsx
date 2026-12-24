@@ -3811,3 +3811,87 @@ describe('audit regression F12 & F13: Popover multi-touch outside drag and modal
     expect(screen.queryByTestId('popup')).toBeNull()
   })
 })
+
+describe('<Popover.Root /> trigger press and nested press edge cases', () => {
+  function pressTrigger(trigger: HTMLElement) {
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseDown(trigger)
+    fireEvent.pointerUp(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseUp(trigger)
+    fireEvent.click(trigger, { detail: 1 })
+    flush()
+  }
+
+  it('closes when that trigger is pressed after a controlled open without a trigger', () => {
+    const [open, setOpen] = createSignal(false)
+    render(() => (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Open externally
+        </button>
+        <Popover.Root open={open()} onOpenChange={setOpen}>
+          <Popover.Trigger>Trigger A</Popover.Trigger>
+          <Popover.Trigger>Trigger B</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup">Content</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </>
+    ))
+    const triggerA = screen.getByRole('button', { name: 'Trigger A' })
+
+    pressTrigger(triggerA)
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+    pressTrigger(triggerA)
+    expect(screen.queryByTestId('popup')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open externally' }))
+    flush()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    pressTrigger(triggerA)
+    expect(screen.queryByTestId('popup')).toBeNull()
+  })
+
+  it('keeps the parent popover open when press starts in nested popover and ends outside', () => {
+    render(() => (
+      <div>
+        <button type="button" data-testid="outside">
+          Outside
+        </button>
+        <Popover.Root defaultOpen>
+          <Popover.Trigger>Parent</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="parent-popup">
+                <Popover.Root defaultOpen>
+                  <Popover.Trigger>Child</Popover.Trigger>
+                  <Popover.Portal>
+                    <Popover.Positioner>
+                      <Popover.Popup data-testid="child-popup">Child content</Popover.Popup>
+                    </Popover.Positioner>
+                  </Popover.Portal>
+                </Popover.Root>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </div>
+    ))
+
+    const childPopup = screen.getByTestId('child-popup')
+    const outside = screen.getByTestId('outside')
+
+    fireEvent.pointerDown(childPopup, { pointerType: 'mouse', button: 0 })
+    fireEvent.mouseDown(childPopup, { button: 0 })
+    fireEvent.pointerUp(outside, { pointerType: 'mouse', button: 0 })
+    fireEvent.mouseUp(outside, { button: 0 })
+    fireEvent.click(outside)
+    flush()
+
+    expect(screen.queryByTestId('parent-popup')).not.toBeNull()
+    expect(screen.queryByTestId('child-popup')).not.toBeNull()
+  })
+})
