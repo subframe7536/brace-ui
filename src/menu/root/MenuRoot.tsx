@@ -448,6 +448,12 @@ export function MenuRootInternal<Payload = unknown>(
   )
   let openedByKeyboard = false
   let closeInteractionType: InteractionType = ''
+  // Each open starts without a closing interaction, including opens driven by the `open` prop.
+  createEffect(open, (isOpen) => {
+    if (isOpen) {
+      closeInteractionType = ''
+    }
+  })
   const [activeHoverConfig, setActiveHoverConfig] = createSignal<MenuHoverConfig>({
     openOnHover: false,
     closeDelay: 0,
