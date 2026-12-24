@@ -1316,6 +1316,90 @@ describe('<Autocomplete.Root />', () => {
       expect(screen.queryByRole('listbox')).toBeNull()
     })
 
+    it('ignores actionsRef unmount() while the popup is open', () => {
+      let actions: Autocomplete.Root.Actions | undefined
+      const onOpenChange = vi.fn()
+      const onOpenChangeComplete = vi.fn()
+      render(() => (
+        <TestAutocomplete
+          defaultOpen
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChange={onOpenChange}
+          onOpenChangeComplete={onOpenChangeComplete}
+        />
+      ))
+      flush()
+      const popup = screen.getByRole('listbox')
+
+      actions?.unmount()
+      flush()
+      expect(screen.getByRole('listbox')).toBe(popup)
+      expect(screen.getByRole('combobox').getAttribute('aria-expanded')).toBe('true')
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false)
+    })
+
+    it('defers onOpenChangeComplete(false) until actionsRef unmount() after an opt-out', () => {
+      let actions: Autocomplete.Root.Actions | undefined
+      const onOpenChangeComplete = vi.fn()
+      render(() => (
+        <TestAutocomplete
+          defaultOpen
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChangeComplete={onOpenChangeComplete}
+          onOpenChange={(nextOpen, details) => {
+            if (!nextOpen) {
+              details.preventUnmountOnClose()
+            }
+          }}
+        />
+      ))
+      flush()
+
+      actions?.close()
+      flush()
+      expect(screen.queryByRole('listbox')).not.toBeNull()
+      expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false)
+
+      actions?.unmount()
+      actions?.unmount()
+      flush()
+      expect(screen.queryByRole('listbox')).toBeNull()
+      expect(onOpenChangeComplete.mock.calls.filter(([o]) => !o)).toHaveLength(1)
+    })
+
+    it('ignores an opt-out on a canceled close', () => {
+      let cancel = true
+      let actions: Autocomplete.Root.Actions | undefined
+      render(() => (
+        <TestAutocomplete
+          defaultOpen
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChange={(nextOpen, details) => {
+            if (!nextOpen && cancel) {
+              details.preventUnmountOnClose()
+              details.cancel()
+            }
+          }}
+        />
+      ))
+      flush()
+
+      actions?.close()
+      flush()
+      expect(screen.getByRole('combobox').getAttribute('aria-expanded')).toBe('true')
+      cancel = false
+      actions?.close()
+      flush()
+      expect(screen.queryByRole('listbox')).toBeNull()
+    })
+
     it('supports preventUnmountOnClose and actionsRef unmount()', () => {
       let actions: Autocomplete.Root.Actions | undefined
       render(() => (
