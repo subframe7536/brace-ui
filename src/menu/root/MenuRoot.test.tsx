@@ -4473,3 +4473,146 @@ describe('escape focus delegation and allowPropagation (C6)', () => {
     })
   })
 })
+
+function NestedParityMenu(props: any) {
+  return (
+    <Menu.Root {...props.root}>
+      <Menu.Trigger>Open</Menu.Trigger>
+      <Menu.Portal keepMounted={props.keep}>
+        <Menu.Positioner>
+          <Menu.Popup data-testid="popup">
+            <Menu.Item>First</Menu.Item>
+            <Menu.SubmenuRoot {...props.sub}>
+              <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup data-testid="submenu-popup">
+                    <Menu.Item>Sub item</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.SubmenuRoot>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+}
+
+describe('<Menu.Root /> submenu closing and focus parity', () => {
+  it('closes an open submenu with a sibling reason when its controlled parent closes', () => {
+    const sub = vi.fn<(...args: Array<any>) => any>()
+    const [open, setOpen] = createSignal(true)
+    render(() => (
+      <NestedParityMenu
+        keep
+        root={{
+          get open() {
+            return open()
+          },
+        }}
+        sub={{ defaultOpen: true, onOpenChange: sub }}
+      />
+    ))
+    expect(screen.queryByTestId('submenu-popup')).not.toBeNull()
+    setOpen(false)
+    flush()
+    expect(sub.mock.lastCall?.[0]).toBe(false)
+    expect(sub.mock.lastCall?.[1].reason).toBe('sibling-open')
+  })
+
+  it('closes an open submenu with imperativeAction when the parent closes through actionsRef', () => {
+    let actions: any
+    const sub = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <NestedParityMenu
+        root={{ actionsRef: (a: any) => (actions = a) }}
+        sub={{ onOpenChange: sub }}
+      />
+    ))
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'More' }))
+    expect(screen.queryByTestId('submenu-popup')).not.toBeNull()
+    sub.mockClear()
+    actions.close()
+    flush()
+    expect(screen.queryByTestId('submenu-popup')).toBeNull()
+    expect(sub).toHaveBeenCalledTimes(1)
+    expect(sub.mock.calls[0]![1].reason).toBe('imperative-action')
+  })
+
+  it('opens a focused submenu trigger with Space when not typing', () => {
+    render(() => <NestedParityMenu root={{ defaultOpen: true }} />)
+    const st = screen.getByRole('menuitem', { name: 'More' })
+    st.focus()
+    fireEvent.keyDown(st, { key: ' ' })
+    fireEvent.keyUp(st, { key: ' ' })
+    flush()
+    expect(screen.queryByTestId('submenu-popup')).not.toBeNull()
+  })
+
+  it('closes only a hover-opened submenu on Escape while focus stays on its trigger', () => {
+    vi.useFakeTimers()
+    render(() => <NestedParityMenu root={{ defaultOpen: true }} sub={{}} />)
+    const st = screen.getByRole('menuitem', { name: 'More' })
+    fireEvent.pointerEnter(st, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(st)
+    fireEvent.pointerMove(st, { pointerType: 'mouse' })
+    fireEvent.mouseMove(st)
+    vi.advanceTimersByTime(300)
+    flush()
+    expect(screen.queryByTestId('submenu-popup')).not.toBeNull()
+    st.focus()
+    fireEvent.keyDown(st, { key: 'Escape' })
+    flush()
+    expect(screen.queryByTestId('submenu-popup')).toBeNull()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+    vi.useRealTimers()
+  })
+
+  it('keeps focus in the menu when a Shift+Tab close is canceled', () => {
+    const onOpenChange = vi.fn<(open: boolean, details: any) => void>((_o: boolean, d: any) => {
+      if (d.reason === 'focus-out') {
+        d.cancel()
+      }
+    })
+    render(() => <NestedParityMenu root={{ onOpenChange }} />)
+    const trigger = screen.getByRole('button', { name: 'Open' })
+    fireEvent.click(trigger)
+    const menu = screen.getByRole('menu')
+    menu.focus()
+    fireEvent.keyDown(menu, { key: 'Tab', shiftKey: true })
+    flush()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+    expect(menu.contains(document.activeElement)).toBe(true)
+  })
+
+  it('does not close the parent menu when Escape is pressed in a submenu by default', () => {
+    render(() => <NestedParityMenu root={{ defaultOpen: true }} sub={{ defaultOpen: true }} />)
+    fireEvent.keyDown(screen.getByTestId('submenu-popup'), { key: 'Escape' })
+    flush()
+    expect(screen.queryByTestId('submenu-popup')).toBeNull()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+  })
+
+  it('closes with a detail === 0 click event on keyboard item activation', () => {
+    const od = vi.fn<(...args: Array<any>) => any>()
+    render(() => <NestedParityMenu root={{ defaultOpen: true, onOpenChange: od }} />)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'First' }), { detail: 0 })
+    flush()
+    expect(od.mock.lastCall?.[1].reason).toBe('item-press')
+    expect(screen.queryByTestId('popup')).toBeNull()
+  })
+
+  it('does not close after hovering out of a popup opened externally', () => {
+    vi.useFakeTimers()
+    render(() => <NestedParityMenu root={{ defaultOpen: true }} />)
+    const popup = screen.getByTestId('popup')
+    fireEvent.pointerEnter(popup)
+    fireEvent.pointerLeave(popup)
+    vi.advanceTimersByTime(1000)
+    flush()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+    vi.useRealTimers()
+  })
+})

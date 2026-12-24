@@ -163,7 +163,7 @@ export interface MenuRootContextValue<Payload = unknown> {
     triggerEl?: HTMLElement,
     options?: { triggerId?: string | null; payload?: Payload; instant?: MenuInstantType },
   ) => boolean
-  closeTree: (reason: MenuRootChangeEventReason, event?: Event) => void
+  closeTree: (reason: MenuRootChangeEventReason, event?: Event) => boolean
   scheduleHoverOpen: (
     delay: number,
     event: Event,
