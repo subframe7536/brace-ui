@@ -18,6 +18,7 @@ import {
   isNode,
 } from '../../internals/overlay/dom'
 import {
+  attachPopupFocusRestoration,
   containFocusInContainer,
   focusContent,
   focusTrigger,
@@ -194,6 +195,17 @@ export function createDialogPopupBehavior(
           release()
         }
       }
+    },
+  )
+
+  // Keep focus in the popup when the focused element inside it is removed.
+  createEffect(
+    () => (ctx.open() ? el() : undefined),
+    (node) => {
+      if (!node) {
+        return
+      }
+      return attachPopupFocusRestoration(node, () => untrack(ctx.open))
     },
   )
 

@@ -15,6 +15,7 @@ import {
 import {
   containFocusInContainer,
   focusContent,
+  attachPopupFocusRestoration,
   focusTrigger,
   focusWithoutScrolling,
   getClosestFocusableElement,
@@ -144,6 +145,17 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
         return
       }
       return untrack(() => pushOverlayLayer(ctx.layerEntry))
+    },
+  )
+
+  // Keep focus in the popup when the focused element inside it is removed.
+  createEffect(
+    () => (ctx.open() ? el() : undefined),
+    (node) => {
+      if (!node) {
+        return
+      }
+      return attachPopupFocusRestoration(node, () => untrack(ctx.open))
     },
   )
 

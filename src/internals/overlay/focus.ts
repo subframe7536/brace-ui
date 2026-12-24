@@ -506,3 +506,57 @@ export function containFocusInContainer(
     firstFocusable.focus()
   }
 }
+
+/**
+ * Returns focus to the popup when the focused element inside it is removed or hidden, so focus is
+ * not lost to the body. Mirrors the `restoreFocus="popup"` mode of Base UI's focus manager.
+ * Browsers fire `focusout` for the removed element, and focus is checked after a microtask once
+ * the removal has completed.
+ */
+export function attachPopupFocusRestoration(
+  popup: HTMLElement,
+  isActive: () => boolean,
+): () => void {
+  let frame: number | undefined
+
+  const handleFocusOut = (event: FocusEvent): void => {
+    const target = isNode(event.target) ? event.target : null
+    const doc = popup.ownerDocument
+    queueMicrotask(() => {
+      if (!isActive() || !popup.isConnected) {
+        return
+      }
+      const targetIsVisible =
+        target !== null &&
+        isHTMLElement(target) &&
+        target.isConnected &&
+        (doc.defaultView ?? window).getComputedStyle(target).display !== 'none'
+      if (targetIsVisible || getActiveElement(doc) !== doc.body) {
+        return
+      }
+      popup.focus()
+      // Removing the element on pointerdown makes the browser move focus right after the call
+      // above, so re-focus on the next frame while focus is still lost.
+      const win = doc.defaultView ?? window
+      if (frame !== undefined) {
+        win.cancelAnimationFrame(frame)
+      }
+      frame = win.requestAnimationFrame(() => {
+        frame = undefined
+        const active = getActiveElement(doc)
+        if (isActive() && popup.isConnected && (!active || active === doc.body)) {
+          popup.focus()
+        }
+      })
+    })
+  }
+
+  popup.addEventListener('focusout', handleFocusOut)
+  return () => {
+    popup.removeEventListener('focusout', handleFocusOut)
+    if (frame !== undefined) {
+      ;(popup.ownerDocument.defaultView ?? window).cancelAnimationFrame(frame)
+      frame = undefined
+    }
+  }
+}
