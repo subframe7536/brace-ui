@@ -965,9 +965,9 @@ describe('<Combobox.Item /> virtualized registration', () => {
       const items = Combobox.useFilteredItems<string>()
       return (
         <>
-          {items.slice(2, 4).map((item) => (
-            <Combobox.Item value={item}>{item}</Combobox.Item>
-          ))}
+          <For each={items.slice(2, 4)}>
+            {(item) => <Combobox.Item value={item()}>{item()}</Combobox.Item>}
+          </For>
         </>
       )
     }
