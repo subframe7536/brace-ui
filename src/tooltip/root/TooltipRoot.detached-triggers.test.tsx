@@ -1,9 +1,11 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
+import type { JSX } from '@solidjs/web'
 import { Show, createSignal, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { REASONS } from '../../internals/reasons'
 import { Tooltip } from '../index'
+import type { TooltipHandle } from '../store/TooltipHandle'
 
 describe('<Tooltip.Root /> detached triggers', () => {
   beforeEach(() => {
@@ -646,5 +648,135 @@ describe('audit regressions C7 & C8: Tooltip hover cancel, canceled switch, and 
     handle.openWithPayload('direct')
     flush()
     expect(screen.getByTestId('c8-tooltip-popup').textContent).toBe('direct')
+  })
+})
+
+describe('<Tooltip.Root /> detached trigger press and disabled handoff', () => {
+  function renderDisabledHandoff(trigger2: (handle: TooltipHandle<number>) => JSX.Element) {
+    const handle = Tooltip.createHandle<number>()
+    render(() => (
+      <div>
+        <Tooltip.Trigger handle={handle} payload={1} delay={0}>
+          Trigger 1
+        </Tooltip.Trigger>
+        {trigger2(handle)}
+        <Tooltip.Root handle={handle}>
+          {({ payload }) => (
+            <Tooltip.Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Popup>
+                  <span data-testid="content">{payload}</span>
+                </Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          )}
+        </Tooltip.Root>
+      </div>
+    ))
+    return {
+      trigger1: screen.getByRole('button', { name: 'Trigger 1' }),
+      trigger2: screen.getByRole('button', { name: 'Trigger 2' }),
+    }
+  }
+
+  it('closes a cursor-tracking tooltip when an inactive trigger is pressed', () => {
+    const handle = Tooltip.createHandle()
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <div>
+        <Tooltip.Trigger handle={handle} id="trigger-1">
+          Trigger 1
+        </Tooltip.Trigger>
+        <Tooltip.Trigger handle={handle} id="trigger-2">
+          Trigger 2
+        </Tooltip.Trigger>
+        <Tooltip.Root handle={handle} trackCursorAxis="both" onOpenChange={onOpenChange}>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup data-testid="popup">Content</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      </div>
+    ))
+
+    handle.open('trigger-1')
+    flush()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    const trigger2 = screen.getByRole('button', { name: 'Trigger 2' })
+    fireEvent.pointerDown(trigger2, { pointerType: 'touch' })
+    fireEvent.click(trigger2)
+    flush()
+
+    expect(screen.queryByTestId('popup')).toBeNull()
+    expect(onOpenChange.mock.lastCall?.[1]?.reason).toBe(REASONS.triggerPress)
+  })
+
+  it('should close when hovering a disabled trigger while another trigger is open', () => {
+    const { trigger1, trigger2 } = renderDisabledHandoff((handle) => (
+      <Tooltip.Trigger handle={handle} payload={2} disabled>
+        Trigger 2
+      </Tooltip.Trigger>
+    ))
+
+    fireEvent.mouseEnter(trigger1)
+    fireEvent.mouseMove(trigger1)
+    flush()
+    expect(screen.getByTestId('content').textContent).toBe('1')
+
+    fireEvent.mouseLeave(trigger1)
+    fireEvent.mouseEnter(trigger2)
+    fireEvent.mouseMove(trigger2)
+    flush()
+
+    expect(screen.queryByTestId('content')).toBeNull()
+    expect(trigger2.hasAttribute('data-popup-open')).toBe(false)
+  })
+
+  it('should close when focusing a disabled trigger while another trigger is open', () => {
+    const { trigger1, trigger2 } = renderDisabledHandoff((handle) => (
+      <Tooltip.Trigger handle={handle} payload={2} disabled>
+        Trigger 2
+      </Tooltip.Trigger>
+    ))
+
+    trigger1.focus()
+    flush()
+    expect(screen.getByTestId('content').textContent).toBe('1')
+
+    trigger2.focus()
+    flush()
+
+    expect(screen.queryByTestId('content')).toBeNull()
+    expect(trigger2.hasAttribute('data-popup-open')).toBe(false)
+  })
+
+  it('should switch to a rendered disabled button trigger when trigger hover is enabled', () => {
+    const { trigger1, trigger2 } = renderDisabledHandoff((handle) => (
+      <Tooltip.Trigger
+        handle={handle}
+        payload={2}
+        delay={0}
+        render={(props) => (
+          <button {...props} type="button" disabled>
+            Trigger 2
+          </button>
+        )}
+      />
+    ))
+
+    fireEvent.mouseEnter(trigger1)
+    fireEvent.mouseMove(trigger1)
+    flush()
+    expect(screen.getByTestId('content').textContent).toBe('1')
+
+    fireEvent.mouseLeave(trigger1)
+    fireEvent.mouseEnter(trigger2)
+    fireEvent.mouseMove(trigger2)
+    flush()
+
+    expect(screen.getByTestId('content').textContent).toBe('2')
+    expect(trigger2.hasAttribute('data-popup-open')).toBe(true)
   })
 })

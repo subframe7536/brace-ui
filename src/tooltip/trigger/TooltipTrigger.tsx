@@ -331,7 +331,8 @@ export function TooltipTrigger<Payload = unknown>(
     if (untrack(closeOnClick)) {
       clearNestedTriggerOpenTimer()
       ctx.cancelPendingOpen()
-      if (untrack(isOpenedByThisTrigger)) {
+      // Active and inactive triggers share the same press dismissal.
+      if (untrack(ctx.open)) {
         ctx.setOpen(
           false,
           createOverlayChangeEventDetails(REASONS.triggerPress, event, untrack(triggerEl)),
@@ -348,7 +349,8 @@ export function TooltipTrigger<Payload = unknown>(
     if (untrack(closeOnClick)) {
       clearNestedTriggerOpenTimer()
       ctx.cancelPendingOpen()
-      if (untrack(isOpenedByThisTrigger)) {
+      // Active and inactive triggers share the same press dismissal.
+      if (untrack(ctx.open)) {
         ctx.setOpen(
           false,
           createOverlayChangeEventDetails(REASONS.triggerPress, event, untrack(triggerEl)),
