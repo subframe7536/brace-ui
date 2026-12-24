@@ -78,4 +78,63 @@ describe('createInitialLiveRegionTextMutation', () => {
     flush()
     expect(getByTestId('status').firstChild?.nodeValue).toBe('Ready\u2060')
   })
+
+  it('does nothing when the element has no text', () => {
+    const { getByTestId } = render(() => <Status text="" />)
+    flush()
+
+    expect(getByTestId('status').textContent).toBe('')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('marks the last non-empty text node and skips empty ones', () => {
+    function Multi() {
+      const ref = createInitialLiveRegionTextMutation<HTMLDivElement>()
+      return (
+        <div ref={ref} data-testid="multi">
+          <span>First</span>
+          <span>Second</span>
+        </div>
+      )
+    }
+    const { getByTestId } = render(() => <Multi />)
+    flush()
+
+    const root = getByTestId('multi')
+    const [first, second] = Array.from(root.querySelectorAll('span'))
+    const empty = document.createTextNode('')
+    root.append(empty)
+    expect(first!.firstChild?.nodeValue).toBe('First')
+    expect(second!.firstChild?.nodeValue).toBe('Second\u2060')
+    expect(empty.nodeValue).toBe('')
+  })
+
+  it('does not overwrite text that changes before the reset', () => {
+    const { getByTestId } = render(() => <Status />)
+    flush()
+
+    const text = getByTestId('status').firstChild as Text
+    text.nodeValue = 'Changed'
+    vi.advanceTimersByTime(INITIAL_LIVE_REGION_TEXT_MUTATION_RESET_DELAY)
+    expect(text.nodeValue).toBe('Changed')
+  })
+
+  it('does not restore on unmount when the text changed', () => {
+    const { getByTestId, unmount } = render(() => <Status />)
+    flush()
+
+    const text = getByTestId('status').firstChild as Text
+    text.nodeValue = 'Changed'
+    unmount()
+    expect(text.nodeValue).toBe('Changed')
+  })
+
+  it('does not restore early before the delay elapses', () => {
+    const { getByTestId } = render(() => <Status />)
+    flush()
+
+    const text = getByTestId('status').firstChild as Text
+    vi.advanceTimersByTime(INITIAL_LIVE_REGION_TEXT_MUTATION_RESET_DELAY - 1)
+    expect(text.nodeValue).toBe('Ready\u2060')
+  })
 })

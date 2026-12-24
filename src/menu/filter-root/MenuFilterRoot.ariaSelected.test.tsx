@@ -26,6 +26,7 @@ describe('<Menu.Item /> aria-selected for Safari VoiceOver', () => {
                   <Menu.RadioGroup>
                     <Menu.RadioItem value="a">Cherry</Menu.RadioItem>
                   </Menu.RadioGroup>
+                  <Menu.LinkItem href="#x">Docs</Menu.LinkItem>
                   <Menu.SubmenuRoot>
                     <Menu.SubmenuTrigger>Share</Menu.SubmenuTrigger>
                     <Menu.Portal>
@@ -53,11 +54,12 @@ describe('<Menu.Item /> aria-selected for Safari VoiceOver', () => {
     flush()
   }
 
-  function items(): [HTMLElement, HTMLElement, HTMLElement, HTMLElement] {
+  function items(): [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement] {
     return [
       screen.getByRole('menuitem', { name: 'Apple' }),
       screen.getByRole('menuitemcheckbox', { name: 'Banana' }),
       screen.getByRole('menuitemradio', { name: 'Cherry' }),
+      screen.getByRole('menuitem', { name: 'Docs' }),
       screen.getByRole('menuitem', { name: 'Share' }),
     ]
   }
@@ -68,9 +70,9 @@ describe('<Menu.Item /> aria-selected for Safari VoiceOver', () => {
     input.focus()
     flush()
     highlight(input, 1)
-    const [apple, checkbox, radio, submenu] = items()
+    const [apple, checkbox, radio, link, submenu] = items()
     expect(apple.getAttribute('aria-selected')).toBe('true')
-    for (const item of [checkbox, radio, submenu]) {
+    for (const item of [checkbox, radio, link, submenu]) {
       expect(item.hasAttribute('aria-selected')).toBe(false)
     }
 
@@ -82,6 +84,11 @@ describe('<Menu.Item /> aria-selected for Safari VoiceOver', () => {
     expect(radio.getAttribute('aria-selected')).toBe('true')
 
     highlight(input, 1)
+    expect(radio.hasAttribute('aria-selected')).toBe(false)
+    expect(link.getAttribute('aria-selected')).toBe('true')
+
+    highlight(input, 1)
+    expect(link.hasAttribute('aria-selected')).toBe(false)
     expect(submenu.getAttribute('aria-selected')).toBe('true')
   })
 
@@ -107,6 +114,24 @@ describe('<Menu.Item /> aria-selected for Safari VoiceOver', () => {
     input.blur()
     flush()
     expect(apple.hasAttribute('aria-selected')).toBe(false)
+  })
+
+  it('omits aria-selected on every highlighted item type when the input is blurred', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(WEBKIT_UA)
+    const input = renderMenu()
+    input.focus()
+    flush()
+    const all = items()
+    for (const item of all) {
+      highlight(input, 1)
+      expect(item.getAttribute('aria-selected')).toBe('true')
+      input.blur()
+      flush()
+      expect(item.hasAttribute('aria-selected')).toBe(false)
+      input.focus()
+      flush()
+      expect(item.getAttribute('aria-selected')).toBe('true')
+    }
   })
 
   it('omits aria-selected when no item is highlighted', () => {

@@ -830,6 +830,35 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       }
     })
 
+    it('removes the inset variable instead of setting 0px when a scrolled visual viewport has no focused input', () => {
+      const inner = mockWindowInnerHeight(800)
+      const vv = mockVisualViewport(500)
+
+      try {
+        render(() => (
+          <Drawer.Root open modal={false}>
+            <Drawer.VirtualKeyboardProvider>
+              <Drawer.Portal>
+                <Drawer.Viewport data-testid="viewport">
+                  <Drawer.Popup>
+                    <input data-testid="input" type="text" />
+                  </Drawer.Popup>
+                </Drawer.Viewport>
+              </Drawer.Portal>
+            </Drawer.VirtualKeyboardProvider>
+          </Drawer.Root>
+        ))
+
+        const viewport = screen.getByTestId('viewport')
+        vv.scroll(250, 500)
+        expect(viewport.style.getPropertyValue('--drawer-keyboard-inset')).toBe('')
+        expect(viewport.style.cssText).not.toContain('--drawer-keyboard-inset')
+      } finally {
+        vv.restore()
+        inner.restore()
+      }
+    })
+
     it('resets inset to 0px when visualViewport expands back to full window height', () => {
       const inner = mockWindowInnerHeight(800)
       const vv = mockVisualViewport(500)
