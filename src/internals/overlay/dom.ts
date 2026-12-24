@@ -126,21 +126,18 @@ export function getComposedParent(node: Node): Node | null {
 }
 
 export function containsComposed(container: Element, target: Node): boolean {
-  if (container === target || container.contains(target)) {
+  // Native `contains` first, then walk out of shadow roots (mirrors upstream `contains`).
+  if (container.contains(target)) {
     return true
   }
-  if (container.getRootNode() === target.getRootNode()) {
-    return false
-  }
-
-  const visited = new Set<Node>()
-  let current: Node | null = target
-  while (current && !visited.has(current)) {
-    if (current === container) {
-      return true
+  if (target.getRootNode().nodeType === 11) {
+    let next: Node | null = target
+    while (next) {
+      if (container === next) {
+        return true
+      }
+      next = next.parentNode ?? (next as unknown as ShadowRoot).host ?? null
     }
-    visited.add(current)
-    current = getComposedParent(current)
   }
 
   return false

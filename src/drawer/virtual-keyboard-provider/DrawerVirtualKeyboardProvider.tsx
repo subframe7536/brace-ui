@@ -807,8 +807,7 @@ function isKeyboardInputElement(element: HTMLElement): boolean {
   ) {
     // Disabled controls can't focus or open the keyboard, so tap-to-focus must skip them,
     // otherwise the dispatched click fires handlers a native tap on a disabled control never would.
-    // Read-only fields never open the software keyboard either (deviation from upstream).
-    return !element.matches(':disabled') && !(element as HTMLInputElement).readOnly
+    return !element.matches(':disabled')
   }
 
   return false

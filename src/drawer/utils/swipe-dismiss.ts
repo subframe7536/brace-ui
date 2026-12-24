@@ -57,20 +57,17 @@ export function ownerWindow(node: Node | null | undefined): Window {
   return ownerDocument(node).defaultView ?? window
 }
 
-export function closestComposed(target: Element | null, selector: string): Element | null {
-  if (!target) {
-    return null
-  }
-  const direct = target.closest(selector)
-  if (direct) {
-    return direct
-  }
-  let current: Node | null = target
+export function closestComposed(target: Node | null | undefined, selector: string): Element | null {
+  // Mirrors upstream `closest`: walk the composed tree through slots and shadow roots.
+  let current = target
   while (current) {
     if (isElement(current) && current.matches(selector)) {
       return current
     }
-    current = getComposedParent(current)
+    current =
+      (current as Element).assignedSlot ??
+      current.parentNode ??
+      (current.nodeType === 11 ? (current as ShadowRoot).host : null)
   }
   return null
 }
@@ -83,17 +80,9 @@ export function getElementAtPoint(
   if (!root) {
     return null
   }
-  if ('elementFromPoint' in root && typeof (root as Document).elementFromPoint === 'function') {
-    try {
-      const el = (root as Document).elementFromPoint(x, y)
-      if (el) {
-        return el
-      }
-    } catch {
-      // jsdom or detached shadow root may throw
-    }
-  }
-  return null
+  return 'elementFromPoint' in root && typeof (root as Document).elementFromPoint === 'function'
+    ? (root as Document).elementFromPoint(x, y)
+    : null
 }
 
 function isScrollableOnAxis(
@@ -104,7 +93,7 @@ function isScrollableOnAxis(
   const win = ownerWindow(element)
   const style = win.getComputedStyle(element)
   const overflow = axis === 'vertical' ? style.overflowY : style.overflowX
-  if (!/(auto|scroll|overlay)/.test(overflow)) {
+  if (overflow !== 'auto' && overflow !== 'scroll') {
     return false
   }
   // When `allowOverflowIntent` is true, a container that overflows only once extra space is

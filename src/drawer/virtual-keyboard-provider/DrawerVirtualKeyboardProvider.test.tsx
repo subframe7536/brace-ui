@@ -426,7 +426,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       }
     })
 
-    it('ignores readonly <input type="text">', () => {
+    it('tracks keyboard inset for readonly <input type="text">', () => {
       const inner = mockWindowInnerHeight(800)
       const vv = mockVisualViewport(500)
 
@@ -448,7 +448,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         screen.getByTestId('field').focus()
         expect(
           screen.getByTestId('viewport').style.getPropertyValue('--drawer-keyboard-inset'),
-        ).toBe('0px')
+        ).toBe('300px')
       } finally {
         vv.restore()
         inner.restore()
@@ -484,7 +484,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       }
     })
 
-    it('ignores readonly <textarea>', () => {
+    it('tracks keyboard inset for readonly <textarea>', () => {
       const inner = mockWindowInnerHeight(800)
       const vv = mockVisualViewport(500)
 
@@ -506,7 +506,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         screen.getByTestId('field').focus()
         expect(
           screen.getByTestId('viewport').style.getPropertyValue('--drawer-keyboard-inset'),
-        ).toBe('0px')
+        ).toBe('300px')
       } finally {
         vv.restore()
         inner.restore()
@@ -1389,7 +1389,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
       }
     })
 
-    it('resets inset to 0px when focusout moves to a readonly input', () => {
+    it('keeps the inset when focusout moves to a readonly input', () => {
       const inner = mockWindowInnerHeight(800)
       const vv = mockVisualViewport(500)
 
@@ -1416,7 +1416,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         input.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: roInput }))
         expect(
           screen.getByTestId('viewport').style.getPropertyValue('--drawer-keyboard-inset'),
-        ).toBe('0px')
+        ).toBe('300px')
       } finally {
         vv.restore()
         inner.restore()
@@ -2098,6 +2098,8 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
                     </button>
                     <input data-testid="checkbox" type="checkbox" />
                     <input data-testid="disabled" type="text" disabled />
+                    <input data-testid="readonly" type="text" readonly />
+                    <textarea data-testid="readonly-textarea" readonly />
                     <label data-testid="label" for="labelled">
                       Label
                     </label>
@@ -2810,6 +2812,16 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         for (const id of ['checkbox', 'disabled', 'button']) {
           const end = tap(screen.getByTestId(id))
           expect(end.defaultPrevented).toBe(false)
+        }
+      })
+
+      it('focuses a tapped readonly input and textarea like upstream', () => {
+        renderDrawer()
+        for (const id of ['readonly', 'readonly-textarea']) {
+          const field = screen.getByTestId(id)
+          const end = tap(field)
+          expect(end.defaultPrevented).toBe(true)
+          expect(document.activeElement).toBe(field)
         }
       })
 
