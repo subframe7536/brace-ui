@@ -92,7 +92,7 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
   const nativeButton = createMemo(() => props.nativeButton ?? false)
   const openOnHover = createMemo(() => props.openOnHover ?? true)
 
-  const { id, el, setEl, highlighted, isVisible, handleFocus } = createMenuItem({
+  const { id, el, setEl, highlighted, ariaSelected, isVisible, handleFocus } = createMenuItem({
     menuContext: parentMenu,
     idPrefix: 'menu-submenu-trigger',
     id: () => props.id,
@@ -258,6 +258,7 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
       state={state}
       id={id()}
       role="menuitem"
+      aria-selected={ariaSelected()}
       tabindex={highlighted() && !parentMenu()?.virtualFocus() ? 0 : -1}
       hidden={!isVisible() ? true : undefined}
       aria-haspopup="menu"

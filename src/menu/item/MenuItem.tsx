@@ -60,6 +60,7 @@ export function MenuItem(props: MenuItemProps): JSX.Element {
     id,
     setEl,
     highlighted,
+    ariaSelected,
     isVisible,
     handlePointerMove,
     handlePointerLeave,
@@ -119,6 +120,7 @@ export function MenuItem(props: MenuItemProps): JSX.Element {
       state={state}
       id={id()}
       role="menuitem"
+      aria-selected={ariaSelected()}
       tabindex={highlighted() && !ctx.virtualFocus() ? 0 : -1}
       hidden={!isVisible() ? true : undefined}
       aria-disabled={disabled() ? 'true' : undefined}
