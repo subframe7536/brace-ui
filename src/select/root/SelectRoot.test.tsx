@@ -1119,7 +1119,7 @@ describe('select.Root', () => {
       expect(onOpenChange.mock.calls[0]?.[1]?.reason).toBe(REASONS.imperativeAction)
     })
 
-    it('actionsRef.unmount() closes and unmounts an open select', () => {
+    it('actionsRef.unmount() keeps an open select open, matching Base UI', () => {
       let actions: SelectRootActions | undefined
       render(() => (
         <BasicSelect
@@ -1135,10 +1135,10 @@ describe('select.Root', () => {
       expect(screen.getByRole('listbox')).toBeTruthy()
       actions?.unmount()
       flush()
-      expect(screen.queryByRole('listbox')).toBeNull()
+      expect(screen.queryByRole('listbox')).toBeTruthy()
     })
 
-    it('actionsRef.unmount() fires onOpenChange(false) with imperative-action reason when open', () => {
+    it('actionsRef.unmount() does not fire onOpenChange while open', () => {
       const onOpenChange = vi.fn<(...args: Array<any>) => any>()
       let actions: SelectRootActions | undefined
       render(() => (
@@ -1154,8 +1154,7 @@ describe('select.Root', () => {
       ))
 
       actions?.unmount()
-      expect(onOpenChange).toHaveBeenCalledTimes(1)
-      expect(onOpenChange.mock.calls[0]?.[1]?.reason).toBe(REASONS.imperativeAction)
+      expect(onOpenChange).not.toHaveBeenCalled()
     })
 
     it('actionsRef.unmount() is a no-op when already closed', () => {
@@ -1243,6 +1242,187 @@ describe('select.Root', () => {
       actions?.unmount()
       flush()
       expect(screen.queryByRole('listbox')).toBeNull()
+    })
+  })
+
+  describe('manual unmount lifecycle', () => {
+    function Popup(props: {
+      defaultOpen?: boolean
+      open?: () => boolean
+      onOpenChange?: Select.Root.Props<string>['onOpenChange']
+      onOpenChangeComplete?: (open: boolean) => void
+      actionsRef?: (actions: SelectRootActions) => void
+    }) {
+      const [open, setOpen] = createSignal(props.defaultOpen ?? false)
+      return (
+        <Select.Root
+          open={props.open?.() ?? open()}
+          actionsRef={props.actionsRef}
+          onOpenChangeComplete={props.onOpenChangeComplete}
+          onOpenChange={(nextOpen, details) => {
+            props.onOpenChange?.(nextOpen, details)
+            if (!details.isCanceled) {
+              setOpen(nextOpen)
+            }
+          }}
+        >
+          <Select.Trigger />
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.Item value="apple">Apple</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      )
+    }
+
+    const closedCount = (fn: ReturnType<typeof vi.fn>) =>
+      fn.mock.calls.filter(([nextOpen]) => !nextOpen).length
+    const optOut = (open: boolean, details: { preventUnmountOnClose: () => void }) => {
+      if (!open) {
+        details.preventUnmountOnClose()
+      }
+    }
+
+    it('ignores `unmount` while the popup is open', () => {
+      let actions: SelectRootActions | undefined
+      const onOpenChangeComplete = vi.fn()
+      render(() => (
+        <Popup
+          defaultOpen
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChangeComplete={onOpenChangeComplete}
+        />
+      ))
+      const popup = screen.getByRole('listbox')
+
+      actions!.unmount()
+      flush()
+
+      expect(screen.getByRole('listbox')).toBe(popup)
+      expect(screen.getByRole('combobox', { hidden: true }).getAttribute('aria-expanded')).toBe('true')
+      expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false)
+    })
+
+    it('unmounts when `close` and `unmount` are called in one batch', () => {
+      let actions: SelectRootActions | undefined
+      const onOpenChangeComplete = vi.fn()
+      render(() => (
+        <Popup
+          defaultOpen
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChangeComplete={onOpenChangeComplete}
+          onOpenChange={optOut}
+        />
+      ))
+
+      actions!.close()
+      actions!.unmount()
+      flush()
+
+      expect(screen.queryByRole('listbox')).toBeNull()
+      expect(closedCount(onOpenChangeComplete)).toBe(1)
+    })
+
+    it('completes closing once when `unmount` is called twice in one batch', () => {
+      let actions: SelectRootActions | undefined
+      const onOpenChangeComplete = vi.fn()
+      render(() => (
+        <Popup
+          defaultOpen
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChangeComplete={onOpenChangeComplete}
+          onOpenChange={optOut}
+        />
+      ))
+
+      actions!.close()
+      flush()
+      expect(screen.queryByRole('listbox')).not.toBeNull()
+
+      actions!.unmount()
+      actions!.unmount()
+      flush()
+      expect(screen.queryByRole('listbox')).toBeNull()
+      expect(closedCount(onOpenChangeComplete)).toBe(1)
+    })
+
+    it('does not repeat the completion when `unmount` follows an automatic unmount', () => {
+      let actions: SelectRootActions | undefined
+      const onOpenChangeComplete = vi.fn()
+      render(() => (
+        <Popup
+          defaultOpen
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChangeComplete={onOpenChangeComplete}
+        />
+      ))
+
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
+      flush()
+      expect(screen.queryByRole('listbox')).toBeNull()
+      expect(closedCount(onOpenChangeComplete)).toBe(1)
+
+      actions!.unmount()
+      flush()
+      expect(closedCount(onOpenChangeComplete)).toBe(1)
+    })
+
+    it('ignores an opt-out on a canceled close', () => {
+      let cancel = true
+      render(() => (
+        <Popup
+          defaultOpen
+          onOpenChange={(nextOpen, details) => {
+            if (!nextOpen && cancel) {
+              details.preventUnmountOnClose()
+              details.cancel()
+            }
+          }}
+        />
+      ))
+
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
+      flush()
+      expect(screen.getByRole('combobox', { hidden: true }).getAttribute('aria-expanded')).toBe('true')
+      cancel = false
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
+      flush()
+      expect(screen.queryByRole('listbox')).toBeNull()
+    })
+
+    it('still unmounts on a later close after `unmount` was called while open', () => {
+      let actions: SelectRootActions | undefined
+      const onOpenChangeComplete = vi.fn()
+      render(() => (
+        <Popup
+          defaultOpen
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChangeComplete={onOpenChangeComplete}
+        />
+      ))
+
+      // A stale exit-animation callback can call `unmount()` after a quick reopen.
+      actions!.unmount()
+      flush()
+      expect(screen.queryByRole('listbox')).not.toBeNull()
+
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
+      flush()
+      expect(screen.queryByRole('listbox')).toBeNull()
+      expect(onOpenChangeComplete).toHaveBeenLastCalledWith(false)
     })
   })
 
