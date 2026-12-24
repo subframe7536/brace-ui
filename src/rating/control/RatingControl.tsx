@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { omit, untrack } from 'solid-js'
+import { createEffect, createSignal, omit, untrack } from 'solid-js'
 
 import { useFieldsetRootContext } from '../../fieldset/root/FieldsetRootContext'
 import { useDirection } from '../../internals/direction-context'
@@ -9,6 +9,7 @@ import { useLabelableContext } from '../../internals/labelable-provider'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
+import { warnOnceIfUnnamed } from '../../internals/warn-once'
 import type { RatingRoot } from '../root/RatingRoot'
 import { useRatingRootContext } from '../root/RatingRootContext'
 
@@ -43,6 +44,27 @@ export function RatingControl(props: RatingControlProps): JSX.Element {
   const labelable = useLabelableContext()
   const fieldset = useFieldsetRootContext(true)
   const direction = useDirection()
+  const [controlElement, setControlElement] = createSignal<HTMLElement | null>(null)
+
+  if (process.env.NODE_ENV !== 'production') {
+    createEffect(
+      () =>
+        [
+          controlElement(),
+          props['aria-labelledby'],
+          props['aria-label'],
+          labelId(),
+          labelable.labelId(),
+          fieldset?.legendId(),
+        ] as const,
+      ([element]) =>
+        warnOnceIfUnnamed(
+          element,
+          'Rating radiogroup has no accessible name. Provide `aria-label`, `aria-labelledby`, ' +
+            'a `Rating.Label`, a `Field.Label`, or a `Fieldset.Legend`.',
+        ),
+    )
+  }
 
   const { ariaInvalid, ariaDescribedBy } = resolveFieldAriaProps({
     validation: field.validation,
@@ -198,6 +220,7 @@ export function RatingControl(props: RatingControlProps): JSX.Element {
 
   const rest = omit(
     props,
+    'ref',
     'aria-labelledby',
     'aria-describedby',
     'aria-invalid',
@@ -212,6 +235,7 @@ export function RatingControl(props: RatingControlProps): JSX.Element {
       defaultTag="div"
       state={state}
       role="radiogroup"
+      ref={[props.ref, (el: HTMLElement) => setControlElement(el)]}
       aria-orientation={orientation()}
       aria-disabled={disabled() ? 'true' : undefined}
       aria-readonly={readOnly() ? 'true' : undefined}

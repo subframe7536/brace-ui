@@ -18,7 +18,7 @@ export function ResizableVerticalDemo() {
         >
           Top
         </Resizable.Panel>
-        <Resizable.Handle class={VERTICAL_HANDLE_CLASS} />
+        <Resizable.Handle aria-label="Resize panels" class={VERTICAL_HANDLE_CLASS} />
         <Resizable.Panel
           id="bottom"
           min={20}
