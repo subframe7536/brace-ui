@@ -297,6 +297,84 @@ describe('select.Positioner', () => {
     expect(list.scrollTop).toBe(410)
   })
 
+  it('grows a bottom-anchored popup as the list is scrolled', async () => {
+    mockViewport(1200, 900)
+
+    let posEl: HTMLElement | undefined
+    render(() => (
+      <Select.Root defaultOpen defaultValue="mid">
+        <Select.Trigger
+          data-testid="trigger"
+          ref={(el) => {
+            el.getBoundingClientRect = () => new DOMRect(400, 400, 240, 32)
+          }}
+        >
+          <Select.Value
+            data-testid="value"
+            ref={(el) => {
+              el.getBoundingClientRect = () => new DOMRect(409, 408, 160, 16)
+            }}
+          />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner
+            data-testid="pos"
+            ref={(el) => {
+              posEl = el
+              el.getBoundingClientRect = () =>
+                new DOMRect(0, 0, 260, Number.parseFloat(el.style.height || '') || 600)
+            }}
+          >
+            <Select.Popup data-testid="popup">
+              <Select.List
+                data-testid="list"
+                ref={(el) => {
+                  Object.defineProperty(el, 'scrollHeight', { configurable: true, get: () => 1600 })
+                  Object.defineProperty(el, 'clientHeight', {
+                    configurable: true,
+                    get: () => {
+                      const h = Number.parseFloat(posEl?.style.height || '')
+                      return Number.isFinite(h) ? Math.min(1600, h) : 1600
+                    },
+                  })
+                }}
+              >
+                <Select.Item value="mid">
+                  <Select.ItemText
+                    ref={(el) => {
+                      el.getBoundingClientRect = () => new DOMRect(28, 100, 160, 16)
+                    }}
+                  >
+                    Middle
+                  </Select.ItemText>
+                </Select.Item>
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ))
+
+    await Promise.resolve()
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 25)
+    })
+
+    const pos = screen.getByTestId('pos')
+    const list = screen.getByTestId('list')
+    // availableSpaceBeneathTrigger = 480, offsetY = 92, idealHeight = 582 (< 880 viewport)
+    expect(pos.style.bottom).toBe('0px')
+    expect(pos.style.height).toBe('582px')
+    expect(list.scrollTop).toBe(0)
+
+    list.scrollTop = 200
+    list.dispatchEvent(new Event('scroll'))
+
+    // The scrolled distance is consumed as popup height and the list is re-pinned to the top.
+    expect(pos.style.height).toBe('782px')
+    expect(list.scrollTop).toBe(0)
+  })
+
   it('exposes directional data-side, data-align, and positionMethod when alignItemWithTrigger={false}', () => {
     render(() => (
       <Select.Root defaultOpen>
