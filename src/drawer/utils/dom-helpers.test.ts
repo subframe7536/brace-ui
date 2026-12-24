@@ -89,4 +89,26 @@ describe('findScrollableAncestor', () => {
       boundary.remove()
     }
   })
+
+  it('does not return html or body when the target is outside the boundary', () => {
+    const html = document.documentElement
+    for (const el of [html, document.body]) {
+      el.style.overflowY = 'auto'
+      Object.defineProperty(el, 'scrollHeight', { configurable: true, value: 900 })
+      Object.defineProperty(el, 'clientHeight', { configurable: true, value: 100 })
+    }
+    const boundary = document.createElement('div')
+    const outside = document.createElement('div')
+    document.body.append(boundary, outside)
+    try {
+      expect(findScrollableAncestor(outside, boundary, 'vertical')).toBeNull()
+      expect(findScrollableAncestor(document.body, boundary, 'vertical')).toBeNull()
+    } finally {
+      for (const el of [html, document.body]) {
+        el.style.overflowY = ''
+        Reflect.deleteProperty(el, 'scrollHeight')
+        Reflect.deleteProperty(el, 'clientHeight')
+      }
+    }
+  })
 })

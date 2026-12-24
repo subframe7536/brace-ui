@@ -107,6 +107,10 @@ function isScrollableOnAxis(
   return allowOverflowIntent ? element.clientWidth > 0 : element.scrollWidth > element.clientWidth
 }
 
+function isLastTraversableNode(node: Node): boolean {
+  return ['html', 'body', '#document'].includes(node.nodeName.toLowerCase())
+}
+
 export function findScrollableAncestor(
   target: EventTarget | null,
   boundary: HTMLElement,
@@ -114,7 +118,8 @@ export function findScrollableAncestor(
   allowOverflowIntent = false,
 ): HTMLElement | null {
   let current: Node | null = isNode(target) ? target : null
-  while (current && current !== boundary) {
+  // Like upstream, stop at html/body so the document scroller is never returned.
+  while (current && current !== boundary && !isLastTraversableNode(current)) {
     if (isHTMLElement(current) && isScrollableOnAxis(current, axis, allowOverflowIntent)) {
       return current
     }
