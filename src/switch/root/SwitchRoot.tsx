@@ -15,7 +15,11 @@ import {
   useSetFieldFocused,
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
-import { dispatchClickWithModifiers, HiddenInput } from '../../internals/hidden-input'
+import {
+  createInputClickTracker,
+  dispatchClickWithModifiers,
+  HiddenInput,
+} from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
   useLabelableContext,
@@ -286,12 +290,15 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
     dispatchClickWithModifiers(input, event)
   }
 
+  const inputClick = createInputClickTracker()
+
   const handleInputClick = (
     event: MouseEvent & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
     if (untrack(readOnly) || untrack(disabled)) {
       event.preventDefault()
     }
+    inputClick.track(event)
     event.stopPropagation()
   }
 
@@ -308,7 +315,7 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
     }
 
     const nextChecked = event.currentTarget.checked
-    const eventDetails = createChangeEventDetails(REASONS.none, event)
+    const eventDetails = createChangeEventDetails(REASONS.none, inputClick.take(event))
     setCheckedState(nextChecked, eventDetails)
 
     if (event.currentTarget.checked !== untrack(checked)) {
