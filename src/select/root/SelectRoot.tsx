@@ -341,6 +341,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const [listId, setListId] = createSignal<string | undefined>(() => defaultListId())
   const [labelId, setLabelId] = createSignal<string | undefined>(undefined)
   const [hasExplicitList, setHasExplicitList] = createSignal(false)
+  const [hasScrollArrows, setHasScrollArrows] = createSignal(false)
   const highlightProjection = createHighlightProjection<string>()
   const highlightedId = highlightProjection.activeKey
   const registeredItemsMap = new Map<string, SelectRegisteredItem>()
@@ -939,6 +940,8 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     setLabelId,
     hasExplicitList,
     setHasExplicitList,
+    hasScrollArrows,
+    setHasScrollArrows,
     side,
     setSide,
     align,

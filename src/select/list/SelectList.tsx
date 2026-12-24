@@ -6,6 +6,7 @@ import { Render } from '../../internals/render'
 import { registerRenderedId } from '../../internals/rendered-id'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { createId } from '../../internals/utils'
+import { DISABLE_SCROLLBAR_CLASS_NAME } from '../../scroll-area/constants'
 import { useSelectContext } from '../root/SelectRootContext'
 
 export interface SelectListState extends Record<string, unknown> {}
@@ -67,6 +68,11 @@ export function SelectList(props: SelectListProps): JSX.Element {
       aria-labelledby={props['aria-labelledby'] ?? ctx.labelId()}
       {...rest}
       ref={[props.ref, listRef, (node) => setEl(node)]}
+      baseClass={
+        ctx.hasScrollArrows() && ctx.openMethod() !== 'touch'
+          ? DISABLE_SCROLLBAR_CLASS_NAME
+          : undefined
+      }
       baseStyle={baseStyle()}
     />
   )

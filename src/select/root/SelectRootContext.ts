@@ -127,6 +127,8 @@ export interface SelectContextValue {
   setLabelId: (id: string | undefined) => void
   hasExplicitList: Accessor<boolean>
   setHasExplicitList: (value: boolean) => void
+  hasScrollArrows: Accessor<boolean>
+  setHasScrollArrows: (value: boolean) => void
   side: Accessor<Side>
   setSide: (side: Side) => void
   align: Accessor<Align>

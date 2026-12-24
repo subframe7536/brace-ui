@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { Show, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Select } from '../index'
@@ -508,5 +508,37 @@ describe('select.ScrollArrow', () => {
     vi.advanceTimersByTime(100)
     expect(list.scrollTop).toBe(0)
     expect(downArrow.hasAttribute('data-visible')).toBe(false)
+  })
+
+  it('adds the disable-scrollbar class to the list only while scroll arrows render', () => {
+    const [withArrows, setWithArrows] = createSignal(true)
+    render(() => (
+      <Select.Root defaultOpen>
+        <Select.Trigger>
+          <Select.Value />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup>
+              <Show when={withArrows()} fallback={null}>
+                <Select.ScrollUpArrow keepMounted />
+              </Show>
+              <Select.List data-testid="list">
+                <Select.Item value="a">
+                  <Select.ItemText>Alpha</Select.ItemText>
+                </Select.Item>
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ))
+
+    const list = screen.getByTestId('list')
+    expect(list.classList.contains('base-ui-disable-scrollbar')).toBe(true)
+
+    setWithArrows(false)
+    flush()
+    expect(list.classList.contains('base-ui-disable-scrollbar')).toBe(false)
   })
 })
