@@ -143,6 +143,25 @@ describe('acquireBodyScrollLock', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
+  it('identifies the scroll element again when taking over from an external lock', async () => {
+    const ref = document.createElement('div')
+    document.body.append(ref)
+    document.documentElement.style.overflow = 'hidden'
+
+    const release = acquireBodyScrollLock(ref)
+
+    document.documentElement.style.overflow = 'auto'
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(document.documentElement.style.overflow).toBe('hidden')
+    expect(document.documentElement.style.getPropertyPriority('overflow')).toBe('important')
+    expect(document.body.style.overflow).toBe('')
+
+    release()
+    expect(document.documentElement.style.overflow).toBe('auto')
+  })
+
   it('does not restore a foreign lock when released before taking over', () => {
     const ref = document.createElement('div')
     document.body.append(ref)

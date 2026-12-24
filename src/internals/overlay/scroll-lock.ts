@@ -85,7 +85,9 @@ function lockScroller(element: HTMLElement, isPage: boolean): () => void {
         return
       }
       observer.disconnect()
-      release = lockScroller(element, isPage)
+      // The external lock may have moved the scroll container (e.g. html overflow auto -> hidden
+      // -> auto), so identify it again instead of reusing the node chosen before waiting.
+      release = lockScroller(getViewportScroller(html, body), isPage)
     })
     // Locks can be applied through inline styles, classes, or attributes paired with a stylesheet.
     observer.observe(html, { attributes: true })
