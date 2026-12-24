@@ -54,10 +54,7 @@ const SCROLL_INTERVAL_MS = 40
 export function SelectScrollArrow(props: InternalSelectScrollArrowProps): JSX.Element {
   const ctx = useSelectContext()
   onSettled(() => {
-    ctx.setHasScrollArrows(true)
-    return () => {
-      ctx.setHasScrollArrows(false)
-    }
+    return ctx.registerScrollArrow()
   })
   const [scrollable, setScrollable] = createSignal(false)
   const [arrowEl, setArrowEl] = createSignal<HTMLElement>()

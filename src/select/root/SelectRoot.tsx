@@ -341,7 +341,13 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const [listId, setListId] = createSignal<string | undefined>(() => defaultListId())
   const [labelId, setLabelId] = createSignal<string | undefined>(undefined)
   const [hasExplicitList, setHasExplicitList] = createSignal(false)
-  const [hasScrollArrows, setHasScrollArrows] = createSignal(false)
+  // Count mounted arrows so unmounting one does not clear the state while the other remains.
+  const [scrollArrowCount, setScrollArrowCount] = createSignal(0)
+  const hasScrollArrows = (): boolean => scrollArrowCount() > 0
+  const registerScrollArrow = (): (() => void) => {
+    setScrollArrowCount((count) => count + 1)
+    return () => setScrollArrowCount((count) => Math.max(0, count - 1))
+  }
   const highlightProjection = createHighlightProjection<string>()
   const highlightedId = highlightProjection.activeKey
   const registeredItemsMap = new Map<string, SelectRegisteredItem>()
@@ -941,7 +947,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     hasExplicitList,
     setHasExplicitList,
     hasScrollArrows,
-    setHasScrollArrows,
+    registerScrollArrow,
     side,
     setSide,
     align,
