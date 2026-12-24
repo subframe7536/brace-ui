@@ -53,6 +53,11 @@ export function MenuPortal(props: MenuPortalProps): JSX.Element {
       return () => observer.disconnect()
     },
   )
+  // The hidden `aria-owns` owner needs `group` only under role-constrained parents.
+  const portalOwnerRole = () => {
+    const type = ctx.parent().type
+    return type === 'menu' || type === 'menubar' ? 'group' : undefined
+  }
   const mount = createMemo(() => resolvePortalMount(props.container, ctx.triggerElement()))
 
   createEffect(mount, (target) => {
@@ -66,7 +71,7 @@ export function MenuPortal(props: MenuPortalProps): JSX.Element {
     <Show when={shouldRender()}>
       <MenuPortalProvider value={{ keepMounted }}>
         <Show when={ctx.open() && ownedId()}>
-          <span aria-owns={ownedId()} style={VISUALLY_HIDDEN_STYLE} />
+          <span role={portalOwnerRole()} aria-owns={ownedId()} style={VISUALLY_HIDDEN_STYLE} />
         </Show>
         <Portal mount={mount()}>
           <Render

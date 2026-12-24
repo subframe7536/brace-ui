@@ -956,3 +956,63 @@ describe('vertical Menubar RTL keyboard and logical default side (C12)', () => {
     iframe.remove()
   })
 })
+
+describe('<Menubar /> portal ownership and touch cooldown', () => {
+  it('renders contained top-level portal ownership as an allowed menubar child', () => {
+    render(() => (
+      <Menubar>
+        <Menu.Root>
+          <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner data-testid="file-menu">
+              <Menu.Popup>
+                <Menu.Item>New</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menubar>
+    ))
+
+    fireEvent.mouseDown(screen.getByTestId('file-trigger'), { button: 0 })
+    flush()
+
+    const portal = screen.getByTestId('file-menu').closest('[id^="menu-portal"]')
+    expect(portal?.id).toBeTruthy()
+    const owner = screen.getByRole('menubar').querySelector('span[aria-owns]')
+    expect(owner?.getAttribute('role')).toBe('group')
+    expect(owner?.getAttribute('aria-hidden')).toBeNull()
+    expect(owner?.getAttribute('aria-owns')).toBe(portal?.id)
+  })
+
+  it('renders detached top-level portal ownership without an accessibility role', () => {
+    const handle = Menu.createHandle()
+    render(() => (
+      <div>
+        <Menubar>
+          <Menu.Trigger handle={handle} data-testid="file-trigger">
+            File
+          </Menu.Trigger>
+        </Menubar>
+        <Menu.Root handle={handle}>
+          <Menu.Portal>
+            <Menu.Positioner data-testid="file-menu">
+              <Menu.Popup>
+                <Menu.Item>New</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </div>
+    ))
+
+    fireEvent.mouseDown(screen.getByTestId('file-trigger'), { button: 0 })
+    flush()
+
+    const portal = screen.getByTestId('file-menu').closest('[id^="menu-portal"]')
+    const owner = document.querySelector('span[aria-owns]')
+    expect(owner?.getAttribute('aria-owns')).toBe(portal?.id)
+    expect(screen.getByRole('menubar').contains(owner)).toBe(false)
+    expect(owner?.getAttribute('role')).toBeNull()
+  })
+})
