@@ -1,10 +1,11 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, omit, untrack } from 'solid-js'
 
+import { createAnimationFrame } from '../../internals/animation-frame'
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { composeHandlers, invokeHandlers } from '../../internals/events'
 import { containsComposed, isVoiceOverPlatform } from '../../internals/overlay/dom'
-import { isMouseLikePointerType, isVirtualClick } from '../../internals/pointer-events'
+import { isMouseLikePointerType, isVirtualPointerEvent } from '../../internals/pointer-events'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -123,32 +124,65 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
     nativeButton,
   })
 
+  // Mirrors upstream `useClick` with `event: 'mousedown'`, `toggle: true`, `ignoreMouse:
+  // openOnHover` and `stickIfOpen: openOnHover`. Mouse presses are left to hover when `openOnHover`
+  // is on; touch, screen reader and keyboard activation still toggle.
+  let pointerType: 'mouse' | 'pen' | 'touch' | 'virtual' | string | undefined
+  const frame = createAnimationFrame()
+
+  function getNextOpen(isClickLikeOpenEventType: (type: string) => boolean): boolean {
+    if (!untrack(ctx.open)) {
+      return true
+    }
+    const openEventType = untrack(ctx.openEventType)
+    // Keep a hover-opened submenu open until a click-like press has opened it.
+    if (openEventType !== undefined && untrack(openOnHover)) {
+      return !isClickLikeOpenEventType(openEventType)
+    }
+    return false
+  }
+
+  function pressOpen(nextOpen: boolean, event: MouseEvent, target: HTMLElement) {
+    ctx.setOpen(nextOpen, REASONS.triggerPress, event, target, { triggerId: untrack(id) })
+  }
+
+  function handleMouseDown(event: MouseEvent) {
+    if (untrack(disabled) || event.button !== 0) {
+      return
+    }
+    if (isMouseLikePointerType(pointerType, true) && untrack(openOnHover)) {
+      return
+    }
+    const wasOpen = untrack(ctx.open)
+    const nextOpen = getNextOpen((type) => type === 'click' || type === 'mousedown')
+    const target = event.currentTarget as HTMLElement
+    if (pointerType === 'virtual') {
+      // The reader only moves focus to its cursor after the press, so focus the trigger first,
+      // like the browser's own mousedown focus (skipped when the default was prevented).
+      if (!wasOpen && !event.defaultPrevented) {
+        target.focus({ preventScroll: true })
+      }
+      pressOpen(nextOpen, event, target)
+      return
+    }
+    // Wait until focus is set on the element so `:focus-visible` does not appear for a pointer.
+    frame.request(() => pressOpen(nextOpen, event, target))
+  }
+
   function handleActivate(event: MouseEvent) {
     if (untrack(disabled)) {
       return
     }
-    // Mouse presses are left to hover when `openOnHover` is on; virtual presses (screen readers,
-    // keyboard) have no real pointer movement, so they still activate.
-    if (
-      untrack(openOnHover) &&
-      isMouseLikePointerType(lastPointerType, true) &&
-      !isVirtualClick(event)
-    ) {
+    // The press was already handled on `mousedown`.
+    if (pointerType) {
+      pointerType = undefined
       return
     }
-    if (untrack(ctx.open)) {
-      // The first activation after a hover open keeps the submenu open.
-      if (untrack(openOnHover) && untrack(ctx.stickIfOpen)) {
-        ctx.setStickIfOpen(false)
-        return
-      }
-      ctx.setOpen(false, REASONS.triggerPress, event, untrack(el), { triggerId: untrack(id) })
-      return
-    }
-    ctx.setOpen(true, REASONS.triggerPress, event, untrack(el), { triggerId: untrack(id) })
+    const nextOpen = getNextOpen(
+      (type) => type === 'click' || type === 'mousedown' || type === 'keydown' || type === 'keyup',
+    )
+    pressOpen(nextOpen, event, untrack(el)!)
   }
-
-  let lastPointerType: string | undefined
 
   let waitingForPointerMove = false
   function handlePointerEnter(event: PointerEvent) {
@@ -200,7 +234,7 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
   // Chrome can drop the trigger's `mouseleave` during a fast pointer sweep, which would leave a
   // stale pending hover open. Cancel it from `mouseout` too (upstream `guardStaleOpen`).
   function handleMouseOut(event: MouseEvent) {
-    if (untrack(disabled) || !untrack(openOnHover) || untrack(ctx.open)) {
+    if (untrack(disabled) || !untrack(openOnHover)) {
       return
     }
     const node = untrack(el)
@@ -208,7 +242,7 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
     if (node && related instanceof Node && containsComposed(node, related)) {
       return
     }
-    ctx.cancelHoverTimers()
+    ctx.cancelPendingOpen()
   }
 
   // Opening through list navigation or a keyboard click moves focus into the submenu while the
@@ -248,6 +282,7 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
     'onPointerMove',
     'onPointerLeave',
     'onPointerDown',
+    'onMouseDown',
     'onMouseOut',
     'onFocus',
   )
@@ -285,11 +320,16 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
         )
       }}
       onPointerDown={composeHandlers(props.onPointerDown, (event) => {
-        lastPointerType = event.pointerType
+        // Screen reader presses report a mouse-like type, but must not be dropped by `ignoreMouse`.
+        pointerType =
+          isMouseLikePointerType(event.pointerType, true) && isVirtualPointerEvent(event)
+            ? 'virtual'
+            : event.pointerType
       })}
+      onMouseDown={composeHandlers(props.onMouseDown, handleMouseDown)}
       onMouseOut={composeHandlers(props.onMouseOut, handleMouseOut)}
       onKeyDown={composeHandlers(props.onKeyDown, (event) => {
-        lastPointerType = undefined
+        pointerType = undefined
         if (parentMenu()?.consumeTypeaheadSpaceKeyDown(event)) {
           return
         }

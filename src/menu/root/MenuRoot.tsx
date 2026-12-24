@@ -681,6 +681,12 @@ export function MenuRootInternal<Payload = unknown>(
   const hover = createHoverController()
   const cancelHoverClose = hover.cancelClose
   const cancelHoverTimers = hover.clearAll
+  // Clears only a pending hover open (upstream `intent.cancelPendingOpen()`); a pending close stays.
+  const cancelPendingOpen = hover.cancelOpen
+  // The event of the open change that the next trigger press compares against (upstream
+  // `store.context.openEvent`). A press replaces a hover open's event; a hover never replaces a
+  // press's.
+  let openEvent: Event | undefined
 
   // Like upstream's `useTriggerSwitchTransition`: the positioner is normally instant, so a hand-off
   // between detached triggers would teleport. Clear `instantType` for the move so it can transition,
@@ -745,6 +751,8 @@ export function MenuRootInternal<Payload = unknown>(
     if (prevOpen === nextOpen && !isTriggerSwitch) {
       if (!nextOpen) {
         hover.cancelOpen()
+      } else if (reason !== REASONS.triggerHover) {
+        openEvent = event
       }
       return false
     }
@@ -769,6 +777,9 @@ export function MenuRootInternal<Payload = unknown>(
         ? 'group'
         : getPressPopupInstantType(nextOpen, reason, event))
     if (nextOpen) {
+      if (!prevOpen || reason !== REASONS.triggerHover) {
+        openEvent = event
+      }
       setUnmountPrevented(false)
       // A contextmenu event can also have detail 0, but its pointer is already active.
       openedByKeyboard =
@@ -794,6 +805,7 @@ export function MenuRootInternal<Payload = unknown>(
       }
     } else {
       triggerSwitchGen += 1
+      openEvent = undefined
       cancelHoverTimers()
       closeAllSubmenus(reason, event)
       setOpenReason(reason)
@@ -1451,6 +1463,8 @@ export function MenuRootInternal<Payload = unknown>(
     scheduleHoverClose,
     cancelHoverClose,
     cancelHoverTimers,
+    cancelPendingOpen,
+    openEventType: () => openEvent?.type,
     handlePopupKeyDown,
     handleTypeaheadKeyDown,
     typeaheadSpaceState,

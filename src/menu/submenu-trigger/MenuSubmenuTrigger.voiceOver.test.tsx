@@ -7,6 +7,7 @@ import { Menu } from '../index'
 describe('<Menu.SubmenuTrigger /> VoiceOver', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+    Reflect.deleteProperty(navigator, 'maxTouchPoints')
   })
 
   function renderMenu() {
@@ -50,6 +51,27 @@ describe('<Menu.SubmenuTrigger /> VoiceOver', () => {
     flush()
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
   })
+
+  it.each([
+    ['iPhone', 0, true],
+    ['iPad', 0, true],
+    ['MacIntel', 0, true],
+    ['MacIntel', 5, true],
+    ['Win32', 0, false],
+    ['Linux armv8l', 5, false],
+  ])(
+    'detects VoiceOver platforms: platform %s, touch points %i',
+    (platform, touchPoints, omits) => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform as string)
+      // jsdom does not define `maxTouchPoints`.
+      Object.defineProperty(navigator, 'maxTouchPoints', { value: touchPoints, configurable: true })
+      renderMenu()
+      const trigger = screen.getByRole('menuitem', { name: 'Share' })
+      fireEvent.click(trigger, { detail: 0 })
+      flush()
+      expect(trigger.hasAttribute('aria-expanded')).toBe(!omits)
+    },
+  )
 
   it('keeps aria-expanded after pointer activation on Apple platforms', () => {
     vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')

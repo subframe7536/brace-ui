@@ -79,7 +79,15 @@ export function isVoiceOverPlatform(): boolean {
   if (typeof navigator === 'undefined') {
     return false
   }
-  return isIOSPlatform() || /^mac/i.test(navigator.platform ?? '')
+  // Upstream `platform.os.apple`: `ios || mac`, where iPadOS 13+ reports `MacIntel` and is told
+  // apart by `maxTouchPoints`. Read lazily so it stays SSR-safe.
+  const navPlatform = (navigator.platform ?? '').toLowerCase()
+  const ios =
+    /^i(os$|p)/.test(navPlatform) ||
+    (navPlatform === 'macintel' &&
+      typeof navigator.maxTouchPoints === 'number' &&
+      navigator.maxTouchPoints > 1)
+  return ios || navPlatform.startsWith('mac')
 }
 
 export function isAndroidPlatform(): boolean {
