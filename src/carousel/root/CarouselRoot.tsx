@@ -205,7 +205,7 @@ export interface CarouselRootProps extends Omit<
   pauseOnHover?: boolean | undefined
   /**
    * Whether keyboard focus inside the carousel pauses autoplay.
-   * @default false
+   * @default true
    */
   pauseOnFocus?: boolean | undefined
   /**
@@ -397,7 +397,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
         dragging() ||
         scrolling() ||
         (pauseOnHover() && isHovered()) ||
-        (props.pauseOnFocus === true && isFocused())),
+        (props.pauseOnFocus !== false && isFocused())),
   )
   onSettled(() => {
     if (!rootEl) {
@@ -895,7 +895,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
   }
 
   const handlePointerDown = (): void => {
-    if (!props.pauseOnFocus) {
+    if (props.pauseOnFocus === false) {
       return
     }
     pointerInteracting = true

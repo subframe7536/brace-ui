@@ -339,9 +339,19 @@ describe('<Carousel.Root />', () => {
     expect(screen.getByTestId('rtl-0').getAttribute('data-active')).toBe('')
   })
 
-  it('keeps autoplay running on keyboard focus by default', () => {
+  it('pauses autoplay on keyboard focus by default', () => {
     vi.useFakeTimers()
     renderCarousel({ autoplay: true, autoplayInterval: 1000 })
+    fireEvent.focusIn(screen.getByRole('button', { name: 'Next' }))
+    flush()
+    vi.advanceTimersByTime(1000)
+    flush()
+    expect(screen.getByTestId('slide-0').hasAttribute('data-active')).toBe(true)
+  })
+
+  it('keeps autoplay running on keyboard focus when pauseOnFocus is false', () => {
+    vi.useFakeTimers()
+    renderCarousel({ autoplay: true, autoplayInterval: 1000, pauseOnFocus: false })
     fireEvent.focusIn(screen.getByRole('button', { name: 'Next' }))
     flush()
     vi.advanceTimersByTime(1000)

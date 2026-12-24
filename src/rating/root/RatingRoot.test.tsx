@@ -29,6 +29,31 @@ function StarRating(props: RatingRoot.Props) {
 }
 
 describe('<Rating.Root />', () => {
+  describe('modifier keys', () => {
+    it('ignores keys with Ctrl, Meta, or Alt held so browser shortcuts still work', () => {
+      const onValueChange = vi.fn<(value: number, details: RatingRoot.ChangeEventDetails) => void>()
+      const { getAllByRole, getByTestId } = render(() => (
+        <StarRating defaultValue={3} allowClear onValueChange={onValueChange} />
+      ))
+
+      const radios = getAllByRole('radio')
+      radios[2]!.focus()
+
+      for (const modifier of ['ctrlKey', 'metaKey', 'altKey'] as const) {
+        for (const key of ['0', 'Backspace', 'Delete', 'ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+          const notPrevented = fireEvent.keyDown(radios[2]!, { key, [modifier]: true })
+          expect(notPrevented).toBe(true)
+        }
+      }
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(getByTestId('rating-value').textContent).toBe('3')
+
+      const prevented = !fireEvent.keyDown(radios[2]!, { key: 'ArrowRight' })
+      expect(prevented).toBe(true)
+      expect(getByTestId('rating-value').textContent).toBe('4')
+    })
+  })
+
   describe('uncontrolled and controlled value', () => {
     it('renders default 5 items with initial value 0 and updates on click', () => {
       const onValueChange = vi.fn<(value: number, details: RatingRoot.ChangeEventDetails) => void>()

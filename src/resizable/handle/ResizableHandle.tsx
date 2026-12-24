@@ -5,6 +5,7 @@ import { useDirection } from '../../internals/direction-context'
 import { composeHandlers } from '../../internals/events'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, Orientation } from '../../internals/types'
+import { warnOnceIfUnnamed } from '../../internals/warn-once'
 import { useResizableRootContext } from '../root/ResizableRootContext'
 import type {
   ResizableHandleRegistration,
@@ -138,6 +139,8 @@ export interface ResizableHandleProps extends BaseUIComponentProps<'div', Resiza
 /**
  * Draggable and keyboard-accessible divider between two `Resizable.Panel` siblings.
  * Renders a `<div>` element with `role="separator"`.
+ * The separator has no default accessible name. Pass `aria-label` or `aria-labelledby`
+ * to describe what it resizes.
  */
 export function ResizableHandle(props: ResizableHandleProps): JSX.Element {
   const ctx = useResizableRootContext()
@@ -267,6 +270,17 @@ export function ResizableHandle(props: ResizableHandleProps): JSX.Element {
       }
     },
   )
+
+  if (process.env.NODE_ENV !== 'production') {
+    createEffect(
+      () => [element(), props['aria-label'], props['aria-labelledby']] as const,
+      ([currentElement]) =>
+        warnOnceIfUnnamed(
+          currentElement,
+          'Resizable.Handle has no accessible name. Provide `aria-label` or `aria-labelledby`.',
+        ),
+    )
+  }
 
   createEffect(
     () => [ctx.orientation(), props.intersection] as const,

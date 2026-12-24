@@ -732,6 +732,27 @@ describe('calendar', () => {
   })
 
   describe('keyboard navigation, clamping, locale, and RTL', () => {
+    it('ignores navigation keys while Ctrl, Meta, or Alt is held but keeps Shift+PageDown', async () => {
+      const { container } = render(() => <FullCalendar />)
+
+      const dec9 = getDayButton(container, 'December 9, 2026')
+      dec9.focus()
+
+      for (const modifier of ['ctrlKey', 'metaKey', 'altKey'] as const) {
+        for (const key of ['ArrowRight', 'Home', 'PageDown']) {
+          const notPrevented = fireEvent.keyDown(dec9, { key, [modifier]: true })
+          await Promise.resolve()
+          expect(notPrevented).toBe(true)
+          expect(getDayButton(container, 'December 9, 2026').tabIndex).toBe(0)
+        }
+      }
+
+      const prevented = !fireEvent.keyDown(dec9, { key: 'PageDown', shiftKey: true })
+      await Promise.resolve()
+      expect(prevented).toBe(true)
+      expect(getDayButton(container, 'December 9, 2027').tabIndex).toBe(0)
+    })
+
     it('navigates days with Arrow, Home, End, PageUp, PageDown, and Shift+PageDown', async () => {
       const { container } = render(() => <FullCalendar />)
 

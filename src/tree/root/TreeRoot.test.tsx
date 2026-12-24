@@ -263,6 +263,99 @@ describe('<Tree.Root />', () => {
   })
 
   describe('keyboard navigation, typeahead, and RTL', () => {
+    it('ignores navigation keys with Ctrl or Meta held', () => {
+      const { container } = render(() => <Tree.Root aria-label="Files" items={SAMPLE_TREE} />)
+
+      const src = getTreeItem(container, 'src')
+      src.focus()
+
+      for (const modifier of ['ctrlKey', 'metaKey'] as const) {
+        for (const key of ['ArrowDown', 'ArrowRight', 'End', 'Enter', ' ', '*']) {
+          expect(fireEvent.keyDown(src, { key, [modifier]: true })).toBe(true)
+        }
+      }
+      expect(document.activeElement).toBe(src)
+      expect(src.getAttribute('aria-expanded')).toBe('false')
+
+      expect(fireEvent.keyDown(src, { key: 'ArrowRight' })).toBe(false)
+      expect(src.getAttribute('aria-expanded')).toBe('true')
+    })
+
+    it('moves focus by 10 visible items with PageDown and PageUp, clamped at the edges', () => {
+      const items = Array.from({ length: 25 }, (_, i) => ({ id: `n${i}`, name: `Item ${i}` }))
+      items[12] = { id: 'n12', name: 'Item 12', disabled: true } as never
+      const { container } = render(() => <Tree.Root aria-label="Flat" items={items} />)
+
+      const first = getTreeItem(container, 'Item 0')
+      first.focus()
+
+      expect(fireEvent.keyDown(first, { key: 'PageDown' })).toBe(false)
+      expect(document.activeElement).toBe(getTreeItem(container, 'Item 10'))
+      fireEvent.keyDown(document.activeElement!, { key: 'PageDown' })
+      expect(document.activeElement).toBe(getTreeItem(container, 'Item 21'))
+      fireEvent.keyDown(document.activeElement!, { key: 'PageDown' })
+      expect(document.activeElement).toBe(getTreeItem(container, 'Item 24'))
+      fireEvent.keyDown(document.activeElement!, { key: 'PageUp' })
+      expect(document.activeElement).toBe(getTreeItem(container, 'Item 14'))
+      // Disabled Item 12 is not counted as a navigable item.
+      fireEvent.keyDown(document.activeElement!, { key: 'PageUp' })
+      expect(document.activeElement).toBe(getTreeItem(container, 'Item 3'))
+      fireEvent.keyDown(document.activeElement!, { key: 'PageUp' })
+      fireEvent.keyDown(document.activeElement!, { key: 'PageUp' })
+      expect(document.activeElement).toBe(first)
+    })
+
+    it('handles Ctrl/Meta+Arrow and Ctrl/Meta+Space only in multiple selection mode', () => {
+      for (const modifier of ['ctrlKey', 'metaKey'] as const) {
+        const { container, unmount } = render(() => (
+          <Tree.Root aria-label="Files" items={SAMPLE_TREE} selectionMode="multiple" />
+        ))
+        const src = getTreeItem(container, 'src')
+        const pkg = getTreeItem(container, 'package.json')
+        const readme = getTreeItem(container, 'README.md')
+        src.focus()
+
+        expect(fireEvent.keyDown(src, { key: 'ArrowDown', [modifier]: true })).toBe(false)
+        expect(document.activeElement).toBe(pkg)
+        expect(pkg.getAttribute('aria-selected')).toBe('false')
+        expect(src.getAttribute('aria-selected')).toBe('false')
+
+        fireEvent.keyDown(pkg, { key: 'ArrowDown', [modifier]: true, shiftKey: true })
+        expect(document.activeElement).toBe(readme)
+        expect(readme.getAttribute('aria-selected')).toBe('false')
+
+        fireEvent.keyDown(readme, { key: 'ArrowUp', [modifier]: true })
+        expect(document.activeElement).toBe(pkg)
+
+        expect(fireEvent.keyDown(pkg, { key: ' ', [modifier]: true })).toBe(false)
+        expect(pkg.getAttribute('aria-selected')).toBe('true')
+        fireEvent.keyDown(pkg, { key: ' ', [modifier]: true })
+        expect(pkg.getAttribute('aria-selected')).toBe('false')
+
+        // Other combos stay ignored.
+        expect(fireEvent.keyDown(pkg, { key: 'End', [modifier]: true })).toBe(true)
+        expect(document.activeElement).toBe(pkg)
+        unmount()
+      }
+    })
+
+    it('ignores Ctrl/Meta+Arrow and Ctrl/Meta+Space when selectionMode is not multiple', () => {
+      for (const selectionMode of ['single', 'none'] as const) {
+        const { container, unmount } = render(() => (
+          <Tree.Root aria-label="Files" items={SAMPLE_TREE} selectionMode={selectionMode} />
+        ))
+        const src = getTreeItem(container, 'src')
+        src.focus()
+        for (const modifier of ['ctrlKey', 'metaKey'] as const) {
+          expect(fireEvent.keyDown(src, { key: 'ArrowDown', [modifier]: true })).toBe(true)
+          expect(fireEvent.keyDown(src, { key: ' ', [modifier]: true })).toBe(true)
+        }
+        expect(document.activeElement).toBe(src)
+        expect(src.getAttribute('aria-selected')).not.toBe('true')
+        unmount()
+      }
+    })
+
     it('supports Arrows, Home, End, *, Enter, Space, Typeahead, loopFocus, and RTL', () => {
       const onAction = vi.fn<(item: TreeItemInstance<FileNode>) => void>()
 

@@ -14,7 +14,7 @@ export function ResizableBasicDemo() {
         >
           Sidebar
         </Resizable.Panel>
-        <Resizable.Handle class={HANDLE_CLASS} />
+        <Resizable.Handle aria-label="Resize panels" class={HANDLE_CLASS} />
         <Resizable.Panel
           id="content"
           min={30}

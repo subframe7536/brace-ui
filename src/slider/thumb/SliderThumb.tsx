@@ -14,6 +14,7 @@ import { PrehydrationScript } from '../../internals/prehydration-script'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, BaseUIEvent } from '../../internals/types'
 import { createId, mergeGetterState, VISUALLY_HIDDEN_STYLE } from '../../internals/utils'
+import { warnOnceIfUnnamed } from '../../internals/warn-once'
 import type { SliderRootState } from '../root/SliderRoot'
 import { useSliderRootContext } from '../root/SliderRootContext'
 import { getSliderValue } from '../utils/getSliderValue'
@@ -569,6 +570,18 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   }
 
   const labelable = useLabelableContext()
+
+  if (process.env.NODE_ENV !== 'production') {
+    createEffect(
+      () => [inputElement(), root.labelId(), ariaLabel(), props['aria-labelledby']] as const,
+      ([input]) =>
+        warnOnceIfUnnamed(
+          input,
+          'Slider.Thumb has no accessible name. Provide `aria-label`, `aria-labelledby`, ' +
+            '`getAriaLabel`, a `Slider.Label`, or a `Field.Label`.',
+        ),
+    )
+  }
   const { ariaInvalid, ariaDescribedBy } = resolveFieldAriaProps({
     validation: field.validation,
     disabled,

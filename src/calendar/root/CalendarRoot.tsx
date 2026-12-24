@@ -1608,6 +1608,10 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
       return
     }
 
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return
+    }
+
     let nextDate: CalendarDate | null = null
 
     if (gridView === 'day') {

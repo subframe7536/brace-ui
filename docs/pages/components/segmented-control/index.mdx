@@ -21,6 +21,7 @@ import { SegmentedControlVerticalDemo } from './demos/vertical'
 - **Accessible naming**: Name the control with `aria-label`, or nest `SegmentedControl.Root` inside `Field.Root` with `Field.Label` so the `radiogroup` receives an `aria-labelledby` association.
 - **Sliding indicator**: Place `SegmentedControl.Indicator` inside `SegmentedControl.Root` and style it with `--segmented-control-indicator-top`, `--segmented-control-indicator-left`, `--segmented-control-indicator-width`, and `--segmented-control-indicator-height`. Skip transitions while `data-activation-direction="none"` so the indicator does not slide on initial placement, and hide it until `data-visible` is present.
 - **Hover preview**: Enable `followHover` on `SegmentedControl.Indicator` so the indicator tracks the item under the pointer and returns to the checked item on pointer leave.
+- **Keyboard**: Arrow keys move to the adjacent enabled item and check it. `Home` and `End` move to the first and last enabled item and check it. When `readOnly`, these keys only move focus.
 - **Forms & toolbars**: Pass `name`, `required`, or `form` to participate in native form submission, validation, and reset. Inside `Toolbar.Root`, items automatically join the toolbar's roving focus without auto-checking on arrow movement.
 
 ## Anatomy
@@ -56,7 +57,7 @@ Set `orientation="vertical"` to stack options in a column while keeping radio-gr
 
 ### Disabled
 
-Disable the entire control or individual items. Disabled items cannot be focused or checked and are skipped by arrow keys.
+Disable the entire control or individual items. Disabled items cannot be focused or checked and are skipped by arrow keys, `Home`, and `End`.
 
 <Demo preview={<SegmentedControlDisabledDemo />} title="SegmentedControlDisabled.tsx" />
 

@@ -31,7 +31,7 @@ export function ResizableMinMaxDemo() {
         >
           <PanelSizeLabel label="Panel A" hint="min 20% / max 50%" />
         </Resizable.Panel>
-        <Resizable.Handle class={HANDLE_CLASS} />
+        <Resizable.Handle aria-label="Resize panels" class={HANDLE_CLASS} />
         <Resizable.Panel id="flexible" min={30} class="bg-white dark:bg-neutral-950">
           <PanelSizeLabel label="Panel B" hint="min 30%" />
         </Resizable.Panel>

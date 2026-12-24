@@ -17,7 +17,7 @@ export function ResizableNestedDemo() {
         >
           Explorer
         </Resizable.Panel>
-        <Resizable.Handle intersection class={HORIZONTAL_HANDLE_CLASS} />
+        <Resizable.Handle intersection aria-label="Resize panels" class={HORIZONTAL_HANDLE_CLASS} />
         <Resizable.Panel id="workspace" min={35}>
           <Resizable.Root
             orientation="vertical"
@@ -31,7 +31,11 @@ export function ResizableNestedDemo() {
             >
               Editor
             </Resizable.Panel>
-            <Resizable.Handle intersection class={VERTICAL_HANDLE_CLASS} />
+            <Resizable.Handle
+              intersection
+              aria-label="Resize panels"
+              class={VERTICAL_HANDLE_CLASS}
+            />
             <Resizable.Panel
               id="terminal"
               min={20}

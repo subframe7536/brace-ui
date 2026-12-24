@@ -48,7 +48,7 @@ export function ResizableControlledDemo() {
           >
             Editor
           </Resizable.Panel>
-          <Resizable.Handle class={HANDLE_CLASS} />
+          <Resizable.Handle aria-label="Resize panels" class={HANDLE_CLASS} />
           <Resizable.Panel
             id="preview"
             min={20}

@@ -14,7 +14,7 @@ export function ResizableThreePanelsDemo() {
         >
           Left
         </Resizable.Panel>
-        <Resizable.Handle class={HANDLE_CLASS} />
+        <Resizable.Handle aria-label="Resize panels" class={HANDLE_CLASS} />
         <Resizable.Panel
           id="center"
           min={20}
@@ -22,7 +22,7 @@ export function ResizableThreePanelsDemo() {
         >
           Center
         </Resizable.Panel>
-        <Resizable.Handle class={HANDLE_CLASS} />
+        <Resizable.Handle aria-label="Resize panels" class={HANDLE_CLASS} />
         <Resizable.Panel
           id="right"
           min={15}

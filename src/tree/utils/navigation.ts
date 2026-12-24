@@ -12,6 +12,8 @@ import { getSiblingKeys } from './registry'
 import type { TreeRegistry, TreeSelectionMode } from './registry'
 
 const PENDING_FOCUS_TIMEOUT = 1000
+/** Number of visible, navigable items that `PageUp` / `PageDown` move focus by. */
+const PAGE_STEP = 10
 
 export type TreeFocusEventReason =
   | typeof REASONS.pointer
@@ -262,6 +264,23 @@ export function createTreeNavigation<T, ItemHandle>(
     }
   }
 
+  /** Moves by `PAGE_STEP` navigable items, clamped at the first and last item. */
+  function moveByPage(from: string, offset: 1 | -1, extend: boolean, event: KeyboardEvent): void {
+    const keys = navigableKeys()
+    if (keys.length === 0) {
+      return
+    }
+    const startIndex = keys.indexOf(from)
+    const index = Math.min(
+      Math.max((startIndex === -1 ? 0 : startIndex) + offset * PAGE_STEP, 0),
+      keys.length - 1,
+    )
+    const target = keys[index]
+    if (target !== undefined) {
+      moveTo(target, extend, from, event)
+    }
+  }
+
   function expandSiblings(key: string, event: KeyboardEvent): void {
     if (isDisabled(key)) {
       return
@@ -324,6 +343,34 @@ export function createTreeNavigation<T, ItemHandle>(
 
     const forwardKey = isRtl ? 'ArrowLeft' : 'ArrowRight'
     const backwardKey = isRtl ? 'ArrowRight' : 'ArrowLeft'
+
+    if (event.ctrlKey || event.metaKey) {
+      // Modifier combos are only handled in multiple selection mode:
+      // Ctrl/Cmd+A selects all, Ctrl/Cmd+Arrow(Up/Down) moves focus without changing
+      // selection, and Ctrl/Cmd+Space toggles the focused item.
+      if (deps.getSelectionMode() !== 'multiple') {
+        return
+      }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        moveRelative(key, event.key === 'ArrowDown' ? 1 : -1, false, event)
+        return
+      }
+      if (event.key === ' ') {
+        event.preventDefault()
+        toggleCurrent(key, event)
+        return
+      }
+      if (event.key !== 'a' && event.key !== 'A') {
+        return
+      }
+    }
+
+    if (event.key === 'PageDown' || event.key === 'PageUp') {
+      event.preventDefault()
+      moveByPage(key, event.key === 'PageDown' ? 1 : -1, event.shiftKey, event)
+      return
+    }
 
     if (event.key === 'ArrowDown') {
       event.preventDefault()
