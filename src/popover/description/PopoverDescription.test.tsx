@@ -183,3 +183,23 @@ describe('<Popover.Description />', () => {
     )
   })
 })
+
+describe('<Popover.Description /> render element id', () => {
+  it('does not reference a missing id when the render element removes it', () => {
+    render(() => (
+      <Popover.Root open>
+        <Popover.Trigger>Trigger</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup>
+              <Popover.Description render={(props) => <p {...props} id={undefined} />}>Text</Popover.Description>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ))
+
+    expect(screen.getByText('Text').hasAttribute('id')).toBe(false)
+    expect(screen.getByRole('dialog').hasAttribute('aria-describedby')).toBe(false)
+  })
+})
