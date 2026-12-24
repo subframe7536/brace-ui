@@ -77,6 +77,7 @@ export function MenuRadioItem(props: MenuRadioItemProps): JSX.Element {
     id,
     setEl,
     highlighted,
+    ariaSelected,
     isVisible,
     handlePointerMove,
     handlePointerLeave,
@@ -145,6 +146,7 @@ export function MenuRadioItem(props: MenuRadioItemProps): JSX.Element {
         state={state}
         id={id()}
         role="menuitemradio"
+        aria-selected={ariaSelected()}
         tabindex={highlighted() && !ctx.virtualFocus() ? 0 : -1}
         hidden={!isVisible() ? true : undefined}
         aria-checked={checked() ? 'true' : 'false'}

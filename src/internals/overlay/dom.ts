@@ -71,6 +71,25 @@ export function isIOSPlatform(): boolean {
   )
 }
 
+/**
+ * Whether VoiceOver may be running. It cannot be detected, so any Apple platform counts (upstream
+ * `platform.screenReader.voiceOver`). Read lazily so it stays SSR-safe.
+ */
+export function isVoiceOverPlatform(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false
+  }
+  // Upstream `platform.os.apple`: `ios || mac`, where iPadOS 13+ reports `MacIntel` and is told
+  // apart by `maxTouchPoints`. Read lazily so it stays SSR-safe.
+  const navPlatform = (navigator.platform ?? '').toLowerCase()
+  const ios =
+    /^i(os$|p)/.test(navPlatform) ||
+    (navPlatform === 'macintel' &&
+      typeof navigator.maxTouchPoints === 'number' &&
+      navigator.maxTouchPoints > 1)
+  return ios || navPlatform.startsWith('mac')
+}
+
 export function isAndroidPlatform(): boolean {
   return typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent ?? '')
 }
@@ -115,21 +134,18 @@ export function getComposedParent(node: Node): Node | null {
 }
 
 export function containsComposed(container: Element, target: Node): boolean {
-  if (container === target || container.contains(target)) {
+  // Native `contains` first, then walk out of shadow roots (mirrors upstream `contains`).
+  if (container.contains(target)) {
     return true
   }
-  if (container.getRootNode() === target.getRootNode()) {
-    return false
-  }
-
-  const visited = new Set<Node>()
-  let current: Node | null = target
-  while (current && !visited.has(current)) {
-    if (current === container) {
-      return true
+  if (target.getRootNode().nodeType === 11) {
+    let next: Node | null = target
+    while (next) {
+      if (container === next) {
+        return true
+      }
+      next = next.parentNode ?? (next as unknown as ShadowRoot).host ?? null
     }
-    visited.add(current)
-    current = getComposedParent(current)
   }
 
   return false

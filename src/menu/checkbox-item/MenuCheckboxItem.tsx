@@ -88,6 +88,7 @@ export function MenuCheckboxItem(props: MenuCheckboxItemProps): JSX.Element {
     id,
     setEl,
     highlighted,
+    ariaSelected,
     isVisible,
     handlePointerMove,
     handlePointerLeave,
@@ -169,6 +170,7 @@ export function MenuCheckboxItem(props: MenuCheckboxItemProps): JSX.Element {
         state={state}
         id={id()}
         role="menuitemcheckbox"
+        aria-selected={ariaSelected()}
         tabindex={highlighted() && !ctx.virtualFocus() ? 0 : -1}
         hidden={!isVisible() ? true : undefined}
         aria-checked={checked() ? 'true' : 'false'}

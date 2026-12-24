@@ -649,7 +649,7 @@ describe('<Autocomplete.Root />', () => {
       flush()
 
       expect(screen.queryAllByRole('option')).toHaveLength(0)
-      expect(screen.getByText('No results')).toBeTruthy()
+      expect(screen.getByText(/No results/)).toBeTruthy()
     })
 
     it('supports locale-aware filtering with diacritics', () => {
@@ -1452,7 +1452,7 @@ describe('<Autocomplete.Root />', () => {
     it('renders Status region inside popup', () => {
       render(() => <TestAutocomplete defaultOpen withStatus />)
       flush()
-      expect(screen.getByText('Results updated')).toBeTruthy()
+      expect(screen.getByText(/Results updated/)).toBeTruthy()
     })
 
     it('renders InputGroup wrapping input and trigger without data-placeholder', () => {
@@ -2639,7 +2639,7 @@ describe('<Autocomplete.Root />', () => {
       flush()
 
       expect(screen.queryAllByRole('option')).toHaveLength(0)
-      expect(screen.getByText('No results')).toBeTruthy()
+      expect(screen.getByText(/No results/)).toBeTruthy()
     })
 
     it('supports static children items without items prop', () => {

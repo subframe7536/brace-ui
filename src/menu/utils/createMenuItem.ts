@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 import type { Accessor, Setter } from 'solid-js'
 
 import { useOptionalContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext'
+import { isWebKitEngine } from '../../internals/overlay/dom'
 import { REASONS } from '../../internals/reasons'
 import { createId } from '../../internals/utils'
 import { useOptionalMenuGroupContext } from '../group/MenuGroupContext'
@@ -27,6 +28,12 @@ export interface MenuItemBehavior {
   el: Accessor<HTMLElement | undefined>
   setEl: Setter<HTMLElement | undefined>
   highlighted: Accessor<boolean>
+  /**
+   * `true` only on WebKit while the menu input has focus and the item is highlighted, else
+   * `undefined`. `aria-selected` is invalid on `menuitem`, but Safari VoiceOver needs it for
+   * arrow-key navigation (upstream `webkitAriaSelected`).
+   */
+  ariaSelected: Accessor<'true' | undefined>
   isVisible: Accessor<boolean>
   getLabel: () => string
   handlePointerMove: (event: PointerEvent) => void
@@ -64,6 +71,11 @@ export function createMenuItem(options: CreateMenuItemOptions): MenuItemBehavior
   const highlighted: Accessor<boolean> = staticMenu?.useItemHighlighted
     ? staticMenu.useItemHighlighted(id)
     : () => getMenu()?.highlightedItemId() === id()
+
+  const ariaSelected = (): 'true' | undefined =>
+    getMenu()?.filterContext?.inputFocusVisible() && highlighted() && isWebKitEngine()
+      ? 'true'
+      : undefined
 
   const getLabel = (): string => options.label() ?? el()?.textContent?.trim() ?? ''
 
@@ -211,6 +223,7 @@ export function createMenuItem(options: CreateMenuItemOptions): MenuItemBehavior
     el,
     setEl,
     highlighted,
+    ariaSelected,
     isVisible,
     getLabel,
     handlePointerMove,

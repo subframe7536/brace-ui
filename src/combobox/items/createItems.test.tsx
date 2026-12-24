@@ -274,7 +274,7 @@ describe('combobox.createItems', () => {
       ))
       flush()
 
-      expect(screen.getByRole('status').textContent).toBe('Loading...')
+      expect(screen.getByRole('status').textContent?.replace('\u2060', '')).toBe('Loading...')
 
       setItems(FRUITS)
       flush()
@@ -1694,7 +1694,7 @@ describe('combobox.createItems', () => {
         </Combobox.Root>
       ))
       flush()
-      expect(screen.getByTestId('empty').textContent).toBe('Empty')
+      expect(screen.getByTestId('empty').textContent?.replace('\u2060', '')).toBe('Empty')
     })
 
     it('preserves input value in multiple mode after selecting a derived item', () => {
@@ -2150,7 +2150,7 @@ describe('combobox.createItems', () => {
         </Combobox.Root>
       ))
       flush()
-      expect(screen.getByTestId('empty').textContent).toBe('None')
+      expect(screen.getByTestId('empty').textContent?.replace('\u2060', '')).toBe('None')
     })
 
     it('handles reactive updates to grouped collection items', () => {

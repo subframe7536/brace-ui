@@ -18,6 +18,34 @@ export function isVirtualClick(event: MouseEvent | PointerEvent): boolean {
 }
 
 /**
+ * Whether a `pointerdown` was synthesized by a screen reader press (TalkBack, VoiceOver, NVDA)
+ * instead of a real pointer. Always `false` in jsdom, like upstream.
+ */
+export function isVirtualPointerEvent(event: PointerEvent): boolean {
+  if (typeof navigator !== 'undefined' && /jsdom|happydom/i.test(navigator.userAgent ?? '')) {
+    return false
+  }
+  const android = isAndroidPlatform()
+  return (
+    (!android && event.width === 0 && event.height === 0) ||
+    // Chrome synthesizes a screen reader press as a 1x1 mouse `pointerdown` with no pressure.
+    (event.type === 'pointerdown' &&
+      event.width === 1 &&
+      event.height === 1 &&
+      event.pressure === 0 &&
+      event.detail === 0 &&
+      event.pointerType === 'mouse' &&
+      (android || event.buttons === 0)) ||
+    // iOS VoiceOver reports fractional (0.333...) sizes.
+    (event.width < 1 &&
+      event.height < 1 &&
+      event.pressure === 0 &&
+      event.detail === 0 &&
+      event.pointerType === 'touch')
+  )
+}
+
+/**
  * Whether `pointerType` comes from a mouse. Some Linux Chromium setups report mice as `pen`.
  * Without `strict`, an unknown (empty) pointer type also counts as mouse-like.
  */

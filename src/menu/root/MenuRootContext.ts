@@ -175,6 +175,10 @@ export interface MenuRootContextValue<Payload = unknown> {
   scheduleHoverClose: (closeDelay: number, event: Event) => void
   cancelHoverClose: () => void
   cancelHoverTimers: () => void
+  /** Cancels only a pending hover open, leaving any pending hover close running. */
+  cancelPendingOpen: () => void
+  /** The `type` of the event that last opened the menu, kept until it closes. */
+  openEventType: () => string | undefined
   handlePopupKeyDown: (event: KeyboardEvent) => void
   handleTypeaheadKeyDown: (event: KeyboardEvent) => boolean
   typeaheadSpaceState: { consumed: boolean }
