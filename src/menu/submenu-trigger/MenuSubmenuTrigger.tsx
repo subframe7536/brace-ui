@@ -3,6 +3,8 @@ import { createEffect, createMemo, omit, untrack } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { composeHandlers, invokeHandlers } from '../../internals/events'
+import { containsComposed, isVoiceOverPlatform } from '../../internals/overlay/dom'
+import { isMouseLikePointerType, isVirtualClick } from '../../internals/pointer-events'
 import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -125,8 +127,28 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
     if (untrack(disabled)) {
       return
     }
+    // Mouse presses are left to hover when `openOnHover` is on; virtual presses (screen readers,
+    // keyboard) have no real pointer movement, so they still activate.
+    if (
+      untrack(openOnHover) &&
+      isMouseLikePointerType(lastPointerType, true) &&
+      !isVirtualClick(event)
+    ) {
+      return
+    }
+    if (untrack(ctx.open)) {
+      // The first activation after a hover open keeps the submenu open.
+      if (untrack(openOnHover) && untrack(ctx.stickIfOpen)) {
+        ctx.setStickIfOpen(false)
+        return
+      }
+      ctx.setOpen(false, REASONS.triggerPress, event, untrack(el), { triggerId: untrack(id) })
+      return
+    }
     ctx.setOpen(true, REASONS.triggerPress, event, untrack(el), { triggerId: untrack(id) })
   }
+
+  let lastPointerType: string | undefined
 
   let waitingForPointerMove = false
   function handlePointerEnter(event: PointerEvent) {
@@ -175,6 +197,28 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
     }
   }
 
+  // Chrome can drop the trigger's `mouseleave` during a fast pointer sweep, which would leave a
+  // stale pending hover open. Cancel it from `mouseout` too (upstream `guardStaleOpen`).
+  function handleMouseOut(event: MouseEvent) {
+    if (untrack(disabled) || !untrack(openOnHover) || untrack(ctx.open)) {
+      return
+    }
+    const node = untrack(el)
+    const related = event.relatedTarget
+    if (node && related instanceof Node && containsComposed(node, related)) {
+      return
+    }
+    ctx.cancelHoverTimers()
+  }
+
+  // Opening through list navigation or a keyboard click moves focus into the submenu while the
+  // trigger still holds focus. VoiceOver announces the `aria-expanded` change instead of the newly
+  // focused item, so drop it while open (upstream `shouldOmitExpanded`).
+  const omitExpanded = () =>
+    ctx.open() &&
+    (ctx.openReason() === REASONS.listNavigation || ctx.openedByKeyboard()) &&
+    isVoiceOverPlatform()
+
   const state: MenuSubmenuTriggerState = {
     get disabled() {
       return disabled()
@@ -203,6 +247,8 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
     'onPointerEnter',
     'onPointerMove',
     'onPointerLeave',
+    'onPointerDown',
+    'onMouseOut',
     'onFocus',
   )
 
@@ -215,7 +261,7 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
       tabindex={highlighted() && !parentMenu()?.virtualFocus() ? 0 : -1}
       hidden={!isVisible() ? true : undefined}
       aria-haspopup="menu"
-      aria-expanded={ctx.open() ? 'true' : 'false'}
+      aria-expanded={omitExpanded() ? undefined : ctx.open() ? 'true' : 'false'}
       aria-controls={ctx.open() ? (ctx.listId() ?? ctx.popupId()) : undefined}
       aria-disabled={disabled() ? 'true' : undefined}
       data-popup-open={ctx.open()}
@@ -237,7 +283,12 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
           },
         )
       }}
+      onPointerDown={composeHandlers(props.onPointerDown, (event) => {
+        lastPointerType = event.pointerType
+      })}
+      onMouseOut={composeHandlers(props.onMouseOut, handleMouseOut)}
       onKeyDown={composeHandlers(props.onKeyDown, (event) => {
+        lastPointerType = undefined
         if (parentMenu()?.consumeTypeaheadSpaceKeyDown(event)) {
           return
         }

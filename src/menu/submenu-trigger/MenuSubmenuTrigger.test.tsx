@@ -71,6 +71,101 @@ describe('<Menu.SubmenuTrigger />', () => {
   })
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  function renderSubmenu(triggerProps: { openOnHover?: boolean; delay?: number } = {}) {
+    return render(() => (
+      <Menu.Root defaultOpen>
+        <Menu.Positioner>
+          <Menu.Popup>
+            <Menu.SubmenuRoot>
+              <Menu.SubmenuTrigger
+                openOnHover={triggerProps.openOnHover}
+                delay={triggerProps.delay}
+              >
+                More
+              </Menu.SubmenuTrigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>Nested</Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.SubmenuRoot>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Root>
+    ))
+  }
+
+  describe('activation toggle', () => {
+    it('closes an open submenu when activated again', () => {
+      renderSubmenu({ openOnHover: false })
+      const trigger = screen.getByText('More')
+      fireEvent.click(trigger, { detail: 0 })
+      flush()
+      expect(screen.getByText('Nested')).toBeTruthy()
+      fireEvent.click(trigger, { detail: 0 })
+      flush()
+      expect(screen.queryByText('Nested')).toBeNull()
+    })
+
+    it('ignores mouse clicks when openOnHover is enabled', () => {
+      renderSubmenu()
+      const trigger = screen.getByText('More')
+      fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+      fireEvent.click(trigger, { detail: 1 })
+      flush()
+      expect(screen.queryByText('Nested')).toBeNull()
+    })
+
+    it('keeps a hover-opened submenu open on the first activation, then toggles', () => {
+      vi.useFakeTimers()
+      renderSubmenu({ delay: 0 })
+      const trigger = screen.getByText('More')
+      fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+      vi.advanceTimersByTime(1)
+      flush()
+      expect(screen.getByText('Nested')).toBeTruthy()
+      fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+      fireEvent.click(trigger, { detail: 1 })
+      flush()
+      expect(screen.getByText('Nested')).toBeTruthy()
+      // The first non-mouse activation still keeps the hover-opened submenu open.
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      flush()
+      expect(screen.getByText('Nested')).toBeTruthy()
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      flush()
+      expect(screen.queryByText('Nested')).toBeNull()
+    })
+  })
+
+  it('cancels a pending hover open when the pointer leaves via mouseout', () => {
+    vi.useFakeTimers()
+    renderSubmenu({ delay: 100 })
+    const trigger = screen.getByText('More')
+    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    vi.advanceTimersByTime(50)
+    // The matching pointerleave is lost, so only mouseout reports the exit.
+    fireEvent.mouseOut(trigger, { relatedTarget: document.body })
+    vi.advanceTimersByTime(200)
+    flush()
+    expect(screen.queryByText('Nested')).toBeNull()
+  })
+
+  it('keeps a pending hover open when mouseout stays inside the trigger', () => {
+    vi.useFakeTimers()
+    renderSubmenu({ delay: 100 })
+    const trigger = screen.getByText('More')
+    const child = document.createElement('span')
+    trigger.append(child)
+    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    vi.advanceTimersByTime(50)
+    fireEvent.mouseOut(trigger, { relatedTarget: child })
+    vi.advanceTimersByTime(100)
+    flush()
+    expect(screen.getByText('Nested')).toBeTruthy()
   })
 
   it('throws when rendered outside Menu.SubmenuRoot', () => {

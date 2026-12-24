@@ -71,6 +71,17 @@ export function isIOSPlatform(): boolean {
   )
 }
 
+/**
+ * Whether VoiceOver may be running. It cannot be detected, so any Apple platform counts (upstream
+ * `platform.screenReader.voiceOver`). Read lazily so it stays SSR-safe.
+ */
+export function isVoiceOverPlatform(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false
+  }
+  return isIOSPlatform() || /^mac/i.test(navigator.platform ?? '')
+}
+
 export function isAndroidPlatform(): boolean {
   return typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent ?? '')
 }
