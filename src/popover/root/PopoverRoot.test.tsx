@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library'
 import { Show, createSignal, flush } from 'solid-js'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { Dialog } from '../../dialog'
 import { REASONS } from '../../internals/reasons'
 import { Popover } from '../index'
 import type { PopoverRootActions, PopoverRootChangeEventDetails } from '../index'
@@ -3809,5 +3810,228 @@ describe('audit regression F12 & F13: Popover multi-touch outside drag and modal
     fireEvent.pointerUp(backdrop, { button: 0, pointerId: 3, pointerType: 'mouse' })
     fireEvent.click(backdrop, { button: 0, detail: 1 })
     expect(screen.queryByTestId('popup')).toBeNull()
+  })
+})
+
+describe('<Popover.Root /> trigger press and nested press edge cases', () => {
+  function pressTrigger(trigger: HTMLElement) {
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseDown(trigger)
+    fireEvent.pointerUp(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseUp(trigger)
+    fireEvent.click(trigger, { detail: 1 })
+    flush()
+  }
+
+  it('closes when that trigger is pressed after a controlled open without a trigger', () => {
+    const [open, setOpen] = createSignal(false)
+    render(() => (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Open externally
+        </button>
+        <Popover.Root open={open()} onOpenChange={setOpen}>
+          <Popover.Trigger>Trigger A</Popover.Trigger>
+          <Popover.Trigger>Trigger B</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup">Content</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </>
+    ))
+    const triggerA = screen.getByRole('button', { name: 'Trigger A' })
+
+    pressTrigger(triggerA)
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+    pressTrigger(triggerA)
+    expect(screen.queryByTestId('popup')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open externally' }))
+    flush()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    pressTrigger(triggerA)
+    expect(screen.queryByTestId('popup')).toBeNull()
+  })
+
+  it('keeps the parent popover open when press starts in nested popover and ends outside', () => {
+    render(() => (
+      <div>
+        <button type="button" data-testid="outside">
+          Outside
+        </button>
+        <Popover.Root defaultOpen>
+          <Popover.Trigger>Parent</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="parent-popup">
+                <Popover.Root defaultOpen>
+                  <Popover.Trigger>Child</Popover.Trigger>
+                  <Popover.Portal>
+                    <Popover.Positioner>
+                      <Popover.Popup data-testid="child-popup">Child content</Popover.Popup>
+                    </Popover.Positioner>
+                  </Popover.Portal>
+                </Popover.Root>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </div>
+    ))
+
+    const childPopup = screen.getByTestId('child-popup')
+    const outside = screen.getByTestId('outside')
+
+    fireEvent.pointerDown(childPopup, { pointerType: 'mouse', button: 0 })
+    fireEvent.mouseDown(childPopup, { button: 0 })
+    fireEvent.pointerUp(outside, { pointerType: 'mouse', button: 0 })
+    fireEvent.mouseUp(outside, { button: 0 })
+    fireEvent.click(outside)
+    flush()
+
+    expect(screen.queryByTestId('parent-popup')).not.toBeNull()
+    expect(screen.queryByTestId('child-popup')).not.toBeNull()
+  })
+})
+
+const hoverOpen = (t: HTMLElement) => {
+  fireEvent.pointerEnter(t, { pointerType: 'mouse' })
+  fireEvent.mouseEnter(t)
+  fireEvent.mouseMove(t)
+}
+const leave = (t: HTMLElement) => {
+  fireEvent.pointerLeave(t, { pointerType: 'mouse' })
+  fireEvent.mouseLeave(t, { relatedTarget: document.body })
+  fireEvent.mouseMove(document.body)
+}
+function Multi() {
+  return (
+    <Popover.Root>
+      {(p: any) => (
+        <>
+          <Popover.Trigger payload="A" openOnHover delay={0} closeDelay={0}>
+            A
+          </Popover.Trigger>
+          <Popover.Trigger payload="B" openOnHover delay={0} closeDelay={0}>
+            B
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>Details for {p.payload}</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </>
+      )}
+    </Popover.Root>
+  )
+}
+describe('<Popover.Root /> hover and press handoff edge cases', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+  it('keeps a click-opened popup open when the pointer leaves its trigger', () => {
+    render(() => <Multi />)
+    const a = screen.getByRole('button', { name: 'A' })
+    fireEvent.pointerEnter(a, { pointerType: 'mouse' })
+    fireEvent.click(a)
+    flush()
+    expect(screen.queryByRole('dialog')?.textContent).toContain('Details for A')
+    leave(a)
+    vi.advanceTimersByTime(100)
+    flush()
+    expect(screen.queryByRole('dialog')).not.toBeNull()
+  })
+  it('closes on leave when hovering another trigger takes over a click-opened popup', () => {
+    render(() => <Multi />)
+    const a = screen.getByRole('button', { name: 'A' })
+    const b = screen.getByRole('button', { name: 'B' })
+    fireEvent.pointerEnter(a, { pointerType: 'mouse' })
+    fireEvent.click(a)
+    flush()
+    leave(a)
+    hoverOpen(b)
+    flush()
+    expect(screen.queryByRole('dialog')?.textContent).toContain('Details for B')
+    leave(b)
+    vi.advanceTimersByTime(100)
+    flush()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+  it('reopens on hover after an impatient click is followed by a close button press', () => {
+    render(() => (
+      <Popover.Root>
+        <Popover.Trigger openOnHover delay={100}>
+          Toggle
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup>
+              <Popover.Close>Close</Popover.Close>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ))
+    const t = screen.getByRole('button', { name: 'Toggle' })
+    fireEvent.pointerEnter(t, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(t)
+    fireEvent.mouseMove(t)
+    vi.advanceTimersByTime(100)
+    flush()
+    expect(screen.queryByRole('dialog')).not.toBeNull()
+    vi.advanceTimersByTime(499)
+    fireEvent.click(t)
+    flush()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    flush()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.mouseEnter(t)
+    fireEvent.mouseMove(t)
+    vi.advanceTimersByTime(100)
+    flush()
+    expect(screen.queryByRole('dialog')).not.toBeNull()
+  })
+  it('closes when pressing inside a modal dialog opened before it', () => {
+    const h = Popover.createHandle()
+    const oc = vi.fn<(...a: Array<any>) => any>()
+    render(() => (
+      <>
+        <Dialog.Root defaultOpen>
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="dialog">
+              <Popover.Trigger handle={h}>Open popover</Popover.Trigger>
+              <button type="button" onMouseDown={(e) => e.preventDefault()}>
+                Inside dialog
+              </button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+        <Popover.Root handle={h} onOpenChange={oc}>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popover" />
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </>
+    ))
+    fireEvent.click(screen.getByRole('button', { name: 'Open popover' }))
+    flush()
+    expect(screen.queryByTestId('popover')).not.toBeNull()
+    oc.mockClear()
+    const inside = screen.getByRole('button', { name: 'Inside dialog' })
+    fireEvent.pointerDown(inside, { pointerType: 'mouse', button: 0 })
+    fireEvent.mouseDown(inside, { button: 0 })
+    fireEvent.pointerUp(inside, { pointerType: 'mouse', button: 0 })
+    fireEvent.mouseUp(inside)
+    fireEvent.click(inside)
+    flush()
+    vi.advanceTimersByTime(10)
+    flush()
+    expect(screen.queryByTestId('popover')).toBeNull()
+    expect(oc.mock.calls[0]?.[1].reason).toBe(REASONS.outsidePress)
+    expect(screen.queryByTestId('dialog')).not.toBeNull()
   })
 })

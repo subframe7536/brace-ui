@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createSignal, omit, untrack } from 'solid-js'
+import { Show, createEffect, createSignal, omit, onSettled, untrack } from 'solid-js'
 
 import { attachEventListener } from '../../internals/event-listener'
 import { composeHandlers } from '../../internals/events'
@@ -53,6 +53,9 @@ const SCROLL_INTERVAL_MS = 40
  */
 export function SelectScrollArrow(props: InternalSelectScrollArrowProps): JSX.Element {
   const ctx = useSelectContext()
+  onSettled(() => {
+    return ctx.registerScrollArrow()
+  })
   const [scrollable, setScrollable] = createSignal(false)
   const [arrowEl, setArrowEl] = createSignal<HTMLElement>()
   // Scroll arrows are hover-only, so they stay hidden when the popup was opened by touch.

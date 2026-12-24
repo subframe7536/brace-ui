@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { useCSPContext } from '../internals/csp-context'
 import { PasswordField } from '../password-field'
 import { ScrollArea } from '../scroll-area'
+import { Select } from '../select'
 
 import { CSPProvider } from './index'
 
@@ -145,5 +146,37 @@ describe('<CSPProvider />', () => {
     const style = queryDisableScrollbarStyle()
     expect(style).not.toBeNull()
     expect(style?.getAttribute('nonce')).toBe('scroll-nonce')
+  })
+
+  const renderSelect = (csp: { nonce?: string; disableStyleElements?: boolean }) =>
+    render(() => (
+      <CSPProvider {...csp}>
+        <Select.Root defaultOpen>
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.Item value="a">a</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      </CSPProvider>
+    ))
+
+  it('does not render Select inline style tags when disableStyleElements is true', async () => {
+    renderSelect({ disableStyleElements: true })
+    await Promise.resolve()
+    expect(queryDisableScrollbarStyle()).toBeNull()
+  })
+
+  it('applies nonce to Select inline style tags', async () => {
+    renderSelect({ nonce: 'select-nonce' })
+    await Promise.resolve()
+    const style = queryDisableScrollbarStyle()
+    expect(style).not.toBeNull()
+    expect(style?.getAttribute('nonce')).toBe('select-nonce')
   })
 })

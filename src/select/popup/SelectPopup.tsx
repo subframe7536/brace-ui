@@ -1,11 +1,12 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, flush, omit, untrack } from 'solid-js'
+import { Show, createEffect, createSignal, flush, omit, untrack } from 'solid-js'
 
 import {
   findBoundaryEnabledIndex,
   findNextEnabledIndex,
   highlightListItemByIndex,
 } from '../../internals/composite'
+import { useCSPContext } from '../../internals/csp-context'
 import { createElementSetterRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
@@ -27,6 +28,7 @@ import { registerRenderedId } from '../../internals/rendered-id'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { Align, BaseUIComponentProps, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
+import { DISABLE_SCROLLBAR_CLASS_NAME, DISABLE_SCROLLBAR_CSS } from '../../scroll-area/constants'
 import { useSelectContext } from '../root/SelectRootContext'
 
 export interface SelectPopupState extends Record<string, unknown> {
@@ -57,6 +59,7 @@ const LIST_FUNCTIONAL_STYLES: JSX.CSSProperties = {
  */
 export function SelectPopup(props: SelectPopupProps): JSX.Element {
   const ctx = useSelectContext()
+  const csp = useCSPContext()
   const filterCtx = ctx.filter
   const [el, setEl] = createSignal<HTMLElement>()
 
@@ -417,111 +420,121 @@ export function SelectPopup(props: SelectPopupProps): JSX.Element {
   const rest = omit(props, 'id', 'finalFocus', 'ref', 'onKeyDown', 'onBlur')
 
   return (
-    <Render
-      defaultTag="div"
-      state={state}
-      id={fallbackId()}
-      data-instant={ctx.instant()}
-      role={filterCtx ? 'dialog' : ctx.hasExplicitList() ? 'presentation' : 'listbox'}
-      aria-multiselectable={
-        !filterCtx && !ctx.hasExplicitList() && ctx.multiple() ? 'true' : undefined
-      }
-      aria-readonly={!filterCtx && !ctx.hasExplicitList() && ctx.readOnly() ? 'true' : undefined}
-      aria-labelledby={
-        filterCtx
-          ? (props['aria-labelledby'] ?? ctx.labelId() ?? ctx.triggerElement()?.id)
-          : !ctx.hasExplicitList()
-            ? (props['aria-labelledby'] ?? ctx.labelId())
+    <>
+      <Show when={!csp.disableStyleElements()}>
+        <style nonce={csp.nonce()}>{DISABLE_SCROLLBAR_CSS}</style>
+      </Show>
+      <Render
+        defaultTag="div"
+        state={state}
+        id={fallbackId()}
+        data-instant={ctx.instant()}
+        role={filterCtx ? 'dialog' : ctx.hasExplicitList() ? 'presentation' : 'listbox'}
+        aria-multiselectable={
+          !filterCtx && !ctx.hasExplicitList() && ctx.multiple() ? 'true' : undefined
+        }
+        aria-readonly={!filterCtx && !ctx.hasExplicitList() && ctx.readOnly() ? 'true' : undefined}
+        aria-labelledby={
+          filterCtx
+            ? (props['aria-labelledby'] ?? ctx.labelId() ?? ctx.triggerElement()?.id)
+            : !ctx.hasExplicitList()
+              ? (props['aria-labelledby'] ?? ctx.labelId())
+              : undefined
+        }
+        tabindex={-1}
+        {...ctx.transition.dataAttrs}
+        data-side={renderedSide()}
+        data-align={ctx.align()}
+        {...rest}
+        ref={[props.ref, transitionRef, popupRef, (node) => setEl(node)]}
+        baseClass={
+          !ctx.hasExplicitList() && ctx.alignItemWithTriggerActive()
+            ? DISABLE_SCROLLBAR_CLASS_NAME
             : undefined
-      }
-      tabindex={-1}
-      {...ctx.transition.dataAttrs}
-      data-side={renderedSide()}
-      data-align={ctx.align()}
-      {...rest}
-      ref={[props.ref, transitionRef, popupRef, (node) => setEl(node)]}
-      baseStyle={baseStyle()}
-      onBlur={composeHandlers(props.onBlur, openTypeahead.onBlur)}
-      onKeyDown={composeHandlers(props.onKeyDown, (event) => {
-        if (event.key === 'Tab' && event.shiftKey && !untrack(ctx.open)) {
-          const trigger = untrack(ctx.triggerElement)
-          if (trigger && focusTrigger(trigger)) {
-            event.preventDefault()
-          }
-          return
         }
-        const list = untrack(ctx.items)
-        const currentId = untrack(ctx.highlightedId)
-        const currentIndex = list.findIndex((item) => item.id === currentId)
-
-        if (event.key === 'ArrowDown') {
-          event.preventDefault()
-          const next = findNextEnabledIndex(list, currentIndex, 1, true, false)
-          if (next >= 0) {
-            highlightByIndex(next, REASONS.keyboard, event)
-          }
-          return
-        }
-
-        if (event.key === 'ArrowUp') {
-          event.preventDefault()
-          const next = findNextEnabledIndex(list, currentIndex, -1, true, false)
-          if (next >= 0) {
-            highlightByIndex(next, REASONS.keyboard, event)
-          }
-          return
-        }
-
-        if (event.key === 'Home') {
-          event.preventDefault()
-          const first = findBoundaryEnabledIndex(list, false, false)
-          if (first >= 0) {
-            highlightByIndex(first, REASONS.keyboard, event)
-          }
-          return
-        }
-
-        if (event.key === 'End') {
-          event.preventDefault()
-          const last = findBoundaryEnabledIndex(list, true, false)
-          if (last >= 0) {
-            highlightByIndex(last, REASONS.keyboard, event)
-          }
-          return
-        }
-
-        if (event.key === 'Enter' || (event.key === ' ' && !openTypeahead.isTyping)) {
-          event.preventDefault()
-          if (untrack(ctx.readOnly)) {
+        baseStyle={baseStyle()}
+        onBlur={composeHandlers(props.onBlur, openTypeahead.onBlur)}
+        onKeyDown={composeHandlers(props.onKeyDown, (event) => {
+          if (event.key === 'Tab' && event.shiftKey && !untrack(ctx.open)) {
+            const trigger = untrack(ctx.triggerElement)
+            if (trigger && focusTrigger(trigger)) {
+              event.preventDefault()
+            }
             return
           }
-          const active = list[currentIndex]
-          if (active && !active.disabled()) {
-            const details = createChangeEventDetails(REASONS.itemPress, event, active.element())
-            ctx.selectValue(active.value, details)
-            if (!details.isCanceled && !ctx.multiple()) {
-              ctx.setOpen(
-                false,
-                createChangeEventDetails(REASONS.itemPress, event, active.element()),
-              )
+          const list = untrack(ctx.items)
+          const currentId = untrack(ctx.highlightedId)
+          const currentIndex = list.findIndex((item) => item.id === currentId)
+
+          if (event.key === 'ArrowDown') {
+            event.preventDefault()
+            const next = findNextEnabledIndex(list, currentIndex, 1, true, false)
+            if (next >= 0) {
+              highlightByIndex(next, REASONS.keyboard, event)
             }
+            return
           }
-          return
-        }
 
-        if (event.key === 'Tab') {
-          ctx.setOpen(
-            false,
-            createChangeEventDetails(REASONS.focusOut, event, untrack(ctx.triggerElement)),
-          )
-          return
-        }
+          if (event.key === 'ArrowUp') {
+            event.preventDefault()
+            const next = findNextEnabledIndex(list, currentIndex, -1, true, false)
+            if (next >= 0) {
+              highlightByIndex(next, REASONS.keyboard, event)
+            }
+            return
+          }
 
-        if (!filterCtx && openTypeahead.handleKeyDown(event)) {
-          event.preventDefault()
-        }
-      })}
-    />
+          if (event.key === 'Home') {
+            event.preventDefault()
+            const first = findBoundaryEnabledIndex(list, false, false)
+            if (first >= 0) {
+              highlightByIndex(first, REASONS.keyboard, event)
+            }
+            return
+          }
+
+          if (event.key === 'End') {
+            event.preventDefault()
+            const last = findBoundaryEnabledIndex(list, true, false)
+            if (last >= 0) {
+              highlightByIndex(last, REASONS.keyboard, event)
+            }
+            return
+          }
+
+          if (event.key === 'Enter' || (event.key === ' ' && !openTypeahead.isTyping)) {
+            event.preventDefault()
+            if (untrack(ctx.readOnly)) {
+              return
+            }
+            const active = list[currentIndex]
+            if (active && !active.disabled()) {
+              const details = createChangeEventDetails(REASONS.itemPress, event, active.element())
+              ctx.selectValue(active.value, details)
+              if (!details.isCanceled && !ctx.multiple()) {
+                ctx.setOpen(
+                  false,
+                  createChangeEventDetails(REASONS.itemPress, event, active.element()),
+                )
+              }
+            }
+            return
+          }
+
+          if (event.key === 'Tab') {
+            ctx.setOpen(
+              false,
+              createChangeEventDetails(REASONS.focusOut, event, untrack(ctx.triggerElement)),
+            )
+            return
+          }
+
+          if (!filterCtx && openTypeahead.handleKeyDown(event)) {
+            event.preventDefault()
+          }
+        })}
+      />
+    </>
   )
 }
 

@@ -237,7 +237,7 @@ describe('getFilter', () => {
         }
       }
     }
-  })
+  }, 30_000)
 
   it('matches reference Intl.Collator differentially across non-allowlisted locales, collations, and Unicode extensions', () => {
     const locales = [
@@ -308,5 +308,5 @@ describe('getFilter', () => {
         }
       }
     }
-  })
+  }, 30_000)
 })

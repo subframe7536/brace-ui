@@ -17,7 +17,11 @@ import {
   useSetFieldFocused,
 } from '../../internals/field-root-context'
 import type { FieldRootState } from '../../internals/field-root-context'
-import { dispatchClickWithModifiers, HiddenInput } from '../../internals/hidden-input'
+import {
+  createInputClickTracker,
+  dispatchClickWithModifiers,
+  HiddenInput,
+} from '../../internals/hidden-input'
 import {
   useAriaLabelledBy,
   useLabelableContext,
@@ -442,12 +446,15 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     dispatchClickWithModifiers(input, event)
   }
 
+  const inputClick = createInputClickTracker()
+
   const handleInputClick = (
     event: MouseEvent & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
     if (untrack(readOnly) || untrack(disabled)) {
       event.preventDefault()
     }
+    inputClick.track(event)
     event.stopPropagation()
   }
 
@@ -464,7 +471,7 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     }
 
     const nextChecked = event.currentTarget.checked
-    const details = createChangeEventDetails(REASONS.none, event)
+    const details = createChangeEventDetails(REASONS.none, inputClick.take(event))
 
     props.onCheckedChange?.(nextChecked, details)
     if (details.isCanceled) {

@@ -127,6 +127,9 @@ export interface SelectContextValue {
   setLabelId: (id: string | undefined) => void
   hasExplicitList: Accessor<boolean>
   setHasExplicitList: (value: boolean) => void
+  hasScrollArrows: Accessor<boolean>
+  /** Registers a mounted scroll arrow and returns its unregister function. */
+  registerScrollArrow: () => () => void
   side: Accessor<Side>
   setSide: (side: Side) => void
   align: Accessor<Align>

@@ -140,7 +140,10 @@ export interface DetachedOverlayRootController<
   TriggerEntry extends OverlayHandleTriggerEntry<Payload>,
   Details extends BaseUIChangeEventDetails<Reason, any> = OverlayChangeEventDetails<Reason>,
 > {
+  /** Whether the popup is open. Always `false` while `disabled` is `true`. */
   open: Accessor<boolean>
+  /** The open state regardless of `disabled`; a canceled disabled close keeps it `true`. */
+  requestedOpen: Accessor<boolean>
   mounted: Accessor<boolean>
   transitionStatus: Accessor<TransitionStatus>
   transition: TransitionStatusController
@@ -401,8 +404,13 @@ export function createDetachedOverlayRoot<
     },
   )
 
+  // A disabled popup is never presented. When the disabled close is canceled, the requested open
+  // state stays `true` so the popup reappears once it is enabled again.
+  const isDisabled = (): boolean => options.disabled?.() ?? false
+  const presentedOpen = createMemo(() => !isDisabled() && open())
+
   const transition = createTransitionStatus({
-    open,
+    open: presentedOpen,
     onOpenChangeComplete(nextOpen) {
       if (nextOpen) {
         exitCompletedWhilePrevented = false
@@ -618,7 +626,8 @@ export function createDetachedOverlayRoot<
   }
 
   return {
-    open,
+    open: presentedOpen,
+    requestedOpen: open,
     mounted,
     transitionStatus: transition.transitionStatus,
     transition,

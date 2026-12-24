@@ -464,3 +464,80 @@ describe('<Popover.Trigger />', () => {
     expect(trigger.style.opacity).toBe('1')
   })
 })
+
+describe('<Popover.Trigger /> hover handoff after a press', () => {
+  function MultiTriggerPopover() {
+    return (
+      <Popover.Root>
+        {(props: { payload: string | undefined }) => (
+          <>
+            <Popover.Trigger payload="One" openOnHover delay={0} closeDelay={0}>
+              One
+            </Popover.Trigger>
+            <Popover.Trigger payload="Two" openOnHover delay={0} closeDelay={0}>
+              Two
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>
+                  <span data-testid="content">{props.payload}</span>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </>
+        )}
+      </Popover.Root>
+    )
+  }
+
+  function pressTrigger(trigger: HTMLElement, pointerType: 'mouse' | 'touch') {
+    fireEvent.pointerDown(trigger, { pointerType })
+    fireEvent.mouseDown(trigger)
+    fireEvent.pointerUp(trigger, { pointerType })
+    fireEvent.mouseUp(trigger)
+    fireEvent.click(trigger, { detail: 1 })
+    flush()
+  }
+
+  function hoverTrigger(trigger: HTMLElement) {
+    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
+    fireEvent.mouseMove(trigger)
+    flush()
+  }
+
+  // A touch tap leaves the pointer parked wherever the cursor happens to be, so hover must stay
+  // disarmed until the popover is reopened by some other means. Otherwise a stray hover over a
+  // sibling trigger silently swaps the content the user just tapped for.
+  it('keeps ownership on the tapped trigger when a sibling trigger is hovered', () => {
+    render(() => <MultiTriggerPopover />)
+
+    const one = screen.getByRole('button', { name: 'One' })
+    const two = screen.getByRole('button', { name: 'Two' })
+
+    pressTrigger(one, 'touch')
+    expect(screen.getByTestId('content').textContent).toBe('One')
+
+    hoverTrigger(two)
+
+    expect(screen.getByTestId('content').textContent).toBe('One')
+    expect(two.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  // The same hover must still take over when the popover was opened with a mouse, so the guard
+  // above can't be a blanket disable.
+  it('hands ownership to a hovered sibling trigger when opened by mouse', () => {
+    render(() => <MultiTriggerPopover />)
+
+    const one = screen.getByRole('button', { name: 'One' })
+    const two = screen.getByRole('button', { name: 'Two' })
+
+    pressTrigger(one, 'mouse')
+    expect(screen.getByTestId('content').textContent).toBe('One')
+
+    hoverTrigger(two)
+
+    expect(screen.getByTestId('content').textContent).toBe('Two')
+    expect(two.getAttribute('aria-expanded')).toBe('true')
+  })
+})

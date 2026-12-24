@@ -18,6 +18,7 @@ import {
   isNode,
 } from '../../internals/overlay/dom'
 import {
+  attachPopupFocusRestoration,
   containFocusInContainer,
   focusContent,
   focusTrigger,
@@ -35,6 +36,7 @@ import {
   isTopOverlay,
   pushOverlayLayer,
 } from '../../internals/overlay/overlay-stack'
+import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { REASONS } from '../../internals/reasons'
 import { registerRenderedId } from '../../internals/rendered-id'
 import { createId } from '../../internals/utils'
@@ -82,6 +84,14 @@ export interface DialogPopupBehavior {
   fallbackId: Accessor<string | undefined>
   handleKeyDown: (event: KeyboardEvent) => void
 }
+
+interface PopupLayerClaim {
+  doc: Document
+  owners: number
+  release: () => void
+}
+
+const popupLayerClaims = new WeakMap<OverlayStackEntry, PopupLayerClaim>()
 
 /**
  * Shared lifecycle, focus management, Escape/outside-press dismissal, and Tab containment
@@ -133,30 +143,69 @@ export function createDialogPopupBehavior(
   // Register overlay layer before focus management so opening a nested or sibling dialog
   // updates the top-layer stack before focus moves into the new popup.
   let registeredDoc: Document | null = null
+  // Keyed by owner document only: remounting the popup element inside the same document must not
+  // re-push the layer, which would move it above overlays that opened later.
   createEffect(
     () => {
-      const isOpen = ctx.open()
-      const node = el()
-      return {
-        isOpen,
-        doc: isOpen && node ? resolvePopupDocument(node) : null,
-      }
+      const node = ctx.open() ? el() : undefined
+      return node ? resolvePopupDocument(node) : null
     },
-    ({ isOpen, doc }) => {
-      if (!isOpen) {
-        registeredDoc = null
-        return
-      }
+    (doc) => {
       if (!doc) {
+        if (!untrack(ctx.open)) {
+          registeredDoc = null
+        }
         return
       }
       const isDocumentMigration = registeredDoc !== null && registeredDoc !== doc
       registeredDoc = doc
-      return untrack(() =>
-        pushOverlayLayer(ctx.layerEntry, {
-          insertBeforeDescendants: isDocumentMigration,
-        }),
-      )
+      const entry = ctx.layerEntry
+      let claim = popupLayerClaims.get(entry)
+      if (claim && claim.doc === doc) {
+        // A remounted popup takes over the layer of the instance it replaces so the dialog keeps
+        // its position in the stack instead of moving above overlays that opened later.
+        claim.owners++
+      } else {
+        claim?.release()
+        claim = {
+          doc,
+          owners: 1,
+          release: untrack(() =>
+            pushOverlayLayer(entry, { insertBeforeDescendants: isDocumentMigration }),
+          ),
+        }
+        popupLayerClaims.set(entry, claim)
+      }
+      const current = claim
+      return () => {
+        current.owners--
+        if (current.owners > 0) {
+          return
+        }
+        const release = () => {
+          if (current.owners === 0 && popupLayerClaims.get(entry) === current) {
+            popupLayerClaims.delete(entry)
+            current.release()
+          }
+        }
+        if (untrack(ctx.open)) {
+          // Still open: give a replacement popup instance a chance to claim the layer first.
+          queueMicrotask(release)
+        } else {
+          release()
+        }
+      }
+    },
+  )
+
+  // Keep focus in the popup when the focused element inside it is removed.
+  createEffect(
+    () => (ctx.open() ? el() : undefined),
+    (node) => {
+      if (!node) {
+        return
+      }
+      return attachPopupFocusRestoration(node, () => untrack(ctx.open))
     },
   )
 

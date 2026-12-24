@@ -956,3 +956,202 @@ describe('vertical Menubar RTL keyboard and logical default side (C12)', () => {
     iframe.remove()
   })
 })
+
+describe('<Menubar /> portal ownership and touch cooldown', () => {
+  it('renders contained top-level portal ownership as an allowed menubar child', () => {
+    render(() => (
+      <Menubar>
+        <Menu.Root>
+          <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner data-testid="file-menu">
+              <Menu.Popup>
+                <Menu.Item>New</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menubar>
+    ))
+
+    fireEvent.mouseDown(screen.getByTestId('file-trigger'), { button: 0 })
+    flush()
+
+    const portal = screen.getByTestId('file-menu').closest('[id^="menu-portal"]')
+    expect(portal?.id).toBeTruthy()
+    const owner = screen.getByRole('menubar').querySelector('span[aria-owns]')
+    expect(owner?.getAttribute('role')).toBe('group')
+    expect(owner?.getAttribute('aria-hidden')).toBeNull()
+    expect(owner?.getAttribute('aria-owns')).toBe(portal?.id)
+  })
+
+  it('renders detached top-level portal ownership without an accessibility role', () => {
+    const handle = Menu.createHandle()
+    render(() => (
+      <div>
+        <Menubar>
+          <Menu.Trigger handle={handle} data-testid="file-trigger">
+            File
+          </Menu.Trigger>
+        </Menubar>
+        <Menu.Root handle={handle}>
+          <Menu.Portal>
+            <Menu.Positioner data-testid="file-menu">
+              <Menu.Popup>
+                <Menu.Item>New</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </div>
+    ))
+
+    fireEvent.mouseDown(screen.getByTestId('file-trigger'), { button: 0 })
+    flush()
+
+    const portal = screen.getByTestId('file-menu').closest('[id^="menu-portal"]')
+    const owner = document.querySelector('span[aria-owns]')
+    expect(owner?.getAttribute('aria-owns')).toBe(portal?.id)
+    expect(screen.getByRole('menubar').contains(owner)).toBe(false)
+    expect(owner?.getAttribute('role')).toBeNull()
+  })
+
+  it('keeps a controlled menu open on a delayed touch click it ignores, until the cooldown ends', () => {
+    vi.useFakeTimers()
+    try {
+      const onEditOpenChange = vi.fn<(open: boolean, reason: string) => void>()
+      const [editOpen, setEditOpen] = createSignal(false)
+      render(() => (
+        <Menubar>
+          <Menu.Root>
+            <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Open</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <Menu.Root
+            open={editOpen()}
+            onOpenChange={(next, details) => {
+              onEditOpenChange(next, details.reason)
+              setEditOpen(next)
+            }}
+          >
+            <Menu.Trigger data-testid="edit-trigger">Edit</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner data-testid="edit-menu">
+                <Menu.Popup>
+                  <Menu.Item>Copy</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      ))
+      fireEvent.mouseDown(screen.getByTestId('file-trigger'), { button: 0 })
+      flush()
+      const editTrigger = screen.getByTestId('edit-trigger')
+      fireEvent.pointerDown(editTrigger, { pointerType: 'touch' })
+      fireEvent.focus(editTrigger)
+      flush()
+      expect(onEditOpenChange).toHaveBeenLastCalledWith(true, 'trigger-focus')
+      fireEvent.click(editTrigger, { detail: 1 })
+      flush()
+      expect(onEditOpenChange).toHaveBeenLastCalledWith(true, 'trigger-focus')
+      expect(editTrigger.hasAttribute('data-popup-open')).toBe(true)
+      vi.advanceTimersByTime(310)
+      fireEvent.pointerDown(editTrigger, { pointerType: 'touch' })
+      fireEvent.click(editTrigger, { detail: 1 })
+      flush()
+      expect(onEditOpenChange).toHaveBeenLastCalledWith(false, 'trigger-press')
+      expect(screen.queryByTestId('edit-menu')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('closes on a touch item click immediately after focus opens another menu', () => {
+    vi.useFakeTimers()
+    try {
+      render(() => (
+        <Menubar>
+          <Menu.Root>
+            <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Open</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <Menu.Root>
+            <Menu.Trigger data-testid="edit-trigger">Edit</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner data-testid="edit-menu">
+                <Menu.Popup>
+                  <Menu.Item data-testid="edit-item">Copy</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      ))
+      fireEvent.mouseDown(screen.getByTestId('file-trigger'), { button: 0 })
+      flush()
+      const editTrigger = screen.getByTestId('edit-trigger')
+      fireEvent.pointerDown(editTrigger, { pointerType: 'touch' })
+      fireEvent.focus(editTrigger)
+      flush()
+      expect(screen.getByTestId('edit-menu')).toBeTruthy()
+      fireEvent.pointerDown(screen.getByTestId('edit-item'), { pointerType: 'touch' })
+      fireEvent.click(screen.getByTestId('edit-item'), { detail: 1 })
+      flush()
+      vi.advanceTimersByTime(50)
+      flush()
+      expect(screen.queryByTestId('edit-menu')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps focus on an outside target when a triggerless menubar menu closes', () => {
+    const [open, setOpen] = createSignal(true)
+    render(() => (
+      <div>
+        <button data-testid="outside" type="button">
+          Outside
+        </button>
+        <Menubar>
+          <Menu.Root open={open()} onOpenChange={setOpen}>
+            <Menu.Portal keepMounted>
+              <Menu.Positioner>
+                <Menu.Popup data-testid="triggerless-menu">
+                  <Menu.Item>Item</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      </div>
+    ))
+    const outside = screen.getByTestId('outside')
+    outside.focus()
+    fireEvent.pointerDown(outside)
+    flush()
+    expect(screen.getByTestId('triggerless-menu').hasAttribute('data-open')).toBe(false)
+    expect(document.activeElement).toBe(outside)
+  })
+
+  it('keeps the group instant type when a contained menu is opened with an arrow key', () => {
+    renderMenubar()
+    const fileTrigger = screen.getByRole('menuitem', { name: 'File' })
+    fileTrigger.focus()
+    fireEvent.keyDown(fileTrigger, { key: 'ArrowDown' })
+    flush()
+    expect(screen.getAllByRole('menu')[0]!.getAttribute('data-instant')).toBe('group')
+  })
+})

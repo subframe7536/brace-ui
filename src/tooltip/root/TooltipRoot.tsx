@@ -201,6 +201,7 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
 
   const {
     open,
+    requestedOpen,
     mounted,
     transitionStatus,
     transition,
@@ -241,7 +242,7 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRootProps<Payload>)
 
   // Close when disabled becomes true while open.
   createEffect(disabled, (isDisabled) => {
-    if (isDisabled && untrack(open)) {
+    if (isDisabled && untrack(requestedOpen)) {
       setOpen(false, createOverlayChangeEventDetails(REASONS.disabled))
     }
   })

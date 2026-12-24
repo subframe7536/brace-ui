@@ -810,3 +810,71 @@ describe('dialog.Popup', () => {
     })
   })
 })
+
+describe('popup focus restoration when the focused element is removed', () => {
+  async function removeFocusedButton(popup: HTMLElement) {
+    const button = popup.querySelector('button') as HTMLButtonElement
+    button.focus()
+    expect(document.activeElement).toBe(button)
+    // Browsers fire `focusout` while the focused element is removed; jsdom does not.
+    button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+    button.remove()
+    await Promise.resolve()
+  }
+
+  it('returns focus to the Dialog popup', async () => {
+    render(() => (
+      <Dialog.Root defaultOpen>
+        <Dialog.Portal>
+          <Dialog.Popup data-testid="popup">
+            <button type="button">Remove me</button>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+    const popup = screen.getByTestId('popup')
+    await removeFocusedButton(popup)
+    expect(document.activeElement).toBe(popup)
+  })
+
+  it('returns focus to the Drawer popup', async () => {
+    render(() => (
+      <Drawer.Root defaultOpen>
+        <Drawer.Portal>
+          <Drawer.Popup data-testid="popup">
+            <button type="button">Remove me</button>
+          </Drawer.Popup>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ))
+    const popup = screen.getByTestId('popup')
+    await removeFocusedButton(popup)
+    expect(document.activeElement).toBe(popup)
+  })
+
+  it('does not steal focus that moved to another element', async () => {
+    render(() => (
+      <div>
+        <button type="button" data-testid="outside">
+          Outside
+        </button>
+        <Dialog.Root defaultOpen modal={false}>
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="popup">
+              <button type="button">Remove me</button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </div>
+    ))
+    const popup = screen.getByTestId('popup')
+    const button = popup.querySelector('button') as HTMLButtonElement
+    const outside = screen.getByTestId('outside')
+    button.focus()
+    button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }))
+    outside.focus()
+    button.remove()
+    await Promise.resolve()
+    expect(document.activeElement).toBe(outside)
+  })
+})

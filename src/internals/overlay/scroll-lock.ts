@@ -1,3 +1,5 @@
+import { isWebKitEngine } from './dom'
+
 const SCROLLABLE_OVERFLOW = /(auto|scroll|overlay)/
 const SCROLL_LOCK_PROPERTIES = [
   'overflow',
@@ -34,31 +36,147 @@ function saveInlineStyles(element: HTMLElement, properties: Array<string>): () =
   }
 }
 
+// The viewport's overflow comes from <html> when it establishes its own scroll container and
+// propagates from <body> otherwise.
+function getViewportScroller(html: HTMLElement, body: HTMLElement): HTMLElement {
+  return hasScrollableOverflow(html) || /hidden|clip/.test(getOverflow(html)) ? html : body
+}
+
+function getOverflow(element: HTMLElement): string {
+  const style = element.ownerDocument.defaultView?.getComputedStyle(element)
+  return `${style?.overflow ?? ''} ${style?.overflowX ?? ''} ${style?.overflowY ?? ''}`
+}
+
+function isPageScrollLocked(html: HTMLElement, body: HTMLElement): boolean {
+  const style = html.ownerDocument.defaultView?.getComputedStyle(getViewportScroller(html, body))
+  return /hidden|clip/.test(style?.overflowY ?? '')
+}
+
+function isIOSDevice(win: Window): boolean {
+  const navigator = win.navigator
+  const platform = (navigator?.platform ?? '').toLowerCase()
+  return (
+    /^i(os$|p)/.test(platform) || (platform === 'macintel' && (navigator?.maxTouchPoints ?? 0) > 1)
+  )
+}
+
 function lockScroller(element: HTMLElement, isPage: boolean): () => void {
   const ownerDocument = element.ownerDocument
+  const win = ownerDocument.defaultView
+  const html = ownerDocument.documentElement
+  const body = ownerDocument.body
+
+  // The page is already locked by the site author or by an overlay that has not cleaned up yet.
+  // Snapshotting that state would restore it after our own lock is released, so wait for it to
+  // clear and take over then.
+  if (isPage && win && isPageScrollLocked(html, body)) {
+    let release: (() => void) | undefined
+    const observer = new win.MutationObserver(() => {
+      if (isPageScrollLocked(html, body)) {
+        return
+      }
+      observer.disconnect()
+      // The external lock may have moved the scroll container (e.g. html overflow auto -> hidden
+      // -> auto), so identify it again instead of reusing the node chosen before waiting.
+      release = lockScroller(getViewportScroller(html, body), isPage)
+    })
+    // Locks can be applied through inline styles, classes, or attributes paired with a stylesheet.
+    observer.observe(html, { attributes: true })
+    observer.observe(body, { attributes: true })
+    return () => {
+      observer.disconnect()
+      release?.()
+    }
+  }
+
+  // Pinch-zoom in Safari shifts the layout when overflow changes. Skip the page lock then.
+  if (isPage && win && isWebKitEngine(win) && (win.visualViewport?.scale ?? 1) !== 1) {
+    return () => undefined
+  }
+
+  // Overflow changes can reset the scroll offset in some engines, so restore it on release.
+  let targetTop = element.scrollTop
+  let targetLeft = element.scrollLeft
   const measured = isPage ? ownerDocument.documentElement : element
   const padded = isPage ? ownerDocument.body : element
   const restores = [...new Set([element, measured, padded])].map((target) =>
     saveInlineStyles(target, SCROLL_LOCK_PROPERTIES),
   )
   const measure = () => (isPage ? measured.offsetWidth : measured.clientWidth)
+  // iOS uses overlay scrollbars, so there is no scrollbar width to compensate for.
+  const hasOverlayScrollbars = !!win && isIOSDevice(win)
 
-  const width = measure()
-  element.style.setProperty('overflow', 'hidden', 'important')
-  if (measure() > width) {
-    measured.style.setProperty('scrollbar-gutter', 'stable')
-    const shift = measure() - width
-    if (shift > 0) {
-      const padding = Number.parseFloat(
-        ownerDocument.defaultView?.getComputedStyle(padded).paddingRight ?? '0',
-      )
-      padded.style.paddingRight = `${(Number.isNaN(padding) ? 0 : padding) + shift}px`
+  const lock = () => {
+    const width = measure()
+    element.style.setProperty('overflow', 'hidden', 'important')
+    if (!hasOverlayScrollbars && measure() > width) {
+      measured.style.setProperty('scrollbar-gutter', 'stable')
+      const shift = measure() - width
+      if (shift > 0) {
+        const padding = Number.parseFloat(win?.getComputedStyle(padded).paddingRight ?? '0')
+        padded.style.paddingRight = `${(Number.isNaN(padding) ? 0 : padding) + shift}px`
+      }
+    }
+  }
+  const unlock = () => {
+    for (const restore of restores) {
+      restore()
     }
   }
 
+  lock()
+
+  // Locking can reset the offset in some engines. Put it back and remember what the locked
+  // state reports, so scrolling done while locked can be told apart on release.
+  if (element.scrollTop !== targetTop) {
+    element.scrollTop = targetTop
+  }
+  if (element.scrollLeft !== targetLeft) {
+    element.scrollLeft = targetLeft
+  }
+  let lockedTop = element.scrollTop
+  let lockedLeft = element.scrollLeft
+
+  // The scrollbar width changes with zoom or devtools, which resizes the window width. Height-only
+  // resizes (mobile URL bar collapsing) cannot change it, so they must not unlock and relock.
+  let lastWidth = win?.innerWidth
+  const onResize = () => {
+    if (win?.innerWidth === lastWidth) {
+      return
+    }
+    lastWidth = win?.innerWidth
+    if (element.scrollTop !== lockedTop) {
+      targetTop = element.scrollTop
+    }
+    if (element.scrollLeft !== lockedLeft) {
+      targetLeft = element.scrollLeft
+    }
+    unlock()
+    lock()
+    if (element.scrollTop !== targetTop) {
+      element.scrollTop = targetTop
+    }
+    if (element.scrollLeft !== targetLeft) {
+      element.scrollLeft = targetLeft
+    }
+    lockedTop = element.scrollTop
+    lockedLeft = element.scrollLeft
+  }
+  if (isPage && !hasOverlayScrollbars) {
+    win?.addEventListener('resize', onResize)
+  }
+
   return () => {
-    for (const restore of restores) {
-      restore()
+    win?.removeEventListener?.('resize', onResize)
+    // Keep the offset when it was changed while locked (programmatic scrolling).
+    const nextTop = element.scrollTop !== lockedTop ? element.scrollTop : targetTop
+    const nextLeft = element.scrollLeft !== lockedLeft ? element.scrollLeft : targetLeft
+    unlock()
+    if (element.scrollTop !== nextTop) {
+      element.scrollTop = nextTop
+    }
+    if (element.scrollLeft !== nextLeft) {
+      element.scrollLeft = nextLeft
     }
   }
 }

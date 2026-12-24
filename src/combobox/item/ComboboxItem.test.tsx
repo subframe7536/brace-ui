@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { createSignal, flush, For } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Autocomplete } from '../../autocomplete'
@@ -932,5 +932,68 @@ describe('anchor items (F08 link parity)', () => {
       { cb: 'value', type: 'keydown' },
       { cb: 'open', type: 'keydown' },
     ])
+  })
+})
+
+describe('<Combobox.Item /> virtualized registration', () => {
+  it('does not register a virtualized item missing from the filtered values', () => {
+    render(() => (
+      <Combobox.Root virtualized items={['one']} defaultOpen>
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Item>missing value</Combobox.Item>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    const input = screen.getByTestId('input')
+    const item = screen.getByRole('option', { name: 'missing value' })
+    fireEvent.mouseMove(item)
+    flush()
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false)
+    expect(item.hasAttribute('data-highlighted')).toBe(false)
+    expect(item.hasAttribute('id')).toBe(false)
+  })
+
+  it('registers a rendered virtualized window at its filtered indexes', () => {
+    function Windowed() {
+      const items = Combobox.useFilteredItems<string>()
+      return (
+        <>
+          <For each={items.slice(2, 4)}>
+            {(item) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+          </For>
+        </>
+      )
+    }
+    render(() => (
+      <Combobox.Root virtualized items={['one', 'two', 'three', 'four', 'five']} defaultOpen>
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Windowed />
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ))
+    const input = screen.getByTestId('input')
+    input.focus()
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    flush()
+    const [three, four] = screen.getAllByRole('option')
+    expect(input.getAttribute('aria-activedescendant')).toBe(three!.id)
+    expect(three!.hasAttribute('data-highlighted')).toBe(true)
+    expect(four!.hasAttribute('data-highlighted')).toBe(false)
   })
 })

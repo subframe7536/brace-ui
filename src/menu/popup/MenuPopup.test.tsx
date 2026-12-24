@@ -351,6 +351,43 @@ describe('<Menu.Popup />', () => {
       expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Other' }))
     })
 
+    it('resets the closing interaction type when a controlled menu reopens', () => {
+      const finalFocus = vi.fn<(...args: Array<any>) => any>(() => true)
+      const [open, setOpen] = createSignal(true)
+      render(() => (
+        <Menu.Root
+          open={open()}
+          onOpenChange={(next, details) => {
+            if (details.reason === 'trigger-press' || details.reason === 'item-press') {
+              setOpen(next)
+            }
+          }}
+        >
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup finalFocus={finalFocus}>
+                <Menu.Item>One</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ))
+
+      fireEvent.pointerDown(screen.getByRole('menuitem'), { pointerType: 'touch' })
+      fireEvent.click(screen.getByRole('menuitem'), { detail: 1 })
+      flush()
+      expect(finalFocus).toHaveBeenLastCalledWith('touch')
+
+      setOpen(true)
+      flush()
+      expect(screen.queryByRole('menu')).not.toBeNull()
+      setOpen(false)
+      flush()
+      expect(finalFocus).toHaveBeenCalledTimes(2)
+      expect(finalFocus).toHaveBeenLastCalledWith('')
+    })
+
     it('passes interaction type to finalFocus callback on keyboard Escape close', () => {
       const finalFocus = vi.fn<(...args: Array<any>) => any>(() => true)
       render(() => (
@@ -462,5 +499,45 @@ describe('<Menu.Popup />', () => {
     } finally {
       shadowHost.remove()
     }
+  })
+})
+
+describe('<Menu.Popup /> finalFocus interaction type', () => {
+  function renderMenu(finalFocus: (type: string) => boolean) {
+    render(() => (
+      <Menu.Root>
+        <Menu.Trigger>Open</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup finalFocus={finalFocus}>
+              <Menu.Item>Close</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ))
+    return screen.getByRole('button', { name: 'Open' })
+  }
+
+  it('receives the interaction type of the item press that closed the menu', () => {
+    const finalFocus = vi.fn<(type: string) => boolean>(() => true)
+    const trigger = renderMenu(finalFocus)
+
+    fireEvent.click(trigger)
+    let item = screen.getByRole('menuitem', { name: 'Close' })
+    fireEvent.pointerDown(item, { pointerType: 'touch' })
+    fireEvent.click(item, { detail: 1 })
+    expect(finalFocus).toHaveBeenLastCalledWith('touch')
+
+    fireEvent.click(trigger)
+    item = screen.getByRole('menuitem', { name: 'Close' })
+    fireEvent.pointerDown(item, { pointerType: 'mouse' })
+    fireEvent.click(item, { detail: 1 })
+    expect(finalFocus).toHaveBeenLastCalledWith('mouse')
+
+    fireEvent.click(trigger)
+    item = screen.getByRole('menuitem', { name: 'Close' })
+    fireEvent.click(item, { detail: 0 })
+    expect(finalFocus).toHaveBeenLastCalledWith('keyboard')
   })
 })

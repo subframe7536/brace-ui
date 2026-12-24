@@ -75,11 +75,21 @@ export function isAndroidPlatform(): boolean {
   return typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent ?? '')
 }
 
-export function isWebKitEngine(): boolean {
-  if (typeof navigator === 'undefined') {
+export function isWebKitEngine(win?: Window): boolean {
+  const targetWin = win ?? (typeof window !== 'undefined' ? window : undefined)
+  // Blink only ships the unprefixed `backdrop-filter`, while WebKit (Safari and all iOS browsers)
+  // also supports the prefixed name. The UA check covers environments without `CSS.supports`.
+  const css = (
+    targetWin as (Window & { CSS?: { supports?: (declaration: string) => boolean } }) | undefined
+  )?.CSS
+  if (typeof css?.supports === 'function' && css.supports('-webkit-backdrop-filter:none')) {
+    return true
+  }
+  const nav = targetWin?.navigator ?? (typeof navigator !== 'undefined' ? navigator : undefined)
+  if (!nav) {
     return false
   }
-  const ua = navigator.userAgent ?? ''
+  const ua = nav.userAgent ?? ''
   return /AppleWebKit/i.test(ua) && !/Chrome|Chromium|Edg|OPR|jsdom/i.test(ua)
 }
 

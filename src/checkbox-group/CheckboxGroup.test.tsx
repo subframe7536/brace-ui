@@ -2055,4 +2055,50 @@ describe('<CheckboxGroup />', () => {
       expect(onValueChange).toHaveBeenLastCalledWith(['a', 'c'], expect.anything())
     })
   })
+
+  describe('upstream value edge cases', () => {
+    it('supports an empty string item value', () => {
+      const [value, setValue] = createSignal<Array<string>>([''])
+      render(() => (
+        <CheckboxGroup value={value()} onValueChange={setValue}>
+          <Checkbox.Root value="" data-testid="empty" />
+          <Checkbox.Root value="other" data-testid="other" />
+        </CheckboxGroup>
+      ))
+
+      expect(screen.getByTestId('empty').getAttribute('aria-checked')).toBe('true')
+      expect(screen.getByTestId('other').getAttribute('aria-checked')).toBe('false')
+
+      fireEvent.click(screen.getByTestId('empty'))
+
+      expect(screen.getByTestId('empty').getAttribute('aria-checked')).toBe('false')
+    })
+
+    it('treats a controlled value that becomes undefined as an empty array', () => {
+      const [value, setValue] = createSignal<Array<string> | undefined>(['red'])
+      render(() => (
+        <>
+          <CheckboxGroup value={value()}>
+            <Checkbox.Root value="red" data-testid="red" />
+          </CheckboxGroup>
+          <button type="button" onClick={() => setValue(undefined)}>
+            Clear
+          </button>
+        </>
+      ))
+
+      expect(screen.getByTestId('red').getAttribute('aria-checked')).toBe('true')
+
+      fireEvent.click(screen.getByText('Clear'))
+
+      expect(screen.getByTestId('red').getAttribute('aria-checked')).toBe('false')
+    })
+
+    it('treats a null defaultValue as an empty array', () => {
+      // @ts-expect-error Simulates a JavaScript consumer passing an unsupported value.
+      render(() => <CheckboxGroup defaultValue={null} />)
+
+      expect(screen.getByRole('group')).toBeTruthy()
+    })
+  })
 })

@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { createSignal, flush } from 'solid-js'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { Dialog } from '../../dialog'
+import { DirectionProvider } from '../../direction-provider'
 import { REASONS } from '../../internals/reasons'
 import { ContextMenu } from '../index'
 
@@ -433,6 +434,41 @@ describe('<ContextMenu.Root />', () => {
     })
   })
 
+  describe('prop: finalFocus', () => {
+    it.each([
+      ['omitted', undefined],
+      ['true', true],
+      ['a callback returning true', () => true],
+    ])(
+      'restores focus to the previously focused element when finalFocus is %s',
+      (_name, finalFocus) => {
+        render(() => (
+          <>
+            <button data-testid="surface">Surface</button>
+            <ContextMenu.Root>
+              <ContextMenu.Trigger>Area</ContextMenu.Trigger>
+              <ContextMenu.Portal>
+                <ContextMenu.Positioner>
+                  <ContextMenu.Popup finalFocus={finalFocus as any}>
+                    <ContextMenu.Item>Item</ContextMenu.Item>
+                  </ContextMenu.Popup>
+                </ContextMenu.Positioner>
+              </ContextMenu.Portal>
+            </ContextMenu.Root>
+          </>
+        ))
+
+        const surface = screen.getByTestId('surface')
+        surface.focus()
+        fireEvent.contextMenu(screen.getByText('Area'))
+        expect(screen.getByRole('menu')).toBeTruthy()
+        fireEvent.keyDown(document, { key: 'Escape' })
+        flush()
+        expect(document.activeElement).toBe(surface)
+      },
+    )
+  })
+
   describe('prop: preventScroll', () => {
     it('locks body scroll by default when open and releases it on close', () => {
       render(() => (
@@ -582,5 +618,248 @@ describe('<ContextMenu.Root />', () => {
       fireEvent.keyDown(document, { key: 'Escape' })
       expect(screen.queryByRole('menu')).toBeNull()
     })
+  })
+
+  describe('upstream interaction parity (mac pointer release)', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'platform')
+    beforeAll(() => {
+      Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
+    })
+    afterAll(() => {
+      if (descriptor) {
+        Object.defineProperty(navigator, 'platform', descriptor)
+      } else {
+        delete (navigator as any).platform
+      }
+    })
+
+    it('returns focus to the focused surface when closing with Escape', () => {
+      render(() => (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger render={(p) => <button {...p} />}>Surface</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Item</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+      const surface = screen.getByRole('button', { name: 'Surface' })
+      surface.focus()
+      fireEvent.contextMenu(surface, { clientX: 20, clientY: 20, button: 2 })
+      flush()
+      fireEvent.keyDown(document, { key: 'Escape' })
+      flush()
+      expect(screen.queryByRole('menu')).toBeNull()
+      expect(document.activeElement).toBe(surface)
+    })
+
+    for (const [name, off, x] of [
+      ['0', 0, 12],
+      ['neg', -5, 18],
+    ] as const) {
+      it(`ignores mouseup directly under the cursor when alignOffset is ${name}`, () => {
+        const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+        render(() => (
+          <ContextMenu.Root onOpenChange={onOpenChange}>
+            <ContextMenu.Trigger data-testid="t">Surface</ContextMenu.Trigger>
+            <ContextMenu.Portal>
+              <ContextMenu.Positioner alignOffset={off}>
+                <ContextMenu.Popup data-testid="p">
+                  <ContextMenu.Item data-testid="i">Action</ContextMenu.Item>
+                </ContextMenu.Popup>
+              </ContextMenu.Positioner>
+            </ContextMenu.Portal>
+          </ContextMenu.Root>
+        ))
+        fireEvent.contextMenu(screen.getByTestId('t'), { clientX: x, clientY: x, button: 2 })
+        fireEvent.mouseUp(screen.getByTestId('i'), { button: 2, clientX: x, clientY: x })
+        flush()
+        expect(screen.queryByTestId('p')).not.toBeNull()
+        expect(onOpenChange).toHaveBeenCalledTimes(1)
+      })
+    }
+
+    it('allows mouseup after leaving the initial cursor point', () => {
+      vi.useFakeTimers()
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <ContextMenu.Root onOpenChange={onOpenChange}>
+          <ContextMenu.Trigger data-testid="t">Surface</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner alignOffset={0}>
+              <ContextMenu.Popup data-testid="p">
+                <ContextMenu.Item data-testid="i">Action</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+      fireEvent.contextMenu(screen.getByTestId('t'), { clientX: 20, clientY: 20, button: 2 })
+      fireEvent.pointerMove(document.body, { clientX: 24, clientY: 24 })
+      fireEvent.mouseUp(screen.getByTestId('i'), { button: 2, clientX: 24, clientY: 24 })
+      flush()
+      expect(screen.queryByTestId('p')).toBeNull()
+      expect(onOpenChange.mock.lastCall?.[0]).toBe(false)
+      vi.useRealTimers()
+    })
+
+    it('does not activate a submenu trigger when releasing the context menu pointer over it', () => {
+      const sub = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger data-testid="t">Surface</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup data-testid="p">
+                <ContextMenu.SubmenuRoot onOpenChange={sub}>
+                  <ContextMenu.SubmenuTrigger data-testid="st" openOnHover={false}>
+                    More
+                  </ContextMenu.SubmenuTrigger>
+                  <ContextMenu.Portal>
+                    <ContextMenu.Positioner>
+                      <ContextMenu.Popup data-testid="sp">
+                        <ContextMenu.Item>Deep</ContextMenu.Item>
+                      </ContextMenu.Popup>
+                    </ContextMenu.Positioner>
+                  </ContextMenu.Portal>
+                </ContextMenu.SubmenuRoot>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+      fireEvent.contextMenu(screen.getByTestId('t'), { clientX: 20, clientY: 20, button: 2 })
+      fireEvent.pointerMove(document.body, { clientX: 24, clientY: 24 })
+      fireEvent.mouseUp(screen.getByTestId('st'), { button: 2, clientX: 24, clientY: 24 })
+      flush()
+      expect(screen.queryByTestId('sp')).toBeNull()
+      expect(sub).not.toHaveBeenCalled()
+    })
+
+    it('closes nested submenus when releasing the context menu pointer over an item', () => {
+      vi.useFakeTimers()
+      const rootChange = vi.fn<(...args: Array<any>) => any>()
+      const subChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <ContextMenu.Root onOpenChange={rootChange}>
+          <ContextMenu.Trigger data-testid="t">Surface</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup data-testid="p">
+                <ContextMenu.SubmenuRoot defaultOpen onOpenChange={subChange}>
+                  <ContextMenu.SubmenuTrigger delay={1} data-testid="st">
+                    More
+                  </ContextMenu.SubmenuTrigger>
+                  <ContextMenu.Portal>
+                    <ContextMenu.Positioner>
+                      <ContextMenu.Popup data-testid="sp">
+                        <ContextMenu.Item data-testid="si">Deep</ContextMenu.Item>
+                      </ContextMenu.Popup>
+                    </ContextMenu.Positioner>
+                  </ContextMenu.Portal>
+                </ContextMenu.SubmenuRoot>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+      fireEvent.contextMenu(screen.getByTestId('t'), { clientX: 10, clientY: 10, button: 2 })
+      flush()
+      fireEvent.mouseUp(screen.getByTestId('si'), { button: 2 })
+      flush()
+      vi.advanceTimersByTime(100)
+      flush()
+      expect(screen.queryByTestId('sp')).toBeNull()
+      expect(screen.queryByTestId('p')).toBeNull()
+      expect(subChange.mock.lastCall?.[1].reason).toBe(REASONS.itemPress)
+      expect(rootChange.mock.lastCall?.[1].reason).toBe(REASONS.itemPress)
+      vi.useRealTimers()
+    })
+
+    for (const [dir, openKey, closeKey] of [
+      ['ltr', 'ArrowRight', 'ArrowLeft'],
+      ['rtl', 'ArrowLeft', 'ArrowRight'],
+    ] as const) {
+      it(`horizontal arrow keys keep top-level open and close only the submenu (${dir})`, async () => {
+        const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+        render(() => (
+          <DirectionProvider direction={dir}>
+            <ContextMenu.Root onOpenChange={onOpenChange}>
+              <ContextMenu.Trigger>Surface</ContextMenu.Trigger>
+              <ContextMenu.Portal>
+                <ContextMenu.Positioner>
+                  <ContextMenu.Popup>
+                    <ContextMenu.Item>Item 1</ContextMenu.Item>
+                    <ContextMenu.SubmenuRoot>
+                      <ContextMenu.SubmenuTrigger>More</ContextMenu.SubmenuTrigger>
+                      <ContextMenu.Portal>
+                        <ContextMenu.Positioner>
+                          <ContextMenu.Popup>
+                            <ContextMenu.Item>Nested item</ContextMenu.Item>
+                          </ContextMenu.Popup>
+                        </ContextMenu.Positioner>
+                      </ContextMenu.Portal>
+                    </ContextMenu.SubmenuRoot>
+                  </ContextMenu.Popup>
+                </ContextMenu.Positioner>
+              </ContextMenu.Portal>
+            </ContextMenu.Root>
+          </DirectionProvider>
+        ))
+        fireEvent.contextMenu(screen.getByText('Surface'), {
+          clientX: 20,
+          clientY: 20,
+          button: 2,
+        })
+        flush()
+        const menu = screen.getByRole('menu')
+        fireEvent.keyDown(menu, { key: 'ArrowDown' })
+        flush()
+        fireEvent.keyDown(menu, { key: closeKey })
+        flush()
+        expect(screen.queryByRole('menu')).not.toBeNull()
+        expect(onOpenChange).not.toHaveBeenCalledWith(false, expect.anything())
+        fireEvent.keyDown(menu, { key: 'End' })
+        flush()
+        fireEvent.keyDown(menu, { key: openKey })
+        await Promise.resolve()
+        flush()
+        const nested = screen.getByRole('menuitem', { name: 'Nested item' })
+        expect(nested.getAttribute('data-highlighted')).toBe('')
+        fireEvent.keyDown(nested, { key: closeKey })
+        flush()
+        expect(screen.queryByRole('menuitem', { name: 'Nested item' })).toBeNull()
+        expect(onOpenChange).not.toHaveBeenCalledWith(false, expect.anything())
+      })
+    }
+
+    for (const shift of [false, true]) {
+      it(`returns focus to the focused surface when closing with ${shift ? 'Shift+Tab' : 'Tab'}`, () => {
+        render(() => (
+          <ContextMenu.Root>
+            <ContextMenu.Trigger render={(p) => <button {...p} />}>Surface</ContextMenu.Trigger>
+            <ContextMenu.Portal>
+              <ContextMenu.Positioner>
+                <ContextMenu.Popup>
+                  <ContextMenu.Item>Item</ContextMenu.Item>
+                </ContextMenu.Popup>
+              </ContextMenu.Positioner>
+            </ContextMenu.Portal>
+          </ContextMenu.Root>
+        ))
+        const surface = screen.getByRole('button', { name: 'Surface' })
+        surface.focus()
+        fireEvent.contextMenu(surface, { clientX: 20, clientY: 20, button: 2 })
+        flush()
+        expect(document.activeElement).toBe(screen.getByRole('menu'))
+        fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab', shiftKey: shift })
+        flush()
+        expect(screen.queryByRole('menu')).toBeNull()
+        expect(document.activeElement).toBe(surface)
+      })
+    }
   })
 })

@@ -215,6 +215,10 @@ export interface SelectRootProps<Value = string, Multiple extends boolean | unde
   id?: string | undefined
   /**
    * A callback ref to imperative actions.
+   * - `unmount`: Ends the closing phase of the select after an externally controlled closing animation finishes.
+   * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the select completes closing on its own.
+   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * - `close`: Closes the select imperatively when called.
    */
   actionsRef?: ((actions: SelectRootActions) => void) | undefined
   children?: JSX.Element
@@ -296,13 +300,30 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     return getPressPopupInstantType(isOpen, request.details.reason, request.details.event)
   })
 
-  const [unmountPrevented, setUnmountPrevented] = createSignal<boolean>((prev) =>
+  const [unmountPrevented, setUnmountPreventedSignal] = createSignal<boolean>((prev) =>
     open() || prev === undefined ? false : prev,
   )
+  // Mirrors `unmountPrevented` synchronously so the `unmount` action and exit completion see a
+  // `preventUnmountOnClose()` opt-out made earlier in the same batch.
+  let unmountPreventedSync = false
+  // Set when the exit transition finished while unmounting was prevented, so the `unmount`
+  // action reports the deferred `onOpenChangeComplete(false)` exactly once.
+  let exitCompletedWhilePrevented = false
+  function setUnmountPrevented(next: boolean): void {
+    unmountPreventedSync = next
+    setUnmountPreventedSignal(next)
+  }
 
   const transition = createTransitionStatus({
     open,
     onOpenChangeComplete(nextOpen) {
+      if (nextOpen) {
+        exitCompletedWhilePrevented = false
+        unmountPreventedSync = false
+      } else if (unmountPreventedSync) {
+        exitCompletedWhilePrevented = true
+        return
+      }
       props.onOpenChangeComplete?.(nextOpen)
     },
   })
@@ -320,6 +341,13 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const [listId, setListId] = createSignal<string | undefined>(() => defaultListId())
   const [labelId, setLabelId] = createSignal<string | undefined>(undefined)
   const [hasExplicitList, setHasExplicitList] = createSignal(false)
+  // Count mounted arrows so unmounting one does not clear the state while the other remains.
+  const [scrollArrowCount, setScrollArrowCount] = createSignal(0)
+  const hasScrollArrows = (): boolean => scrollArrowCount() > 0
+  const registerScrollArrow = (): (() => void) => {
+    setScrollArrowCount((count) => count + 1)
+    return () => setScrollArrowCount((count) => Math.max(0, count - 1))
+  }
   const highlightProjection = createHighlightProjection<string>()
   const highlightedId = highlightProjection.activeKey
   const registeredItemsMap = new Map<string, SelectRegisteredItem>()
@@ -721,10 +749,16 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
         close() {
           setOpen(false, createChangeEventDetails(REASONS.imperativeAction))
         },
+        // Ends the closing phase after an externally controlled exit animation. It is ignored
+        // while the popup is open, matching Base UI.
         unmount() {
-          setUnmountPrevented(false)
-          if (untrack(open)) {
-            setOpen(false, createChangeEventDetails(REASONS.imperativeAction))
+          const wasPrevented = unmountPreventedSync
+          if (wasPrevented) {
+            setUnmountPrevented(false)
+          }
+          if (wasPrevented && exitCompletedWhilePrevented && !untrack(open)) {
+            exitCompletedWhilePrevented = false
+            props.onOpenChangeComplete?.(false)
           }
         },
       }),
@@ -912,6 +946,8 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     setLabelId,
     hasExplicitList,
     setHasExplicitList,
+    hasScrollArrows,
+    registerScrollArrow,
     side,
     setSide,
     align,

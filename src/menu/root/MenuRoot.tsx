@@ -15,6 +15,11 @@ import { getFilter } from '../../internals/filter'
 import { createHighlightProjection } from '../../internals/highlight-projection'
 import { createImeEscapeGuard } from '../../internals/overlay/dismissal'
 import { containsComposed, isNode } from '../../internals/overlay/dom'
+import {
+  acquireInteractionTypeTracker,
+  getLastInteractionType,
+} from '../../internals/overlay/focus'
+import type { InteractionType } from '../../internals/overlay/focus'
 import { getTabbableNearElement } from '../../internals/overlay/focus-guards'
 import { useOverlayHandle } from '../../internals/overlay/handle'
 import { createHoverController } from '../../internals/overlay/hover'
@@ -435,7 +440,20 @@ export function MenuRootInternal<Payload = unknown>(
   const [align, setAlign] = createSignal<Align>('start')
   const [openReason, setOpenReason] = createSignal<MenuRootChangeEventReason | undefined>(undefined)
   const [instantType, setInstantType] = createSignal<MenuInstantType>(undefined)
+  createEffect(
+    () =>
+      (popupElement() ?? positionerElement() ?? undefined)?.ownerDocument ??
+      (typeof document !== 'undefined' ? document : undefined),
+    (doc) => acquireInteractionTypeTracker(doc),
+  )
   let openedByKeyboard = false
+  let closeInteractionType: InteractionType = ''
+  // Each open starts without a closing interaction, including opens driven by the `open` prop.
+  createEffect(open, (isOpen) => {
+    if (isOpen) {
+      closeInteractionType = ''
+    }
+  })
   const [activeHoverConfig, setActiveHoverConfig] = createSignal<MenuHoverConfig>({
     openOnHover: false,
     closeDelay: 0,
@@ -779,6 +797,11 @@ export function MenuRootInternal<Payload = unknown>(
       cancelHoverTimers()
       closeAllSubmenus(reason, event)
       setOpenReason(reason)
+      closeInteractionType = getLastInteractionType(
+        untrack(popupElement)?.ownerDocument ?? (typeof document !== 'undefined' ? document : null),
+        reason,
+        event,
+      )
       setInstantType(instant)
       setStickIfOpen(false)
       setHighlightedIndex(null, REASONS.none, event, false)
@@ -812,13 +835,12 @@ export function MenuRootInternal<Payload = unknown>(
     return { trigger, positioner, parentType: p.type }
   }
 
-  function closeTree(reason: MenuRootChangeEventReason, event?: Event) {
+  function closeTree(reason: MenuRootChangeEventReason, event?: Event): boolean {
     const p = untrack(parent)
     if (p.type === 'menu') {
-      p.context.closeTree(reason, event)
-    } else {
-      setOpen(false, reason, event, untrack(triggerElement))
+      return p.context.closeTree(reason, event)
     }
+    return setOpen(false, reason, event, untrack(triggerElement))
   }
 
   function scheduleHoverOpen(
@@ -945,6 +967,23 @@ export function MenuRootInternal<Payload = unknown>(
       popupElement,
     })
   })
+
+  // A parent that closes without going through its own `setOpen` (a controlled `open` change) still
+  // closes its open submenus.
+  let parentWasOpen = false
+  createEffect(
+    () => {
+      const p = parent()
+      return p.type === 'menu' ? p.context.open() : undefined
+    },
+    (parentOpen) => {
+      const wasOpen = parentWasOpen
+      parentWasOpen = parentOpen === true
+      if (wasOpen && parentOpen === false && untrack(open)) {
+        setOpen(false, REASONS.siblingOpen)
+      }
+    },
+  )
 
   // Expose imperative actionsRef
   createEffect(
@@ -1241,7 +1280,11 @@ export function MenuRootInternal<Payload = unknown>(
 
     if (event.key === 'Tab') {
       const root = getRootMenuElements()
-      closeTree(REASONS.focusOut, event)
+      if (!closeTree(REASONS.focusOut, event)) {
+        // The close was canceled, so focus stays inside the menu.
+        event.preventDefault()
+        return
+      }
       // A standalone menu is portaled away from its trigger, so native tab order would leave
       // from the end of the document. Continue from the root trigger instead: Shift+Tab returns
       // to it and Tab moves past it, skipping the menu.
@@ -1383,6 +1426,7 @@ export function MenuRootInternal<Payload = unknown>(
     setAlign,
     openReason,
     openedByKeyboard: () => openedByKeyboard,
+    closeInteractionType: () => closeInteractionType,
     instantType,
     activationDirection,
     activeHoverConfig,

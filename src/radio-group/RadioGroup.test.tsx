@@ -2541,4 +2541,48 @@ describe('<RadioGroup />', () => {
       },
     )
   })
+
+  describe('upstream edge cases', () => {
+    it('lets a tabIndex prop override the disabled group tab index', () => {
+      render(() => (
+        <RadioGroup disabled>
+          <Radio.Root value="a" tabindex={0} data-testid="a" />
+        </RadioGroup>
+      ))
+
+      expect(screen.getByTestId('a').getAttribute('tabindex')).toBe('0')
+    })
+
+    it.each(['metaKey', 'ctrlKey', 'altKey', 'single'])(
+      'does not select on refocus after an ignored arrow (%s)',
+      (scenario) => {
+        const onValueChange = vi.fn<() => void>()
+        render(() => (
+          <>
+            <RadioGroup onValueChange={onValueChange}>
+              <Radio.Root value="a" aria-label="A" />
+              <Radio.Root value="b" aria-label="B" disabled={scenario === 'single'} />
+            </RadioGroup>
+            <button type="button">Outside</button>
+          </>
+        ))
+
+        const radio = screen.getByRole('radio', { name: 'A' })
+        radio.focus()
+        fireEvent.keyDown(radio, {
+          key: 'ArrowDown',
+          ...(scenario === 'single' ? {} : { [scenario]: true }),
+        })
+
+        expect(document.activeElement).toBe(radio)
+        expect(radio.getAttribute('aria-checked')).toBe('false')
+
+        screen.getByRole('button', { name: 'Outside' }).focus()
+        radio.focus()
+
+        expect(radio.getAttribute('aria-checked')).toBe('false')
+        expect(onValueChange).not.toHaveBeenCalled()
+      },
+    )
+  })
 })

@@ -77,6 +77,9 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
     )
     return idx >= 0 ? idx : undefined
   })
+  // A virtualized item that is not among the filtered values is neither registered nor given an id.
+  const unregistered = () =>
+    props.index === undefined && ctx.logicalVirtualized() && resolvedIndex() === undefined
   const highlightedById = ctx.useItemHighlighted
     ? ctx.useItemHighlighted(id)
     : () => ctx.highlightedId() === id()
@@ -94,7 +97,7 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
   createEffect(
     () => ({ node: el(), itemId: id(), val: itemValue(), idx: resolvedIndex() }),
     ({ node, itemId, val, idx }) => {
-      if (!node) {
+      if (!node || untrack(unregistered)) {
         return
       }
       return ctx.registerItem({
@@ -147,7 +150,7 @@ export function ComboboxItem(props: ComboboxItemProps): JSX.Element {
       <Render
         defaultTag="div"
         state={state}
-        id={id()}
+        id={unregistered() ? undefined : id()}
         {...(buttonBehavior.type()
           ? ({ type: buttonBehavior.type() } as Record<string, unknown>)
           : {})}

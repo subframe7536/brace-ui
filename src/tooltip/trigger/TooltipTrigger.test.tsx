@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { flush } from 'solid-js'
+import { createSignal, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Tooltip } from '../index'
@@ -497,5 +497,123 @@ describe('audit regression F15: Tooltip nested trigger hover and non-focus-visib
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('removes `data-popup-open` as soon as `open` becomes false', () => {
+    const [open, setOpen] = createSignal(false)
+    render(() => (
+      <Tooltip.Root
+        open={open()}
+        onOpenChange={(nextOpen, eventDetails) => {
+          if (!nextOpen) {
+            eventDetails.preventUnmountOnClose()
+          }
+          setOpen(nextOpen)
+        }}
+      >
+        <Tooltip.Trigger data-testid="trigger" delay={0} closeDelay={0}>
+          Trigger
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Positioner>
+            <Tooltip.Popup>Content</Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    ))
+    const trigger = screen.getByTestId('trigger')
+
+    fireEvent.mouseEnter(trigger)
+    fireEvent.mouseMove(trigger)
+    flush()
+    expect(trigger.hasAttribute('data-popup-open')).toBe(true)
+    expect(screen.getByText('Content')).not.toBeNull()
+
+    fireEvent.mouseLeave(trigger)
+    flush()
+    expect(trigger.hasAttribute('data-popup-open')).toBe(false)
+    expect(screen.getByText('Content')).not.toBeNull()
+  })
+
+  it('opens when the rendered trigger element has its own id', () => {
+    render(() => (
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          delay={0}
+          closeDelay={0}
+          render={(props) => (
+            <button {...props} id="custom-button" data-testid="trigger" type="button" />
+          )}
+        >
+          Trigger
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Positioner>
+            <Tooltip.Popup>Content</Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    ))
+    const trigger = screen.getByTestId('trigger')
+    expect(trigger.id).toBe('custom-button')
+
+    fireEvent.mouseEnter(trigger)
+    fireEvent.mouseMove(trigger)
+    flush()
+
+    expect(screen.queryByText('Content')).not.toBeNull()
+  })
+
+  it('does not request an open when its previously active trigger is hovered while the tooltip is open without a trigger', () => {
+    vi.useFakeTimers()
+    const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+    const [open, setOpen] = createSignal(false)
+    render(() => (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Open externally
+        </button>
+        <Tooltip.Root
+          open={open()}
+          onOpenChange={(nextOpen, eventDetails) => {
+            onOpenChange(nextOpen, eventDetails)
+            setOpen(nextOpen)
+          }}
+        >
+          <Tooltip.Trigger delay={50}>Trigger</Tooltip.Trigger>
+          <Tooltip.Trigger delay={50}>Other trigger</Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup data-testid="popup">Content</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      </>
+    ))
+    const trigger = screen.getByRole('button', { name: 'Trigger' })
+
+    trigger.focus()
+    vi.advanceTimersByTime(50)
+    flush()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    trigger.blur()
+    vi.advanceTimersByTime(1000)
+    flush()
+    expect(screen.queryByTestId('popup')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open externally' }))
+    flush()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+    onOpenChange.mockClear()
+
+    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(trigger)
+    fireEvent.mouseMove(trigger)
+    vi.advanceTimersByTime(100)
+    flush()
+
+    expect(onOpenChange).not.toHaveBeenCalled()
+    vi.useRealTimers()
   })
 })

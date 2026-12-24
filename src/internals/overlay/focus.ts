@@ -214,17 +214,68 @@ const FOCUSABLE_SELECTOR_PARTS = [
   'audio[controls]',
   'video[controls]',
   'summary',
+  'details',
   '[contenteditable]:not([contenteditable="false"])',
   '[tabindex]',
 ] as const
 
 const FOCUSABLE_SELECTOR = /* @__PURE__ */ FOCUSABLE_SELECTOR_PARTS.join(',')
 
+function getDetailsSummary(details: Element): Element | undefined {
+  return Array.from(details.children).find((child) => child.localName === 'summary')
+}
+
+/**
+ * Browsers report `tabIndex === -1` for these elements when no `tabindex` attribute is set even
+ * though they take part in sequential focus navigation, so treat them as `0` (matches upstream
+ * `getTabIndex`). An explicit `tabindex` attribute (such as `tabindex="-1"`) still takes
+ * precedence.
+ */
+function getTabIndex(element: HTMLElement): number {
+  const attr = element.getAttribute('tabindex')
+  if (attr !== null) {
+    const parsed = Number.parseInt(attr, 10)
+    if (!Number.isNaN(parsed)) {
+      return parsed
+    }
+  }
+  const tabIndex = element.tabIndex
+  if (tabIndex < 0) {
+    const name = element.localName
+    if (name === 'details' || name === 'audio' || name === 'video' || element.isContentEditable) {
+      return 0
+    }
+  }
+  return tabIndex
+}
+
+/**
+ * Only the first `<summary>` child of a `<details>` is focusable, and a `<details>` is only
+ * focusable itself when it has no `<summary>`.
+ */
+function isFocusableCandidate(element: HTMLElement): boolean {
+  const name = element.localName
+  if (name === 'summary') {
+    const parent = element.parentElement
+    return parent?.localName === 'details' && getDetailsSummary(parent) === element
+  }
+  if (name === 'details') {
+    return getDetailsSummary(element) === undefined
+  }
+  return true
+}
+
+function tabRank(element: HTMLElement): number {
+  const tabIndex = getTabIndex(element)
+  return tabIndex > 0 ? tabIndex : Number.POSITIVE_INFINITY
+}
+
 export function getFocusableElements(container: HTMLElement): Array<HTMLElement> {
   const candidates = getComposedElementDescendants(container).filter(
     (element): element is HTMLElement =>
       isHTMLElement(element) &&
       element.matches(FOCUSABLE_SELECTOR) &&
+      isFocusableCandidate(element) &&
       isSequentiallyFocusable(element),
   )
   const radioGroups = new Map<string, Map<HTMLFormElement | null, Array<HTMLInputElement>>>()
@@ -241,7 +292,7 @@ export function getFocusableElements(container: HTMLElement): Array<HTMLElement>
     }
   }
 
-  return candidates.filter((candidate) => {
+  const tabbable = candidates.filter((candidate) => {
     if (!isRadioInput(candidate) || !candidate.name) {
       return true
     }
@@ -249,6 +300,19 @@ export function getFocusableElements(container: HTMLElement): Array<HTMLElement>
     const group = radioGroups.get(candidate.name)?.get(candidate.form) ?? []
     return (group.find((radio) => radio.checked) ?? group[0]) === candidate
   })
+
+  // Positive `tabindex` values come first in ascending order, then DOM order (stable sort).
+  if (tabbable.some((element) => getTabIndex(element) > 0)) {
+    return tabbable
+      .map((element, index) => ({ element, index }))
+      .sort((a, b) => {
+        const ra = tabRank(a.element)
+        const rb = tabRank(b.element)
+        return ra === rb ? a.index - b.index : ra < rb ? -1 : 1
+      })
+      .map(({ element }) => element)
+  }
+  return tabbable
 }
 
 function isRadioInput(element: HTMLElement): element is HTMLInputElement {
@@ -271,15 +335,28 @@ function isElementVisibleAndEnabled(element: HTMLElement): boolean {
     }
 
     const style = ancestor.ownerDocument.defaultView?.getComputedStyle(ancestor)
+    if (style?.display === 'none') {
+      return false
+    }
+    // `visibility` is inherited, so only the element itself decides (a descendant can
+    // override a hidden ancestor with `visibility: visible`).
     if (
-      style?.display === 'none' ||
-      style?.visibility === 'hidden' ||
-      style?.visibility === 'collapse'
+      ancestor === element &&
+      (style?.visibility === 'hidden' || style?.visibility === 'collapse')
     ) {
       return false
     }
+    // A `display: contents` element generates no box, so it cannot be focused itself, while
+    // its descendants remain focusable.
+    if (ancestor === element && style?.display === 'contents') {
+      return typeof element.checkVisibility === 'function' ? element.checkVisibility() : false
+    }
 
-    if (ancestor.localName === 'details' && !ancestor.hasAttribute('open')) {
+    if (
+      ancestor !== element &&
+      ancestor.localName === 'details' &&
+      !ancestor.hasAttribute('open')
+    ) {
       const summary = Array.from(ancestor.children).find((child) => child.localName === 'summary')
       if (summary === undefined || (element !== summary && !summary.contains(element))) {
         return false
@@ -291,7 +368,7 @@ function isElementVisibleAndEnabled(element: HTMLElement): boolean {
 }
 
 function isSequentiallyFocusable(element: HTMLElement): boolean {
-  return element.tabIndex >= 0 && isElementVisibleAndEnabled(element)
+  return getTabIndex(element) >= 0 && isElementVisibleAndEnabled(element)
 }
 
 /**
@@ -310,6 +387,7 @@ export function getClosestFocusableElement(target: EventTarget | null): HTMLElem
     if (
       isHTMLElement(current) &&
       current.matches(FOCUSABLE_SELECTOR) &&
+      isFocusableCandidate(current) &&
       isElementVisibleAndEnabled(current)
     ) {
       return current
@@ -435,5 +513,59 @@ export function containFocusInContainer(
   ) {
     event.preventDefault()
     firstFocusable.focus()
+  }
+}
+
+/**
+ * Returns focus to the popup when the focused element inside it is removed or hidden, so focus is
+ * not lost to the body. Mirrors the `restoreFocus="popup"` mode of Base UI's focus manager.
+ * Browsers fire `focusout` for the removed element, and focus is checked after a microtask once
+ * the removal has completed.
+ */
+export function attachPopupFocusRestoration(
+  popup: HTMLElement,
+  isActive: () => boolean,
+): () => void {
+  let frame: number | undefined
+
+  const handleFocusOut = (event: FocusEvent): void => {
+    const target = isNode(event.target) ? event.target : null
+    const doc = popup.ownerDocument
+    queueMicrotask(() => {
+      if (!isActive() || !popup.isConnected) {
+        return
+      }
+      const targetIsVisible =
+        target !== null &&
+        isHTMLElement(target) &&
+        target.isConnected &&
+        (doc.defaultView ?? window).getComputedStyle(target).display !== 'none'
+      if (targetIsVisible || getActiveElement(doc) !== doc.body) {
+        return
+      }
+      popup.focus()
+      // Removing the element on pointerdown makes the browser move focus right after the call
+      // above, so re-focus on the next frame while focus is still lost.
+      const win = doc.defaultView ?? window
+      if (frame !== undefined) {
+        win.cancelAnimationFrame(frame)
+      }
+      frame = win.requestAnimationFrame(() => {
+        frame = undefined
+        const active = getActiveElement(doc)
+        if (isActive() && popup.isConnected && (!active || active === doc.body)) {
+          popup.focus()
+        }
+      })
+    })
+  }
+
+  popup.addEventListener('focusout', handleFocusOut)
+  return () => {
+    popup.removeEventListener('focusout', handleFocusOut)
+    if (frame !== undefined) {
+      ;(popup.ownerDocument.defaultView ?? window).cancelAnimationFrame(frame)
+      frame = undefined
+    }
   }
 }

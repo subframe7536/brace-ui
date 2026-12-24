@@ -494,13 +494,22 @@ export function SliderRoot<
     index: number,
     event: KeyboardEvent | Event,
   ): number => {
+    const immediateValues = getImmediateValues()
+    // A range thumb rendered beyond the provided values has no value of its own. Interacting with
+    // it must not append a value or commit `NaN`.
+    if (
+      Number.isNaN(valueInput) ||
+      (untrack(range) && !Number.isFinite(immediateValues[index] as number))
+    ) {
+      return getImmediateThumbValue(index)
+    }
     const newValue = getSliderValue(
       valueInput,
       index,
       untrack(min),
       untrack(max),
       untrack(range),
-      getImmediateValues(),
+      immediateValues,
     )
 
     if (validateMinimumDistance(newValue, untrack(step), untrack(minStepsBetweenValues))) {

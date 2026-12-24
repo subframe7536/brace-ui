@@ -556,3 +556,29 @@ describe('<Popover.Popup />', () => {
     expect(finalTypes).toEqual([''])
   })
 })
+
+describe('popover.Popup focus restoration when the focused element is removed', () => {
+  it('returns focus to the popup', async () => {
+    render(() => (
+      <Popover.Root defaultOpen>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup data-testid="popup">
+              <button type="button">Remove me</button>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ))
+    const popup = screen.getByTestId('popup')
+    const button = popup.querySelector('button') as HTMLButtonElement
+    button.focus()
+    expect(document.activeElement).toBe(button)
+    // Browsers fire `focusout` while the focused element is removed; jsdom does not.
+    button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+    button.remove()
+    await Promise.resolve()
+    expect(document.activeElement).toBe(popup)
+  })
+})

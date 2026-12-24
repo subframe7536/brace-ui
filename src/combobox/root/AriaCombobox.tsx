@@ -828,11 +828,28 @@ export function AriaCombobox<
 
   let selectionEvent: MouseEvent | PointerEvent | KeyboardEvent | null = null
 
-  const [unmountPrevented, setUnmountPrevented] = createSignal(false)
+  const [unmountPrevented, setUnmountPreventedSignal] = createSignal(false)
+  // Mirrors `unmountPrevented` synchronously so the `unmount` action and exit completion see a
+  // `preventUnmountOnClose()` opt-out made earlier in the same batch.
+  let unmountPreventedSync = false
+  // Set when the exit transition finished while unmounting was prevented, so the `unmount`
+  // action reports the deferred `onOpenChangeComplete(false)` exactly once.
+  let exitCompletedWhilePrevented = false
+  function setUnmountPrevented(next: boolean): void {
+    unmountPreventedSync = next
+    setUnmountPreventedSignal(next)
+  }
 
   const transition = createTransitionStatus({
     open: () => open() || inline(),
     onOpenChangeComplete: (isOpen) => {
+      if (isOpen) {
+        exitCompletedWhilePrevented = false
+        // A reopen (including a controlled one) clears a pending opt-out.
+        if (unmountPreventedSync) {
+          setUnmountPrevented(false)
+        }
+      }
       if (!isOpen && !untrack(open) && !untrack(inline)) {
         setCloseQuery(null)
         reconcilePendingReset()
@@ -849,6 +866,10 @@ export function AriaCombobox<
             createChangeEventDetails('input-clear', undefined, undefined, { isItemPress: false }),
           )
         }
+      }
+      if (!isOpen && unmountPreventedSync) {
+        exitCompletedWhilePrevented = true
+        return
       }
       props.onOpenChangeComplete?.(isOpen)
     },
@@ -919,9 +940,17 @@ export function AriaCombobox<
 
   // Expose imperative actionsRef
   const actions: AriaComboboxActions = {
+    // Ends the closing phase after an externally controlled exit animation. It is ignored
+    // while the popup is open, matching Base UI.
     unmount() {
-      setUnmountPrevented(false)
-      setOpenInternal(false)
+      const wasPrevented = unmountPreventedSync
+      if (wasPrevented) {
+        setUnmountPrevented(false)
+      }
+      if (wasPrevented && exitCompletedWhilePrevented && !untrack(open)) {
+        exitCompletedWhilePrevented = false
+        props.onOpenChangeComplete?.(false)
+      }
     },
     close() {
       setOpen(false, createChangeEventDetails('imperative-action'))
@@ -995,11 +1024,9 @@ export function AriaCombobox<
       }
     }
     let preventUnmount = false
-    setUnmountPrevented(false)
     const openDetails: ComboboxOpenChangeEventDetails = Object.assign(eventDetails, {
       preventUnmountOnClose() {
         preventUnmount = true
-        setUnmountPrevented(true)
       },
     })
     const nextInstantType = getPressPopupInstantType(
@@ -1042,6 +1069,8 @@ export function AriaCombobox<
       }
       return
     }
+    // A canceled request must not apply its opt-out.
+    setUnmountPrevented(!nextOpen && preventUnmount)
     if (!nextOpen) {
       pendingOpenHighlight = null
       pendingInitialSelectionHighlight = false
@@ -2472,6 +2501,7 @@ export function AriaCombobox<
     form,
     grid,
     virtualized,
+    logicalVirtualized: isLogicalVirtualized,
     inline,
     modal,
     resetInputOnBlur,

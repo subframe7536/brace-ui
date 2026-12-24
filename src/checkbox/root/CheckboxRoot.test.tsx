@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { createSignal, flush } from 'solid-js'
+import { createSignal, flush, For } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { CheckboxGroup } from '../../checkbox-group'
@@ -1947,5 +1947,131 @@ describe('<Checkbox.Root />', () => {
       expect(inBody.getAttribute('tabindex')).toBe('-1')
       expect((inputs[1] as HTMLInputElement).disabled).toBe(true)
     })
+  })
+})
+
+describe('<Checkbox.Root /> grouped parent forced indeterminate', () => {
+  const allValues = ['a', 'b', 'c']
+
+  function getCheckedValues() {
+    return allValues.filter(
+      (value) => screen.getByTestId(value).getAttribute('aria-checked') === 'true',
+    )
+  }
+
+  function App(props: { disabledValue?: string }) {
+    const [value, setValue] = createSignal<Array<string>>([])
+    const [indeterminate, setIndeterminate] = createSignal(false)
+    return (
+      <div>
+        <button onClick={() => setIndeterminate(true)}>force</button>
+        <button onClick={() => setIndeterminate(false)}>unforce</button>
+        <CheckboxGroup value={value()} onValueChange={setValue} allValues={allValues}>
+          <Checkbox.Root parent indeterminate={indeterminate()} data-testid="parent" />
+          <For each={allValues}>
+            {(v) => (
+              <Checkbox.Root value={v} disabled={v === props.disabledValue} data-testid={v} />
+            )}
+          </For>
+        </CheckboxGroup>
+      </div>
+    )
+  }
+
+  function cycleToNone() {
+    const parent = screen.getByTestId('parent')
+
+    fireEvent.click(screen.getByTestId('a'))
+    fireEvent.click(parent)
+    expect(getCheckedValues()).toEqual(allValues)
+
+    fireEvent.click(parent)
+    expect(getCheckedValues()).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: 'force' }))
+    expect(parent.getAttribute('aria-checked')).toBe('mixed')
+
+    return parent
+  }
+
+  it('returns to the mixed value once no longer forced after a full cycle', () => {
+    render(() => <App />)
+    const parent = cycleToNone()
+
+    fireEvent.click(screen.getByRole('button', { name: 'unforce' }))
+    expect(parent.getAttribute('aria-checked')).toBe('false')
+
+    fireEvent.click(parent)
+    expect(getCheckedValues()).toEqual(['a'])
+  })
+
+  it('checks every child while forced indeterminate after a full cycle', () => {
+    render(() => <App />)
+    const parent = cycleToNone()
+
+    fireEvent.click(parent)
+    expect(getCheckedValues()).toEqual(allValues)
+  })
+
+  it('keeps the cycle when forced indeterminate while already mixed', () => {
+    // An unchecked disabled child keeps the group mixed once all others are checked.
+    render(() => <App disabledValue="a" />)
+
+    const parent = screen.getByTestId('parent')
+
+    fireEvent.click(screen.getByTestId('b'))
+    fireEvent.click(parent)
+    expect(parent.getAttribute('aria-checked')).toBe('mixed')
+    expect(getCheckedValues()).toEqual(['b', 'c'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'force' }))
+    fireEvent.click(parent)
+    expect(getCheckedValues()).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: 'unforce' }))
+    fireEvent.click(parent)
+    expect(getCheckedValues()).toEqual(['b'])
+  })
+
+  it('ignores a hidden input click canceled before it is handled', () => {
+    const handleCheckedChange = vi.fn<(...args: Array<any>) => any>()
+    render(() => <Checkbox.Root onCheckedChange={handleCheckedChange} />)
+
+    const checkbox = screen.getByRole('checkbox')
+    const input = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+    event.preventDefault()
+    fireEvent(input, event)
+
+    expect(handleCheckedChange).not.toHaveBeenCalled()
+    expect(checkbox.getAttribute('aria-checked')).toBe('false')
+  })
+})
+
+describe('<Checkbox.Root /> change event details', () => {
+  it('should report keyboard modifier event properties when calling onCheckedChange', () => {
+    const handleChange = vi.fn<(checked: boolean, eventDetails: any) => any>(
+      (_checked, eventDetails) => eventDetails,
+    )
+    render(() => <Checkbox.Root onCheckedChange={handleChange} />)
+
+    fireEvent.click(screen.getByRole('checkbox'), { shiftKey: true })
+
+    expect(handleChange.mock.calls.length).toBe(1)
+    expect(handleChange.mock.results[0]?.value.event.shiftKey).toBe(true)
+    expect(handleChange.mock.results[0]?.value.event.type).toBe('click')
+  })
+
+  it('reports the change event when the hidden input changes without a click', () => {
+    const handleChange = vi.fn<(checked: boolean, eventDetails: any) => any>(
+      (_checked, eventDetails) => eventDetails,
+    )
+    render(() => <Checkbox.Root onCheckedChange={handleChange} />)
+
+    const input = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    input.checked = true
+    fireEvent.change(input)
+
+    expect(handleChange.mock.results[0]?.value.event.type).toBe('change')
   })
 })

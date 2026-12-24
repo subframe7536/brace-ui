@@ -29,6 +29,27 @@ function renderCombobox(
 }
 
 describe('<Combobox.Input />', () => {
+  it('does not open the popup on autofill input events', () => {
+    renderCombobox({ defaultValue: 'Banana' })
+    flush()
+    const input = screen.getByRole('combobox') as HTMLInputElement
+
+    fireEvent.input(input, { target: { value: 'B' }, inputType: 'insertReplacementText' })
+    flush()
+    expect(input.value).toBe('B')
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+
+    // Chrome autofill dispatches a plain `Event` without `inputType`.
+    input.value = 'Ba'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    flush()
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+
+    fireEvent.input(input, { target: { value: 'Ch' }, inputType: 'insertText' })
+    flush()
+    expect(input.getAttribute('aria-expanded')).toBe('true')
+  })
+
   it('sets combobox ARIA attributes and navigates with keyboard', () => {
     renderCombobox()
     flush()

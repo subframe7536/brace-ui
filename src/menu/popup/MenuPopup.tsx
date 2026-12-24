@@ -94,6 +94,8 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
 
   // Focus popup (or filter input) on open, and restore focus on close
   let wasOpen = false
+  // Context menus open from a surface that may hold focus, so focus returns there on close.
+  let previouslyFocused: HTMLElement | null = null
   const restoreFinalFocus = (): void => {
     wasOpen = false
     const finalFocus = props.finalFocus
@@ -101,13 +103,7 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
       return
     }
     const reason = untrack(ctx.openReason)
-    const closeType: MenuFinalFocusInteractionType =
-      reason === REASONS.escapeKey || reason === REASONS.listNavigation
-        ? 'keyboard'
-        : reason === REASONS.outsidePress || reason === REASONS.itemPress
-          ? 'mouse'
-          : ''
-
+    const closeType: MenuFinalFocusInteractionType = untrack(ctx.closeInteractionType)
     const action = resolveOverlayFocusTarget(finalFocus, closeType)
     if (action.type === 'none') {
       return
@@ -115,8 +111,25 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
     let target: HTMLElement | null | undefined
     if (action.type === 'element') {
       target = action.element
-    } else if (typeof finalFocus === 'function' || finalFocus === true) {
+    } else if (
+      (typeof finalFocus === 'function' || finalFocus === true) &&
+      untrack(ctx.parent).type !== 'context-menu'
+    ) {
       target = untrack(ctx.triggerElement)
+    } else if (untrack(ctx.parent).type === 'context-menu') {
+      // Return focus to the previously focused surface unless focus already moved elsewhere.
+      const prev = previouslyFocused
+      const node = untrack(el)
+      const active = prev ? getActiveElement(prev.ownerDocument) : null
+      if (
+        prev &&
+        prev.isConnected &&
+        (!active ||
+          active === prev.ownerDocument.body ||
+          (node !== undefined && node !== null && node.contains(active)))
+      ) {
+        target = prev
+      }
     } else {
       // Default: return focus to trigger when closed via Escape or item press
       if (
@@ -140,6 +153,10 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
     ({ isOpen, mounted, node, list }) => {
       if (isOpen && mounted && !wasOpen && node) {
         wasOpen = true
+        if (untrack(ctx.parent).type === 'context-menu') {
+          const active = getActiveElement(node.ownerDocument)
+          previouslyFocused = active && !node.contains(active) ? (active as HTMLElement) : null
+        }
         const focusTarget =
           (filterCtx ? untrack(filterCtx.focusOwnerElement) : undefined) ?? list ?? node
         if (focusTarget && focusTarget.isConnected) {

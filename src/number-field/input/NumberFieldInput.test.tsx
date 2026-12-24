@@ -16,6 +16,37 @@ function pasteInto(input: HTMLInputElement, text: string) {
 }
 
 describe('<NumberField.Input />', () => {
+  it('allows composition key events (IME) without preventing default', () => {
+    render(() => (
+      <NumberField.Root>
+        <NumberField.Input />
+      </NumberField.Root>
+    ))
+    const input = screen.getByRole('textbox')
+    input.focus()
+
+    // keyCode 229 indicates a composition key event. Use a single-character key that would
+    // otherwise be blocked, so only the composition bypass can let it through.
+    expect(fireEvent.keyDown(input, { key: 'a', keyCode: 229 })).toBe(true)
+    expect(fireEvent.keyDown(input, { key: 'a', isComposing: true })).toBe(true)
+    expect(fireEvent.keyDown(input, { key: 'a' })).toBe(false)
+  })
+
+  it('should allow navigation keys and not prevent their default behavior', () => {
+    render(() => (
+      <NumberField.Root>
+        <NumberField.Input />
+      </NumberField.Root>
+    ))
+    const input = screen.getByRole('textbox') as HTMLInputElement
+    input.focus()
+    fireEvent.input(input, { target: { value: '123' } })
+
+    for (const key of ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter']) {
+      expect(fireEvent.keyDown(input, { key })).toBe(true)
+    }
+  })
+
   it('allows a selected minus to be replaced by a plus but rejects a second sign', () => {
     render(() => (
       <NumberField.Root defaultValue={-12}>

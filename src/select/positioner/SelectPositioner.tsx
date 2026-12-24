@@ -7,6 +7,7 @@ import { useOptionalDirectionContext } from '../../internals/direction-context'
 import { createElementSetterRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { attachEventListener } from '../../internals/event-listener'
+import { isWebKitEngine } from '../../internals/overlay/dom'
 import { useFloatingPosition } from '../../internals/overlay/floating'
 import { InternalBackdrop } from '../../internals/overlay/internal-backdrop'
 import { REASONS } from '../../internals/reasons'
@@ -142,6 +143,84 @@ function normalizeRect(
   const width = rect.width / scale.x
   const height = rect.height / scale.y
   return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height }
+}
+
+function getMaxPopupHeight(popupStyles: CSSStyleDeclaration): number {
+  const maxHeightStyle = popupStyles.maxHeight
+  return maxHeightStyle.endsWith('px') ? Number.parseFloat(maxHeightStyle) || Infinity : Infinity
+}
+
+function getMaxScrollTop(scroller: HTMLElement): number {
+  return Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+}
+
+/**
+ * Grows an item-aligned popup as its list scrolls, consuming scroll distance in height until the
+ * popup fills the viewport (or its `max-height`). Returns whether the maximum height was reached.
+ */
+function growAlignedPopupOnScroll(
+  positioner: HTMLElement,
+  popup: HTMLElement,
+  scroller: HTMLElement,
+): boolean {
+  const isTopPositioned = positioner.style.top === '0px'
+  const isBottomPositioned = positioner.style.bottom === '0px'
+  if (!isTopPositioned && !isBottomPositioned) {
+    return false
+  }
+
+  const scale = platform.getScale(positioner) as { x: number; y: number }
+  const currentHeight = positioner.getBoundingClientRect().height / scale.y
+  const doc = positioner.ownerDocument
+  const win = doc.defaultView ?? window
+  const positionerStyles = win.getComputedStyle(positioner)
+  const marginTop = Number.parseFloat(positionerStyles.marginTop)
+  const marginBottom = Number.parseFloat(positionerStyles.marginBottom)
+  const maxPopupHeight = getMaxPopupHeight(win.getComputedStyle(popup))
+  const maxAvailableHeight = Math.min(
+    doc.documentElement.clientHeight - marginTop - marginBottom,
+    maxPopupHeight,
+  )
+
+  const scrollTop = scroller.scrollTop
+  const maxScrollTop = getMaxScrollTop(scroller)
+  const diff = isTopPositioned ? maxScrollTop - scrollTop : scrollTop
+  const nextHeight = Math.min(currentHeight + diff, maxAvailableHeight)
+
+  if (diff <= SCROLL_EDGE_TOLERANCE_PX) {
+    const heightDelta = clamp(diff, 0, maxAvailableHeight - currentHeight)
+    if (heightDelta > 0) {
+      // Consume the remaining scroll in height.
+      positioner.style.height = `${currentHeight + heightDelta}px`
+    }
+    scroller.scrollTop = isTopPositioned ? maxScrollTop : 0
+    return maxAvailableHeight - (currentHeight + heightDelta) <= SCROLL_EDGE_TOLERANCE_PX
+  }
+
+  // `Infinity` requests a scroll to the recomputed maximum offset.
+  let nextScrollTop: number | null = null
+  if (maxAvailableHeight - nextHeight > SCROLL_EDGE_TOLERANCE_PX) {
+    nextScrollTop = isTopPositioned ? Infinity : 0
+  } else if (isBottomPositioned && scrollTop < maxScrollTop) {
+    const overshoot = currentHeight + diff - maxAvailableHeight
+    nextScrollTop = scrollTop - (diff - overshoot)
+  }
+
+  const nextPositionerHeight = Math.ceil(nextHeight)
+  if (nextPositionerHeight !== 0) {
+    positioner.style.height = `${nextPositionerHeight}px`
+  }
+
+  if (nextScrollTop !== null) {
+    // Recompute bounds after resizing (clientHeight likely changed).
+    const target = clamp(nextScrollTop, 0, getMaxScrollTop(scroller))
+    // Avoid adjustments that re-trigger scroll events forever.
+    if (Math.abs(scroller.scrollTop - target) > SCROLL_EDGE_TOLERANCE_PX) {
+      scroller.scrollTop = target
+    }
+  }
+
+  return nextPositionerHeight >= maxAvailableHeight - SCROLL_EDGE_TOLERANCE_PX
 }
 
 function clearAlignStyles(positioner: HTMLElement | undefined, popup: HTMLElement | undefined) {
@@ -282,6 +361,8 @@ export function SelectPositioner(props: SelectPositionerProps): JSX.Element {
 
       // Temporarily unset any CSS transforms (e.g. data-[starting-style]:scale-95) so measurements are accurate.
       const restoreTransformStyles = unsetTransformStyles(popup)
+      let reachedMaxHeight = false
+      let aligned = false
 
       try {
         // Clear any residual positioning/size styles and scroll offset before measuring natural geometry.
@@ -373,7 +454,10 @@ export function SelectPositioner(props: SelectPositionerProps): JSX.Element {
             (scrollHeight > 0 &&
               Math.ceil(height) + SCROLL_EDGE_TOLERANCE_PX < Math.min(scrollHeight, minHeight))
 
-          if (fallbackToAnchor) {
+          // Safari doesn't position the popup correctly when pinch-zoomed.
+          const isPinchZoomed = (win.visualViewport?.scale ?? 1) !== 1 && isWebKitEngine()
+
+          if (fallbackToAnchor || isPinchZoomed) {
             clearAlignStyles(positioner, popup)
             setControlledAlign(false)
             return
@@ -405,9 +489,29 @@ export function SelectPositioner(props: SelectPositionerProps): JSX.Element {
           )
           popup.style.setProperty('--transform-origin', `50% ${clampedY}%`)
         }
+
+        if (viewportHeight > 0 && triggerRect.height > 0) {
+          const initialHeight = Math.max(minHeight, Number.parseFloat(positioner.style.height))
+          const maxPopupHeight = getMaxPopupHeight(popupStyles)
+          reachedMaxHeight =
+            initialHeight === viewportHeight ||
+            Number.parseFloat(positioner.style.height) >= maxPopupHeight
+          aligned = true
+        }
       } finally {
         restoreTransformStyles()
       }
+
+      if (!aligned) {
+        return
+      }
+      // Grow the popup as the list scrolls, like Base UI.
+      return attachEventListener(scroller, 'scroll', () => {
+        if (reachedMaxHeight) {
+          return
+        }
+        reachedMaxHeight = growAlignedPopupOnScroll(positioner, popup, scroller)
+      })
     },
   )
 

@@ -902,3 +902,49 @@ describe('audit regressions C7 & C8: Popover hover cancel and undefined payload 
     expect(screen.getByTestId('c8-popover-popup').textContent).toBe('NO_PAYLOAD')
   })
 })
+
+describe('<Popover.Root /> detached trigger press after a hover open', () => {
+  it('keeps the popup open when the last hovered trigger is pressed', () => {
+    vi.useFakeTimers()
+    const handle = Popover.createHandle()
+    const [open, setOpen] = createSignal(false)
+
+    render(() => (
+      <div>
+        <Popover.Trigger handle={handle} id="trigger-1" openOnHover delay={0}>
+          Trigger 1
+        </Popover.Trigger>
+        <Popover.Trigger handle={handle} id="trigger-2">
+          Trigger 2
+        </Popover.Trigger>
+        <Popover.Root handle={handle} open={open()} onOpenChange={setOpen}>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup">Content</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </div>
+    ))
+    const trigger = screen.getByRole('button', { name: 'Trigger 1' })
+
+    fireEvent.mouseEnter(trigger)
+    fireEvent.mouseMove(trigger)
+    flush()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+    // End the hover's patient-click window so only the close-time reset keeps the click sticky.
+    vi.advanceTimersByTime(500)
+
+    setOpen(false)
+    flush()
+    expect(screen.queryByTestId('popup')).toBeNull()
+
+    setOpen(true)
+    flush()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+
+    fireEvent.click(trigger)
+    flush()
+    expect(screen.queryByTestId('popup')).not.toBeNull()
+  })
+})
