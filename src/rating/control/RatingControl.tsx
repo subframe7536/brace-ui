@@ -86,6 +86,10 @@ export function RatingControl(props: RatingControlProps): JSX.Element {
       return
     }
 
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return
+    }
+
     const enabledIndices = untrack(getEnabledIndices)
     if (enabledIndices.length === 0) {
       return
