@@ -237,6 +237,33 @@ describe('<Slider.Thumb />', () => {
   })
 
   describe('keyboard navigation', () => {
+    it('does not commit NaN when more thumbs are rendered than values', () => {
+      const onValueChange = vi.fn()
+      const onValueCommitted = vi.fn()
+      render(() => (
+        <Slider.Root
+          defaultValue={[10, 20]}
+          onValueChange={onValueChange}
+          onValueCommitted={onValueCommitted}
+        >
+          <Slider.Control>
+            <Slider.Thumb />
+            <Slider.Thumb />
+            <Slider.Thumb />
+          </Slider.Control>
+        </Slider.Root>
+      ))
+
+      const extraThumb = screen.getAllByRole('slider')[2]!
+      extraThumb.focus()
+      for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End', 'PageUp']) {
+        fireEvent.keyDown(extraThumb, { key })
+      }
+
+      expect(onValueChange).not.toHaveBeenCalled()
+      expect(onValueCommitted).not.toHaveBeenCalled()
+    })
+
     it('handles Arrow, Shift+Arrow, PageUp/PageDown, Home/End, and minStepsBetweenValues', () => {
       render(() => (
         <Slider.Root defaultValue={[30, 60]} step={5} largeStep={15} minStepsBetweenValues={2}>
