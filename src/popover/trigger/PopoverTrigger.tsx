@@ -226,6 +226,17 @@ export function PopoverTrigger<Payload = unknown>(
     'onMouseLeave',
   )
 
+  // A touch tap leaves the pointer parked wherever the cursor happens to be, so hover stays
+  // disarmed until the popover is reopened by some other means. Otherwise a stray hover over a
+  // sibling trigger would swap the content the user just tapped for.
+  function isTouchPressOpen(ctx: NonNullable<ReturnType<typeof resolvedCtx>>): boolean {
+    return (
+      untrack(ctx.open) &&
+      untrack(ctx.openReason) === REASONS.triggerPress &&
+      ctx.resolveInteractionType?.(true) === 'touch'
+    )
+  }
+
   function activate(event: MouseEvent | KeyboardEvent) {
     const ctx = resolvedCtx()
     if (!ctx || disabled()) {
@@ -308,7 +319,7 @@ export function PopoverTrigger<Payload = unknown>(
         })}
         onMouseEnter={composeHandlers(props.onMouseEnter, (event) => {
           const ctx = resolvedCtx()
-          if (!ctx || disabled() || !openOnHover()) {
+          if (!ctx || disabled() || !openOnHover() || isTouchPressOpen(ctx)) {
             return
           }
           const id = untrack(triggerId)
