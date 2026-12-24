@@ -192,7 +192,9 @@ describe('<Popover.Title /> render element id', () => {
         <Popover.Portal>
           <Popover.Positioner>
             <Popover.Popup>
-              <Popover.Title render={(props) => <h2 {...props} id={undefined} />}>Text</Popover.Title>
+              <Popover.Title render={(props) => <h2 {...props} id={undefined} />}>
+                Text
+              </Popover.Title>
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>

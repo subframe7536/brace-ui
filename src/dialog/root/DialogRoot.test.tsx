@@ -1044,7 +1044,7 @@ describe('dialog.Root', () => {
 
     it('dismisses on first outside click after NumberField scrub interaction (pointer lock path)', async () => {
       const originalRequestPointerLock = Element.prototype.requestPointerLock
-      const requestPointerLockSpy = vi.fn(() => Promise.resolve())
+      const requestPointerLockSpy = vi.fn<() => Promise<void>>(() => Promise.resolve())
 
       try {
         Element.prototype.requestPointerLock =
@@ -1072,7 +1072,9 @@ describe('dialog.Root', () => {
         fireEvent.pointerUp(document.body, { pointerType: 'mouse', button: 0 })
         fireEvent.mouseUp(document.body, { button: 0 })
         // The prevented press start suppresses only the synthetic click emitted in the same tick.
-        await new Promise((resolve) => setTimeout(resolve, 0))
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0)
+        })
 
         fireEvent.click(document.body)
 
