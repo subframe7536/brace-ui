@@ -21,6 +21,7 @@ import { TreeVirtualizedDemo } from './demos/virtualized'
 ## Usage guidelines
 
 - **Provide an accessible name**: Always label `<Tree.Root>` with `aria-label` or `aria-labelledby` so assistive technologies announce the purpose of the tree view.
+- **Page keys**: `PageUp` and `PageDown` move focus by a fixed step of 10 visible, enabled items and stop at the first or last item.
 - **Avoid for site navigation**: A `role="tree"` widget is designed for hierarchical data browsers (such as file explorers, outlines, or permission pickers) with arrow-key roving focus. For primary website navigation, use [Navigation Menu](/components/navigation-menu) or nested links instead.
 - **Style rows on `<Tree.ItemRow>`**: Apply hover, selection, and focus styles to `<Tree.ItemRow>` rather than `<Tree.Item>`. Because `<Tree.Item>` wraps both the row and its nested `<Tree.Group>`, styling `<Tree.ItemRow>` keeps state attributes (`data-selected`, `data-disabled`, `data-open`) scoped to that row without leaking to descendants.
 - **Choose between `<Tree.ItemIndicator>` and `<Tree.ItemTrigger>`**: Render `<Tree.ItemIndicator>` directly when clicking anywhere on a branch row should toggle expansion (`expandOnClick={true}`, the default). When setting `expandOnClick={false}` so clicking a row only selects it, wrap `<Tree.ItemIndicator>` in `<Tree.ItemTrigger>` to provide a dedicated expand/collapse control.
@@ -74,7 +75,7 @@ Control expansion and selection externally with `expandedValue` / `onExpandedVal
 
 ### Multiple selection
 
-Set `selectionMode="multiple"` to narrow `value` and `onValueChange` to `string[]`, enabling `Cmd/Ctrl+Click`, `Shift+Click`, and `Cmd/Ctrl+A`. Combine with `expandOnClick={false}` and `Tree.ItemTrigger` so clicking a row selects it while only clicking the trigger toggles expansion.
+Set `selectionMode="multiple"` to narrow `value` and `onValueChange` to `string[]`, enabling `Cmd/Ctrl+Click`, `Shift+Click`, and `Cmd/Ctrl+A`. `Cmd/Ctrl+ArrowUp` and `Cmd/Ctrl+ArrowDown` move focus without changing the selection, and `Cmd/Ctrl+Space` toggles the focused item. Combine with `expandOnClick={false}` and `Tree.ItemTrigger` so clicking a row selects it while only clicking the trigger toggles expansion.
 
 <Demo preview={<TreeMultipleDemo />} title="TreeMultiple.tsx" />
 
