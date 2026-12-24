@@ -2564,7 +2564,7 @@ describe('<NavigationMenu.Root /> manual exit and hover press parity', () => {
           }}
           onOpenChangeComplete={onOpenChangeComplete}
           onValueChange={(value, details) => {
-            if (value == null) {
+            if (value === null) {
               details.preventUnmountOnClose()
             }
           }}
