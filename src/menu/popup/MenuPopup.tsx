@@ -103,13 +103,7 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
       return
     }
     const reason = untrack(ctx.openReason)
-    const closeType: MenuFinalFocusInteractionType =
-      reason === REASONS.escapeKey || reason === REASONS.listNavigation
-        ? 'keyboard'
-        : reason === REASONS.outsidePress || reason === REASONS.itemPress
-          ? 'mouse'
-          : ''
-
+    const closeType: MenuFinalFocusInteractionType = untrack(ctx.closeInteractionType)
     const action = resolveOverlayFocusTarget(finalFocus, closeType)
     if (action.type === 'none') {
       return

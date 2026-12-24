@@ -15,6 +15,11 @@ import { getFilter } from '../../internals/filter'
 import { createHighlightProjection } from '../../internals/highlight-projection'
 import { createImeEscapeGuard } from '../../internals/overlay/dismissal'
 import { containsComposed, isNode } from '../../internals/overlay/dom'
+import {
+  acquireInteractionTypeTracker,
+  getLastInteractionType,
+} from '../../internals/overlay/focus'
+import type { InteractionType } from '../../internals/overlay/focus'
 import { getTabbableNearElement } from '../../internals/overlay/focus-guards'
 import { useOverlayHandle } from '../../internals/overlay/handle'
 import { createHoverController } from '../../internals/overlay/hover'
@@ -435,7 +440,14 @@ export function MenuRootInternal<Payload = unknown>(
   const [align, setAlign] = createSignal<Align>('start')
   const [openReason, setOpenReason] = createSignal<MenuRootChangeEventReason | undefined>(undefined)
   const [instantType, setInstantType] = createSignal<MenuInstantType>(undefined)
+  createEffect(
+    () =>
+      (popupElement() ?? positionerElement() ?? undefined)?.ownerDocument ??
+      (typeof document !== 'undefined' ? document : undefined),
+    (doc) => acquireInteractionTypeTracker(doc),
+  )
   let openedByKeyboard = false
+  let closeInteractionType: InteractionType = ''
   const [activeHoverConfig, setActiveHoverConfig] = createSignal<MenuHoverConfig>({
     openOnHover: false,
     closeDelay: 0,
@@ -779,6 +791,11 @@ export function MenuRootInternal<Payload = unknown>(
       cancelHoverTimers()
       closeAllSubmenus(reason, event)
       setOpenReason(reason)
+      closeInteractionType = getLastInteractionType(
+        untrack(popupElement)?.ownerDocument ?? (typeof document !== 'undefined' ? document : null),
+        reason,
+        event,
+      )
       setInstantType(instant)
       setStickIfOpen(false)
       setHighlightedIndex(null, REASONS.none, event, false)
@@ -1383,6 +1400,7 @@ export function MenuRootInternal<Payload = unknown>(
     setAlign,
     openReason,
     openedByKeyboard: () => openedByKeyboard,
+    closeInteractionType: () => closeInteractionType,
     instantType,
     activationDirection,
     activeHoverConfig,

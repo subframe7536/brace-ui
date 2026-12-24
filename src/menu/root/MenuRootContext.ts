@@ -6,6 +6,7 @@ import type {
   BaseUIChangeEventDetails,
   BaseUIHighlightEventDetails,
 } from '../../internals/event-details'
+import type { InteractionType } from '../../internals/overlay/focus'
 import type { REASONS } from '../../internals/reasons'
 import type {
   TransitionStatus,
@@ -127,6 +128,8 @@ export interface MenuRootContextValue<Payload = unknown> {
   setAlign: (align: Align) => void
   openReason: Accessor<MenuRootChangeEventReason | undefined>
   openedByKeyboard: () => boolean
+  /** The interaction type of the event that last closed the menu. */
+  closeInteractionType: () => InteractionType
   instantType: Accessor<MenuInstantType>
   activationDirection: Accessor<string | undefined>
   activeHoverConfig: Accessor<MenuHoverConfig>
