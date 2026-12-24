@@ -149,6 +149,74 @@ describe('segmentedControl.Root', () => {
     expect(boardNoLoop.getAttribute('aria-checked')).toBe('true')
   })
 
+  it('moves to the first and last enabled item and checks them with Home and End', () => {
+    const onValueChange = vi.fn<NonNullable<SegmentedControl.Root.Props['onValueChange']>>()
+    render(() => (
+      <SegmentedControl.Root aria-label="View" defaultValue="grid" onValueChange={onValueChange}>
+        <SegmentedControl.Item value="first" disabled>
+          First
+        </SegmentedControl.Item>
+        <SegmentedControl.Item value="list">List</SegmentedControl.Item>
+        <SegmentedControl.Item value="grid">Grid</SegmentedControl.Item>
+        <SegmentedControl.Item value="board">Board</SegmentedControl.Item>
+        <SegmentedControl.Item value="last" disabled>
+          Last
+        </SegmentedControl.Item>
+      </SegmentedControl.Root>
+    ))
+
+    const list = screen.getByRole('radio', { name: 'List' })
+    const grid = screen.getByRole('radio', { name: 'Grid' })
+    const board = screen.getByRole('radio', { name: 'Board' })
+
+    grid.focus()
+    expect(fireEvent.keyDown(grid, { key: 'End' })).toBe(false)
+    expect(document.activeElement).toBe(board)
+    expect(board.getAttribute('aria-checked')).toBe('true')
+    expect(onValueChange.mock.calls[0]?.[1]?.reason).toBe('list-navigation')
+
+    fireEvent.keyDown(board, { key: 'Home' })
+    expect(document.activeElement).toBe(list)
+    expect(list.getAttribute('aria-checked')).toBe('true')
+
+    // Home/End do not wrap even with loop enabled, and modified keys are ignored.
+    onValueChange.mockClear()
+    expect(fireEvent.keyDown(list, { key: 'Home' })).toBe(true)
+    expect(fireEvent.keyDown(list, { key: 'End', shiftKey: true })).toBe(true)
+    expect(document.activeElement).toBe(list)
+    expect(onValueChange).not.toHaveBeenCalled()
+  })
+
+  it('moves focus only with Home and End when readOnly', () => {
+    const onValueChange = vi.fn<NonNullable<SegmentedControl.Root.Props['onValueChange']>>()
+    render(() => (
+      <SegmentedControl.Root
+        aria-label="View"
+        defaultValue="list"
+        readOnly
+        loop={false}
+        onValueChange={onValueChange}
+      >
+        <SegmentedControl.Item value="list">List</SegmentedControl.Item>
+        <SegmentedControl.Item value="grid">Grid</SegmentedControl.Item>
+        <SegmentedControl.Item value="board">Board</SegmentedControl.Item>
+      </SegmentedControl.Root>
+    ))
+
+    const list = screen.getByRole('radio', { name: 'List' })
+    const board = screen.getByRole('radio', { name: 'Board' })
+
+    list.focus()
+    fireEvent.keyDown(list, { key: 'End' })
+    expect(document.activeElement).toBe(board)
+    expect(list.getAttribute('aria-checked')).toBe('true')
+    expect(board.getAttribute('aria-checked')).toBe('false')
+
+    fireEvent.keyDown(board, { key: 'Home' })
+    expect(document.activeElement).toBe(list)
+    expect(onValueChange).not.toHaveBeenCalled()
+  })
+
   it('respects RTL direction for horizontal arrow keys', () => {
     render(() => (
       <DirectionProvider direction="rtl">
@@ -339,6 +407,10 @@ describe('segmentedControl.Root', () => {
 
     fireEvent.keyDown(left, { key: 'ArrowRight' })
     expect(document.activeElement).toBe(center)
+    expect(left.getAttribute('aria-checked')).toBe('true')
+    expect(center.getAttribute('aria-checked')).toBe('false')
+
+    fireEvent.keyDown(center, { key: 'Home' })
     expect(left.getAttribute('aria-checked')).toBe('true')
     expect(center.getAttribute('aria-checked')).toBe('false')
 

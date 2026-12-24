@@ -405,10 +405,7 @@ export function SegmentedControlRoot<T extends string = string>(
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
       return
     }
-    if (event.key === 'Home' || event.key === 'End') {
-      return
-    }
-    if (event.key.startsWith('Arrow')) {
+    if (event.key.startsWith('Arrow') || event.key === 'Home' || event.key === 'End') {
       const ownerDoc = untrack(rootElement)?.ownerDocument ?? document
       const prevActiveEl = ownerDoc.activeElement
       composite.handleKeyDown(event)
