@@ -241,7 +241,7 @@ export function getFocusableElements(container: HTMLElement): Array<HTMLElement>
     }
   }
 
-  return candidates.filter((candidate) => {
+  const tabbable = candidates.filter((candidate) => {
     if (!isRadioInput(candidate) || !candidate.name) {
       return true
     }
@@ -249,6 +249,20 @@ export function getFocusableElements(container: HTMLElement): Array<HTMLElement>
     const group = radioGroups.get(candidate.name)?.get(candidate.form) ?? []
     return (group.find((radio) => radio.checked) ?? group[0]) === candidate
   })
+
+  // Positive `tabindex` values come first in ascending order, then DOM order (stable sort).
+  if (tabbable.some((element) => element.tabIndex > 0)) {
+    const rank = (element: HTMLElement): number =>
+      element.tabIndex > 0 ? element.tabIndex : Number.POSITIVE_INFINITY
+    return tabbable
+      .map((element, index) => ({ element, index }))
+      .sort((a, b) => {
+        const diff = rank(a.element) - rank(b.element)
+        return diff === 0 || Number.isNaN(diff) ? a.index - b.index : diff
+      })
+      .map(({ element }) => element)
+  }
+  return tabbable
 }
 
 function isRadioInput(element: HTMLElement): element is HTMLInputElement {
@@ -271,10 +285,14 @@ function isElementVisibleAndEnabled(element: HTMLElement): boolean {
     }
 
     const style = ancestor.ownerDocument.defaultView?.getComputedStyle(ancestor)
+    if (style?.display === 'none') {
+      return false
+    }
+    // `visibility` is inherited, so only the element itself decides (a descendant can
+    // override a hidden ancestor with `visibility: visible`).
     if (
-      style?.display === 'none' ||
-      style?.visibility === 'hidden' ||
-      style?.visibility === 'collapse'
+      ancestor === element &&
+      (style?.visibility === 'hidden' || style?.visibility === 'collapse')
     ) {
       return false
     }
