@@ -263,6 +263,24 @@ describe('<Tree.Root />', () => {
   })
 
   describe('keyboard navigation, typeahead, and RTL', () => {
+    it('ignores navigation keys with Ctrl or Meta held', () => {
+      const { container } = render(() => <Tree.Root aria-label="Files" items={SAMPLE_TREE} />)
+
+      const src = getTreeItem(container, 'src')
+      src.focus()
+
+      for (const modifier of ['ctrlKey', 'metaKey'] as const) {
+        for (const key of ['ArrowDown', 'ArrowRight', 'End', 'Enter', ' ', '*']) {
+          expect(fireEvent.keyDown(src, { key, [modifier]: true })).toBe(true)
+        }
+      }
+      expect(document.activeElement).toBe(src)
+      expect(src.getAttribute('aria-expanded')).toBe('false')
+
+      expect(fireEvent.keyDown(src, { key: 'ArrowRight' })).toBe(false)
+      expect(src.getAttribute('aria-expanded')).toBe('true')
+    })
+
     it('supports Arrows, Home, End, *, Enter, Space, Typeahead, loopFocus, and RTL', () => {
       const onAction = vi.fn<(item: TreeItemInstance<FileNode>) => void>()
 

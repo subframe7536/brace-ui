@@ -325,6 +325,13 @@ export function createTreeNavigation<T, ItemHandle>(
     const forwardKey = isRtl ? 'ArrowLeft' : 'ArrowRight'
     const backwardKey = isRtl ? 'ArrowRight' : 'ArrowLeft'
 
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      ((event.key !== 'a' && event.key !== 'A') || deps.getSelectionMode() !== 'multiple')
+    ) {
+      return
+    }
+
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       moveRelative(key, 1, event.shiftKey, event)
