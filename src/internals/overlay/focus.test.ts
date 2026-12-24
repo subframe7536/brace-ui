@@ -25,3 +25,42 @@ describe('getFocusableElements', () => {
     expect(ids).toEqual(['b'])
   })
 })
+
+describe('getFocusableElements edge cases', () => {
+  it('keeps only the first summary and includes details without a summary', () => {
+    document.body.innerHTML = `<div id="c"><details id="closed"><summary id="s1"></summary><button id="hidden"></button></details><details open id="open"><summary id="s2"></summary><summary id="ignored"></summary><button id="b"></button></details><details id="bare">text</details></div>`
+    const ids = getFocusableElements(document.getElementById('c')!).map((el) => el.id)
+    expect(ids).toEqual(['s1', 's2', 'b', 'bare'])
+  })
+
+  it('treats details, audio, video and contenteditable with tabIndex -1 as tabbable', () => {
+    document.body.innerHTML = `<div id="c"><audio controls id="a"></audio><video controls id="v"></video><div contenteditable id="e"></div></div>`
+    const c = document.getElementById('c')!
+    for (const el of Array.from(c.children)) {
+      Object.defineProperty(el, 'tabIndex', { configurable: true, value: -1 })
+    }
+    Object.defineProperty(c.querySelector('#e'), 'isContentEditable', {
+      configurable: true,
+      value: true,
+    })
+    const ids = getFocusableElements(c).map((el) => el.id)
+    expect(ids).toEqual(['a', 'v', 'e'])
+  })
+
+  it('excludes display: contents candidates but keeps their descendants', () => {
+    document.body.innerHTML = `<div id="c"><div id="w" tabindex="0" style="display:contents"><button id="b"></button></div></div>`
+    const w = document.getElementById('w')!
+    Object.defineProperty(w, 'checkVisibility', { configurable: true, value: undefined })
+    const ids = getFocusableElements(document.getElementById('c')!).map((el) => el.id)
+    expect(ids).toEqual(['b'])
+  })
+
+  it('respects checkVisibility for display: contents candidates', () => {
+    document.body.innerHTML = `<div id="c"><button id="b" style="display:contents"></button></div>`
+    const b = document.getElementById('b')!
+    Object.defineProperty(b, 'checkVisibility', { configurable: true, value: () => true })
+    expect(getFocusableElements(document.getElementById('c')!)).toEqual([b])
+    Object.defineProperty(b, 'checkVisibility', { configurable: true, value: () => false })
+    expect(getFocusableElements(document.getElementById('c')!)).toEqual([])
+  })
+})
