@@ -169,4 +169,28 @@ describe('tree registry utilities', () => {
     expect(nonCascaded.get('parent')).toBe('unchecked')
     expect(nonCascaded.get('c1')).toBe('checked')
   })
+
+  it('computes posInSet and setSize after skipping duplicate sibling keys', () => {
+    const reg = buildRegistry([{ id: 'a' }, { id: 'a' }, { id: 'b' }], {}, {})
+    expect(reg.rootKeys).toEqual(['a', 'b'])
+    expect(reg.nodes.get('a')?.posInSet).toBe(1)
+    expect(reg.nodes.get('a')?.setSize).toBe(2)
+    expect(reg.nodes.get('b')?.posInSet).toBe(2)
+    expect(reg.nodes.get('b')?.setSize).toBe(2)
+  })
+
+  it('does not cascade check state from a disabled parent to enabled children', () => {
+    const items: Array<NodeData> = [
+      {
+        id: 'p',
+        disabled: true,
+        children: [{ id: 'c1' }, { id: 'c2' }],
+      },
+    ]
+    const reg = buildRegistry(items, {}, {})
+    const states = resolveCheckedStates(reg, new Set(['p']), true)
+    expect(states.get('c1')).toBe('unchecked')
+    expect(states.get('c2')).toBe('unchecked')
+    expect(states.get('p')).toBe('unchecked')
+  })
 })

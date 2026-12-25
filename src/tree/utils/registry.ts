@@ -108,7 +108,7 @@ export function buildRegistry<T>(
     pathPrefix: string,
   ): Array<string> {
     const keys: Array<string> = []
-    const setSize = list.length
+    const siblingNodes: Array<TreeNode<T>> = []
     list.forEach((raw, index) => {
       const path = pathPrefix ? `${pathPrefix}.${index}` : String(index)
       const key = options.itemToStringValue
@@ -135,8 +135,8 @@ export function buildRegistry<T>(
         raw,
         parentKey,
         childrenKeys: [],
-        posInSet: index + 1,
-        setSize,
+        posInSet: 0,
+        setSize: 0,
         level,
         hasChildren: children ? children.length > 0 : needsLoad,
         needsLoad,
@@ -146,10 +146,16 @@ export function buildRegistry<T>(
       }
       nodes.set(key, node)
       keys.push(key)
+      siblingNodes.push(node)
       if (children?.length) {
         node.childrenKeys = visit(children, key, level + 1, path)
       }
     })
+    const setSize = siblingNodes.length
+    for (let i = 0; i < setSize; i += 1) {
+      siblingNodes[i]!.posInSet = i + 1
+      siblingNodes[i]!.setSize = setSize
+    }
     return keys
   }
 
@@ -244,7 +250,7 @@ export function resolveCheckedStates<T>(
     let unchecked = 0
     let enabledCount = 0
     for (const childKey of node.childrenKeys) {
-      visit(childKey, selfChecked)
+      visit(childKey, !node.disabled && selfChecked)
       if (registry.nodes.get(childKey)?.disabled) {
         continue
       }
