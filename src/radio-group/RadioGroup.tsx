@@ -831,6 +831,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
     'aria-describedby',
     'aria-invalid',
     'onBlur',
+    'onFocusIn',
     'onFocusOut',
     'onKeyDown',
   )
@@ -869,6 +870,12 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
         {...rest}
         ref={assignGroupRef}
         onKeyDown={onGroupKeyDown}
+        onFocusIn={(event) => {
+          invokeHandlers(event, props.onFocusIn as any, () => {
+            leaveHandled = false
+            blurDelivered = false
+          })
+        }}
         onFocusOut={onGroupFocusOut}
         onBlur={onGroupBlur}
       />

@@ -2585,4 +2585,36 @@ describe('<RadioGroup />', () => {
       },
     )
   })
+
+  it('clears data-focused on synchronous programmatic blur -> focus -> blur', () => {
+    render(() => (
+      <div>
+        <button type="button">Outside</button>
+        <Field.Root>
+          <RadioGroup data-testid="group" defaultValue="a">
+            <Radio.Root value="a" aria-label="A" />
+            <Radio.Root value="b" aria-label="B" />
+          </RadioGroup>
+        </Field.Root>
+      </div>
+    ))
+    flush()
+
+    const group = screen.getByTestId('group')
+    const radioA = screen.getByRole('radio', { name: 'A' })
+    const radioB = screen.getByRole('radio', { name: 'B' })
+    const outside = screen.getByRole('button', { name: 'Outside' })
+
+    radioA.focus()
+    flush()
+    expect(group.hasAttribute('data-focused')).toBe(true)
+
+    // Synchronous departure -> re-entry -> departure before microtask flush
+    outside.focus()
+    radioB.focus()
+    outside.focus()
+    flush()
+
+    expect(group.hasAttribute('data-focused')).toBe(false)
+  })
 })
