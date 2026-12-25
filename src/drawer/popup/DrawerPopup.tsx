@@ -244,22 +244,6 @@ export function DrawerPopup(props: DrawerPopupProps): JSX.Element {
   })
 
   createEffect(
-    () => ({ node: el(), progress: drawerCtx.nestedChannel.swipeProgress() }),
-    ({ node, progress }) => {
-      if (!node) {
-        return
-      }
-      node.style.setProperty(
-        DrawerBackdropCssVars.swipeProgress,
-        progress > 0 ? `${progress}` : '0',
-      )
-      return () => {
-        node.style.setProperty(DrawerBackdropCssVars.swipeProgress, '0')
-      }
-    },
-  )
-
-  createEffect(
     () => ({ isOpen: ctx.open(), frontmost: drawerCtx.frontmostHeight() }),
     ({ isOpen, frontmost }) => {
       if (!isOpen || frontmost <= 0) {
@@ -330,6 +314,7 @@ export function DrawerPopup(props: DrawerPopupProps): JSX.Element {
     const nestedCount = drawerCtx.nestedChannel.openCount()
     const isSwiping = swiping()
     const strength = swipeStrength()
+    const nestedSwipeProgress = drawerCtx.nestedChannel.swipeProgress()
 
     let popupHeightCssVarValue: string | undefined
     const shouldUseAutoHeight = !hasNested && !ending
@@ -371,7 +356,8 @@ export function DrawerPopup(props: DrawerPopupProps): JSX.Element {
 
     return {
       ...dragStyles,
-      [DrawerBackdropCssVars.swipeProgress]: '0',
+      [DrawerBackdropCssVars.swipeProgress]:
+        nestedSwipeProgress > 0 ? `${nestedSwipeProgress}` : '0',
       [DrawerPopupCssVars.nestedDrawers]: String(nestedCount),
       [DrawerPopupCssVars.height]: popupHeightCssVarValue,
       [DrawerPopupCssVars.snapPointOffset]:

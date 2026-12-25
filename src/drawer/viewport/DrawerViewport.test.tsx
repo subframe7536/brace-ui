@@ -2256,6 +2256,40 @@ describe('Drawer.Viewport', () => {
       expect(parentPopup.style.getPropertyValue('--drawer-swipe-progress')).toBe('0')
     })
 
+    it('preserves parent popup --drawer-swipe-progress when style is a string', () => {
+      render(() => (
+        <Drawer.Root defaultOpen swipeDirection="down">
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup data-testid="parent-popup" style="background: red;">
+                <Drawer.Root defaultOpen swipeDirection="down">
+                  <Drawer.Portal>
+                    <Drawer.Viewport>
+                      <Drawer.Popup data-testid="child-popup">Child</Drawer.Popup>
+                    </Drawer.Viewport>
+                  </Drawer.Portal>
+                </Drawer.Root>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ))
+
+      const parentPopup = screen.getByTestId('parent-popup')
+      const childPopup = screen.getByTestId('child-popup')
+      mockSize(childPopup, 300, 200)
+
+      pointerSwipe(childPopup, { x: 100, y: 100 }, { x: 100, y: 160 }, { release: false })
+      const progress = Number.parseFloat(
+        parentPopup.style.getPropertyValue('--drawer-swipe-progress'),
+      )
+      expect(progress).toBeGreaterThan(0)
+      expect(parentPopup.style.background).toBe('red')
+
+      fireEvent.pointerCancel(childPopup, { pointerId: 1, pointerType: 'mouse' })
+      expect(parentPopup.style.getPropertyValue('--drawer-swipe-progress')).toBe('0')
+    })
+
     it('resets parent nested swipe progress to 0 when nested drawer dismisses by swipe', () => {
       render(() => (
         <Drawer.Root defaultOpen swipeDirection="down">
