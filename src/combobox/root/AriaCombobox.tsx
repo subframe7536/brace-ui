@@ -909,6 +909,7 @@ export function AriaCombobox<
   })
   createOverlayModalEffects({
     active: () => open() && !inline(),
+    scrollLockActive: () => (open() || transition.mounted() || unmountPrevented()) && !inline(),
     popupElement,
     shouldLockScroll: overlayPolicy.shouldLockScroll,
     shouldAriaHide: () => false,

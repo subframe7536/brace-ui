@@ -1122,7 +1122,12 @@ export function MenuRootInternal<Payload = unknown>(
   // preventScroll does not re-push the layer or re-attach listeners.
   createEffect(
     () => {
-      if (!open() || !shouldLockScroll() || nested() || openReason() === REASONS.triggerHover) {
+      if (
+        (!open() && !mounted()) ||
+        !shouldLockScroll() ||
+        nested() ||
+        openReason() === REASONS.triggerHover
+      ) {
         return null
       }
       return resolvedOwnerDocument() ?? null

@@ -167,4 +167,44 @@ describe('resolveOverlayPolicy & createOverlayModalEffects', () => {
     iframeA.remove()
     iframeB.remove()
   })
+
+  it('keeps scroll locked through scrollLockActive while releasing aria-hide when active becomes false', () => {
+    const sibling = document.createElement('div')
+    const popup = document.createElement('div')
+    document.body.append(sibling, popup)
+
+    const [open, setOpen] = createSignal(true)
+    const [mounted, setMounted] = createSignal(true)
+
+    let dispose!: () => void
+    createRoot((d) => {
+      dispose = d
+      createOverlayModalEffects({
+        active: open,
+        scrollLockActive: () => open() || mounted(),
+        popupElement: () => popup,
+        shouldLockScroll: () => true,
+        shouldAriaHide: () => true,
+      })
+    })
+    flush()
+
+    expect(sibling.getAttribute('aria-hidden')).toBe('true')
+    expect(document.body.style.overflow).toBe('hidden')
+
+    // Start exit transition: open -> false, mounted still true
+    setOpen(false)
+    flush()
+    expect(sibling.getAttribute('aria-hidden')).toBeNull()
+    expect(document.body.style.overflow).toBe('hidden')
+
+    // Finish exit transition: mounted -> false
+    setMounted(false)
+    flush()
+    expect(document.body.style.overflow).not.toBe('hidden')
+
+    dispose()
+    sibling.remove()
+    popup.remove()
+  })
 })

@@ -377,6 +377,7 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
   })
   createOverlayModalEffects({
     active: open,
+    scrollLockActive: () => open() || mounted(),
     popupElement,
     shouldLockScroll: overlayPolicy.shouldLockScroll,
     shouldAriaHide: overlayPolicy.shouldAriaHide,

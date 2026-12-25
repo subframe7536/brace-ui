@@ -733,6 +733,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
 
   createOverlayModalEffects({
     active: open,
+    scrollLockActive: () => open() || mounted(),
     popupElement,
     shouldLockScroll: overlayPolicy.shouldLockScroll,
     shouldAriaHide: overlayPolicy.shouldAriaHide,

@@ -72,6 +72,8 @@ export function resolveOverlayPolicy(input: OverlayPolicyInput = {}): ResolvedOv
 
 export interface CreateOverlayModalEffectsOptions {
   active: Accessor<boolean>
+  /** Optional active accessor for scroll lock (defaults to `active`). Lets overlays keep scroll locked through exit transitions without prolonging `aria-hidden`. */
+  scrollLockActive?: Accessor<boolean>
   popupElement: Accessor<HTMLElement | undefined>
   shouldLockScroll: Accessor<boolean>
   shouldAriaHide: Accessor<boolean>
@@ -101,7 +103,8 @@ export function createOverlayModalEffects(options: CreateOverlayModalEffectsOpti
   createEffect(
     () => {
       connectionTick()
-      if (!options.active() || !options.shouldLockScroll()) {
+      const isScrollLockActive = options.scrollLockActive ?? options.active
+      if (!isScrollLockActive() || !options.shouldLockScroll()) {
         pendingScrollCheck = null
         prevScrollLockTarget = null
         return null
