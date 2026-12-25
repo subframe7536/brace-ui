@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit, onSettled, untrack } from 'solid-js'
+import { createEffect, createSignal, omit, untrack } from 'solid-js'
 
 import { composeHandlers } from '../../internals/events'
 import { useFieldRootContext } from '../../internals/field-root-context'
@@ -82,10 +82,8 @@ export function FileFieldHiddenInput(props: FileFieldHiddenInputProps): JSX.Elem
   const field = useFieldRootContext(true)
 
   const [inputEl, setInputEl] = createSignal<HTMLInputElement | null>(null)
-  let currentInput: HTMLInputElement | null = null
 
-  onSettled(() => {
-    const input = currentInput
+  createEffect(inputEl, (input) => {
     if (!input) {
       return
     }
@@ -171,8 +169,7 @@ export function FileFieldHiddenInput(props: FileFieldHiddenInputProps): JSX.Elem
       ref={[
         props.ref,
         (el) => {
-          currentInput = el
-          setInputEl(currentInput)
+          setInputEl(el)
         },
       ]}
       onChange={composeHandlers(

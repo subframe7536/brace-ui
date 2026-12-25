@@ -1210,5 +1210,56 @@ describe('<FileField.Root />', () => {
       expect(rootNode?.className).toContain('is-empty')
       expect(rootNode?.style.opacity).toBe('1')
     })
+
+    it('re-registers HiddenInput when render replaces the underlying input element', () => {
+      const [renderA, setRenderA] = createSignal(true)
+      const firstRef = { current: null as HTMLInputElement | null }
+      const secondRef = { current: null as HTMLInputElement | null }
+
+      render(() => (
+        <FileField.Root>
+          <FileField.Trigger>Upload</FileField.Trigger>
+          <FileField.HiddenInput
+            render={
+              renderA()
+                ? (props) => (
+                    <input
+                      {...props}
+                      data-testid="input-a"
+                      ref={[
+                        props.ref,
+                        (el) => {
+                          firstRef.current = el
+                        },
+                      ]}
+                    />
+                  )
+                : (props) => (
+                    <input
+                      {...props}
+                      data-testid="input-b"
+                      ref={[
+                        props.ref,
+                        (el) => {
+                          secondRef.current = el
+                        },
+                      ]}
+                    />
+                  )
+            }
+          />
+        </FileField.Root>
+      ))
+      flush()
+
+      expect(screen.getByTestId('input-a')).toBe(firstRef.current)
+      setRenderA(false)
+      flush()
+
+      const secondInput = screen.getByTestId<HTMLInputElement>('input-b')
+      const clickSpy = vi.spyOn(secondInput, 'click')
+      fireEvent.click(screen.getByRole('button', { name: 'Upload' }))
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+    })
   })
 })
