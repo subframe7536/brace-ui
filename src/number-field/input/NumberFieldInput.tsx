@@ -327,7 +327,9 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
           index < selectionEnd)
     }
     const isNavigateKey = NAVIGATE_KEYS.has(event.key)
-    const isStepKey = event.key === 'ArrowUp' || event.key === 'ArrowDown'
+    const isArrowStepKey = event.key === 'ArrowUp' || event.key === 'ArrowDown'
+    const isPageStepKey = event.key === 'PageUp' || event.key === 'PageDown'
+    const isStepKey = isArrowStepKey || isPageStepKey
 
     if (
       // Allow composition events (e.g., pinyin). `isComposing` does not work in Safari
@@ -336,7 +338,7 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
       event.isComposing ||
       event.keyCode === 229 ||
       event.which === 229 ||
-      (event.altKey && !isStepKey) ||
+      (event.altKey && !isArrowStepKey) ||
       event.ctrlKey ||
       event.metaKey ||
       isAllowedNonNumericKey ||
@@ -363,7 +365,9 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
       ? parseNumber(currentInputValue, currentLocale, untrack(root.format))
       : null
 
-    const amount = root.getStepAmount(event)
+    const amount = isPageStepKey
+      ? root.getStepAmount({ altKey: false, shiftKey: true })
+      : root.getStepAmount(event)
 
     event.preventDefault()
     event.stopPropagation()
@@ -379,7 +383,7 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
         root.setLastChangedValue(untrack(() => root.state.value))
       }
       changed = root.incrementValue(amount, {
-        direction: event.key === 'ArrowUp' ? 1 : -1,
+        direction: event.key === 'ArrowUp' || event.key === 'PageUp' ? 1 : -1,
         currentValue,
         event,
         reason: NUMBER_FIELD_REASONS.keyboard,

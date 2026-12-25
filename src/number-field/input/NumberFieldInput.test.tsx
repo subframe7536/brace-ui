@@ -272,6 +272,38 @@ describe('<NumberField.Input />', () => {
     expect(input.value).toBe('0')
   })
 
+  it('uses largeStep on PageUp and PageDown and respects min/max clamping', () => {
+    const onValueCommitted = vi.fn<(...args: Array<any>) => any>()
+    render(() => (
+      <NumberField.Root
+        defaultValue={5}
+        min={0}
+        max={20}
+        largeStep={10}
+        onValueCommitted={onValueCommitted}
+      >
+        <NumberField.Input />
+      </NumberField.Root>
+    ))
+
+    const input = screen.getByRole<HTMLInputElement>('textbox')
+    fireEvent.keyDown(input, { key: 'PageUp' })
+    expect(input.value).toBe('15')
+    expect(onValueCommitted).toHaveBeenLastCalledWith(
+      15,
+      expect.objectContaining({ reason: 'keyboard' }),
+    )
+
+    fireEvent.keyDown(input, { key: 'PageUp' })
+    expect(input.value).toBe('20')
+
+    fireEvent.keyDown(input, { key: 'PageDown' })
+    expect(input.value).toBe('10')
+
+    fireEvent.keyDown(input, { key: 'PageDown' })
+    expect(input.value).toBe('0')
+  })
+
   it('advances by a smallStep finer than 3 fraction digits', () => {
     const onValueChange = vi.fn<(...args: Array<any>) => any>()
     render(() => (
