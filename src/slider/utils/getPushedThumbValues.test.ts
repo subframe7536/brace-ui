@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { getPushedThumbValues } from './getPushedThumbValues'
+import { validateMinimumDistance } from './validateMinimumDistance'
 
 describe('getPushedThumbValues', () => {
   it('pushes upper neighbor when moving lower thumb past it', () => {
@@ -38,6 +39,10 @@ describe('getPushedThumbValues', () => {
   it('handles decimal step increments without floating-point drift', () => {
     expect(getPushedThumbValues([0.2, 0.4], 0, 0.5, 0, 1, 0.1, 2)).toEqual([0.5, 0.7])
     expect(getPushedThumbValues([0.4, 0.6], 1, 0.3, 0, 1, 0.1, 2)).toEqual([0.1, 0.3])
+
+    const pushed = getPushedThumbValues([0, 0.3], 0, 0.3, 0, 1, 0.1, 3)
+    expect(pushed).toEqual([0.3, 0.6])
+    expect(validateMinimumDistance(pushed, 0.1, 3)).toBe(true)
   })
 
   it('handles negative min and max ranges', () => {

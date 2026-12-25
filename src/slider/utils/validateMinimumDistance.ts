@@ -1,3 +1,5 @@
+import { getDecimalPrecision } from '../../internals/decimal'
+
 export function validateMinimumDistance(
   values: number | ReadonlyArray<number>,
   step: number,
@@ -7,9 +9,18 @@ export function validateMinimumDistance(
     return true
   }
 
-  const minDistance = step * minStepsBetweenValues
+  const rawMinDistance = step * minStepsBetweenValues
+  const stepPrecision = getDecimalPrecision(step)
+  const minDistance =
+    step > 0 && Number.isFinite(step)
+      ? Number(rawMinDistance.toFixed(Math.min(stepPrecision, 100)))
+      : rawMinDistance
+  const normalizeDiff = minDistance > 0 && stepPrecision <= 12
+
   for (let i = 0; i < values.length - 1; i += 1) {
-    if (!(Math.abs(values[i]! - values[i + 1]!) >= minDistance)) {
+    const diff = Math.abs(values[i]! - values[i + 1]!)
+    const distance = normalizeDiff ? Number(diff.toFixed(12)) : diff
+    if (!(distance >= minDistance)) {
       return false
     }
   }
