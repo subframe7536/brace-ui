@@ -88,8 +88,8 @@ export interface SelectRootActions {
 
 export type SelectItemsInput<Value> =
   | Record<string, JSX.Element>
-  | ReadonlyArray<{ label: JSX.Element; value: Value }>
-  | ReadonlyArray<Group<{ label: JSX.Element; value: Value }>>
+  | ReadonlyArray<{ label: JSX.Element; value: Value; disabled?: boolean | undefined }>
+  | ReadonlyArray<Group<{ label: JSX.Element; value: Value; disabled?: boolean | undefined }>>
 
 export type SelectRootValue<Value, Multiple extends boolean | undefined> = Multiple extends true
   ? Array<Value>
@@ -905,6 +905,42 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     })
   }
 
+  function toTypeaheadText(label: JSX.Element, fallbackValue: unknown): string {
+    if (typeof label === 'string') {
+      return label
+    }
+    if (typeof label === 'number') {
+      return String(label)
+    }
+    if (props.itemToStringLabel && fallbackValue !== undefined && fallbackValue !== null) {
+      return props.itemToStringLabel(fallbackValue as Value)
+    }
+    return ''
+  }
+
+  function getFallbackTypeaheadItems(): Array<{
+    value: unknown
+    label: string
+    disabled: boolean
+  }> {
+    const input = props.items
+    if (!input) {
+      return []
+    }
+    if (Array.isArray(input)) {
+      return flattenLeafItems(input).map((entry) => ({
+        value: entry.value,
+        label: toTypeaheadText(entry.label, entry.value),
+        disabled: Boolean(entry.disabled),
+      }))
+    }
+    return Object.entries(input).map(([key, label]) => ({
+      value: key,
+      label: toTypeaheadText(label, key),
+      disabled: false,
+    }))
+  }
+
   const contextValue: SelectContextValue = {
     open,
     mounted,
@@ -926,6 +962,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     selectValue,
     setOpen,
     getLabelForValue,
+    getFallbackTypeaheadItems,
     highlightedId,
     useItemHighlighted: highlightProjection.useHighlighted,
     setHighlightedId,

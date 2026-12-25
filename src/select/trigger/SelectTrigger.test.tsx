@@ -633,5 +633,31 @@ describe('Select.Trigger', () => {
       expect(onValueChangeReadOnly).not.toHaveBeenCalled()
       expect(onValueChangeMultiple).not.toHaveBeenCalled()
     })
+
+    it('falls back to items prop for closed typeahead when no items are mounted', () => {
+      const onValueChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <Select.Root
+          items={[
+            { label: 'Apple', value: 'apple' },
+            { label: 'Banana', value: 'banana', disabled: true },
+            { label: 'Blueberry', value: 'blueberry' },
+          ]}
+          onValueChange={onValueChange}
+        >
+          <Select.Trigger data-testid="trigger">
+            <Select.Value placeholder="Pick" />
+          </Select.Trigger>
+        </Select.Root>
+      ))
+
+      const trigger = screen.getByTestId('trigger')
+      fireEvent.keyDown(trigger, { key: 'b' })
+      flush()
+      expect(onValueChange).toHaveBeenCalledWith(
+        'blueberry',
+        expect.objectContaining({ reason: 'none' }),
+      )
+    })
   })
 })

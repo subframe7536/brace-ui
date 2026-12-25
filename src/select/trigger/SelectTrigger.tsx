@@ -80,18 +80,31 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
     },
   })
 
+  const getClosedTypeaheadItems = () => {
+    const registered = untrack(ctx.items)
+    if (registered.length > 0) {
+      return registered.map((item) => ({
+        value: item.value,
+        label: item.label(),
+        disabled: item.disabled(),
+      }))
+    }
+    return untrack(ctx.getFallbackTypeaheadItems)
+  }
+
   const closedTypeahead = createPopupTypeahead({
     open: ctx.open,
     anchorElement: ctx.triggerElement,
     popupElement: ctx.positionerElement,
     selectedIndex: () => {
-      const idx = untrack(ctx.items).findIndex((item) => ctx.isValueSelected(item.value))
+      const idx = getClosedTypeaheadItems().findIndex((item) => ctx.isValueSelected(item.value))
       return idx >= 0 ? idx : null
     },
-    items: ctx.items,
-    getText: (item) => item.label(),
-    isDisabled: (item) => item.disabled(),
-    getActiveIndex: () => untrack(ctx.items).findIndex((item) => ctx.isValueSelected(item.value)),
+    items: getClosedTypeaheadItems,
+    getText: (item) => item.label,
+    isDisabled: (item) => item.disabled,
+    getActiveIndex: () =>
+      getClosedTypeaheadItems().findIndex((item) => ctx.isValueSelected(item.value)),
     onMatch(item) {
       ctx.selectValue(item.value, createChangeEventDetails(REASONS.none))
     },
@@ -324,6 +337,8 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
             )
           }
           return
+        // Multiple mode intentionally disables closed typeahead because typing cannot
+        // unambiguously toggle an item without opening the popup.
         }
         if (!ctx.open() && !ctx.multiple() && !ctx.readOnly()) {
           closedTypeahead.handleKeyDown(event)

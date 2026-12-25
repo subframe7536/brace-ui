@@ -100,6 +100,7 @@ export interface SelectContextValue {
   selectValue: (itemValue: unknown, eventDetails: SelectRootChangeEventDetails) => void
   setOpen: (nextOpen: boolean, eventDetails: SelectRootChangeEventDetails) => void
   getLabelForValue: (itemValue: unknown) => JSX.Element | undefined
+  getFallbackTypeaheadItems: () => Array<{ value: unknown; label: string; disabled: boolean }>
   highlightedId: Accessor<string | undefined>
   useItemHighlighted?: (getId: Accessor<string | undefined>) => Accessor<boolean>
   setHighlightedId: (
