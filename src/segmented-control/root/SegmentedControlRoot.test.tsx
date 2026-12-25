@@ -443,4 +443,25 @@ describe('SegmentedControl.Root', () => {
     expect(group.getAttribute('data-custom')).toBe('list')
     expect(rootRef).toBe(group)
   })
+
+  it('keeps hidden radio checked synced with aria-checked on direct native click', () => {
+    const { container } = render(() => (
+      <SegmentedControl.Root defaultValue="a" aria-label="Mode">
+        <SegmentedControl.Item value="a">A</SegmentedControl.Item>
+        <SegmentedControl.Item value="b">B</SegmentedControl.Item>
+      </SegmentedControl.Root>
+    ))
+    flush()
+
+    const radioB = screen.getByRole('radio', { name: 'B' })
+    const hiddenB = container.querySelector<HTMLInputElement>('input[type="radio"][value="b"]')!
+    expect(radioB.getAttribute('aria-checked')).toBe('false')
+    expect(hiddenB.checked).toBe(false)
+
+    fireEvent.click(hiddenB)
+    flush()
+
+    expect(radioB.getAttribute('aria-checked')).toBe('false')
+    expect(hiddenB.checked).toBe(false)
+  })
 })

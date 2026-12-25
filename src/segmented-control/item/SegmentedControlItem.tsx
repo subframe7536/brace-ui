@@ -327,7 +327,9 @@ export function SegmentedControlItem(props: SegmentedControlItemProps): JSX.Elem
         tabindex={-1}
         aria-hidden="true"
         onInvalid={onHiddenInvalid}
-        onChange={() => {}}
+        onChange={(event) => {
+          event.currentTarget.checked = untrack(checked)
+        }}
       />
     </>
   )
