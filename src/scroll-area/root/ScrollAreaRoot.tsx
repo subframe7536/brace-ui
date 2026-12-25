@@ -154,7 +154,7 @@ export interface ScrollAreaRootProps extends BaseUIComponentProps<'div', ScrollA
   scrollbarMode?: ScrollAreaScrollbarMode | undefined
   /**
    * Delay in milliseconds after scrolling stops before `data-scrolling` is cleared.
-   * @default 1000
+   * @default 500
    */
   scrollHideDelay?: number | undefined
   /**
