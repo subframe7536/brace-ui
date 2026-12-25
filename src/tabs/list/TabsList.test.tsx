@@ -548,4 +548,44 @@ describe('audit regression B3: skip genuinely unavailable targets and removal fa
     expect(tabA.getAttribute('tabindex')).toBe('0')
     expect(tabB.getAttribute('tabindex')).toBe('-1')
   })
+
+  it('skips disabled tabs on arrow keys, Home, and End when skipDisabled is true', () => {
+    render(() => (
+      <Tabs.Root defaultValue="b">
+        <Tabs.List skipDisabled>
+          <Tabs.Tab value="a" disabled>
+            A
+          </Tabs.Tab>
+          <Tabs.Tab value="b">B</Tabs.Tab>
+          <Tabs.Tab value="c" disabled>
+            C
+          </Tabs.Tab>
+          <Tabs.Tab value="d">D</Tabs.Tab>
+          <Tabs.Tab value="e" disabled>
+            E
+          </Tabs.Tab>
+        </Tabs.List>
+      </Tabs.Root>
+    ))
+
+    const [, tabB, , tabD] = screen.getAllByRole('tab')
+    tabB!.focus()
+    flush()
+
+    fireEvent.keyDown(tabB!, { key: 'ArrowRight' })
+    flush()
+    expect(document.activeElement).toBe(tabD)
+
+    fireEvent.keyDown(tabD!, { key: 'ArrowLeft' })
+    flush()
+    expect(document.activeElement).toBe(tabB)
+
+    fireEvent.keyDown(tabB!, { key: 'End' })
+    flush()
+    expect(document.activeElement).toBe(tabD)
+
+    fireEvent.keyDown(tabD!, { key: 'Home' })
+    flush()
+    expect(document.activeElement).toBe(tabB)
+  })
 })

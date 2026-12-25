@@ -28,6 +28,11 @@ export interface TabsListProps extends BaseUIComponentProps<'div', TabsListState
    * @default true
    */
   loopFocus?: boolean | undefined
+  /**
+   * Whether keyboard navigation skips disabled tabs.
+   * @default false
+   */
+  skipDisabled?: boolean | undefined
 }
 
 /**
@@ -42,6 +47,7 @@ export function TabsList(props: TabsListProps): JSX.Element {
 
   const activateOnFocus = (): boolean => Boolean(props.activateOnFocus)
   const loopFocus = (): boolean => props.loopFocus ?? true
+  const skipDisabled = (): boolean => Boolean(props.skipDisabled)
 
   const [tabsListElement, setTabsListElement] = createSignal<HTMLDivElement | null>(null)
 
@@ -119,7 +125,7 @@ export function TabsList(props: TabsListProps): JSX.Element {
     direction,
     loop: loopFocus,
     manageFocus: () => true,
-    skipDisabled: () => false,
+    skipDisabled,
     defaultActiveIndex: (items) => {
       const activeValue = root.value()
       return items.findIndex((item) => Object.is(item.value(), activeValue) && !item.disabled?.())
@@ -154,7 +160,7 @@ export function TabsList(props: TabsListProps): JSX.Element {
     },
   }
 
-  const rest = omit(props, 'activateOnFocus', 'loopFocus', 'ref', 'onKeyDown')
+  const rest = omit(props, 'activateOnFocus', 'loopFocus', 'skipDisabled', 'ref', 'onKeyDown')
 
   return (
     <TabsListContextProvider value={contextValue}>
