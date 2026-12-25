@@ -893,6 +893,52 @@ describe('Drawer.Root', () => {
         expect.objectContaining({ reason: 'close-press' }),
       )
     })
+
+    it('defers snap point reset until onOpenChangeComplete(false)', () => {
+      const events: Array<string> = []
+      let actions: Drawer.Root.Actions | undefined
+
+      render(() => (
+        <Drawer.Root
+          defaultOpen
+          snapPoints={[0.4, 1]}
+          defaultSnapPoint={0.4}
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChange={(nextOpen, details) => {
+            if (!nextOpen) {
+              events.push('open-change-false')
+              details.preventUnmountOnClose()
+            }
+          }}
+          onSnapPointChange={(next) => {
+            events.push(`snap:${String(next)}`)
+          }}
+          onOpenChangeComplete={(nextOpen) => {
+            if (!nextOpen) {
+              events.push('complete-false')
+            }
+          }}
+        >
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup>
+                <Drawer.Close>Close</Drawer.Close>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      flush()
+      expect(events).toEqual(['open-change-false'])
+
+      actions?.unmount()
+      flush()
+      expect(events).toEqual(['open-change-false', 'snap:0.4', 'complete-false'])
+    })
   })
 
   describe('nested drawers and CloseWatcher', () => {
@@ -1088,6 +1134,125 @@ describe('Drawer.Root', () => {
 
         unmount()
         expect(destroySpy).toHaveBeenCalled()
+      } finally {
+        if (originalUA) {
+          Object.defineProperty(navigator, 'userAgent', originalUA)
+        } else {
+          Reflect.deleteProperty(navigator, 'userAgent')
+        }
+        if (originalCW) {
+          Object.defineProperty(window, 'CloseWatcher', originalCW)
+        } else {
+          Object.defineProperty(window, 'CloseWatcher', { configurable: true, value: undefined })
+        }
+      }
+    })
+
+    it('closes topmost drawer on Android CloseWatcher close event when cancel is skipped', () => {
+      const originalUA = Object.getOwnPropertyDescriptor(navigator, 'userAgent')
+      const originalCW = Object.getOwnPropertyDescriptor(window, 'CloseWatcher')
+      const instances: Array<EventTarget> = []
+
+      class MockCloseWatcher extends EventTarget {
+        destroyed = false
+        constructor() {
+          super()
+          instances.push(this)
+        }
+        destroy() {
+          this.destroyed = true
+        }
+      }
+
+      Object.defineProperty(navigator, 'userAgent', {
+        configurable: true,
+        value: 'Mozilla/5.0 (Linux; Android 14; Pixel 8)',
+      })
+      Object.defineProperty(window, 'CloseWatcher', {
+        configurable: true,
+        value: MockCloseWatcher,
+      })
+
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+
+      try {
+        render(() => (
+          <Drawer.Root defaultOpen onOpenChange={onOpenChange}>
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup data-testid="popup">Android Drawer</Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+        ))
+
+        const activeWatcher = instances.at(-1)!
+        activeWatcher.dispatchEvent(new Event('close', { cancelable: false }))
+        flush()
+
+        expect(onOpenChange).toHaveBeenCalledTimes(1)
+        expect(onOpenChange).toHaveBeenCalledWith(
+          false,
+          expect.objectContaining({ reason: 'close-watcher' }),
+        )
+      } finally {
+        if (originalUA) {
+          Object.defineProperty(navigator, 'userAgent', originalUA)
+        } else {
+          Reflect.deleteProperty(navigator, 'userAgent')
+        }
+        if (originalCW) {
+          Object.defineProperty(window, 'CloseWatcher', originalCW)
+        } else {
+          Object.defineProperty(window, 'CloseWatcher', { configurable: true, value: undefined })
+        }
+      }
+    })
+
+    it('does not fire duplicate close on CloseWatcher cancel followed by close', () => {
+      const originalUA = Object.getOwnPropertyDescriptor(navigator, 'userAgent')
+      const originalCW = Object.getOwnPropertyDescriptor(window, 'CloseWatcher')
+      const instances: Array<EventTarget> = []
+
+      class MockCloseWatcher extends EventTarget {
+        destroyed = false
+        constructor() {
+          super()
+          instances.push(this)
+        }
+        destroy() {
+          this.destroyed = true
+        }
+      }
+
+      Object.defineProperty(navigator, 'userAgent', {
+        configurable: true,
+        value: 'Mozilla/5.0 (Linux; Android 14; Pixel 8)',
+      })
+      Object.defineProperty(window, 'CloseWatcher', {
+        configurable: true,
+        value: MockCloseWatcher,
+      })
+
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+
+      try {
+        render(() => (
+          <Drawer.Root open onOpenChange={onOpenChange}>
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup data-testid="popup">Controlled Drawer</Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+        ))
+
+        const activeWatcher = instances.at(-1)!
+        activeWatcher.dispatchEvent(new Event('cancel', { cancelable: true }))
+        activeWatcher.dispatchEvent(new Event('close', { cancelable: false }))
+        flush()
+
+        expect(onOpenChange).toHaveBeenCalledTimes(1)
       } finally {
         if (originalUA) {
           Object.defineProperty(navigator, 'userAgent', originalUA)

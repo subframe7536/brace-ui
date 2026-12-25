@@ -234,10 +234,27 @@ function DrawerProviderReporter(props: {
       }
 
       const closeWatcher = new CloseWatcherCtor()
-      const unsubscribe = attachEventListener(closeWatcher, 'cancel', handleCancel)
+      // Browsers without recent user activation skip `cancel` and dispatch only `close`.
+      // Guard so a normal `cancel` followed by its paired `close` only notifies once.
+      let cancelHandled = false
+      const unsubscribeCancel = attachEventListener(closeWatcher, 'cancel', (event) => {
+        cancelHandled = true
+        handleCancel(event)
+        if (event.defaultPrevented) {
+          cancelHandled = false
+        }
+      })
+      const unsubscribeClose = attachEventListener(closeWatcher, 'close', (event) => {
+        if (cancelHandled) {
+          cancelHandled = false
+          return
+        }
+        handleCancel(event)
+      })
 
       return () => {
-        unsubscribe()
+        unsubscribeCancel()
+        unsubscribeClose()
         closeWatcher.destroy()
       }
     },
@@ -371,6 +388,12 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRootProps<Payload>): 
     viewportElement,
   })
 
+  let pendingSnapResetDetails: {
+    reason: DrawerRootSnapPointChangeEventReason
+    event: Event | undefined
+    trigger: Element | undefined
+  } | null = null
+
   function handleOpenChange(nextOpen: boolean, eventDetails: DrawerRootChangeEventDetails) {
     props.onOpenChange?.(nextOpen, eventDetails)
 
@@ -378,17 +401,42 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRootProps<Payload>): 
       return
     }
 
-    const points = untrack(snapPoints)
-    if (!nextOpen && points && points.length > 0) {
-      setActiveSnapPoint(
-        untrack(resolvedDefaultSnapPoint),
-        createChangeEventDetails<DrawerRootSnapPointChangeEventReason>(
-          eventDetails.reason,
-          eventDetails.event,
-          eventDetails.trigger,
-        ),
-      )
+    if (nextOpen) {
+      pendingSnapResetDetails = null
+      return
     }
+
+    const points = untrack(snapPoints)
+    if (points && points.length > 0) {
+      pendingSnapResetDetails = {
+        reason: eventDetails.reason,
+        event: eventDetails.event,
+        trigger: eventDetails.trigger,
+      }
+    } else {
+      pendingSnapResetDetails = null
+    }
+  }
+
+  function handleOpenChangeComplete(nextOpen: boolean) {
+    if (nextOpen) {
+      pendingSnapResetDetails = null
+    } else if (pendingSnapResetDetails) {
+      const pending = pendingSnapResetDetails
+      pendingSnapResetDetails = null
+      const points = untrack(snapPoints)
+      if (points && points.length > 0) {
+        setActiveSnapPoint(
+          untrack(resolvedDefaultSnapPoint),
+          createChangeEventDetails<DrawerRootSnapPointChangeEventReason>(
+            pending.reason,
+            pending.event,
+            pending.trigger,
+          ),
+        )
+      }
+    }
+    props.onOpenChangeComplete?.(nextOpen)
   }
 
   const contextValue: DrawerRootContextValue = {
@@ -441,7 +489,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRootProps<Payload>): 
         open={props.open}
         defaultOpen={props.defaultOpen}
         onOpenChange={handleOpenChange}
-        onOpenChangeComplete={props.onOpenChangeComplete}
+        onOpenChangeComplete={handleOpenChangeComplete}
         disablePointerDismissal={props.disablePointerDismissal}
         modal={props.modal}
         preventScroll={props.preventScroll}
