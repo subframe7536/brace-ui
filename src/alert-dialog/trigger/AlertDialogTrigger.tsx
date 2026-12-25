@@ -26,7 +26,7 @@ export interface AlertDialogTriggerProps<Payload = unknown> extends Omit<
 export function AlertDialogTrigger<Payload = unknown>(
   props: AlertDialogTriggerProps<Payload>,
 ): JSX.Element {
-  return <DialogTrigger {...(props as DialogTriggerProps<Payload>)} />
+  return <DialogTrigger {...props} />
 }
 
 export namespace AlertDialogTrigger {

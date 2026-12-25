@@ -114,7 +114,7 @@ export function ToggleGroup<Value extends string = string>(
     ToggleGroupChangeEventDetails
   >({
     value: () => props.value,
-    defaultValue: () => props.defaultValue ?? (EMPTY_ARRAY as ReadonlyArray<Value>),
+    defaultValue: () => props.defaultValue ?? EMPTY_ARRAY,
     onChange: (nextValue, eventDetails) => {
       props.onValueChange?.(nextValue as Array<Value>, eventDetails)
     },
@@ -129,7 +129,7 @@ export function ToggleGroup<Value extends string = string>(
     const currentValue = untrack(groupValue)
     let newGroupValue: Array<Value>
     if (untrack(multiple)) {
-      newGroupValue = currentValue.slice() as Array<Value>
+      newGroupValue = currentValue.slice()
       if (nextPressed) {
         if (!newGroupValue.includes(newValue as Value)) {
           newGroupValue.push(newValue as Value)
@@ -144,8 +144,8 @@ export function ToggleGroup<Value extends string = string>(
       newGroupValue = nextPressed ? [newValue as Value] : []
     }
 
-    const details = (eventDetails ??
-      createChangeEventDetails(REASONS.none)) as ToggleGroupChangeEventDetails
+    const details =
+      eventDetails ?? createChangeEventDetails<ToggleGroupChangeEventReason>(REASONS.none)
     setGroupValueState(newGroupValue, details)
   }
 

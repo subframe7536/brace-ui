@@ -53,14 +53,13 @@ export function DrawerBackdrop(props: DrawerBackdropProps): JSX.Element {
 
   const rest = omit(props, 'forceRender', 'ref')
 
-  const baseStyle = (): JSX.CSSProperties =>
-    ({
-      'pointer-events': !ctx.open() ? 'none' : undefined,
-      'user-select': 'none',
-      '-webkit-user-select': 'none',
-      [DrawerBackdropCssVars.swipeProgress]: '0',
-      [DrawerPopupCssVars.swipeStrength]: '1',
-    }) as JSX.CSSProperties
+  const baseStyle = (): JSX.CSSProperties => ({
+    'pointer-events': !ctx.open() ? 'none' : undefined,
+    'user-select': 'none',
+    '-webkit-user-select': 'none',
+    [DrawerBackdropCssVars.swipeProgress]: '0',
+    [DrawerPopupCssVars.swipeStrength]: '1',
+  })
 
   return (
     <Show when={shouldRender()}>

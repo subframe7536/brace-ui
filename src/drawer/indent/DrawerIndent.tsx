@@ -77,7 +77,7 @@ export function DrawerIndent(props: DrawerIndentProps): JSX.Element {
       data-inactive={!active()}
       {...rest}
       ref={[props.ref, (node) => setEl(node)]}
-      baseStyle={{ [DrawerBackdropCssVars.swipeProgress]: '0' } as JSX.CSSProperties}
+      baseStyle={{ [DrawerBackdropCssVars.swipeProgress]: '0' }}
     />
   )
 }

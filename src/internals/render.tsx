@@ -17,7 +17,10 @@ export type RenderProps<
   Tag extends IntrinsicElementTag = IntrinsicElementTag,
   State extends Record<string, unknown> = Record<string, never>,
   RenderFnProps extends Record<string, unknown> = HTMLProps,
-> = BaseUIComponentProps<Tag, State, RenderFnProps> & {
+> = Omit<
+  BaseUIComponentProps<Tag, State, RenderFnProps>,
+  'defaultTag' | 'state' | 'baseClass' | 'baseStyle'
+> & {
   defaultTag: Tag
   state?: State | undefined
   baseClass?: string | undefined

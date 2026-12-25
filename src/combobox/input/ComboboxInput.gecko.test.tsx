@@ -106,7 +106,7 @@ describe('<Combobox.Input /> (composition & Gecko RTL caret jsdom simulation)', 
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       input.focus()
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()

@@ -46,10 +46,10 @@ export function ToolbarLink(props: ToolbarLinkProps): JSX.Element {
   return (
     <Render
       defaultTag="a"
-      state={state}
       data-orientation={orientation()}
       tabindex={tabIndex()}
       {...rest}
+      state={state}
       ref={[props.ref, (el) => setLinkElement(el as HTMLElement)]}
     />
   )

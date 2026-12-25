@@ -243,7 +243,7 @@ describe('<Menu.FilterProvider /> scoping', () => {
     })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sub Menu' }))
 
-    const subInput = screen.getByRole('searchbox', { name: 'Sub search' }) as HTMLInputElement
+    const subInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Sub search' })
     expect(subInput.value).toBe('')
     expect(screen.getByRole('menuitem', { name: 'Sub Apple' })).toBeTruthy()
     expect(screen.getByRole('menuitem', { name: 'Sub Berry' })).toBeTruthy()
@@ -372,10 +372,8 @@ describe('<Menu.FilterProvider /> scoping', () => {
     ))
 
     fireEvent.click(screen.getByTestId('sub-clear'))
-    expect((screen.getByRole('searchbox', { name: 'Sub search' }) as HTMLInputElement).value).toBe(
-      '',
-    )
-    expect((screen.getByRole('searchbox', { name: 'Root search' }) as HTMLInputElement).value).toBe(
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Sub search' }).value).toBe('')
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Root search' }).value).toBe(
       'sub',
     )
   })
@@ -762,7 +760,7 @@ describe('<Menu.FilterProvider /> scoping', () => {
       </Menu.FilterProvider>
     ))
 
-    const rootInput = screen.getByRole('searchbox', { name: 'Root search' }) as HTMLInputElement
+    const rootInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Root search' })
     fireEvent.input(rootInput, { target: { value: 'sub' } })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sub Menu' }))
 
@@ -816,9 +814,7 @@ describe('<Menu.FilterProvider /> scoping', () => {
     expect(screen.queryByRole('searchbox', { name: 'Root search' })).toBeNull()
 
     fireEvent.click(trigger)
-    expect((screen.getByRole('searchbox', { name: 'Root search' }) as HTMLInputElement).value).toBe(
-      '',
-    )
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Root search' }).value).toBe('')
   })
 
   it('supports 3-level nesting where only middle submenu is filterable', () => {
@@ -890,10 +886,10 @@ describe('<Menu.FilterProvider /> scoping', () => {
       </Menu.Root>
     ))
 
-    expect(
-      (screen.getByRole('searchbox', { name: 'Sub search' }) as HTMLInputElement).disabled,
-    ).toBe(true)
-    expect((screen.getByTestId('sub-clear') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Sub search' }).disabled).toBe(
+      true,
+    )
+    expect(screen.getByTestId<HTMLButtonElement>('sub-clear').disabled).toBe(true)
   })
 
   it('supports Menu.CheckboxItem inside both parent and filterable submenu independently', () => {

@@ -722,7 +722,7 @@ describe('numberField validate', () => {
           ...defaultOptions,
           step: -10,
           snapOnStep: false,
-          format: { maximumFractionDigits: 2, roundingMode: 'floor' } as ValidateOptions['format'],
+          format: { maximumFractionDigits: 2, roundingMode: 'floor' },
           previousValue: 10.1,
         }),
       ).toBe(0.1)

@@ -116,7 +116,7 @@ export function CalendarGridBodyCellTrigger(props: CalendarGridBodyCellTriggerPr
   const cell = useCalendarGridBodyCellContext()
   const [element, setElement] = createSignal<HTMLElement | null>(null)
 
-  const isDisabled = (): boolean => Boolean(props.disabled || cell.disabled())
+  const isDisabled = (): boolean => props.disabled || cell.disabled()
   const isBlocked = (): boolean => isDisabled() || cell.unavailable()
 
   // Keep disabled/unavailable cells focusable via roving tabindex so screen reader users

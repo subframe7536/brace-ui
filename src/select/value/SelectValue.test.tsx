@@ -335,7 +335,7 @@ describe('select.Value', () => {
       render(() => (
         <Select.Root
           defaultValue={{ id: 1, name: 'Custom' }}
-          itemToStringLabel={(item) => (item as { id: number; name: string }).name}
+          itemToStringLabel={(item) => item.name}
         >
           <Select.Trigger>
             <Select.Value />
@@ -393,10 +393,7 @@ describe('select.Value', () => {
       const [val, setVal] = createSignal({ id: 1, name: 'One' })
 
       render(() => (
-        <Select.Root
-          value={val()}
-          itemToStringLabel={(item) => (item as { id: number; name: string }).name}
-        >
+        <Select.Root value={val()} itemToStringLabel={(item) => item.name}>
           <Select.Trigger>
             <Select.Value />
           </Select.Trigger>

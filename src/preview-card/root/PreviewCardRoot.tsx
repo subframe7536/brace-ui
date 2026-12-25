@@ -312,7 +312,7 @@ export function PreviewCardRoot<Payload = unknown>(
       getFloating: () => untrack(popupElement) ?? untrack(positionerElement),
       getSide: () => untrack(side),
       isInsideTarget: (target, anchor) =>
-        Boolean((target && containsComposed(anchor, target)) || isNodeInPopupSubtree(target)),
+        (target && containsComposed(anchor, target)) || isNodeInPopupSubtree(target),
       onExitSafeArea(event) {
         hover.scheduleClose(closeDelayMs, () => {
           if (closeDelayMs <= 0 || (!pointerInPopup && !pointerInTrigger)) {

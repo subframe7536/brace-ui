@@ -28,8 +28,8 @@ describe('<Stepper.Previous /> & <Stepper.Next />', () => {
       </Stepper.Root>
     ))
 
-    const prev = screen.getByTestId('prev') as HTMLButtonElement
-    const next = screen.getByTestId('next') as HTMLButtonElement
+    const prev = screen.getByTestId<HTMLButtonElement>('prev')
+    const next = screen.getByTestId<HTMLButtonElement>('next')
 
     expect(prev.disabled).toBe(true)
     expect(prev.hasAttribute(StepperPreviousDataAttributes.disabled)).toBe(true)
@@ -68,8 +68,8 @@ describe('<Stepper.Previous /> & <Stepper.Next />', () => {
       </Stepper.Root>
     ))
 
-    expect((screen.getByTestId('prev') as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByTestId('next') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByTestId<HTMLButtonElement>('prev').disabled).toBe(true)
+    expect(screen.getByTestId<HTMLButtonElement>('next').disabled).toBe(true)
   })
 
   it('respects eventDetails.cancel() and event.preventBaseUIHandler()', () => {

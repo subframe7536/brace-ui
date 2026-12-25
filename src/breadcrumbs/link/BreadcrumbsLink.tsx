@@ -62,7 +62,6 @@ export function BreadcrumbsLink(props: BreadcrumbsLinkProps): JSX.Element {
   return (
     <Render
       defaultTag="a"
-      state={state}
       href={isDisabled() ? undefined : props.href}
       role={props.role ?? (isDisabled() ? 'link' : undefined)}
       aria-current={props['aria-current'] ?? (isCurrent() ? 'page' : undefined)}
@@ -70,6 +69,7 @@ export function BreadcrumbsLink(props: BreadcrumbsLinkProps): JSX.Element {
       data-current={isCurrent() ? '' : undefined}
       data-disabled={isDisabled() ? '' : undefined}
       {...rest}
+      state={state}
       onClick={(event) => {
         if (isDisabled()) {
           event.preventDefault()

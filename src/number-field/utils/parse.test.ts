@@ -628,8 +628,11 @@ describe('numberField parse', () => {
 
     // The number the text shows, or `undefined` for text that can't be read back by design: a
     // compact suffix (`1.2K`) or a number written as words
-    function getDisplayedNumber(formatter: Intl.NumberFormat, value: number) {
-      const parts = formatter.formatToParts(value)
+    function getDisplayedNumber(
+      formatter: Intl.NumberFormat,
+      value: number,
+      parts = formatter.formatToParts(value),
+    ) {
       if (
         parts.some((part) => part.type === 'compact') ||
         !parts.some((part) => part.type === 'integer')
@@ -702,6 +705,7 @@ describe('numberField parse', () => {
         const failures: Array<string> = []
 
         for (const locale of locales) {
+          const ordinary = new Intl.NumberFormat(locale, { useGrouping: true })
           for (const currency of ['EUR', 'USD']) {
             for (const options of [
               {},
@@ -714,7 +718,6 @@ describe('numberField parse', () => {
                 currency,
                 useGrouping: false,
               } as const
-              const ordinary = new Intl.NumberFormat(locale, { useGrouping: true })
               const clipboards = [ordinary]
               if ('numberingSystem' in options) {
                 clipboards.push(new Intl.NumberFormat(locale, { ...options, useGrouping: true }))
@@ -726,8 +729,8 @@ describe('numberField parse', () => {
               })
 
               // Replace only the decimal mark, as when a user edits the number inside its label.
-              const edited = monetary
-                .formatToParts(1.5)
+              const template = monetary.formatToParts(1.5)
+              const edited = template
                 .map(({ type, value }) => (type === 'decimal' ? '.' : value))
                 .join('')
               const parsedEdit = parseNumber(edited, locale, display)
@@ -738,7 +741,6 @@ describe('numberField parse', () => {
               }
 
               // Replacing the numeric selection leaves the field's currency affixes in place.
-              const template = monetary.formatToParts(1.5)
               for (const clipboard of clipboards) {
                 for (const value of [0.67, 12_345.67, -12_345.67, 1_234_567, 1_234_567.89]) {
                   const text = template
@@ -789,16 +791,30 @@ describe('numberField parse', () => {
       'reads grouped clipboard amounts across display formats ($name)',
       ({ locale }) => {
         const failures: Array<string> = []
+        const ordinary = new Intl.NumberFormat(locale, { useGrouping: true })
 
         for (const format of FORMATS) {
           // A spreadsheet can supply standard notation even when the field uses compact or
           // scientific notation. Use multiple groups so an alternate decimal is unambiguous.
+          const isOrdinary =
+            format.style === undefined &&
+            format.notation === undefined &&
+            format.signDisplay === undefined &&
+            format.numberingSystem === undefined &&
+            format.maximumFractionDigits === undefined &&
+            format.maximumSignificantDigits === undefined
           const clipboards = [
-            new Intl.NumberFormat(locale, { ...format, notation: 'standard', useGrouping: true }),
+            isOrdinary
+              ? ordinary
+              : new Intl.NumberFormat(locale, {
+                  ...format,
+                  notation: 'standard',
+                  useGrouping: true,
+                }),
           ]
           // Currency and ordinary numbers can use different punctuation in the same locale.
           if (format.style === 'currency') {
-            clipboards.push(new Intl.NumberFormat(locale, { useGrouping: true }))
+            clipboards.push(ordinary)
           }
 
           for (const clipboard of clipboards) {
@@ -834,15 +850,16 @@ describe('numberField parse', () => {
           const formatter = new Intl.NumberFormat(locale, format)
 
           VALUES.forEach((value) => {
-            const expected = getDisplayedNumber(formatter, value)
+            const parts = formatter.formatToParts(value)
+            const expected = getDisplayedNumber(formatter, value, parts)
             if (expected === undefined) {
               return
             }
 
-            const text = formatter.format(value)
+            const text = parts.map((part) => part.value).join('')
             const inputs: Array<[string, number]> = [[text, expected]]
             // A typed minus sign negates a positive value, unless the text already shows a sign
-            const hasSign = formatter.formatToParts(value).some((part) => part.type === 'plusSign')
+            const hasSign = parts.some((part) => part.type === 'plusSign')
             if (value > 0 && !hasSign) {
               inputs.push([`-${text}`, -expected], [`${text}-`, -expected])
             }

@@ -72,7 +72,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
 
     fireEvent.compositionStart(input, { target: { value: '' } })
     const inputEv1 = new Event('input', { bubbles: true })
@@ -124,7 +124,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
 
     fireEvent.compositionStart(input, { target: { value: '' } })
     fireEvent.input(input, { target: { value: 'a' } })
@@ -160,7 +160,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
 
     fireEvent.compositionStart(input, { target: { value: '' } })
     fireEvent.input(input, { target: { value: 'a' } })
@@ -192,7 +192,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
 
     fireEvent.compositionStart(input, { target: { value: '' } })
     fireEvent.compositionEnd(input, { target: { value: '' } })
@@ -215,7 +215,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
 
     fireEvent.compositionStart(input, { target: { value: '' } })
     fireEvent.input(input, { target: { value: 'a' } })
@@ -251,7 +251,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
 
     fireEvent.compositionStart(input, { target: { value: '' } })
     fireEvent.input(input, { target: { value: 'ap' } })
@@ -304,7 +304,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     })
     flush()
 
-    const acceptedInput = screen.getByRole('combobox') as HTMLInputElement
+    const acceptedInput = screen.getByRole<HTMLInputElement>('combobox')
     fireEvent.compositionStart(acceptedInput, { target: { value: '' } })
     fireEvent.input(acceptedInput, { target: { value: 'ap' } })
     flush()
@@ -340,7 +340,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const rejectedInput = screen.getByRole('combobox') as HTMLInputElement
+    const rejectedInput = screen.getByRole<HTMLInputElement>('combobox')
     fireEvent.compositionStart(rejectedInput, { target: { value: '' } })
     fireEvent.input(rejectedInput, { target: { value: 'ap' } })
     flush()
@@ -370,7 +370,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
 
     fireEvent.compositionStart(input, { target: { value: '' } })
     fireEvent.input(input, { target: { value: 'ap' } })
@@ -413,7 +413,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
 
     fireEvent.compositionStart(input, { target: { value: '' } })
     fireEvent.input(input, { target: { value: 'に' } })
@@ -447,7 +447,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
 
     fireEvent.compositionStart(input, { target: { value: '' } })
     fireEvent.input(input, { target: { value: 'ap' } })
@@ -486,7 +486,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
     expect(input.value).toBe('')
     expect(screen.getByRole('option', { name: 'Apple' }).getAttribute('aria-selected')).toBe('true')
 
@@ -556,7 +556,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const controlledInput = screen.getByRole('combobox') as HTMLInputElement
+    const controlledInput = screen.getByRole<HTMLInputElement>('combobox')
     fireEvent.compositionStart(controlledInput, { target: { value: '' } })
     dispatchInputEvent(controlledInput, {
       value: 'ap',
@@ -596,7 +596,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const canceledInput = screen.getByRole('combobox') as HTMLInputElement
+    const canceledInput = screen.getByRole<HTMLInputElement>('combobox')
     fireEvent.compositionStart(canceledInput, { target: { value: '' } })
     dispatchInputEvent(canceledInput, {
       value: 'ap',
@@ -636,7 +636,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const rejectedInput = screen.getByRole('combobox') as HTMLInputElement
+    const rejectedInput = screen.getByRole<HTMLInputElement>('combobox')
     fireEvent.compositionStart(rejectedInput, { target: { value: '' } })
     dispatchInputEvent(rejectedInput, {
       value: 'ap',
@@ -696,7 +696,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const clearInput = screen.getByRole('combobox') as HTMLInputElement
+    const clearInput = screen.getByRole<HTMLInputElement>('combobox')
     fireEvent.compositionStart(clearInput, { target: { value: '' } })
     dispatchInputEvent(clearInput, {
       value: 'a',
@@ -745,7 +745,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
     fireEvent.compositionStart(input, { target: { value: '' } })
     dispatchInputEvent(input, {
       value: 'a',
@@ -806,7 +806,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const controlledInput = screen.getByRole('combobox') as HTMLInputElement
+    const controlledInput = screen.getByRole<HTMLInputElement>('combobox')
     controlledInput.dispatchEvent(
       new CompositionEvent('compositionstart', { bubbles: true, data: '' }),
     )
@@ -874,7 +874,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const canceledInput = screen.getByRole('combobox') as HTMLInputElement
+    const canceledInput = screen.getByRole<HTMLInputElement>('combobox')
     canceledInput.dispatchEvent(
       new CompositionEvent('compositionstart', { bubbles: true, data: '' }),
     )
@@ -939,7 +939,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const emptyInput = screen.getByRole('combobox') as HTMLInputElement
+    const emptyInput = screen.getByRole<HTMLInputElement>('combobox')
     emptyInput.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }))
     const liveEmptyEv = dispatchInputEvent(emptyInput, {
       value: 'ap',
@@ -1001,7 +1001,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const prefixInput = screen.getByRole('combobox') as HTMLInputElement
+    const prefixInput = screen.getByRole<HTMLInputElement>('combobox')
     expect(prefixInput.value).toBe('prefix ')
 
     prefixInput.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }))
@@ -1088,7 +1088,7 @@ describe('<Combobox.Input /> (Android IME composition)', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
     expect(input.value).toBe('Apple')
     expect(input.getAttribute('aria-expanded')).toBe('false')
 

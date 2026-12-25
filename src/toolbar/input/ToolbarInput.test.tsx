@@ -22,7 +22,7 @@ describe('<Toolbar.Input />', () => {
       </Toolbar.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(input.tagName).toBe('INPUT')
     expect(input.value).toBe('hello')
     expect(input.defaultValue).toBe('hello')
@@ -77,7 +77,7 @@ describe('<Toolbar.Input />', () => {
         </Toolbar.Root>
       ))
 
-      const checkbox = screen.getByRole('checkbox') as HTMLInputElement
+      const checkbox = screen.getByRole<HTMLInputElement>('checkbox')
       expect(checkbox.hasAttribute('disabled')).toBe(false)
       expect(checkbox.getAttribute('aria-disabled')).toBe('true')
       expect(checkbox.hasAttribute(ToolbarInputDataAttributes.disabled)).toBe(true)
@@ -113,7 +113,7 @@ describe('<Toolbar.Input />', () => {
           </DirectionProvider>
         ))
 
-        const input = screen.getByRole('textbox') as HTMLInputElement
+        const input = screen.getByRole<HTMLInputElement>('textbox')
         const before = screen.getByTestId('before')
         const after = screen.getByTestId('after')
 
@@ -168,7 +168,7 @@ describe('<Toolbar.Input />', () => {
         </Toolbar.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       const [button1, button2] = screen.getAllByRole('button')
 
       button1!.focus()

@@ -928,7 +928,7 @@ export function createSwipeDismiss(options: CreateSwipeDismissOptions): SwipeDis
       return {
         [movementCssVars.x]: '0px',
         [movementCssVars.y]: '0px',
-      } as JSX.CSSProperties
+      }
     }
 
     return {
@@ -936,7 +936,7 @@ export function createSwipeDismiss(options: CreateSwipeDismissOptions): SwipeDis
       transform: swiping ? getDragTransform(dragOffset, initialTransform.scale) : undefined,
       [movementCssVars.x]: `${deltaX}px`,
       [movementCssVars.y]: `${deltaY}px`,
-    } as JSX.CSSProperties
+    }
   }
 
   return {

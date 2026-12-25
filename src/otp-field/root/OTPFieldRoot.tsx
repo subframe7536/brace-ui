@@ -660,7 +660,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     handleInputFocus,
     inputMode,
     inputAriaLabelledBy,
-    invalid: () => Boolean(field.invalid() || state.valid === false),
+    invalid: () => field.invalid() || state.valid === false,
     length,
     mask,
     pattern,
@@ -754,7 +754,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
         data-filled={filled()}
         data-focused={focused()}
         {...rest}
-        ref={[props.ref, (el) => setRootElement(el as HTMLDivElement)]}
+        ref={[props.ref, (el) => setRootElement(el)]}
       />
       <Show when={hasValidLength()}>
         <HiddenInput

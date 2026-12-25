@@ -38,7 +38,7 @@ describe('<Collapsible.Trigger />', () => {
       </Collapsible.Root>
     ))
 
-    const trigger = screen.getByRole('button', { name: 'Toggle' }) as HTMLButtonElement
+    const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Toggle' })
     expect(trigger.disabled).toBe(true)
     expect(trigger.hasAttribute(CollapsibleTriggerDataAttributes.disabled)).toBe(true)
 
@@ -54,7 +54,7 @@ describe('<Collapsible.Trigger />', () => {
       </Collapsible.Root>
     ))
 
-    const trigger = screen.getByRole('button', { name: 'Toggle' }) as HTMLButtonElement
+    const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Toggle' })
     expect(trigger.disabled).toBe(true)
     expect(trigger.hasAttribute(CollapsibleTriggerDataAttributes.disabled)).toBe(true)
   })

@@ -323,14 +323,14 @@ describe('<Collapsible.Panel />', () => {
         </Collapsible.Root>
       ))
 
-      const input = screen.getByTestId('inner-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('inner-input')
       input.value = 'preserved'
 
       const trigger = screen.getByRole('button', { name: 'Toggle' })
       fireEvent.click(trigger)
       fireEvent.click(trigger)
 
-      expect((screen.getByTestId('inner-input') as HTMLInputElement).value).toBe('preserved')
+      expect(screen.getByTestId<HTMLInputElement>('inner-input').value).toBe('preserved')
     })
 
     it('unmounts when keepMounted changes from true to false while closed', () => {

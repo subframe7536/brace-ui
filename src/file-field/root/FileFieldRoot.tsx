@@ -854,7 +854,7 @@ function FileFieldRootInner(props: FileFieldRootProps): JSX.Element {
         data-filled={state.filled}
         data-focused={state.focused}
         {...rest}
-        ref={[props.ref, (el) => setRootElement(el as HTMLDivElement)]}
+        ref={[props.ref, (el) => setRootElement(el)]}
       >
         {props.children}
         <div role="status" aria-live="polite" aria-atomic="true" style={VISUALLY_HIDDEN_STYLE}>

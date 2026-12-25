@@ -76,7 +76,7 @@ describe('<Checkbox.Root />', () => {
       const { container } = render(() => (
         <Checkbox.Root aria-label="Native button" render={(p) => <button {...p} />} nativeButton />
       ))
-      const box = screen.getByRole('checkbox', { name: 'Native button' }) as HTMLButtonElement
+      const box = screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Native button' })
       const input = container.querySelector('input[type="checkbox"]') as HTMLInputElement
 
       expect(box.tagName).toBe('BUTTON')
@@ -411,7 +411,7 @@ describe('<Checkbox.Root />', () => {
           disabled
         />
       ))
-      const box = screen.getByRole('checkbox', { name: 'Disabled btn' }) as HTMLButtonElement
+      const box = screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Disabled btn' })
       expect(box.disabled).toBe(true)
       expect(box.hasAttribute(CheckboxRootDataAttributes.disabled)).toBe(true)
     })
@@ -1902,7 +1902,7 @@ describe('<Checkbox.Root />', () => {
         </div>
       ))
 
-      const nativeLabel = screen.getByText('Native Consent') as HTMLLabelElement
+      const nativeLabel = screen.getByText<HTMLLabelElement>('Native Consent')
       const nativeInput = container.querySelector('#consent') as HTMLInputElement
       expect(nativeLabel.control).toBe(nativeInput)
 
@@ -1912,7 +1912,7 @@ describe('<Checkbox.Root />', () => {
       flush()
       expect(boxes[0]!.getAttribute('aria-checked')).toBe('true')
 
-      const fieldLabel = screen.getByText('Field Consent') as HTMLLabelElement
+      const fieldLabel = screen.getByText<HTMLLabelElement>('Field Consent')
       const fieldInput = container.querySelector('#field-consent') as HTMLInputElement
       expect(fieldLabel.control).toBe(fieldInput)
       expect(boxes[1]!.id).not.toBe('field-consent')

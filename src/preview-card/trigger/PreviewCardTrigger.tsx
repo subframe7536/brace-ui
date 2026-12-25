@@ -424,12 +424,12 @@ export function PreviewCardTrigger<Payload = unknown>(
   return (
     <Render
       defaultTag="a"
-      state={state}
       id={triggerId()}
       aria-disabled={disabled() ? 'true' : undefined}
       data-disabled={disabled()}
       data-popup-open={isOpenedByThisTrigger()}
       {...rest}
+      state={state}
       ref={[props.ref, (node) => setTriggerEl(node)]}
       onPointerEnter={composeHandlers(props.onPointerEnter, handlePointerEnter)}
       onPointerDown={composeHandlers(props.onPointerDown, handlePointerDown)}

@@ -95,7 +95,7 @@ describe('<Popover.Trigger />', () => {
         </Popover.Root>
       ))
 
-      const trigger = screen.getByRole('button', { name: 'Disabled Trigger' }) as HTMLButtonElement
+      const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Disabled Trigger' })
       expect(trigger.disabled).toBe(true)
       expect(trigger.hasAttribute('data-disabled')).toBe(true)
       expect(trigger.hasAttribute('aria-disabled')).toBe(false)
@@ -165,7 +165,7 @@ describe('<Popover.Trigger />', () => {
         </Popover.Root>
       ))
 
-      const trigger = screen.getByRole('button', { name: 'Reactive Trigger' }) as HTMLButtonElement
+      const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Reactive Trigger' })
       expect(trigger.disabled).toBe(true)
       fireEvent.click(trigger)
       expect(screen.queryByRole('dialog')).toBeNull()

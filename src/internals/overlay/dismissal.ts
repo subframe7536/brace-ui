@@ -44,7 +44,7 @@ export function createOverlayChangeEventDetails<R extends string>(
       return unmountPrevented
     },
   })
-  return details as unknown as OverlayChangeEventDetails<R>
+  return details
 }
 
 export interface CreateOverlayDismissalOptions<

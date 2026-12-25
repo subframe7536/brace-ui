@@ -367,7 +367,7 @@ describe('<Carousel.Viewport />', () => {
           viewport.scrollLeft = options.left
         }
       }
-    }) as unknown as typeof viewport.scrollTo
+    })
 
     // 1. Short drag (15px < 20px fast min and < 50px threshold) snaps back smoothly to 0
     fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 200 })
@@ -451,7 +451,7 @@ describe('<Carousel.Viewport />', () => {
           viewport.scrollLeft = options.left
         }
       }
-    }) as unknown as typeof viewport.scrollTo
+    })
 
     // 1. Synchronous controlled update: scroll-snap stays 'none' when scrollTo runs, then restores
     fireEvent.pointerDown(viewport, { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 200 })
@@ -553,7 +553,7 @@ describe('<Carousel.Viewport />', () => {
           viewport.scrollLeft = options.left
         }
       })
-      viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo
+      viewport.scrollTo = scrollToSpy
 
       // Native touch pointerdown is ignored by mouse drag handlers
       fireEvent.pointerDown(viewport, {
@@ -617,7 +617,7 @@ describe('<Carousel.Viewport />', () => {
         scrollDirections.push(options.left > viewport.scrollLeft ? 'forward' : 'backward')
         viewport.scrollLeft = options.left
       }
-    }) as unknown as typeof viewport.scrollTo
+    })
 
     await Promise.resolve()
     flush()
@@ -695,7 +695,7 @@ describe('<Carousel.Viewport />', () => {
         scrollTargets.push({ from: viewport.scrollLeft, to: options.left })
         viewport.scrollLeft = options.left
       }
-    }) as unknown as typeof viewport.scrollTo
+    })
 
     await Promise.resolve()
     flush()

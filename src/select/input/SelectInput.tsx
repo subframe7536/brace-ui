@@ -118,7 +118,7 @@ export function SelectInput(props: SelectInputProps): JSX.Element {
       role="searchbox"
       inputmode="search"
       autocomplete="off"
-      spellcheck={'false' as unknown as boolean}
+      spellcheck={'false'}
       autocorrect="off"
       autocapitalize="none"
       disabled={disabled()}

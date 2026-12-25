@@ -258,8 +258,8 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
   const [triggerElement, setTriggerElement] = createSignal<HTMLElement | undefined>(
     () => activeTriggerEntry()?.element() ?? undefined,
   )
-  const [payload, setPayload] = createSignal<Payload | undefined>(
-    () => activeTriggerEntry()?.payload() as Payload | undefined,
+  const [payload, setPayload] = createSignal<Payload | undefined>(() =>
+    activeTriggerEntry()?.payload(),
   )
 
   function setActiveTriggerId(id: string | null) {

@@ -62,7 +62,7 @@ describe('<Menu.SubmenuTrigger /> VoiceOver', () => {
   ])(
     'detects VoiceOver platforms: platform %s, touch points %i',
     (platform, touchPoints, omits) => {
-      vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform as string)
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform)
       // jsdom does not define `maxTouchPoints`.
       Object.defineProperty(navigator, 'maxTouchPoints', { value: touchPoints, configurable: true })
       renderMenu()

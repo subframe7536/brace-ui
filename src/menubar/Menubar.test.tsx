@@ -600,15 +600,9 @@ describe('<Menubar />', () => {
 
     it('disables child menu triggers when menubar is disabled', () => {
       renderMenubar({ disabled: true })
-      expect((screen.getByRole('menuitem', { name: 'File' }) as HTMLButtonElement).disabled).toBe(
-        true,
-      )
-      expect((screen.getByRole('menuitem', { name: 'Edit' }) as HTMLButtonElement).disabled).toBe(
-        true,
-      )
-      expect((screen.getByRole('menuitem', { name: 'View' }) as HTMLButtonElement).disabled).toBe(
-        true,
-      )
+      expect(screen.getByRole<HTMLButtonElement>('menuitem', { name: 'File' }).disabled).toBe(true)
+      expect(screen.getByRole<HTMLButtonElement>('menuitem', { name: 'Edit' }).disabled).toBe(true)
+      expect(screen.getByRole<HTMLButtonElement>('menuitem', { name: 'View' }).disabled).toBe(true)
     })
 
     it('does not open child menus on click when menubar is disabled', () => {
@@ -642,7 +636,7 @@ describe('<Menubar />', () => {
         </Menubar>
       ))
 
-      const file = screen.getByRole('menuitem', { name: 'File' }) as HTMLButtonElement
+      const file = screen.getByRole<HTMLButtonElement>('menuitem', { name: 'File' })
       expect(file.disabled).toBe(true)
 
       setDisabled(false)

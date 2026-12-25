@@ -20,6 +20,7 @@ export function AutocompleteValue(props: AutocompleteValueProps): JSX.Element {
   const content = (): JSX.Element => {
     const children = props.children
     if (typeof children === 'function') {
+      // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- runtime callers may pass numeric input values
       return children(String(inputValue()))
     }
     if (children !== undefined && children !== null) {

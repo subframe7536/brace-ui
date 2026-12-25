@@ -60,7 +60,7 @@ describe('<Textarea />', () => {
       />
     ))
 
-    const textarea = screen.getByPlaceholderText('Tell us about yourself') as HTMLTextAreaElement
+    const textarea = screen.getByPlaceholderText<HTMLTextAreaElement>('Tell us about yourself')
     expect(textarea.tagName).toBe('TEXTAREA')
     expect(textarea.id).toBe('bio-textarea')
     expect(textarea.rows).toBe(4)
@@ -82,7 +82,7 @@ describe('<Textarea />', () => {
       </Form>
     ))
 
-    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+    const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
     expect(textarea.value).toBe('hello')
 
     fireEvent.input(textarea, { target: { value: 'hello\nworld' } })
@@ -90,7 +90,7 @@ describe('<Textarea />', () => {
     expect(handleValueChange.mock.calls[0]![0]).toBe('hello\nworld')
     expect(textarea.hasAttribute(TextareaDataAttributes.dirty)).toBe(true)
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     form.reset()
     flush()
     expect(textarea.value).toBe('hello')
@@ -115,7 +115,7 @@ describe('<Textarea />', () => {
     }
 
     render(() => <ControlledTextarea />)
-    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+    const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
     expect(textarea.value).toBe('abc')
 
     fireEvent.input(textarea, { target: { value: 'abcd' } })
@@ -138,7 +138,7 @@ describe('<Textarea />', () => {
       </Field.Root>
     ))
 
-    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+    const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
     expect(textarea.hasAttribute(TextareaDataAttributes.filled)).toBe(false)
 
     fireEvent.focus(textarea)
@@ -167,7 +167,7 @@ describe('<Textarea />', () => {
       </Field.Root>
     ))
 
-    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+    const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
     fireEvent.input(textarea, { target: { value: '' } })
     fireEvent.blur(textarea)
     await Promise.resolve()
@@ -191,7 +191,7 @@ describe('<Textarea />', () => {
       </Field.Root>
     ))
 
-    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+    const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
     expect(textarea.classList.contains('is-disabled')).toBe(true)
     expect(textarea.style.opacity).toBe('0.5')
     expect(textarea.getAttribute('data-custom')).toBe('yes')
@@ -202,7 +202,7 @@ describe('<Textarea />', () => {
   describe('autoResize', () => {
     it('leaves height untouched when autoResize is false', () => {
       render(() => <Textarea defaultValue="One" />)
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       mockTextareaMetrics(textarea)
       fireEvent.input(textarea, { target: { value: 'One\nTwo\nThree' } })
       expect(textarea.style.height).toBe('')
@@ -220,7 +220,7 @@ describe('<Textarea />', () => {
         />
       ))
 
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.style.height).toBe('38px')
 
       fireEvent.input(textarea, { target: { value: 'One\nTwo\nThree' } })
@@ -246,13 +246,13 @@ describe('<Textarea />', () => {
         </Form>
       ))
 
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.style.height).toBe('38px')
 
       fireEvent.input(textarea, { target: { value: 'One\nTwo\nThree' } })
       expect(textarea.style.height).toBe('78px')
 
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       form.reset()
       await new Promise<void>((resolve) => {
         setTimeout(resolve, 10)
@@ -273,7 +273,7 @@ describe('<Textarea />', () => {
         <Textarea autoResize defaultValue={'One\nTwo'} ref={(el) => mockTextareaMetrics(el)} />
       ))
 
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.style.getPropertyValue('field-sizing')).toBe('content')
       expect(textarea.style.height).toBe('')
 
@@ -288,7 +288,7 @@ describe('<Textarea />', () => {
         <Textarea autoResize defaultValue={'One\nTwo'} ref={(el) => mockTextareaMetrics(el)} />
       ))
 
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.style.height).toBe('58px')
     })
 
@@ -330,7 +330,7 @@ describe('<Textarea />', () => {
         />
       ))
 
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.style.height).toBe('38px')
 
       extraHeight = 20
@@ -352,7 +352,7 @@ describe('<Textarea />', () => {
         />
       ))
 
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.style.height).toBe('')
 
       setAutoResize(true)
@@ -381,7 +381,7 @@ describe('<Textarea />', () => {
           queueMicrotask(() => {
             for (const r of refs) {
               if (typeof r === 'function') {
-                r(preHydrated as never)
+                r(preHydrated)
               }
             }
           })
@@ -406,8 +406,8 @@ describe('audit regression F21: uncontrolled Textarea defaultValue updates form 
       </Form>
     ))
 
-    const form = screen.getByTestId('form') as HTMLFormElement
-    const textarea = screen.getByTestId('textarea') as HTMLTextAreaElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
+    const textarea = screen.getByTestId<HTMLTextAreaElement>('textarea')
     expect(textarea.value).toBe('initial note')
     expect(textarea.defaultValue).toBe('initial note')
 

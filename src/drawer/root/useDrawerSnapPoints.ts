@@ -90,7 +90,7 @@ export interface DrawerSnapPointsController {
   viewportHeight: Accessor<number>
   resolvedSnapPoints: Accessor<Array<ResolvedDrawerSnapPoint>>
   activeSnapPointOffset: Accessor<number | null>
-  measureViewportHeight: (viewportEl?: HTMLElement | undefined) => void
+  measureViewportHeight: (viewportEl?: HTMLElement) => void
 }
 
 export interface CreateDrawerSnapPointsOptions {

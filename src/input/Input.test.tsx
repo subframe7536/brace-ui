@@ -23,7 +23,7 @@ describe('<Input />', () => {
       />
     ))
 
-    const input = screen.getByPlaceholderText('name@example.com') as HTMLInputElement
+    const input = screen.getByPlaceholderText<HTMLInputElement>('name@example.com')
     expect(input.tagName).toBe('INPUT')
     expect(input.id).toBe('email-input')
     expect(input.type).toBe('email')
@@ -44,7 +44,7 @@ describe('<Input />', () => {
       </Form>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(input.value).toBe('hello')
 
     fireEvent.input(input, { target: { value: 'hello world' } })
@@ -52,7 +52,7 @@ describe('<Input />', () => {
     expect(handleValueChange.mock.calls[0]![0]).toBe('hello world')
     expect(input.hasAttribute(InputDataAttributes.dirty)).toBe(true)
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     form.reset()
     flush()
     expect(input.value).toBe('hello')
@@ -78,7 +78,7 @@ describe('<Input />', () => {
     }
 
     render(() => <ControlledInput />)
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(input.value).toBe('abc')
 
     fireEvent.input(input, { target: { value: 'abcd' } })
@@ -101,7 +101,7 @@ describe('<Input />', () => {
       </Field.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(input.hasAttribute(InputDataAttributes.filled)).toBe(false)
 
     fireEvent.focus(input)
@@ -134,7 +134,7 @@ describe('<Input />', () => {
           queueMicrotask(() => {
             for (const r of refs) {
               if (typeof r === 'function') {
-                r(preHydrated as never)
+                r(preHydrated)
               }
             }
           })
@@ -168,14 +168,14 @@ describe('<Input />', () => {
       </>
     ))
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     fireEvent.input(input, { target: { value: 'bad' } })
     expect(input.hasAttribute(InputDataAttributes.filled)).toBe(true)
 
     setFormId('form-2')
     flush()
 
-    ;(screen.getByTestId('form-2') as HTMLFormElement).reset()
+    screen.getByTestId<HTMLFormElement>('form-2').reset()
     flush()
 
     expect(input.value).toBe('')
@@ -212,9 +212,9 @@ describe('<Input />', () => {
       </Form>
     ))
 
-    const form = screen.getByTestId('form') as HTMLFormElement
-    const validDefault = screen.getByTestId('valid-default') as HTMLInputElement
-    const invalidDefault = screen.getByTestId('invalid-default') as HTMLInputElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
+    const validDefault = screen.getByTestId<HTMLInputElement>('valid-default')
+    const invalidDefault = screen.getByTestId<HTMLInputElement>('invalid-default')
 
     // Valid default '123' -> edit to invalid 'abc'
     fireEvent.input(validDefault, { target: { value: 'abc' } })
@@ -265,8 +265,8 @@ describe('<Input />', () => {
       </Form>
     ))
 
-    const form = screen.getByTestId('canceled-form') as HTMLFormElement
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const form = screen.getByTestId<HTMLFormElement>('canceled-form')
+    const input = screen.getByTestId<HTMLInputElement>('input')
 
     fireEvent.input(input, { target: { value: 'abc' } })
     flush()
@@ -312,8 +312,8 @@ describe('<Input />', () => {
     ))
 
     // 1) Simulate trusted reset where native default resets DOM value AFTER microtask checkpoint
-    const delayedForm = screen.getByTestId('delayed-form') as HTMLFormElement
-    const delayedInput = screen.getByTestId('delayed-input') as HTMLInputElement
+    const delayedForm = screen.getByTestId<HTMLFormElement>('delayed-form')
+    const delayedInput = screen.getByTestId<HTMLInputElement>('delayed-input')
     fireEvent.input(delayedInput, { target: { value: 'abc' } })
     flush()
     expect(delayedInput.getAttribute('aria-invalid')).toBe('true')
@@ -335,8 +335,8 @@ describe('<Input />', () => {
     expect(screen.queryByTestId('delayed-error')).toBeNull()
 
     // 2) Late preventDefault on window must NOT cancel pending async validation on retained bad input
-    const lateForm = screen.getByTestId('late-cancel-form') as HTMLFormElement
-    const lateInput = screen.getByTestId('late-input') as HTMLInputElement
+    const lateForm = screen.getByTestId<HTMLFormElement>('late-cancel-form')
+    const lateInput = screen.getByTestId<HTMLInputElement>('late-input')
     const lateCanceler = (ev: Event) => {
       if (ev.target === lateForm) {
         ev.preventDefault()
@@ -451,8 +451,8 @@ describe('<Input />', () => {
     flush()
 
     // Case 1: Late-canceled controlled reset
-    const ctrlForm = screen.getByTestId('ctrl-reset-form') as HTMLFormElement
-    const ctrlInput = screen.getByTestId('ctrl-input') as HTMLInputElement
+    const ctrlForm = screen.getByTestId<HTMLFormElement>('ctrl-reset-form')
+    const ctrlInput = screen.getByTestId<HTMLInputElement>('ctrl-input')
     const cancelCtrlReset = (ev: Event) => {
       if (ev.target === ctrlForm) {
         ev.preventDefault()
@@ -478,8 +478,8 @@ describe('<Input />', () => {
     }
 
     // Case 2: Reset then actionsRef.validate in same task must NOT kill newer generation
-    const genForm = screen.getByTestId('gen-reset-form') as HTMLFormElement
-    const genInput = screen.getByTestId('gen-input') as HTMLInputElement
+    const genForm = screen.getByTestId<HTMLFormElement>('gen-reset-form')
+    const genInput = screen.getByTestId<HTMLInputElement>('gen-input')
     fireEvent.input(genInput, { target: { value: 'abc' } })
     flush()
     expect(callCount).toBe(1)
@@ -499,9 +499,9 @@ describe('<Input />', () => {
     expect(screen.getByTestId('gen-error').textContent).toBe('Newer validation error')
 
     // Case 3: Accepted trusted reset clears aria-invalid/error while keeping sticky dirty
-    const dirtyForm = screen.getByTestId('dirty-reset-form') as HTMLFormElement
+    const dirtyForm = screen.getByTestId<HTMLFormElement>('dirty-reset-form')
     const dirtyField = screen.getByTestId('dirty-field')
-    const dirtyInput = screen.getByTestId('dirty-input') as HTMLInputElement
+    const dirtyInput = screen.getByTestId<HTMLInputElement>('dirty-input')
     fireEvent.input(dirtyInput, { target: { value: 'abc' } })
     flush()
     expect(dirtyField.hasAttribute('data-dirty')).toBe(true)
@@ -534,8 +534,8 @@ describe('audit regression F21: uncontrolled defaultValue updates form reset bas
       </Form>
     ))
 
-    const form = screen.getByTestId('form') as HTMLFormElement
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
+    const input = screen.getByTestId<HTMLInputElement>('input')
     expect(input.value).toBe('initial')
     expect(input.defaultValue).toBe('initial')
 

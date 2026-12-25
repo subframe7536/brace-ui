@@ -27,7 +27,7 @@ function mockTabRect(el: HTMLElement, rect: Partial<DOMRect>): void {
     toJSON() {
       return this
     },
-  } as DOMRect)
+  })
 }
 
 describe('<Tabs.Root />', () => {

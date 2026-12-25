@@ -91,7 +91,7 @@ export function createComboboxItems<Item, Value extends ComboboxPrimitiveValue>(
   function ensureDerived() {
     if (valueToItem === null) {
       const derived = new Map<Value, Item>()
-      const leafItems = data ? flattenLeafItems<Item>(data as ReadonlyArray<Item>) : []
+      const leafItems = data ? flattenLeafItems<Item>(data) : []
 
       for (const item of leafItems) {
         if (item === undefined || item === null) {
@@ -133,7 +133,7 @@ export function createComboboxItems<Item, Value extends ComboboxPrimitiveValue>(
     label(
       itemValue: Value,
       isEqual: ItemEqualityComparer<Value>,
-      fallback?: ((itemValue: Value) => string) | undefined,
+      fallback?: (itemValue: Value) => string,
     ) {
       const item = findCollectionItem(ensureDerived(), itemValue, isEqual)
       if (item !== undefined) {

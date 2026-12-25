@@ -27,7 +27,7 @@ export function AccordionTrigger(props: AccordionTriggerProps): JSX.Element {
   const itemContext = useAccordionItemContext()
   const { collapsible } = itemContext
 
-  const disabled = (): boolean => Boolean(props.disabled || collapsible.disabled())
+  const disabled = (): boolean => props.disabled || collapsible.disabled()
   const isNativeButton = (): boolean => props.nativeButton ?? true
 
   const [triggerEl, setTriggerEl] = createSignal<HTMLElement | null>(null)

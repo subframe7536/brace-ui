@@ -15,8 +15,8 @@ describe('<Field.Label />', () => {
       </Field.Root>
     ))
 
-    const label = screen.getByTestId('label') as HTMLLabelElement
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const label = screen.getByTestId<HTMLLabelElement>('label')
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(label.tagName).toBe('LABEL')
     expect(label.htmlFor).toBe(input.id)
   })
@@ -29,7 +29,7 @@ describe('<Field.Label />', () => {
       </Field.Root>
     ))
 
-    const label = screen.getByTestId('label') as HTMLLabelElement
+    const label = screen.getByTestId<HTMLLabelElement>('label')
     expect(label.htmlFor).toBe('custom-email-input')
   })
 
@@ -44,7 +44,7 @@ describe('<Field.Label />', () => {
     ))
 
     const label = screen.getByTestId('label')
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(label.tagName).toBe('SPAN')
     expect(label.hasAttribute('for')).toBe(false)
 

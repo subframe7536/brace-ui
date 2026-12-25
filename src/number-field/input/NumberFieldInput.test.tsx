@@ -38,7 +38,7 @@ describe('<NumberField.Input />', () => {
         <NumberField.Input />
       </NumberField.Root>
     ))
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     input.focus()
     fireEvent.input(input, { target: { value: '123' } })
 
@@ -53,7 +53,7 @@ describe('<NumberField.Input />', () => {
         <NumberField.Input />
       </NumberField.Root>
     ))
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     input.setSelectionRange(1, 1)
     expect(fireEvent.keyDown(input, { key: '+' })).toBe(false)
     input.setSelectionRange(0, 1)
@@ -72,7 +72,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(input.getAttribute('type')).toBe('text')
     expect(input.getAttribute('autocomplete')).toBe('off')
     expect(input.getAttribute('autocorrect')).toBe('off')
@@ -118,7 +118,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: 'abc' } })
     expect(input.value).toBe('')
   })
@@ -175,7 +175,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1234' } })
     expect(input.value).toBe('1234')
   })
@@ -187,7 +187,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.keyDown(input, { key: 'ArrowUp' })
     expect(input.value).toBe('1')
   })
@@ -199,7 +199,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(input.value).toBe('-1')
   })
@@ -211,7 +211,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.keyDown(input, { key: 'Home' })
     expect(input.value).toBe('0')
   })
@@ -223,7 +223,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.keyDown(input, { key: 'End' })
     expect(input.value).toBe('10')
   })
@@ -251,7 +251,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.keyDown(input, { key: 'ArrowUp', altKey: true })
     expect(input.value).toBe('0.1')
     fireEvent.keyDown(input, { key: 'ArrowDown', altKey: true })
@@ -265,7 +265,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.keyDown(input, { key: 'ArrowUp', shiftKey: true })
     expect(input.value).toBe('10')
     fireEvent.keyDown(input, { key: 'ArrowDown', shiftKey: true })
@@ -295,7 +295,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.keyDown(input, { key: 'ArrowUp' })
     expect(onValueChange.mock.lastCall?.[0]).toBe(2.23456)
     expect(input.value).toBe((2.23456).toLocaleString())
@@ -309,7 +309,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(onValueChange.mock.lastCall?.[0]).toBe(0.23456)
     expect(input.value).toBe((0.23456).toLocaleString())
@@ -323,7 +323,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.focus(input)
     fireEvent.blur(input)
     fireEvent.focus(input)
@@ -339,7 +339,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '20' } })
     onValueChange.mockClear()
 
@@ -407,7 +407,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '40' } })
     fireEvent.keyDown(input, { key: 'ArrowRight' })
     fireEvent.click(screen.getByRole('button', { name: 'Increase' }))
@@ -479,7 +479,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     const formatted = new Intl.NumberFormat(locale, format).format(12.5)
     fireEvent.input(input, { target: { value: formatted } })
     expect(input.value).toBe(formatted)
@@ -493,7 +493,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1.234,56' } })
     expect(input.value).toBe('1.234,56')
     expect(onValueChange.mock.lastCall?.[0]).toBe(1234.56)
@@ -520,7 +520,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1000' } })
     expect(input.value).toBe('1000')
     expect(onValueCommitted).not.toHaveBeenCalled()
@@ -540,7 +540,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1' } })
     fireEvent.blur(input)
     expect(input.value).toBe('2')
@@ -553,7 +553,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '50' } })
     fireEvent.blur(input)
     expect(input.value).toBe('10')
@@ -566,7 +566,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '7' } })
     fireEvent.blur(input)
     expect(input.value).toBe('7')
@@ -579,7 +579,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1' } })
     fireEvent.blur(input)
     expect(input.value).toBe('2')
@@ -593,7 +593,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     setValue(2500)
     flush()
     expect(input.value).toBe((2500).toLocaleString())
@@ -612,7 +612,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.click(screen.getByRole('button', { name: 'Increase' }))
     flush()
     expect(input.value).toBe('2')
@@ -631,7 +631,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.click(screen.getByRole('button', { name: 'Decrease' }))
     flush()
     expect(input.value).toBe('4')
@@ -648,7 +648,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.focus(input)
     fireEvent.blur(input)
     expect(input.value).toBe((1000).toLocaleString())
@@ -667,7 +667,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '00042.500' } })
     fireEvent.blur(input)
     expect(input.value).toBe((42.5).toLocaleString())
@@ -680,7 +680,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     for (let i = 0; i < 3; i += 1) {
       fireEvent.focus(input)
       fireEvent.blur(input)
@@ -695,7 +695,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '05' } })
     expect(input.value).toBe('05')
     fireEvent.blur(input)
@@ -710,7 +710,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1000' } })
     setValue(5000)
     flush()
@@ -726,7 +726,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1.236' } })
     fireEvent.blur(input)
     expect(input.value).toBe('1.24')
@@ -743,14 +743,14 @@ describe('<NumberField.Input />', () => {
     render(() => (
       <NumberField.Root
         locale="en-US"
-        format={{ maximumFractionDigits: 2, roundingMode: mode } as Intl.NumberFormatOptions}
+        format={{ maximumFractionDigits: 2, roundingMode: mode }}
         onValueCommitted={onValueCommitted}
       >
         <NumberField.Input />
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: inputText } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(expected)
@@ -761,20 +761,18 @@ describe('<NumberField.Input />', () => {
     render(() => (
       <NumberField.Root
         locale="en-US"
-        format={
-          {
-            minimumFractionDigits: 1,
-            maximumFractionDigits: 1,
-            roundingIncrement: 5,
-          } as Intl.NumberFormatOptions
-        }
+        format={{
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+          roundingIncrement: 5,
+        }}
         onValueCommitted={onValueCommitted}
       >
         <NumberField.Input />
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1.26' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(1.5)
@@ -793,7 +791,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '12345' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(12_300)
@@ -811,7 +809,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '0.0001234%' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(0.0000012)
@@ -822,14 +820,14 @@ describe('<NumberField.Input />', () => {
     render(() => (
       <NumberField.Root
         locale="en-US"
-        format={{ minimumIntegerDigits: 1, roundingMode: 'floor' } as Intl.NumberFormatOptions}
+        format={{ minimumIntegerDigits: 1, roundingMode: 'floor' }}
         onValueCommitted={onValueCommitted}
       >
         <NumberField.Input />
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1.2399' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(1.239)
@@ -843,7 +841,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(input.value).toBe('1.23')
 
     setValue(9.876)
@@ -860,7 +858,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     const formatted = new Intl.NumberFormat('tr-TR', format).format(0.0123)
     fireEvent.input(input, { target: { value: formatted } })
     fireEvent.blur(input)
@@ -872,20 +870,18 @@ describe('<NumberField.Input />', () => {
     render(() => (
       <NumberField.Root
         locale="en-US"
-        format={
-          {
-            style: 'percent',
-            maximumFractionDigits: 2,
-            roundingMode: 'floor',
-          } as Intl.NumberFormatOptions
-        }
+        format={{
+          style: 'percent',
+          maximumFractionDigits: 2,
+          roundingMode: 'floor',
+        }}
         onValueCommitted={onValueCommitted}
       >
         <NumberField.Input />
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '0.46%' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(0.0046)
@@ -904,7 +900,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1.236%' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(0.01235)
@@ -922,7 +918,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '$1.236' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(1.24)
@@ -942,7 +938,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '-' } })
     fireEvent.blur(input)
     expect(onValueCommitted).not.toHaveBeenCalled()
@@ -966,7 +962,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1.236' } })
     fireEvent.blur(input)
     expect(onValueCommitted).not.toHaveBeenCalled()
@@ -980,7 +976,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1.23456' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(1.23456)
@@ -995,7 +991,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1.234567890123456' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(1.234567890123456)
@@ -1009,7 +1005,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.focus(input)
     fireEvent.blur(input)
     fireEvent.focus(input)
@@ -1025,7 +1021,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '1 234,5' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(1234.5)
@@ -1041,7 +1037,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '-R$ 14,00' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(-14)
@@ -1056,7 +1052,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '21,7 st. C' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(21.7)
@@ -1071,7 +1067,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     const formatted = new Intl.NumberFormat('de-DE', format).format(10_001)
     fireEvent.input(input, { target: { value: formatted } })
     fireEvent.blur(input)
@@ -1087,7 +1083,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '($14.00)' } })
     fireEvent.blur(input)
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(-14)
@@ -1102,7 +1098,7 @@ describe('<NumberField.Input />', () => {
       </NumberField.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: '($14.00' } })
     expect(onValueChange.mock.lastCall?.[0]).toBe(-14)
   })
@@ -1143,7 +1139,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       input.setSelectionRange(2, 2)
       pasteInto(input, '3')
 
@@ -1162,7 +1158,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       input.setSelectionRange(0, 3)
       pasteInto(input, '456')
 
@@ -1178,7 +1174,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       input.setSelectionRange(0, 2)
       pasteInto(input, 'not-a-number')
 
@@ -1194,7 +1190,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       pasteInto(input, '99')
       expect(input.value).toBe('12')
       expect(onValueChange).not.toHaveBeenCalled()
@@ -1209,7 +1205,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       input.setSelectionRange(2, 2)
       const ev = new KeyboardEvent('keydown', { key: '-', bubbles: true, cancelable: true })
       input.dispatchEvent(ev)
@@ -1223,7 +1219,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       input.setSelectionRange(0, 1)
       const ev = new KeyboardEvent('keydown', { key: '-', bubbles: true, cancelable: true })
       input.dispatchEvent(ev)
@@ -1237,7 +1233,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       input.setSelectionRange(0, 2)
       const ev = new KeyboardEvent('keydown', { key: '-', bubbles: true, cancelable: true })
       input.dispatchEvent(ev)
@@ -1251,7 +1247,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       input.setSelectionRange(3, 3)
       const ev = new KeyboardEvent('keydown', { key: '.', bubbles: true, cancelable: true })
       input.dispatchEvent(ev)
@@ -1265,7 +1261,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       input.setSelectionRange(1, 2)
       const ev = new KeyboardEvent('keydown', { key: '.', bubbles: true, cancelable: true })
       input.dispatchEvent(ev)
@@ -1281,7 +1277,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       input.focus()
       input.setSelectionRange(1, 2)
       expect(input.selectionStart).toBe(1)
@@ -1318,7 +1314,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       fireEvent.input(input, { target: { value: '005' } })
       input.dispatchEvent(new FocusEvent('blur', { bubbles: true, cancelable: true }))
       expect(input.value).toBe('005')
@@ -1338,7 +1334,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       input.value = '9'
       input.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: true }))
       expect(onValueChange).not.toHaveBeenCalled()
@@ -1356,7 +1352,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       fireEvent.keyDown(input, { key: 'ArrowUp' })
       expect(input.value).toBe('5')
       expect(onValueChange).not.toHaveBeenCalled()
@@ -1374,7 +1370,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       pasteInto(input, '99')
       expect(input.value).toBe('5')
       expect(onValueChange).not.toHaveBeenCalled()
@@ -1387,7 +1383,7 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       input.focus()
       input.setSelectionRange(0, 3)
       pasteInto(input, '123')

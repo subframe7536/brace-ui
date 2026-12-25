@@ -1,7 +1,6 @@
 import type { JSX } from '@solidjs/web'
 
 import { DialogRoot } from '../../dialog/root/DialogRoot'
-import type { DialogRootProps } from '../../dialog/root/DialogRoot'
 import type { AlertDialogHandle } from '../handle'
 
 export interface AlertDialogRootState {}
@@ -51,14 +50,7 @@ export interface AlertDialogRootProps<Payload = unknown> extends Omit<
 export function AlertDialogRoot<Payload = unknown>(
   props: AlertDialogRootProps<Payload>,
 ): JSX.Element {
-  return (
-    <DialogRoot
-      {...(props as DialogRootProps<Payload>)}
-      modal={true}
-      disablePointerDismissal={true}
-      role="alertdialog"
-    />
-  )
+  return <DialogRoot {...props} modal={true} disablePointerDismissal={true} role="alertdialog" />
 }
 
 export namespace AlertDialogRoot {

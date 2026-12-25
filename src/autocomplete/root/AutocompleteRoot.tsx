@@ -43,6 +43,7 @@ export function AutocompleteRoot<ItemValue = any>(
   })
 
   const resolvedQuery = createMemo(() =>
+    // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- runtime callers may pass non-string values
     String((isControlled() ? props.value : internalValue()) ?? '').trim(),
   )
 
@@ -117,7 +118,7 @@ export type AutocompleteRootHighlightEventReason = AriaCombobox.HighlightEventRe
 export type AutocompleteRootHighlightEventDetails = AriaCombobox.HighlightEventDetails
 
 export interface AutocompleteRootProps<ItemValue = any> extends Omit<
-  AriaCombobox.Props<ItemValue, 'none'>,
+  AriaCombobox.Props<ItemValue>,
   | 'selectionMode'
   | 'onInlineHighlight'
   | 'selectedValue'
@@ -161,7 +162,7 @@ export interface AutocompleteRootProps<ItemValue = any> extends Omit<
   /**
    * Filter function used to match items against the input query.
    */
-  filter?: AriaCombobox.Props<ItemValue, 'none'>['filter'] | undefined
+  filter?: AriaCombobox.Props<ItemValue>['filter'] | undefined
   /**
    * Controls how the autocomplete behaves with respect to list filtering and inline autocompletion.
    * @default 'list'

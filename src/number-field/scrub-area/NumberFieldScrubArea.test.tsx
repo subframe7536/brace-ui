@@ -120,7 +120,7 @@ describe('<NumberField.ScrubArea />', () => {
         </NumberField.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       fireEvent.pointerDown(screen.getByTestId('scrub-area'), {
         button: 0,
         pointerType: 'mouse',
@@ -144,7 +144,7 @@ describe('<NumberField.ScrubArea />', () => {
     ))
 
     const scrubArea = screen.getByTestId('scrub-area')
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
 
     fireEvent.pointerDown(scrubArea, { button: 0, pointerType: 'mouse', clientX: 50, clientY: 50 })
     dispatchPointerMove(-10, 0)
@@ -269,7 +269,7 @@ describe('<NumberField.ScrubArea />', () => {
     ))
 
     const scrubArea = screen.getByTestId('scrub-area')
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
 
     input.focus()
     input.select()
@@ -309,7 +309,7 @@ describe('<NumberField.ScrubArea />', () => {
     ))
 
     const scrub = screen.getByTestId('scrub')
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
 
     fireEvent.pointerDown(scrub, { button: 0, pointerType: 'mouse', clientX: 50, clientY: 50 })
     expect(scrub.getAttribute('data-scrubbing')).toBe('')
@@ -336,7 +336,7 @@ describe('<NumberField.ScrubArea />', () => {
     ))
 
     const scrubArea = screen.getByTestId('scrub-area')
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
 
     fireEvent.pointerDown(scrubArea, { button: 0, pointerType: 'mouse', clientX: 50, clientY: 50 })
     dispatchPointerMove(10, 0)
@@ -356,7 +356,7 @@ describe('<NumberField.ScrubArea />', () => {
     ))
 
     const scrubArea = screen.getByTestId('scrub-area')
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
 
     fireEvent.pointerDown(scrubArea, { button: 0, pointerType: 'mouse', clientX: 50, clientY: 50 })
     dispatchPointerMove(2, 0)
@@ -383,7 +383,7 @@ describe('<NumberField.ScrubArea />', () => {
       })
       dispatchPointerMove(0, 0)
 
-      expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe(
+      expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe(
         new Intl.NumberFormat().format(3.5),
       )
       expect(onValueChange).not.toHaveBeenCalled()
@@ -399,7 +399,7 @@ describe('<NumberField.ScrubArea />', () => {
       ))
 
       const scrubArea = screen.getByTestId('scrub-area')
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
 
       fireEvent.pointerDown(scrubArea, {
         button: 0,
@@ -507,7 +507,7 @@ describe('<NumberField.ScrubArea />', () => {
       ))
 
       const scrubArea = screen.getByTestId('scrub-area')
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
 
       fireEvent.pointerDown(scrubArea, {
         button: 0,
@@ -536,7 +536,7 @@ describe('<NumberField.ScrubArea />', () => {
       ))
 
       const scrubArea = screen.getByTestId('scrub-area')
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
 
       fireEvent.pointerDown(scrubArea, {
         button: 0,

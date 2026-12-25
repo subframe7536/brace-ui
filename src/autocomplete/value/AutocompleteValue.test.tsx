@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
-import { flush } from 'solid-js'
+import { Show, flush } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
 import { Autocomplete } from '../index'
@@ -33,7 +33,13 @@ describe('<Autocomplete.Value />', () => {
       render(() => (
         <Autocomplete.Root>
           <Autocomplete.Value>
-            {(val) => <div data-testid="value">{val === '' ? 'empty' : String(val)}</div>}
+            {(val) => (
+              <div data-testid="value">
+                <Show when={val !== ''} fallback="empty">
+                  {val}
+                </Show>
+              </div>
+            )}
           </Autocomplete.Value>
           <Autocomplete.Portal>
             <Autocomplete.Positioner>

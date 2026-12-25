@@ -74,7 +74,7 @@ describe('p1 Overlays & Layout', () => {
         </Popover.Root>
       ))
 
-      const trigger = screen.getByTestId('disabled-trigger') as HTMLButtonElement
+      const trigger = screen.getByTestId<HTMLButtonElement>('disabled-trigger')
       expect(trigger.disabled).toBe(true)
       fireEvent.click(trigger)
       flush()

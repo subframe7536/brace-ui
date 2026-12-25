@@ -171,7 +171,7 @@ export function FileFieldHiddenInput(props: FileFieldHiddenInputProps): JSX.Elem
       ref={[
         props.ref,
         (el) => {
-          currentInput = el as HTMLInputElement
+          currentInput = el
           setInputEl(currentInput)
         },
       ]}

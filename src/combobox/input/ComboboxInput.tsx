@@ -254,7 +254,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
     const vp = fieldCtx.validation.getValidationProps(disabled(), {
       'aria-describedby': props['aria-describedby'],
     })
-    return vp['aria-describedby'] as string | undefined
+    return vp['aria-describedby']
   }
 
   // Mirrors upstream's focus-trapping condition: an input outside the popup, or a modal combobox.
@@ -683,7 +683,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
           // Switching to another window or app blurs the input without moving focus anywhere on
           // the page. Like upstream, which only closes when focus lands on another element, keep
           // the popup and query as they are so they are still there when the user returns.
-          const input = event.currentTarget as HTMLInputElement
+          const input = event.currentTarget
           const commitBlurValidation = () => {
             if (fieldCtx.validationMode() === 'onBlur') {
               void fieldCtx.validation.commit(

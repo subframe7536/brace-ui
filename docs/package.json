@@ -11,12 +11,12 @@
     "typecheck": "tsrs --noEmit --fast"
   },
   "dependencies": {
-    "@floating-ui/dom": "^1.8.0",
+    "@floating-ui/dom": "catalog:",
     "@iconify-json/lucide": "^1.2.156",
     "@shikijs/transformers": "^4.4.3",
     "@solidjs/router": "^2.0.1",
-    "@solidjs/vite-plugin": "^3.0.1",
-    "@solidjs/web": "^2.0.4",
+    "@solidjs/vite-plugin": "catalog:",
+    "@solidjs/web": "catalog:",
     "@subf/unocss": "^0.4.0",
     "@tanstack/virtual-core": "^3.19.17",
     "brace-ui": "workspace:*",
@@ -24,8 +24,8 @@
     "satteri": "^0.11.7",
     "shiki": "^4.4.3",
     "solid-file-router": "^1.1.0",
-    "solid-js": "^2.0.4",
-    "vite": "^8.4.5",
+    "solid-js": "catalog:",
+    "vite": "catalog:",
     "yaml": "^2.9.1"
   }
 }

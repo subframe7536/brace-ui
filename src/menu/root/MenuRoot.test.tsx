@@ -1478,7 +1478,7 @@ describe('<Menu.Root />', () => {
   describe('prop: disabled', () => {
     it('disables the trigger and prevents opening on click', () => {
       render(() => <BasicMenu disabled />)
-      const trigger = screen.getByRole('button', { name: 'Open menu' }) as HTMLButtonElement
+      const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Open menu' })
       expect(trigger.disabled).toBe(true)
       expect(trigger.getAttribute('data-disabled')).toBe('')
 
@@ -1559,7 +1559,7 @@ describe('<Menu.Root />', () => {
       const [disabled, setDisabled] = createSignal(true)
       render(() => <BasicMenu disabled={disabled()} />)
 
-      const trigger = screen.getByRole('button', { name: 'Open menu' }) as HTMLButtonElement
+      const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Open menu' })
       expect(trigger.disabled).toBe(true)
 
       setDisabled(false)

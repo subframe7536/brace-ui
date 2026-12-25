@@ -78,9 +78,9 @@ export function StepperItem(props: StepperItemProps): JSX.Element {
   const root = useStepperRootContext()
 
   const value = (): StepperValue => props.value
-  const disabled = (): boolean => Boolean(props.disabled || root.disabled())
+  const disabled = (): boolean => props.disabled || root.disabled()
   const invalid = (): boolean =>
-    props.invalid !== undefined ? Boolean(props.invalid) : root.isStepInvalid(value())
+    props.invalid !== undefined ? props.invalid : root.isStepInvalid(value())
   const skippable = (): boolean => root.isStepSkippable(value())
 
   const [itemElement, setItemElement] = createSignal<HTMLElement | null>(null)
@@ -108,7 +108,7 @@ export function StepperItem(props: StepperItemProps): JSX.Element {
 
   const completed = createMemo((): boolean => {
     if (props.completed !== undefined) {
-      return Boolean(props.completed)
+      return props.completed
     }
     const activeIdx = root.activeIndex()
     const currentIdx = index()

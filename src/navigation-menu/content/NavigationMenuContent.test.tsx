@@ -279,7 +279,7 @@ describe('<NavigationMenu.Content />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('textbox', { name: 'Search' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' })
       const beforeLink = screen.getByRole('link', { name: 'Before Link' })
       const afterLink = screen.getByRole('link', { name: 'After Link' })
 
@@ -340,7 +340,7 @@ describe('<NavigationMenu.Content />', () => {
       ))
       flush()
 
-      const textarea = screen.getByRole('textbox', { name: 'Notes' }) as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Notes' })
       const firstLink = screen.getByRole('link', { name: 'First Link' })
 
       // In RTL, ArrowLeft is forward and ArrowRight is backward

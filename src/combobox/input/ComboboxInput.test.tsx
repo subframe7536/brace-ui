@@ -32,7 +32,7 @@ describe('<Combobox.Input />', () => {
   it('does not open the popup on autofill input events', () => {
     renderCombobox({ defaultValue: 'Banana' })
     flush()
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
 
     fireEvent.input(input, { target: { value: 'B' }, inputType: 'insertReplacementText' })
     flush()
@@ -54,7 +54,7 @@ describe('<Combobox.Input />', () => {
     renderCombobox()
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
     expect(input.getAttribute('aria-autocomplete')).toBe('list')
     expect(input.getAttribute('aria-expanded')).toBe('false')
     expect(input.getAttribute('aria-haspopup')).toBe('listbox')
@@ -134,7 +134,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({}, { disabled: true })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.disabled).toBe(true)
       expect(input.hasAttribute('data-disabled')).toBe(true)
     })
@@ -143,7 +143,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ disabled: true })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.disabled).toBe(true)
       expect(input.hasAttribute('data-disabled')).toBe(true)
     })
@@ -158,7 +158,7 @@ describe('<Combobox.Input />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.disabled).toBe(true)
       expect(input.hasAttribute('data-disabled')).toBe(true)
     })
@@ -180,7 +180,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ disabled: false }, { disabled: true })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.disabled).toBe(true)
       fireEvent.click(input)
       flush()
@@ -193,7 +193,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({}, { render: (p) => <textarea {...p} /> })
       flush()
 
-      const el = screen.getByRole('combobox') as HTMLTextAreaElement
+      const el = screen.getByRole<HTMLTextAreaElement>('combobox')
       expect(el.tagName).toBe('TEXTAREA')
       fireEvent.input(el, { target: { value: 'Ban' } })
       flush()
@@ -235,7 +235,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ readOnly: true })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.getAttribute('aria-readonly')).toBe('true')
       expect(input.readOnly).toBe(true)
       expect(input.hasAttribute('data-readonly')).toBe(true)
@@ -245,7 +245,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({}, { readonly: true })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.getAttribute('aria-readonly')).toBe('true')
       expect(input.readOnly).toBe(true)
       expect(input.hasAttribute('data-readonly')).toBe(true)
@@ -256,7 +256,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ readOnly: true, defaultValue: 'Apple', onInputValueChange })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'Banana' } })
       flush()
 
@@ -276,7 +276,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ readOnly: false })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.readOnly).toBe(false)
       expect(input.hasAttribute('aria-readonly')).toBe(false)
 
@@ -291,7 +291,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ required: true })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.getAttribute('aria-required')).toBe('true')
       expect(input.required).toBe(false)
       expect(input.hasAttribute('data-required')).toBe(true)
@@ -301,7 +301,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({}, { required: true })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.getAttribute('aria-required')).toBe('true')
       expect(input.required).toBe(true)
       expect(input.hasAttribute('data-required')).toBe(true)
@@ -311,7 +311,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox()
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.hasAttribute('aria-required')).toBe(false)
       expect(input.required).toBe(false)
     })
@@ -409,7 +409,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ onOpenChange })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       input.focus()
       fireEvent.input(input, { target: { value: 'a' } })
       expect(screen.getByRole('listbox')).toBeTruthy()
@@ -434,7 +434,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ defaultValue: 'Apple', onValueChange })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('Apple')
 
       fireEvent.input(input, { target: { value: '' } })
@@ -471,7 +471,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ defaultOpen: true, defaultInputValue: 'ap' })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
@@ -497,7 +497,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ defaultOpen: true, defaultInputValue: 'ab' })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       input.setSelectionRange(2, 2)
       const homeEv = new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true })
       input.dispatchEvent(homeEv)
@@ -510,7 +510,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ onInputValueChange })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.compositionStart(input, { target: { value: '' } })
       fireEvent.input(input, { target: { value: 'に' } })
       flush()
@@ -616,7 +616,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ defaultValue: 'Apple', defaultOpen: true })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'Ap' } })
       flush()
       expect(input.value).toBe('Ap')
@@ -672,7 +672,7 @@ describe('<Combobox.Input />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'Backspace' })
       flush()
 
@@ -694,7 +694,7 @@ describe('<Combobox.Input />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       input.focus()
       input.setSelectionRange(0, 0)
       fireEvent.keyDown(input, { key: 'ArrowLeft' })
@@ -720,7 +720,7 @@ describe('<Combobox.Input />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       input.focus()
       input.setSelectionRange(0, 0)
       fireEvent.keyDown(input, { key: 'ArrowRight' })
@@ -767,7 +767,7 @@ describe('<Combobox.Input />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       input.focus()
       input.setSelectionRange(0, 0)
       fireEvent.keyDown(input, { key: 'ArrowLeft' })
@@ -781,7 +781,7 @@ describe('<Combobox.Input />', () => {
       renderCombobox({ onInputValueChange })
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.change(input, { target: { value: 'Cher' } })
       flush()
 
@@ -800,7 +800,7 @@ describe('<Combobox.Input />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('App')
 
       setInputVal('Ban')
@@ -878,7 +878,7 @@ describe('<Combobox.Input />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       input.value = 'ap'
       // Dispatch native InputEvent directly without @solidjs/testing-library's automatic flush()
       input.dispatchEvent(new InputEvent('input', { bubbles: true, data: 'ap' }))

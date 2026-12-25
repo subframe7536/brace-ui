@@ -49,4 +49,4 @@ export interface AccordionRootContextValue<Value = any> {
  * @internal
  */
 export const [AccordionRootProvider, useAccordionRootContext] =
-  createContextProvider<AccordionRootContextValue<any>>('AccordionRoot')
+  createContextProvider<AccordionRootContextValue>('AccordionRoot')

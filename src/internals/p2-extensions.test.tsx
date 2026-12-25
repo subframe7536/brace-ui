@@ -137,7 +137,7 @@ describe('p2 Smaller Extensions', () => {
           />
         ))
 
-        const taContent = screen.getByTestId('ta-content-box') as HTMLTextAreaElement
+        const taContent = screen.getByTestId<HTMLTextAreaElement>('ta-content-box')
         // content-box: maxHeight = lineHeight * maxRows = 60px (no padding or border added)
         expect(taContent.style.maxHeight).toBe('60px')
 
@@ -180,7 +180,7 @@ describe('p2 Smaller Extensions', () => {
           />
         ))
 
-        const taBorder = screen.getByTestId('ta-border-box') as HTMLTextAreaElement
+        const taBorder = screen.getByTestId<HTMLTextAreaElement>('ta-border-box')
         // border-box: maxHeight = 60 + 4 + 4 + 2 + 2 = 72px
         expect(taBorder.style.maxHeight).toBe('72px')
 
@@ -217,7 +217,7 @@ describe('p2 Smaller Extensions', () => {
         </div>
       ))
 
-      const fieldset = screen.getByTestId('cg-fieldset') as HTMLFieldSetElement
+      const fieldset = screen.getByTestId<HTMLFieldSetElement>('cg-fieldset')
       const div = screen.getByTestId('cg-div')
       expect(fieldset.disabled).toBe(true)
       expect(div.hasAttribute('disabled')).toBe(false)

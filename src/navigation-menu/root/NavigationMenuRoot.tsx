@@ -393,11 +393,11 @@ export function NavigationMenuRoot<Value = any>(
         const rootEl = untrack(rootElement)
         const popupEl = untrack(popupElement)
         const viewportEl = untrack(viewportElement)
-        return Boolean(
+        return (
           (rootEl && containsComposed(rootEl, target)) ||
           (popupEl && containsComposed(popupEl, target)) ||
           (viewportEl && containsComposed(viewportEl, target)) ||
-          descendantContains(target),
+          descendantContains(target)
         )
       },
       isOpen: () => untrack(open),

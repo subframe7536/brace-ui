@@ -438,7 +438,7 @@ export function SliderRoot<
     const EventConstructor = (nativeEvent?.constructor ?? Event) as typeof Event
     let clonedEvent: Event
     try {
-      clonedEvent = new EventConstructor(nativeEvent.type, nativeEvent as EventInit)
+      clonedEvent = new EventConstructor(nativeEvent.type, nativeEvent)
     } catch {
       clonedEvent = new Event(nativeEvent?.type ?? 'change')
     }
@@ -497,10 +497,7 @@ export function SliderRoot<
     const immediateValues = getImmediateValues()
     // A range thumb rendered beyond the provided values has no value of its own. Interacting with
     // it must not append a value or commit `NaN`.
-    if (
-      Number.isNaN(valueInput) ||
-      (untrack(range) && !Number.isFinite(immediateValues[index] as number))
-    ) {
+    if (Number.isNaN(valueInput) || (untrack(range) && !Number.isFinite(immediateValues[index]))) {
       return getImmediateThumbValue(index)
     }
     const newValue = getSliderValue(

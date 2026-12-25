@@ -178,9 +178,9 @@ export interface ComboboxRootContextValue {
   inputFocused: Accessor<boolean>
   setInputFocused: (focused: boolean) => void
   // Store items (for ComboboxValue label resolution when items are not projected)
-  storeItems: Accessor<ReadonlyArray<any> | ReadonlyArray<Group<any>> | undefined>
+  storeItems: Accessor<ReadonlyArray<any> | ReadonlyArray<Group> | undefined>
   flatItems: Accessor<ReadonlyArray<any>>
-  filteredItems: Accessor<ReadonlyArray<any> | ReadonlyArray<Group<any>>>
+  filteredItems: Accessor<ReadonlyArray<any> | ReadonlyArray<Group>>
   flatFilteredItems: Accessor<ReadonlyArray<any>>
   stringifyValueLabel: (item: any) => string
   isSourceItemDisabled: (item: any) => boolean

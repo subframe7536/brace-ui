@@ -70,7 +70,7 @@ export function AccordionItem(props: AccordionItemProps): JSX.Element {
 
   const fallbackValue = createId(undefined, 'accordion-item')
   const value = (): unknown => (props.value !== undefined ? props.value : fallbackValue())
-  const disabled = (): boolean => Boolean(props.disabled || rootContext.disabled())
+  const disabled = (): boolean => props.disabled || rootContext.disabled()
   const isOpen = createMemo((): boolean => rootContext.value().includes(value()))
 
   const [itemEl, setItemEl] = createSignal<HTMLElement | null>(null)

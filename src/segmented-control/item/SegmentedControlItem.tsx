@@ -71,7 +71,7 @@ export function SegmentedControlItem(props: SegmentedControlItemProps): JSX.Elem
   const toolbar = useToolbarRootContext(true)
 
   const itemDisabled = (): boolean => Boolean(props.disabled)
-  const disabled = (): boolean => Boolean(itemDisabled() || root.disabled())
+  const disabled = (): boolean => itemDisabled() || root.disabled()
   const readOnly = (): boolean => root.readOnly()
   const required = (): boolean => root.required()
   const orientation = (): SegmentedControlOrientation => root.orientation()

@@ -13,8 +13,8 @@ describe('<NumberField.Decrement />', () => {
       </NumberField.Root>
     ))
 
-    const button = screen.getByRole('button', { name: 'Decrease' }) as HTMLButtonElement
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Decrease' })
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(button.getAttribute('aria-controls')).toBe('qty')
     expect(button.getAttribute('tabindex')).toBe('-1')
 
@@ -34,7 +34,7 @@ describe('<NumberField.Decrement />', () => {
       </NumberField.Root>
     ))
 
-    const button = screen.getByRole('button', { name: 'Decrease' }) as HTMLButtonElement
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Decrease' })
     expect(button.disabled).toBe(false)
     expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(button.getAttribute('data-disabled')).toBe('')
@@ -51,7 +51,7 @@ describe('<NumberField.Decrement />', () => {
     ))
 
     const button = screen.getByRole('button', { name: 'Decrease' })
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(button.getAttribute('data-readonly')).toBe('')
     fireEvent.click(button)
     expect(input.value).toBe('5')
@@ -68,7 +68,7 @@ describe('<NumberField.Decrement />', () => {
     ))
 
     const button = screen.getByRole('button', { name: 'Decrease' })
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(button.tagName).toBe('SPAN')
     fireEvent.click(button)
     expect(input.value).toBe('1')
@@ -84,7 +84,7 @@ describe('<NumberField.Decrement />', () => {
       ))
 
       const button = screen.getByRole('button', { name: 'Decrease' })
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       fireEvent.click(button)
       expect(input.value).toBe((0.7).toLocaleString())
     })
@@ -98,7 +98,7 @@ describe('<NumberField.Decrement />', () => {
       ))
 
       const button = screen.getByRole('button', { name: 'Decrease' })
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       fireEvent.click(button)
       expect(input.value).toBe('1')
 
@@ -120,7 +120,7 @@ describe('<NumberField.Decrement />', () => {
       ))
 
       const button = screen.getByRole('button', { name: 'Decrease' })
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
 
       fireEvent.click(button)
       expect(input.value).toBe('7')

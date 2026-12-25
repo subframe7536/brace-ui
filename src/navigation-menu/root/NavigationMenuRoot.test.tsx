@@ -10,7 +10,7 @@ import type { NavigationMenuRootActions, NavigationMenuRootChangeEventDetails } 
 import { CLOSE_DELAY, OPEN_DELAY, PATIENT_CLICK_THRESHOLD } from '../utils/constants'
 
 function BasicMenu(
-  props: Partial<NavigationMenu.Root.Props<any>> & {
+  props: Partial<NavigationMenu.Root.Props> & {
     side?: Side
     align?: Align
     portalKeepMounted?: boolean

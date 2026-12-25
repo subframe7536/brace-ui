@@ -32,8 +32,8 @@ describe('<Fieldset.Root />', () => {
       </Fieldset.Root>
     ))
 
-    const fieldset = screen.getByTestId('fieldset') as HTMLFieldSetElement
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const fieldset = screen.getByTestId<HTMLFieldSetElement>('fieldset')
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(fieldset.hasAttribute('disabled')).toBe(true)
     expect(input.matches(':disabled')).toBe(true)
   })
@@ -50,8 +50,8 @@ describe('<Fieldset.Root />', () => {
       </Fieldset.Root>
     ))
 
-    const outer = screen.getByTestId('outer') as HTMLFieldSetElement
-    const inner = screen.getByTestId('inner') as HTMLFieldSetElement
+    const outer = screen.getByTestId<HTMLFieldSetElement>('outer')
+    const inner = screen.getByTestId<HTMLFieldSetElement>('inner')
     const legend = screen.getByTestId('legend')
     const innerLegend = screen.getByTestId('inner-legend')
 
@@ -96,7 +96,7 @@ describe('<Fieldset.Root />', () => {
 
     render(() => <App />)
 
-    const control = screen.getByTestId('control') as HTMLInputElement
+    const control = screen.getByTestId<HTMLInputElement>('control')
     const root = screen.getByTestId('root')
     expect(control.disabled).toBe(true)
     expect(root.hasAttribute('data-disabled')).toBe(true)

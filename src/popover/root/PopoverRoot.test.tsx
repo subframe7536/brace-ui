@@ -3257,7 +3257,7 @@ describe('<Popover.Root />', () => {
         </Popover.Root>
       ))
 
-      const input = screen.getByLabelText('Search') as HTMLInputElement
+      const input = screen.getByLabelText<HTMLInputElement>('Search')
       fireEvent.pointerDown(input, { button: 0, pointerType: 'mouse' })
       fireEvent.input(input, { target: { value: 'hello' } })
       expect(input.value).toBe('hello')

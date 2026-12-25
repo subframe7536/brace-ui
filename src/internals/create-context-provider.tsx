@@ -34,7 +34,7 @@ export function createContextProvider<T extends object>(
     options !== undefined && 'defaultValue' in options && options.defaultValue !== undefined
 
   if (hasDefault) {
-    const context = createContext<T>(options.defaultValue as T, { name })
+    const context = createContext<T>(options.defaultValue, { name })
     return [context, () => useContext(context)] as const
   }
 
@@ -42,7 +42,7 @@ export function createContextProvider<T extends object>(
 
   if (options?.optional) {
     return [
-      context as FlowComponent<{ value: T }>,
+      context,
       () => {
         const value = useContext(context)
         return value === MISSING ? undefined : value
@@ -67,5 +67,5 @@ export function createContextProvider<T extends object>(
     return value
   }
 
-  return [context as FlowComponent<{ value: T }>, useContextHook] as const
+  return [context, useContextHook] as const
 }

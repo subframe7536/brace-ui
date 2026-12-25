@@ -449,7 +449,7 @@ describe('<ContextMenu.Root />', () => {
               <ContextMenu.Trigger>Area</ContextMenu.Trigger>
               <ContextMenu.Portal>
                 <ContextMenu.Positioner>
-                  <ContextMenu.Popup finalFocus={finalFocus as any}>
+                  <ContextMenu.Popup finalFocus={finalFocus}>
                     <ContextMenu.Item>Item</ContextMenu.Item>
                   </ContextMenu.Popup>
                 </ContextMenu.Positioner>

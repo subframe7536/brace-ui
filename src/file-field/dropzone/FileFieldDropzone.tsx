@@ -473,7 +473,7 @@ function isDragEventWithFiles(event: DragEvent): boolean {
   if (dt.items && dt.items.length > 0) {
     return Array.from(dt.items).some((item) => item.kind === 'file')
   }
-  return Boolean(dt.files && dt.files.length > 0)
+  return dt.files && dt.files.length > 0
 }
 
 export type FileFieldDropzonePasteTarget =
@@ -1034,7 +1034,7 @@ export function FileFieldDropzone(props: FileFieldDropzoneProps): JSX.Element {
       data-readonly={readOnly()}
       data-empty={empty()}
       {...rest}
-      ref={[props.ref, (el) => setDropzoneEl(el as HTMLDivElement)]}
+      ref={[props.ref, (el) => setDropzoneEl(el)]}
       onDragEnter={composeHandlers(props.onDragEnter, handleDragEnter)}
       onDragOver={composeHandlers(props.onDragOver, handleDragOver)}
       onDragLeave={composeHandlers(props.onDragLeave, handleDragLeave)}

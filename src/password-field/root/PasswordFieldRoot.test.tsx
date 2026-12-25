@@ -50,7 +50,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
       expect(input.type).toBe('password')
@@ -76,7 +76,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       expect(input.type).toBe('password')
 
       setRevealed(true)
@@ -99,7 +99,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
 
@@ -119,7 +119,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
       fireEvent.click(toggle)
@@ -196,7 +196,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
       fireEvent.click(toggle)
@@ -222,8 +222,8 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
-      const button = screen.getByRole('button', { name: 'Show password' }) as HTMLButtonElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
+      const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Show password' })
 
       expect(input.disabled).toBe(true)
       expect(button.disabled).toBe(true)
@@ -249,7 +249,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const button = screen.getByRole('button', { name: 'Show password' })
 
       expect(input.disabled).toBe(true)
@@ -272,8 +272,8 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
-      const button = screen.getByRole('button', { name: 'Show password' }) as HTMLButtonElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
+      const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Show password' })
       expect(input.disabled).toBe(true)
       expect(button.disabled).toBe(true)
 
@@ -302,7 +302,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
       const group = screen.getByTestId('group')
 
@@ -326,7 +326,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
       expect(input.id).not.toBe('')
@@ -352,7 +352,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
       expect(input.disabled).toBe(true)
@@ -376,9 +376,9 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      expect((screen.getByTestId('input') as HTMLInputElement).disabled).toBe(true)
+      expect(screen.getByTestId<HTMLInputElement>('input').disabled).toBe(true)
       expect(
-        (screen.getByRole('button', { name: 'Show password' }) as HTMLButtonElement).disabled,
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Show password' }).disabled,
       ).toBe(true)
     })
   })
@@ -397,9 +397,9 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      expect((screen.getByTestId('input') as HTMLInputElement).disabled).toBe(true)
+      expect(screen.getByTestId<HTMLInputElement>('input').disabled).toBe(true)
       expect(
-        (screen.getByRole('button', { name: 'Show password' }) as HTMLButtonElement).disabled,
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Show password' }).disabled,
       ).toBe(true)
     })
 
@@ -415,7 +415,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const label = screen.getByText('Password')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
@@ -462,7 +462,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
       expect(input.type).toBe('text')
@@ -489,7 +489,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
       expect(input.type).toBe('password')
@@ -520,7 +520,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
       expect(input.type).toBe('text')
@@ -544,13 +544,13 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
       fireEvent.input(input, { target: { value: 'hunter2' } })
       flush()
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       flush()
 
       expect(input.value).toBe('hunter2')
@@ -571,11 +571,11 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       flush()
 
       expect(input.type).toBe('password')
@@ -595,7 +595,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
       expect(input.type).toBe('text')
@@ -620,7 +620,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
       expect(input.type).toBe('text')
@@ -654,7 +654,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
       expect(input.type).toBe('text')
@@ -713,7 +713,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       expect(input.type).toBe('text')
 
       fireEvent.submit(screen.getByTestId('form'))
@@ -772,7 +772,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       expect(input.type).toBe('text')
 
       fireEvent.submit(screen.getByTestId('form'))
@@ -799,7 +799,7 @@ describe('<PasswordField.Root />', () => {
       setInputShown(true)
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
       fireEvent.click(toggle)
@@ -866,12 +866,12 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
       expect(input.type).toBe('password')
 
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       fireEvent.reset(form)
       fireEvent.submit(form)
       flush()
@@ -901,12 +901,12 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
       expect(input.type).toBe('password')
 
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       fireEvent.reset(form)
       fireEvent.submit(form)
       flush()
@@ -928,7 +928,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       fireEvent.submit(form)
       fireEvent.reset(form)
       flush()
@@ -972,7 +972,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       setFormId('b')
       flush()
 
@@ -1009,7 +1009,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
       fireEvent.click(toggle)
@@ -1042,12 +1042,12 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
       expect(input.type).toBe('text')
 
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       fireEvent.reset(form)
       fireEvent.submit(form)
       flush()
@@ -1081,7 +1081,7 @@ describe('<PasswordField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
       flush()
 

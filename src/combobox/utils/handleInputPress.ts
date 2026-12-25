@@ -20,7 +20,7 @@ export function handleInputPress(
   event: MouseEvent & { baseUIHandlerPrevented?: boolean | undefined },
   ctx: ComboboxRootContextValue,
   disabled: boolean,
-  shouldIgnoreTarget?: ((target: Element | null) => boolean) | undefined,
+  shouldIgnoreTarget?: (target: Element | null) => boolean,
 ): void {
   if (event.baseUIHandlerPrevented) {
     return

@@ -23,7 +23,7 @@ describe('<Field.Control />', () => {
       </Field.Root>
     ))
 
-    const control = screen.getByRole('textbox') as HTMLInputElement
+    const control = screen.getByRole<HTMLInputElement>('textbox')
     expect(control.tagName).toBe('INPUT')
     expect(capturedRef).toBe(control)
     expect(control.name).toBe('username')
@@ -111,7 +111,7 @@ describe('<Field.Control />', () => {
       </Field.Root>
     ))
 
-    const control = screen.getByRole('textbox') as HTMLInputElement
+    const control = screen.getByRole<HTMLInputElement>('textbox')
     expect(control.value).toBe('one')
 
     setVal('two')
@@ -181,7 +181,7 @@ describe('<Field.Control />', () => {
       </Field.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.input(input, { target: { value: 'reject' } })
     expect(input.value).toBe('reject')
     expect(input.hasAttribute('data-dirty')).toBe(true)
@@ -272,7 +272,7 @@ describe('<Field.Control />', () => {
       </Field.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(input.disabled).toBe(true)
     expect(input.hasAttribute('data-disabled')).toBe(true)
   })
@@ -284,7 +284,7 @@ describe('<Field.Control />', () => {
       </Field.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(input.disabled).toBe(true)
     expect(input.hasAttribute('data-disabled')).toBe(true)
     expect(screen.getByTestId('root').hasAttribute('data-disabled')).toBe(false)
@@ -310,7 +310,7 @@ describe('<Field.Control />', () => {
       </Field.Root>
     ))
 
-    expect((screen.getByRole('textbox') as HTMLInputElement).name).toBe('root-name')
+    expect(screen.getByRole<HTMLInputElement>('textbox').name).toBe('root-name')
   })
 
   it('uses Field.Control name when Field.Root has no name', () => {
@@ -320,7 +320,7 @@ describe('<Field.Control />', () => {
       </Field.Root>
     ))
 
-    expect((screen.getByRole('textbox') as HTMLInputElement).name).toBe('ctrl-only')
+    expect(screen.getByRole<HTMLInputElement>('textbox').name).toBe('ctrl-only')
   })
 
   it('forwards standard HTML input attributes (type, placeholder, readonly, maxLength, autoComplete)', () => {
@@ -336,7 +336,7 @@ describe('<Field.Control />', () => {
       </Field.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(input.type).toBe('email')
     expect(input.placeholder).toBe('you@example.com')
     expect(input.readOnly).toBe(true)
@@ -464,7 +464,7 @@ describe('<Field.Control />', () => {
   it('works standalone outside Field.Root without throwing', () => {
     render(() => <Field.Control data-testid="standalone" defaultValue="solo" />)
 
-    const input = screen.getByTestId('standalone') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('standalone')
     expect(input.tagName).toBe('INPUT')
     expect(input.value).toBe('solo')
     fireEvent.input(input, { target: { value: 'updated' } })
@@ -514,7 +514,7 @@ describe('<Field.Control />', () => {
     ))
 
     expect(screen.getByTestId('root').hasAttribute('data-filled')).toBe(true)
-    expect((screen.getByRole('spinbutton') as HTMLInputElement).value).toBe('0')
+    expect(screen.getByRole<HTMLInputElement>('spinbutton').value).toBe('0')
   })
 
   it('preserves dirty state across blur events', () => {

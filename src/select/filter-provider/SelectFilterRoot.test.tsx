@@ -421,7 +421,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
       renderFilterSelect({ autoHighlight: true })
       flush()
 
-      const input = screen.getByRole('searchbox', { name: 'Filter countries' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter countries' })
       expect(input.getAttribute('aria-activedescendant')).toBeNull()
 
       fireEvent.input(input, { target: { value: 'fr' } })
@@ -542,7 +542,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
       renderFilterSelect({ defaultFilterValue: 'ca' })
       flush()
 
-      const input = screen.getByRole('searchbox', { name: 'Filter countries' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter countries' })
       expect(input.value).toBe('ca')
       expect(screen.getAllByRole('option')).toHaveLength(1)
       expect(screen.getByRole('option', { name: 'Canada' })).toBeTruthy()
@@ -589,7 +589,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
       render(() => <ControlledFilterSelect />)
       flush()
 
-      const input = screen.getByRole('searchbox', { name: 'Filter countries' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter countries' })
       fireEvent.input(input, { target: { value: 'can' } })
       flush()
 
@@ -647,7 +647,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
       })
       flush()
 
-      const input = screen.getByRole('searchbox', { name: 'Filter countries' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter countries' })
       fireEvent.input(input, { target: { value: 'fr' } })
       flush()
 
@@ -959,7 +959,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
       renderFilterSelect({ onFilterChange })
       flush()
 
-      const input = screen.getByRole('searchbox', { name: 'Filter countries' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter countries' })
       fireEvent.compositionStart(input, { target: { value: '' } })
       fireEvent.input(input, { target: { value: 'fr' } })
       flush()
@@ -1084,7 +1084,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
       renderFilterSelect({ disabled: true })
       flush()
 
-      const input = screen.getByRole('searchbox', { name: 'Filter countries' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter countries' })
       expect(input.disabled).toBe(true)
     })
   })
@@ -1107,7 +1107,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
       renderFilterSelect({ defaultValue: 'au', defaultFilterValue: 'fr' })
       flush()
 
-      const input = screen.getByRole('searchbox', { name: 'Filter countries' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter countries' })
       expect(input.value).toBe('fr')
 
       fireEvent.click(screen.getByTestId('clear'))
@@ -1170,9 +1170,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
       fireEvent.click(clearBtn)
       flush()
 
-      expect((screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement).value).toBe(
-        'fr',
-      )
+      expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' }).value).toBe('fr')
     })
   })
 
@@ -1284,7 +1282,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
       renderFilterSelect({ multiple: true, onValueChange })
       flush()
 
-      const input = screen.getByRole('searchbox', { name: 'Filter countries' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter countries' })
       fireEvent.input(input, { target: { value: 'fr' } })
       flush()
 
@@ -1302,7 +1300,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
       renderFilterSelect({ multiple: true, autoHighlight: true, onValueChange })
       flush()
 
-      const input = screen.getByRole('searchbox', { name: 'Filter countries' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter countries' })
       fireEvent.input(input, { target: { value: 'ca' } })
       flush()
 
@@ -1348,7 +1346,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
       fireEvent.click(trigger)
       flush()
 
-      const input = screen.getByRole('searchbox', { name: 'Filter countries' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter countries' })
       fireEvent.input(input, { target: { value: 'fr' } })
       flush()
       expect(screen.getAllByRole('option')).toHaveLength(1)
@@ -1392,9 +1390,9 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
         renderFilterSelect({ ...root, multiple: true })
         flush()
 
-        const input = screen.getByRole('searchbox', {
+        const input = screen.getByRole<HTMLInputElement>('searchbox', {
           name: 'Filter countries',
-        }) as HTMLInputElement
+        })
         input.focus()
         fireEvent.input(input, { target: { value: 'fr' } })
         flush()

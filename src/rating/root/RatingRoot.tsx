@@ -501,7 +501,7 @@ function RatingRootInner(props: RatingRootProps): JSX.Element {
     if (event.defaultPrevented) {
       return
     }
-    field.validation.commit(untrack(value))
+    void field.validation.commit(untrack(value))
   }
 
   const rest = omit(
@@ -543,7 +543,7 @@ function RatingRootInner(props: RatingRootProps): JSX.Element {
         data-filled={state.filled}
         data-focused={state.focused}
         {...rest}
-        ref={[props.ref, (el) => setRootElement(el as HTMLDivElement)]}
+        ref={[props.ref, (el) => setRootElement(el)]}
       />
       <HiddenInput
         ref={[

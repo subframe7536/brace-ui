@@ -102,7 +102,7 @@ export function PasswordFieldRoot(props: PasswordFieldRootProps): JSX.Element {
     (renderedInputId() ?? labelable.controlId() ?? fallbackInputId()) || undefined
 
   const isControlled = (): boolean => props.revealed !== undefined
-  const initialRevealed = untrack(() => Boolean(props.revealed ?? props.defaultRevealed ?? false))
+  const initialRevealed = untrack(() => props.revealed ?? props.defaultRevealed ?? false)
   const [uncontrolledRevealed, setUncontrolledRevealed] = createSignal<boolean>(initialRevealed)
 
   const revealed = (): boolean =>

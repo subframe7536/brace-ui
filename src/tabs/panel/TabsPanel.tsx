@@ -128,7 +128,7 @@ export function TabsPanel(props: TabsPanelProps): JSX.Element {
         data-starting-style={transition.transitionStatus() === 'starting'}
         data-ending-style={transition.transitionStatus() === 'ending'}
         {...rest}
-        ref={[props.ref, transitionRef, (el) => setPanelElement(el as HTMLDivElement)]}
+        ref={[props.ref, transitionRef, (el) => setPanelElement(el)]}
       />
     </Show>
   )

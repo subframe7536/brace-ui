@@ -25,7 +25,7 @@ export type FormSubmitEventReason = typeof REASONS.none
 export type FormSubmitEventDetails = BaseUIGenericEventDetails<FormSubmitEventReason>
 
 export interface FormActions {
-  validate: (fieldName?: string | undefined) => void
+  validate: (fieldName?: string) => void
 }
 
 export interface FormState extends Record<string, unknown> {}

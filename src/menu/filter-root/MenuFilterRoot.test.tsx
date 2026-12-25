@@ -126,7 +126,7 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
 
     it('clears query and restores all items when Menu.Clear is clicked', () => {
       render(() => <FilterMenu />)
-      const input = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' })
       fireEvent.input(input, { target: { value: 'ban' } })
       expect(screen.getAllByRole('menuitem')).toHaveLength(1)
 
@@ -191,7 +191,7 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
 
     it('respects defaultValue on initial open', () => {
       render(() => <FilterMenu defaultValue="ban" />)
-      const input = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' })
       expect(input.value).toBe('ban')
       expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Banana'])
     })
@@ -221,7 +221,7 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
 
       fireEvent.keyDown(document, { key: 'Escape' })
       fireEvent.click(trigger)
-      expect((screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement).value).toBe('')
+      expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' }).value).toBe('')
       expect(screen.getAllByRole('menuitem')).toHaveLength(4)
     })
 
@@ -711,7 +711,7 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
       const trigger = screen.getByRole('button', { name: 'Open' })
       fireEvent.click(trigger)
 
-      const input = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' })
       fireEvent.input(input, { target: { value: 'ban' } })
       expect(input.value).toBe('ban')
 
@@ -925,7 +925,7 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
         </Menu.FilterProvider>
       ))
 
-      const input = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' })
       expect(input.disabled).toBe(true)
       expect(input.hasAttribute('disabled')).toBe(true)
     })
@@ -951,13 +951,11 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
         </Menu.FilterProvider>
       ))
 
-      const clear = screen.getByTestId('clear') as HTMLButtonElement
+      const clear = screen.getByTestId<HTMLButtonElement>('clear')
       expect(clear.disabled).toBe(true)
       expect(clear.getAttribute('data-disabled')).toBe('')
       fireEvent.click(clear)
-      expect((screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement).value).toBe(
-        'app',
-      )
+      expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' }).value).toBe('app')
     })
 
     it('supports custom render prop on Menu.Clear', () => {
@@ -988,7 +986,7 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
       const clear = screen.getByTestId('clear')
       expect(clear.tagName).toBe('SPAN')
       fireEvent.click(clear)
-      expect((screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement).value).toBe('')
+      expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' }).value).toBe('')
     })
 
     it('supports custom render prop and class/style callbacks on Menu.Empty', () => {
@@ -1647,10 +1645,10 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
 
     it('handles Menu.Root disabled=true disabling Menu.Input and Menu.Clear inside FilterProvider', () => {
       render(() => <FilterMenu defaultValue="a" rootProps={{ disabled: true }} />)
-      expect((screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement).disabled).toBe(
+      expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' }).disabled).toBe(
         true,
       )
-      expect((screen.getByTestId('clear') as HTMLButtonElement).disabled).toBe(true)
+      expect(screen.getByTestId<HTMLButtonElement>('clear').disabled).toBe(true)
     })
 
     it('allows switching between pointer hover and keyboard navigation in filterable menu', () => {
@@ -1840,7 +1838,7 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
 
       fireEvent.click(screen.getByTestId('clear'))
       expect(onClick).toHaveBeenCalledTimes(1)
-      expect((screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement).value).toBe('')
+      expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' }).value).toBe('')
     })
 
     it('supports Menu.Input with custom aria-describedby', () => {
@@ -2213,7 +2211,7 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
     it('preserves Menu.Input value when controlled value is not updated by onValueChange', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       render(() => <FilterMenu value="fixed" onValueChange={onValueChange} />)
-      const input = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' })
       expect(input.value).toBe('fixed')
 
       fireEvent.input(input, { target: { value: 'changed' } })
@@ -2304,7 +2302,7 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
 
     it('re-focuses Menu.Input when clicking Menu.Clear', () => {
       render(() => <FilterMenu defaultValue="ap" />)
-      const input = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' })
       const clear = screen.getByTestId('clear')
       fireEvent.click(clear)
       expect(input.value).toBe('')
@@ -2330,7 +2328,7 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
           </Menu.FilterProvider>
         </form>
       ))
-      const input = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' })
       expect(input.getAttribute('name')).toBe('search')
       expect(input.getAttribute('form')).toBe('base-ui-filter-input-no-form')
     })
@@ -2338,7 +2336,7 @@ describe('<Menu.FilterProvider /> + <Menu.Root />', () => {
     it('handles IME compositionStart and compositionEnd without prematurely filtering mid-composition', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       render(() => <FilterMenu onValueChange={onValueChange} />)
-      const input = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' })
 
       fireEvent.compositionStart(input, { target: { value: '' } })
       fireEvent.input(input, { target: { value: 'ap' } })

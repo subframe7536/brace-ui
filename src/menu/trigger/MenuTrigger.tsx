@@ -98,7 +98,7 @@ export function MenuTrigger<Payload = unknown>(props: MenuTriggerProps<Payload>)
   }
 
   const triggerId = createId(() => props.id, 'menu-trigger')
-  const [triggerRef, el] = createElementRegistrationRef<HTMLElement>((node) => {
+  const [triggerRef, el] = createElementRegistrationRef((node) => {
     const ctx = untrack(getCtx)
     if (!ctx) {
       return

@@ -71,7 +71,7 @@ export function MenuPopup(props: MenuPopupProps): JSX.Element {
   const ctx = useMenuRootContext()
   useMenuPositionerContext()
   const filterCtx = ctx.filterContext
-  const [popupRef, el] = createElementRegistrationRef<HTMLElement>((node) => {
+  const [popupRef, el] = createElementRegistrationRef((node) => {
     ctx.setPopupElement(node)
     return () => {
       ctx.setPopupElement(undefined)

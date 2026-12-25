@@ -82,7 +82,7 @@ describe('<Popover.Close />', () => {
       </Popover.Root>
     ))
 
-    const closeBtn = screen.getByTestId('close') as HTMLButtonElement
+    const closeBtn = screen.getByTestId<HTMLButtonElement>('close')
     expect(closeBtn.disabled).toBe(true)
     expect(closeBtn.getAttribute('data-disabled')).toBe('')
 

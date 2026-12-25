@@ -34,7 +34,7 @@ describe('button-behavior', () => {
     }
 
     render(() => <TestButton />)
-    const button = screen.getByRole('button', { name: 'Action' }) as HTMLButtonElement
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Action' })
 
     expect(button.type).toBe('button')
     expect(button.disabled).toBe(true)

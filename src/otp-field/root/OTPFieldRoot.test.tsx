@@ -31,7 +31,8 @@ function OTPFieldSix(props: Omit<OTPField.Root.Props, 'children' | 'length'> = {
 }
 
 function getSlotValues(): string {
-  return (screen.getAllByRole('textbox') as Array<HTMLInputElement>)
+  return screen
+    .getAllByRole<HTMLInputElement>('textbox')
     .map((input) => input.value)
     .join('')
 }
@@ -48,7 +49,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix defaultValue="123456" name="otp" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp"]')
 
       expect(inputs.map((i) => i.value)).toEqual(['1', '2', '3', '4', '5', '6'])
@@ -59,7 +60,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix defaultValue="12a34b56c789" name="otp" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp"]')
 
       expect(inputs.map((i) => i.value)).toEqual(['1', '2', '3', '4', '5', '6'])
@@ -89,7 +90,7 @@ describe('<OTPField.Root />', () => {
       flush()
 
       const root = screen.getByRole('group')
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
 
       expect(root.contains(screen.getByTestId('first-group'))).toBe(true)
       expect(root.contains(screen.getByTestId('second-group'))).toBe(true)
@@ -127,7 +128,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix value={val()} />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[5]!.focus()
       flush()
       expect(document.activeElement).toBe(inputs[5])
@@ -143,7 +144,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix value={val()} />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[1]!.focus()
       flush()
       expect(document.activeElement).toBe(inputs[1])
@@ -181,7 +182,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix value={val()} onValueChange={setVal} />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[3]!.focus()
       flush()
 
@@ -230,7 +231,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix defaultValue="1a2b3" name="otp-num" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hidden = document.querySelector<HTMLInputElement>('input[name="otp-num"]')
 
       expect(getSlotValues()).toBe('123')
@@ -244,7 +245,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix defaultValue="1a2b3Cd4" validationType="alpha" name="otp-alpha" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hidden = document.querySelector<HTMLInputElement>('input[name="otp-alpha"]')
 
       expect(inputs.map((i) => i.value)).toEqual(['a', 'b', 'C', 'd', '', ''])
@@ -257,7 +258,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix validationType="alpha" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[0]!, { target: { value: 'a1B2c' } })
       expect(getSlotValues()).toBe('aBc')
     })
@@ -266,7 +267,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix validationType="alphanumeric" name="otp-alnum" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hidden = document.querySelector<HTMLInputElement>('input[name="otp-alnum"]')
 
       fireEvent.change(inputs[0]!, { target: { value: 'A1-B2c3' } })
@@ -279,7 +280,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix validationType="alphanumeric" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       for (const input of inputs) {
         expect(input.getAttribute('pattern')).toBe('[a-zA-Z0-9]{1}')
       }
@@ -289,7 +290,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix name="otp-none" validationType="none" />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp-none"]')
 
       expect(firstInput!.hasAttribute('pattern')).toBe(false)
@@ -300,7 +301,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix name="otp-none" validationType="none" inputMode="numeric" />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp-none"]')
 
       expect(firstInput!.getAttribute('inputmode')).toBe('numeric')
@@ -311,7 +312,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix name="otp-tel" validationType="numeric" inputMode="tel" />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp-tel"]')
 
       expect(firstInput!.getAttribute('inputmode')).toBe('tel')
@@ -329,7 +330,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[0]!, { target: { value: 'a-b-c' } })
       expect(getSlotValues()).toBe('ABC')
     })
@@ -343,7 +344,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[0]!.focus()
       flush()
 
@@ -361,7 +362,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(firstInput!, 'ab-12 cd!')
       expect(getSlotValues()).toBe('AB12CD')
     })
@@ -376,7 +377,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[2]!.focus()
       flush()
 
@@ -402,7 +403,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix validationType="numeric" normalizeValue={(v) => `${v}abc`} />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(firstInput!, { target: { value: '42' } })
       expect(getSlotValues()).toBe('42')
     })
@@ -414,7 +415,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix onValueChange={onValueChange} />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(firstInput!, { target: { value: '5' } })
 
       expect(onValueChange).toHaveBeenCalledTimes(1)
@@ -429,7 +430,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix defaultValue="123" onValueChange={onValueChange} />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[1]!, { target: { value: '' } })
 
       expect(onValueChange).toHaveBeenCalledTimes(1)
@@ -444,7 +445,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix onValueChange={onValueChange} />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(firstInput!, '987')
 
       expect(onValueChange).toHaveBeenCalledTimes(1)
@@ -459,7 +460,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix defaultValue="123" onValueChange={onValueChange} />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.keyDown(inputs[2]!, { key: 'Backspace' })
 
       expect(onValueChange).toHaveBeenCalledWith(
@@ -473,7 +474,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix defaultValue="12" onValueChange={onValueChange} />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(firstInput!, '12')
 
       expect(onValueChange).not.toHaveBeenCalled()
@@ -490,7 +491,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[2]!, { target: { value: '3' } })
       expect(getSlotValues()).toBe('12')
     })
@@ -505,7 +506,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix onValueChange={onValueChange} onValueInvalid={onValueInvalid} />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(firstInput!, { target: { value: '1a' } })
 
       expect(order).toEqual(['invalid', 'change'])
@@ -525,7 +526,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(firstInput!, { target: { value: '1x2' } })
 
       expect(onValueInvalid).toHaveBeenCalledTimes(1)
@@ -544,7 +545,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(firstInput!, { target: { value: '102' } })
 
       expect(onValueInvalid).toHaveBeenCalledTimes(1)
@@ -565,7 +566,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(firstInput!, { target: { value: '00' } })
 
       expect(onValueInvalid).toHaveBeenCalledTimes(1)
@@ -577,7 +578,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix onValueInvalid={onValueInvalid} />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(firstInput!, '12ab34')
 
       expect(onValueInvalid).toHaveBeenCalledTimes(1)
@@ -597,7 +598,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(firstInput!, 'a1z2')
 
       expect(onValueInvalid).toHaveBeenCalledTimes(1)
@@ -611,7 +612,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix onValueInvalid={onValueInvalid} />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(firstInput!, { target: { value: '123' } })
       pasteText(firstInput!, '456')
 
@@ -625,7 +626,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix defaultValue="12345" onValueComplete={onValueComplete} />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[5]!, { target: { value: '6' } })
 
       expect(onValueComplete).toHaveBeenCalledTimes(1)
@@ -638,7 +639,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix onValueComplete={onValueComplete} />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(firstInput!, '123456')
 
       expect(onValueComplete).toHaveBeenCalledTimes(1)
@@ -658,7 +659,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(firstInput!, '123456')
 
       expect(onValueChange).not.toHaveBeenCalled()
@@ -672,7 +673,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix defaultValue="12" onValueComplete={onValueComplete} />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(inputs[2]!, '3456')
 
       expect(onValueComplete).toHaveBeenCalledTimes(1)
@@ -690,7 +691,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(firstInput!, '123456')
 
       expect(onValueComplete).not.toHaveBeenCalled()
@@ -701,7 +702,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix onValueComplete={onValueComplete} />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(firstInput!, '12345')
 
       expect(onValueComplete).not.toHaveBeenCalled()
@@ -718,7 +719,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[5]!, { target: { value: '6' } })
       flush()
 
@@ -733,7 +734,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[0]!, { target: { value: '9' } })
       flush()
 
@@ -757,7 +758,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[5]!, { target: { value: '6' } })
       expect(onValueComplete).not.toHaveBeenCalled()
 
@@ -782,7 +783,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[5]!, { target: { value: '6' } })
       flush()
 
@@ -798,7 +799,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix name="otp-ac" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hidden = document.querySelector<HTMLInputElement>('input[name="otp-ac"]')
 
       expect(inputs[0]!.getAttribute('autocomplete')).toBe('one-time-code')
@@ -812,7 +813,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix name="otp-ac-custom" autoComplete="off" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hidden = document.querySelector<HTMLInputElement>('input[name="otp-ac-custom"]')
 
       expect(inputs[0]!.getAttribute('autocomplete')).toBe('off')
@@ -828,7 +829,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hidden = document.querySelector<HTMLInputElement>('input[name="otp-dis"]')
 
       for (const input of inputs) {
@@ -864,7 +865,7 @@ describe('<OTPField.Root />', () => {
       expect(screen.getByTestId('root').hasAttribute(OTPFieldRootDataAttributes.disabled)).toBe(
         true,
       )
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       for (const input of inputs) {
         expect(input.disabled).toBe(true)
       }
@@ -879,7 +880,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hidden = document.querySelector<HTMLInputElement>('input[name="otp-ro"]')
 
       for (const input of inputs) {
@@ -900,7 +901,7 @@ describe('<OTPField.Root />', () => {
       flush()
 
       const root = screen.getByTestId('root')
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[0]!.focus()
       flush()
 
@@ -933,7 +934,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix defaultValue="12" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       for (const input of inputs) {
         expect(input.type).toBe('text')
       }
@@ -968,7 +969,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[5]!, { target: { value: '6' } })
       flush()
 
@@ -989,7 +990,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[5]!, { target: { value: '6' } })
       flush()
 
@@ -1015,7 +1016,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[5]!, { target: { value: '6' } })
       flush()
 
@@ -1033,7 +1034,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(firstInput!, '12345')
       flush()
 
@@ -1048,10 +1049,10 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       Object.defineProperty(form, 'requestSubmit', { value: undefined, configurable: true })
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[5]!, { target: { value: '6' } })
       flush()
 
@@ -1069,7 +1070,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(firstInput!, '654321')
       flush()
 
@@ -1087,7 +1088,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hidden = document.querySelector<HTMLInputElement>('input[name="code"]')
 
       for (const input of inputs) {
@@ -1108,7 +1109,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[5]!, { target: { value: '6' } })
       flush()
 
@@ -1127,7 +1128,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[5]!, { target: { value: '6' } })
       flush()
 
@@ -1141,7 +1142,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[0]!, { target: { value: '1234' } })
 
       expect(inputs.map((i) => i.value)).toEqual(['1', '2', '3', '4', '', ''])
@@ -1152,7 +1153,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix defaultValue="123456" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[2]!.focus()
       flush()
 
@@ -1165,7 +1166,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(inputs[0]!, '456789')
       expect(inputs.map((i) => i.value)).toEqual(['4', '5', '6', '7', '8', '9'])
       expect(document.activeElement).toBe(inputs[5])
@@ -1176,7 +1177,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix defaultValue="12" onValueChange={onValueChange} />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[2]!.focus()
       flush()
 
@@ -1189,7 +1190,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix onValueChange={onValueChange} />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[0]!.focus()
       flush()
 
@@ -1211,7 +1212,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[0]!.focus()
       flush()
 
@@ -1236,7 +1237,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[0]!.focus()
       flush()
 
@@ -1272,7 +1273,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix name="otp-focus" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hidden = document.querySelector<HTMLInputElement>('input[name="otp-focus"]')!
       fireEvent.focus(hidden)
 
@@ -1283,7 +1284,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix name="otp-inv" required />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hidden = document.querySelector<HTMLInputElement>('input[name="otp-inv"]')!
       fireEvent.invalid(hidden)
 
@@ -1328,12 +1329,12 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[2]!, { target: { value: '34' } })
       expect(getSlotValues()).toBe('1234')
       onValueChange.mockClear()
 
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       form.reset()
       flush()
       expect(getSlotValues()).toBe('1234')
@@ -1357,11 +1358,11 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(inputs[2]!, { target: { value: '3' } })
       expect(getSlotValues()).toBe('123')
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       flush()
       expect(getSlotValues()).toBe('123')
     })
@@ -1374,7 +1375,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       flush()
       expect(getSlotValues()).toBe('999')
     })
@@ -1402,7 +1403,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix name="otp-req" required />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hidden = document.querySelector<HTMLInputElement>('input[name="otp-req"]')!
       for (const input of inputs) {
         expect(input.required).toBe(true)
@@ -1423,7 +1424,7 @@ describe('<OTPField.Root />', () => {
       flush()
 
       const root = screen.getByTestId('otp-root')
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const label = screen.getByText('Verification code')
 
       expect(root.getAttribute('aria-labelledby')).toBe(label.id)
@@ -1456,7 +1457,7 @@ describe('<OTPField.Root />', () => {
       flush()
 
       const root = screen.getByTestId('otp-root')
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
 
       expect(root.hasAttribute(OTPFieldRootDataAttributes.filled)).toBe(true)
       expect(root.hasAttribute(OTPFieldRootDataAttributes.dirty)).toBe(false)
@@ -1486,7 +1487,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[0]!.focus()
       flush()
       // Moving focus to sibling slot does not trigger blur validation
@@ -1510,7 +1511,7 @@ describe('<OTPField.Root />', () => {
       flush()
 
       const root = screen.getByTestId('otp-root')
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       expect(root.hasAttribute(OTPFieldRootDataAttributes.invalid)).toBe(true)
       for (const input of inputs) {
         expect(input.getAttribute('aria-invalid')).toBe('true')
@@ -1546,7 +1547,7 @@ describe('<OTPField.Root />', () => {
       flush()
 
       expect(screen.getByRole('group').getAttribute('aria-labelledby')).toBe('heading')
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       for (const input of inputs) {
         expect(input.getAttribute('aria-labelledby')).toBeNull()
       }
@@ -1556,7 +1557,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix id="otp" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       expect(inputs.map((i) => i.id)).toEqual(['otp', 'otp-2', 'otp-3', 'otp-4', 'otp-5', 'otp-6'])
     })
 
@@ -1582,7 +1583,7 @@ describe('<OTPField.Root />', () => {
       flush()
 
       const root = screen.getByTestId('root')
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       expect(root.hasAttribute(OTPFieldRootDataAttributes.filled)).toBe(false)
       expect(root.hasAttribute(OTPFieldRootDataAttributes.focused)).toBe(false)
 
@@ -1632,7 +1633,7 @@ describe('<OTPField.Root />', () => {
       flush()
 
       const root = screen.getByTestId('root')
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       firstInput!.focus()
       flush()
       expect(root.hasAttribute(OTPFieldRootDataAttributes.focused)).toBe(true)
@@ -1647,7 +1648,7 @@ describe('<OTPField.Root />', () => {
       flush()
 
       const root = screen.getByTestId('root')
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[0]!.focus()
       flush()
       expect(root.hasAttribute(OTPFieldRootDataAttributes.focused)).toBe(true)
@@ -1667,7 +1668,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       firstInput!.focus()
       flush()
       expect(screen.getByTestId('root').hasAttribute(OTPFieldRootDataAttributes.focused)).toBe(true)
@@ -1695,7 +1696,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       for (const input of inputs) {
         expect(input.getAttribute('autocorrect')).toBe('off')
         expect(input.getAttribute('spellcheck')).toBe('false')
@@ -1719,7 +1720,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix name="sync-uncontrolled" />)
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       const hidden = document.querySelector<HTMLInputElement>('input[name="sync-uncontrolled"]')!
 
       fireEvent.change(inputs[0]!, { target: { value: '345' } })
@@ -1757,7 +1758,7 @@ describe('<OTPField.Root />', () => {
       render(() => <OTPFieldSix />)
       flush()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       pasteText(firstInput!, ' 123 456 ')
       expect(getSlotValues()).toBe('123456')
     })
@@ -1785,7 +1786,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       expect(inputs[0]!.hasAttribute(OTPFieldInputDataAttributes.dirty)).toBe(false)
 
       fireEvent.change(inputs[1]!, { target: { value: '2' } })
@@ -1801,7 +1802,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[0]!.focus()
       fireEvent.blur(inputs[0]!)
       flush()
@@ -1821,7 +1822,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       inputs[0]!.focus()
       fireEvent.blur(inputs[0]!)
       flush()
@@ -1843,7 +1844,7 @@ describe('<OTPField.Root />', () => {
 
       expect(screen.getByText('Invalid OTP')).toBeTruthy()
 
-      const [firstInput] = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox')
       fireEvent.change(firstInput!, { target: { value: '1' } })
       flush()
 
@@ -1858,7 +1859,7 @@ describe('<OTPField.Root />', () => {
       ))
       flush()
 
-      const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
       for (const input of inputs) {
         expect(input.getAttribute('aria-invalid')).toBeNull()
       }

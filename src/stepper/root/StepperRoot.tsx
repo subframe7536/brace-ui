@@ -394,7 +394,7 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
       if (isPromiseLike(result)) {
         result.then(handleValidationResult, handleValidationThrow)
       } else {
-        handleValidationResult(Boolean(result))
+        handleValidationResult(result)
       }
     } catch (error) {
       handleValidationThrow(error)

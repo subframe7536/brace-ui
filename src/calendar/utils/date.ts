@@ -289,8 +289,8 @@ export function endOfWeek(date: CalendarDate, weekStartsOn: CalendarWeekday): Ca
  */
 export function clampCalendarDate(
   date: CalendarDate,
-  minDate?: CalendarDate | undefined,
-  maxDate?: CalendarDate | undefined,
+  minDate?: CalendarDate,
+  maxDate?: CalendarDate,
 ): CalendarDate {
   if (minDate && compareCalendarDate(date, minDate) < 0) {
     return minDate
@@ -306,8 +306,8 @@ export function clampCalendarDate(
  */
 export function isDateInBounds(
   date: CalendarDate,
-  minDate?: CalendarDate | undefined,
-  maxDate?: CalendarDate | undefined,
+  minDate?: CalendarDate,
+  maxDate?: CalendarDate,
 ): boolean {
   if (minDate && compareCalendarDate(date, minDate) < 0) {
     return false

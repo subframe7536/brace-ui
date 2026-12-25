@@ -658,7 +658,7 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
     }
     const slides = untrack(root.slides)
     const pageStart = untrack(root.pages).findLast((n) => n <= targetIndex) ?? targetIndex
-    const slideEl = slides[pageStart] ? untrack(slides[pageStart]!.element) : undefined
+    const slideEl = slides[pageStart] ? untrack(slides[pageStart].element) : undefined
     if (!slideEl) {
       return
     }

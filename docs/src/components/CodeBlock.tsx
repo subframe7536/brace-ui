@@ -42,7 +42,7 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
           <Show when={props.code}>
             <button
               type="button"
-              onClick={handleCopy}
+              onClick={() => void handleCopy()}
               aria-label={copied() ? 'Copied' : 'Copy code'}
               title={copied() ? 'Copied' : 'Copy'}
               class="docs-ghost-icon-btn"
@@ -61,7 +61,7 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
         <Show when={props.code}>
           <button
             type="button"
-            onClick={handleCopy}
+            onClick={() => void handleCopy()}
             aria-label={copied() ? 'Copied' : 'Copy code'}
             title={copied() ? 'Copied' : 'Copy'}
             class={

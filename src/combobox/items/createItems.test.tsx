@@ -237,7 +237,7 @@ describe('combobox.createItems', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.click(input)
       flush()
 
@@ -283,7 +283,7 @@ describe('combobox.createItems', () => {
       flush()
 
       expect(value()).toBe('f4')
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Cherry')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Cherry')
     })
 
     it('falls back to raw selected ID when API results are cleared', () => {
@@ -352,7 +352,7 @@ describe('combobox.createItems', () => {
         </Combobox.Root>
       ))
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Apricot')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Apricot')
     })
 
     it('renders an empty list while data is undefined and fills in once it loads', () => {
@@ -600,7 +600,7 @@ describe('combobox.createItems', () => {
         <Combobox.Root
           items={collection}
           defaultValue="F3"
-          isItemEqualToValue={(a, b) => String(a).toLowerCase() === String(b).toLowerCase()}
+          isItemEqualToValue={(a, b) => a.toLowerCase() === b.toLowerCase()}
         >
           <div data-testid="val">
             <Combobox.Value />
@@ -716,7 +716,7 @@ describe('combobox.createItems', () => {
         </Combobox.Root>
       ))
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('')
       expect(screen.getByTestId('val').textContent).toBe('')
     })
 
@@ -963,7 +963,7 @@ describe('combobox.createItems', () => {
           items={base}
           filteredItems={[{ id: 'ext-4', name: 'Grape' }]}
           defaultValue="EXT-4"
-          isItemEqualToValue={(a, b) => String(a).toLowerCase() === String(b).toLowerCase()}
+          isItemEqualToValue={(a, b) => a.toLowerCase() === b.toLowerCase()}
         >
           <div data-testid="val">
             <Combobox.Value />
@@ -1292,7 +1292,7 @@ describe('combobox.createItems', () => {
       ))
       flush()
 
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Apple')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Apple')
       expect(screen.getAllByRole('option')).toHaveLength(4)
     })
 
@@ -1412,7 +1412,7 @@ describe('combobox.createItems', () => {
       fireEvent.click(screen.getByRole('option', { name: 'Bob' }))
       flush()
       expect(onValueChange).toHaveBeenCalledWith(102, expect.any(Object))
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Bob')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Bob')
     })
 
     it('renders Combobox.Empty when createItems query matches no items', () => {
@@ -1474,7 +1474,7 @@ describe('combobox.createItems', () => {
 
       fireEvent.click(screen.getByRole('option', { name: 'Banana' }))
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Apple')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Apple')
     })
 
     it('supports explicit index prop on items with createItems', () => {
@@ -1519,6 +1519,7 @@ describe('combobox.createItems', () => {
       })
 
       render(() => (
+        // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- required by tsrs for mixed string[]/collection switch
         <Combobox.Root items={useCol() ? col : (['Apple', 'Banana'] as any)} defaultValue="f1">
           <div data-testid="val">
             <Combobox.Value />
@@ -1554,7 +1555,7 @@ describe('combobox.createItems', () => {
       setVal('f4')
       flush()
       expect(screen.getByTestId('val').textContent).toBe('Cherry')
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Cherry')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Cherry')
     })
 
     it('supports useFilter alongside createItems labels', () => {
@@ -1630,7 +1631,7 @@ describe('combobox.createItems', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'Ban' } })
       flush()
       expect(input.value).toBe('Ban')
@@ -1728,7 +1729,7 @@ describe('combobox.createItems', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'Ap' } })
       flush()
       fireEvent.click(screen.getByRole('option', { name: 'Apple' }))
@@ -1834,7 +1835,7 @@ describe('combobox.createItems', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.click(input)
       flush()
 
@@ -2213,7 +2214,7 @@ describe('audit regression D9: refreshed selected label without overwriting type
     ))
     flush()
 
-    const input = screen.getByTestId('refresh-input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('refresh-input')
     expect(input.value).toBe('1')
 
     // Late data arrives -> input refreshes to 'Alice'

@@ -30,7 +30,7 @@ describe('<Toolbar.Button />', () => {
       </Toolbar.Root>
     ))
 
-    const button = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     expect(button.tagName).toBe('BUTTON')
     expect(button.type).toBe('button')
     expect(button.getAttribute(ToolbarButtonDataAttributes.orientation)).toBe('horizontal')
@@ -63,7 +63,7 @@ describe('<Toolbar.Button />', () => {
                   onClick={(e) => {
                     handleRenderClick(e)
                     if (typeof props.onClick === 'function') {
-                      props.onClick(e as any)
+                      props.onClick(e)
                     }
                   }}
                 />
@@ -106,7 +106,7 @@ describe('<Toolbar.Button />', () => {
                   onClick={(e) => {
                     handleRenderClick(e)
                     if (typeof props.onClick === 'function') {
-                      props.onClick(e as any)
+                      props.onClick(e)
                     }
                   }}
                 />
@@ -962,7 +962,7 @@ describe('<Toolbar.Button />', () => {
         ))
 
         const one = screen.getByTestId('one')
-        const two = screen.getByTestId('two') as HTMLButtonElement
+        const two = screen.getByTestId<HTMLButtonElement>('two')
         const three = screen.getByTestId('three')
 
         expect(two.disabled).toBe(true)
@@ -1031,8 +1031,8 @@ describe('<Toolbar.Button />', () => {
         ))
 
         const before = screen.getByTestId('before')
-        const one = screen.getByTestId('one') as HTMLButtonElement
-        const two = screen.getByTestId('two') as HTMLButtonElement
+        const one = screen.getByTestId<HTMLButtonElement>('one')
+        const two = screen.getByTestId<HTMLButtonElement>('two')
         const after = screen.getByTestId('after')
 
         expect(one.disabled).toBe(true)

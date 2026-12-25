@@ -146,7 +146,7 @@ export default function LandingPage(): JSX.Element {
 
           <button
             type="button"
-            onClick={handleCopy}
+            onClick={() => void handleCopy()}
             aria-label={copied() ? 'Copied install command' : 'Copy install command'}
             title={copied() ? 'Copied' : 'Copy install command'}
             class="docs-ghost-btn shrink-0"

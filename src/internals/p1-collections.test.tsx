@@ -124,7 +124,7 @@ describe('p1 Complex Collections', () => {
 
       expect(document.body.style.overflow).toBe('hidden')
 
-      const input = screen.getByTestId('cb-blur-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('cb-blur-input')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(input.getAttribute('aria-activedescendant')).toBe('opt-apple')
@@ -169,7 +169,7 @@ describe('p1 Complex Collections', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('cb-dyn-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('cb-dyn-input')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(input.getAttribute('aria-activedescendant')).toBe('dyn-a')
@@ -224,7 +224,7 @@ describe('p1 Complex Collections', () => {
       ))
       flush()
 
-      const virtInput = screen.getByTestId('cb-virt-input') as HTMLInputElement
+      const virtInput = screen.getByTestId<HTMLInputElement>('cb-virt-input')
       // ArrowUp from unhighlighted state must skip unmounted disabled index 5 and land on index 4
       fireEvent.keyDown(virtInput, { key: 'ArrowUp' })
       flush()
@@ -291,7 +291,7 @@ describe('p1 Complex Collections', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('cb-meta-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('cb-meta-input')
 
       // Initially mounted: v-0 (enabled) and v-1 (explicit disabled prop)
       expect(screen.getByTestId('meta-v-1').getAttribute('aria-disabled')).toBe('true')
@@ -366,7 +366,7 @@ describe('p1 Complex Collections', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('ac-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('ac-input')
       expect(screen.getByTestId('ac-popup')).toBeTruthy()
 
       // Custom item id is rendered and matches aria-activedescendant
@@ -451,7 +451,7 @@ describe('p1 Complex Collections', () => {
         ))
         flush()
 
-        const input = screen.getByTestId('cb-ime-input') as HTMLInputElement
+        const input = screen.getByTestId<HTMLInputElement>('cb-ime-input')
         fireEvent.keyDown(input, { key: 'ArrowDown' })
         flush()
 
@@ -495,7 +495,7 @@ describe('p1 Complex Collections', () => {
         ))
         flush()
 
-        const input = screen.getByTestId('cb-ime-form-input') as HTMLInputElement
+        const input = screen.getByTestId<HTMLInputElement>('cb-ime-form-input')
         fireEvent.keyDown(input, { key: 'ArrowDown' })
         flush()
         fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -617,7 +617,7 @@ describe('p1 Complex Collections', () => {
         ))
         flush()
 
-        const input = screen.getByTestId('cb-ime-229-input') as HTMLInputElement
+        const input = screen.getByTestId<HTMLInputElement>('cb-ime-229-input')
         fireEvent.keyDown(input, { key: 'ArrowDown' })
         flush()
         fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -819,7 +819,7 @@ describe('p1 Complex Collections', () => {
         ))
         flush()
 
-        const input = screen.getByTestId('combo-input') as HTMLInputElement
+        const input = screen.getByTestId<HTMLInputElement>('combo-input')
         const parent = input.parentNode!
         const removedNodes: Array<Node> = []
         const observer = new MutationObserver((records) => {

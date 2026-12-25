@@ -65,7 +65,7 @@ describe('calendar required incomplete range serialization (F2)', () => {
     flush()
 
     const root = screen.getByTestId('cal-root')
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     const hiddenInput = form.querySelector('input[name="stay"]') as HTMLInputElement
 
     expect(hiddenInput.value).toBe('')
@@ -99,7 +99,7 @@ describe('calendar required incomplete range serialization (F2)', () => {
     renderRangeCalendar({ required: true, maxSpan: 3 })
     flush()
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     const hiddenInput = form.querySelector('input[name="stay"]') as HTMLInputElement
 
     fireEvent.click(screen.getByRole('button', { name: /June 10, 2026/i }))
@@ -119,7 +119,7 @@ describe('calendar required incomplete range serialization (F2)', () => {
     renderRangeCalendar({ required: false })
     flush()
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     const hiddenInput = form.querySelector('input[name="stay"]') as HTMLInputElement
 
     fireEvent.click(screen.getByRole('button', { name: /June 10, 2026/i }))
@@ -148,7 +148,7 @@ describe('calendar required incomplete range serialization (F2)', () => {
     ))
     flush()
 
-    const cForm = screen.getByTestId('controlled-form') as HTMLFormElement
+    const cForm = screen.getByTestId<HTMLFormElement>('controlled-form')
     const cInput = cForm.querySelector('input[name="controlled-stay"]') as HTMLInputElement
     expect(cInput.value).toBe('')
     expect(cInput.validity.valueMissing).toBe(true)
@@ -175,7 +175,7 @@ describe('calendar required incomplete range serialization (F2)', () => {
     ))
     flush()
 
-    const roForm = screen.getByTestId('ro-form') as HTMLFormElement
+    const roForm = screen.getByTestId<HTMLFormElement>('ro-form')
     const roInput = roForm.querySelector('input[name="ro-stay"]') as HTMLInputElement
     expect(roInput.value).toBe('')
     const day8Buttons = screen.getAllByRole('button', { name: /June 8, 2026/i })

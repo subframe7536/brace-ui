@@ -84,7 +84,7 @@ describe('extension components audit regressions (R01–R25)', () => {
       ))
       flush()
 
-      const el = screen.getByTestId('ta') as HTMLTextAreaElement
+      const el = screen.getByTestId<HTMLTextAreaElement>('ta')
       el.focus()
       el.value = 'aXbcd'
       el.setSelectionRange(2, 2)
@@ -106,7 +106,7 @@ describe('extension components audit regressions (R01–R25)', () => {
       ))
       flush()
 
-      const el = screen.getByTestId('ta-cancel') as HTMLTextAreaElement
+      const el = screen.getByTestId<HTMLTextAreaElement>('ta-cancel')
       el.value = 'fixed!'
       fireEvent.input(el)
       flush()
@@ -131,7 +131,7 @@ describe('extension components audit regressions (R01–R25)', () => {
       ))
       flush()
 
-      const el = screen.getByTestId('ta-dyn') as HTMLTextAreaElement
+      const el = screen.getByTestId<HTMLTextAreaElement>('ta-dyn')
       el.value = 'edited'
       fireEvent.input(el)
       flush()
@@ -178,7 +178,7 @@ describe('extension components audit regressions (R01–R25)', () => {
       ))
       flush()
 
-      const form = screen.getByTestId('ctrl-form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('ctrl-form')
       form.reset()
 
       const fd = new FormData(form)
@@ -197,7 +197,7 @@ describe('extension components audit regressions (R01–R25)', () => {
       ))
       flush()
 
-      const form = screen.getByTestId('cal-req-form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('cal-req-form')
       const hidden = form.querySelector<HTMLInputElement>('input[name="date"]')
       expect(hidden).not.toBeNull()
       expect(hidden!.required).toBe(true)
@@ -431,7 +431,7 @@ describe('extension components audit regressions (R01–R25)', () => {
       ))
       flush()
 
-      const form = screen.getByTestId('unnamed-seg-form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('unnamed-seg-form')
       expect([...new FormData(form).entries()]).toEqual([])
     })
   })
@@ -790,7 +790,7 @@ describe('extension components audit regressions (R01–R25)', () => {
           const arr = [...this.list]
           return Object.assign(arr, {
             item: (i: number) => arr[i] ?? null,
-          }) as unknown as FileList
+          })
         }
       }
       globalThis.DataTransfer = StubDataTransfer as unknown as typeof DataTransfer
@@ -811,7 +811,7 @@ describe('extension components audit regressions (R01–R25)', () => {
         const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
         let currentFiles: FileList = Object.assign([file], {
           item: (i: number) => (i === 0 ? file : null),
-        }) as unknown as FileList
+        })
         Object.defineProperty(input, 'files', {
           configurable: true,
           get: () => currentFiles,
@@ -828,7 +828,7 @@ describe('extension components audit regressions (R01–R25)', () => {
         expect(input.files?.length).toBe(1)
 
         // Browser default action clears input.files after the microtask checkpoint
-        currentFiles = Object.assign([], { item: () => null }) as unknown as FileList
+        currentFiles = Object.assign([], { item: () => null })
         expect(input.files?.length).toBe(0)
 
         // Next macrotask restores the retained file after native reset finishes
@@ -855,7 +855,7 @@ describe('extension components audit regressions (R01–R25)', () => {
           const arr = [...this.list]
           return Object.assign(arr, {
             item: (i: number) => arr[i] ?? null,
-          }) as unknown as FileList
+          })
         }
       }
       globalThis.DataTransfer = StubDataTransfer as unknown as typeof DataTransfer
@@ -876,7 +876,7 @@ describe('extension components audit regressions (R01–R25)', () => {
         const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
         let currentFiles: FileList = Object.assign([file], {
           item: (i: number) => (i === 0 ? file : null),
-        }) as unknown as FileList
+        })
         Object.defineProperty(input, 'files', {
           configurable: true,
           get: () => currentFiles,
@@ -888,7 +888,7 @@ describe('extension components audit regressions (R01–R25)', () => {
 
         // Reset form (clearing native input.files), then actively clear controlled value to [] in the same turn
         form.reset()
-        currentFiles = Object.assign([], { item: () => null }) as unknown as FileList
+        currentFiles = Object.assign([], { item: () => null })
         setControlled([])
         flush()
 
@@ -983,7 +983,7 @@ describe('extension components audit regressions (R01–R25)', () => {
           const arr = [...this.list]
           return Object.assign(arr, {
             item: (i: number) => arr[i] ?? null,
-          }) as unknown as FileList
+          })
         }
       }
       globalThis.DataTransfer = StubDataTransfer as unknown as typeof DataTransfer
@@ -1003,7 +1003,7 @@ describe('extension components audit regressions (R01–R25)', () => {
         const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
         let currentFiles: FileList = Object.assign([file], {
           item: (i: number) => (i === 0 ? file : null),
-        }) as unknown as FileList
+        })
         Object.defineProperty(input, 'files', {
           configurable: true,
           get: () => currentFiles,
@@ -1024,7 +1024,7 @@ describe('extension components audit regressions (R01–R25)', () => {
         await Promise.resolve()
 
         // Browser default reset clears input.files after reset listeners & microtask
-        currentFiles = Object.assign([], { item: () => null }) as unknown as FileList
+        currentFiles = Object.assign([], { item: () => null })
         expect(input.files?.length).toBe(0)
 
         await new Promise<void>((resolve) => {

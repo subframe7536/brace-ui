@@ -93,7 +93,7 @@ function computeMaxRowsHeight(
     : contentHeight
 }
 
-function fitTextareaContent(el: HTMLTextAreaElement, maxRows?: number | undefined): () => void {
+function fitTextareaContent(el: HTMLTextAreaElement, maxRows?: number): () => void {
   const prevMaxHeight = el.style.maxHeight
   const prevOverflowY = el.style.overflowY
   const maxHeightPx = computeMaxRowsHeight(el, maxRows)
@@ -146,7 +146,9 @@ function fitTextareaContent(el: HTMLTextAreaElement, maxRows?: number | undefine
 
   let wrapperSetter: ((value: string) => void) | undefined
   if (baseDescriptor?.get && baseDescriptor.set) {
+    // oxlint-disable-next-line typescript/unbound-method -- invoked via `.call(el)` below
     const get = baseDescriptor.get
+    // oxlint-disable-next-line typescript/unbound-method -- invoked via `.call(el, value)` below
     const set = baseDescriptor.set
     wrapperSetter = (value: string) => {
       set.call(el, value)

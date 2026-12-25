@@ -175,7 +175,7 @@ export function ProgressRoot(props: ProgressRootProps): JSX.Element {
         {...rest}
         baseStyle={
           metrics().percentageValue !== null
-            ? ({ '--progress-percentage': `${metrics().percentageValue}%` } as JSX.CSSProperties)
+            ? { '--progress-percentage': `${metrics().percentageValue}%` }
             : undefined
         }
       >

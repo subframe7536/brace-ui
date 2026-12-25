@@ -20,7 +20,7 @@ describe('createHighlightProjection', () => {
     let projection!: ReturnType<typeof createHighlightProjection<string>>
 
     const dispose = createRoot((d) => {
-      projection = createHighlightProjection<string>()
+      projection = createHighlightProjection()
 
       a = projection.useHighlighted(() => 'a')
       b = projection.useHighlighted(() => 'b')
@@ -63,7 +63,7 @@ describe('createHighlightProjection', () => {
   })
 
   it('cleans up stale key entries when unmounted or when key changes', () => {
-    const projection = createHighlightProjection<string>('a')
+    const projection = createHighlightProjection('a')
     const [key, setKey] = createSignal<string>('a')
     const [mounted, setMounted] = createSignal(true)
 

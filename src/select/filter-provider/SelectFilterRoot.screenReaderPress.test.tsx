@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Select } from '../index'
 
-function TestSelect(props: { onValueChange?: Select.Root.Props<string>['onValueChange'] }) {
+function TestSelect(props: { onValueChange?: Select.Root.Props['onValueChange'] }) {
   return (
     <Select.FilterProvider>
       <Select.Root onValueChange={props.onValueChange}>

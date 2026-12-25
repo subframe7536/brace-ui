@@ -38,8 +38,8 @@ describe('<Combobox.ChipRemove />', () => {
       ))
       flush()
 
-      const removeApple = screen.getByTestId('remove-Apple') as HTMLButtonElement
-      const removeBanana = screen.getByTestId('remove-Banana') as HTMLButtonElement
+      const removeApple = screen.getByTestId<HTMLButtonElement>('remove-Apple')
+      const removeBanana = screen.getByTestId<HTMLButtonElement>('remove-Banana')
       expect(removeApple.getAttribute('aria-disabled')).toBe('true')
       expect(removeBanana.hasAttribute('aria-disabled')).toBe(false)
     })
@@ -137,7 +137,7 @@ describe('<Combobox.ChipRemove />', () => {
       ))
       flush()
 
-      const btn = screen.getByTestId('remove-Apple') as HTMLButtonElement
+      const btn = screen.getByTestId<HTMLButtonElement>('remove-Apple')
       expect(btn.getAttribute('aria-disabled')).toBe('true')
       expect(btn.disabled).toBe(false)
     })

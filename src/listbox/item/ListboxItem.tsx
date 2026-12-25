@@ -187,7 +187,7 @@ export function ListboxItem(props: ListboxItemProps): JSX.Element {
   // Register through an effect rather than writing `itemEl` from the ref callback: the ref callback
   // runs inside <Render>'s effect, which also reads `active()` (derived from `itemEl`), so a direct
   // write would make that effect rewrite its own source (EFFECT_WRITES_OWN_SOURCE).
-  const [registerItemElement] = createElementRegistrationRef<HTMLElement>((el) => {
+  const [registerItemElement] = createElementRegistrationRef((el) => {
     const prevEl = untrack(itemEl)
     latestMetadata = {
       value: untrack(() => props.value),

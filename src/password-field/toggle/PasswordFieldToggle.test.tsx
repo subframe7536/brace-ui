@@ -15,7 +15,7 @@ describe('<PasswordField.Toggle />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     const toggle = screen.getByRole('button', { name: 'Show password' })
 
     expect(input.type).toBe('password')
@@ -38,7 +38,7 @@ describe('<PasswordField.Toggle />', () => {
     ))
     flush()
 
-    const toggle = screen.getByRole('button', { name: 'Show password' }) as HTMLButtonElement
+    const toggle = screen.getByRole<HTMLButtonElement>('button', { name: 'Show password' })
     expect(toggle.type).toBe('button')
     expect(toggle.getAttribute('aria-pressed')).toBe('false')
     expect(toggle.getAttribute('aria-controls')).toBe('pw-input')
@@ -87,8 +87,8 @@ describe('<PasswordField.Toggle />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
-      const toggle = screen.getByRole('button', { name: 'Show password' }) as HTMLButtonElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
+      const toggle = screen.getByRole<HTMLButtonElement>('button', { name: 'Show password' })
 
       expect(input.disabled).toBe(false)
       expect(toggle.disabled).toBe(true)
@@ -133,7 +133,7 @@ describe('<PasswordField.Toggle />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
       expect(toggle.tagName).toBe('SPAN')
@@ -157,7 +157,7 @@ describe('<PasswordField.Toggle />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
       fireEvent.keyDown(toggle, { key: 'Enter' })
@@ -183,7 +183,7 @@ describe('<PasswordField.Toggle />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
       expect(toggle.getAttribute('aria-disabled')).toBe('true')
@@ -205,7 +205,7 @@ describe('<PasswordField.Toggle />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
       input.focus()
@@ -223,7 +223,7 @@ describe('<PasswordField.Toggle />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const toggle = screen.getByRole('button', { name: 'Show password' })
 
       expect(fireEvent.mouseDown(toggle, { button: 0 })).toBe(true)

@@ -7,18 +7,17 @@ function mockRect(
   el: HTMLElement,
   rect: { left: number; top: number; width: number; height: number },
 ) {
-  el.getBoundingClientRect = () =>
-    ({
-      left: rect.left,
-      top: rect.top,
-      right: rect.left + rect.width,
-      bottom: rect.top + rect.height,
-      width: rect.width,
-      height: rect.height,
-      x: rect.left,
-      y: rect.top,
-      toJSON: () => ({}),
-    }) as DOMRect
+  el.getBoundingClientRect = () => ({
+    left: rect.left,
+    top: rect.top,
+    right: rect.left + rect.width,
+    bottom: rect.top + rect.height,
+    width: rect.width,
+    height: rect.height,
+    x: rect.left,
+    y: rect.top,
+    toJSON: () => ({}),
+  })
   Object.defineProperty(el, 'offsetWidth', { configurable: true, value: rect.width })
   Object.defineProperty(el, 'offsetHeight', { configurable: true, value: rect.height })
 }

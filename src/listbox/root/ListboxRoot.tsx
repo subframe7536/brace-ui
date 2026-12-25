@@ -292,7 +292,9 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
       event?.type === 'keydown' ? REASONS.keyboard : REASONS.none
     cb(
       value as ListboxItemValue<Value, Multiple> | undefined,
-      createGenericEventDetails(reason, event, { index }) as ListboxRootHighlightEventDetails,
+      createGenericEventDetails<ListboxRootHighlightEventReason, { index: number }>(reason, event, {
+        index,
+      }),
     )
   }
 
@@ -343,7 +345,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     reason: SelectionReason,
     event: MouseEvent | KeyboardEvent,
   ): ListboxRootChangeEventDetails {
-    const details = createChangeEventDetails(reason, event) as ListboxRootChangeEventDetails
+    const details = createChangeEventDetails<ListboxRootChangeEventReason>(reason, event)
     if (isSameSelection(nextSelectedValues, getLatestSelectedValues())) {
       return details
     }

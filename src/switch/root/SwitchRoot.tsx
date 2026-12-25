@@ -397,15 +397,13 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
         data-focused={state.focused}
         {...rest}
         ref={[props.ref, assignRootRef]}
-        onClick={
-          ((event: MouseEvent) => {
-            if (untrack(disabled)) {
-              event.preventDefault()
-              return
-            }
-            invokeHandlers(event as never, props.onClick, handleClick)
-          }) as ElementPropsOf<'span'>['onClick']
-        }
+        onClick={(event: MouseEvent) => {
+          if (untrack(disabled)) {
+            event.preventDefault()
+            return
+          }
+          invokeHandlers(event as never, props.onClick, handleClick)
+        }}
         onFocus={composeHandlers(props.onFocus, handleFocus) as ElementPropsOf<'span'>['onFocus']}
         onBlur={composeHandlers(props.onBlur, handleBlur) as ElementPropsOf<'span'>['onBlur']}
         onKeyDown={composeHandlers(props.onKeyDown, button.handleKeyDown)}

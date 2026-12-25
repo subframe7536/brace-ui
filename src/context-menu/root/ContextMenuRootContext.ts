@@ -37,7 +37,7 @@ export function createVirtualAnchor(x: number, y: number, size = 0): ReferenceEl
         toJSON() {
           return this
         },
-      } as DOMRect
+      }
     },
   }
 }

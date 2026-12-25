@@ -93,7 +93,7 @@ function mockVisualViewport(height: number, initialOffsetTop = 0, initialScale =
 
   Object.defineProperty(window, 'visualViewport', {
     configurable: true,
-    value: visualViewport as unknown as VisualViewport,
+    value: visualViewport,
   })
 
   function emit(type: string) {
@@ -2747,7 +2747,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         const vv = mockVisualViewport(800)
         try {
           renderDrawer()
-          const a = screen.getByTestId('a') as HTMLInputElement
+          const a = screen.getByTestId<HTMLInputElement>('a')
           const onClick = vi.fn<(event: Event) => void>()
           a.addEventListener('click', onClick)
           const focusSpy = vi.spyOn(a, 'focus')
@@ -2777,7 +2777,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         const vv = mockVisualViewport(800)
         try {
           renderDrawer()
-          const a = screen.getByTestId('a') as HTMLInputElement
+          const a = screen.getByTestId<HTMLInputElement>('a')
           const seen: Array<{ opacity: string; transform: string; transition: string }> = []
           a.addEventListener('focusin', () => {
             seen.push({
@@ -3037,7 +3037,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         const vv = mockVisualViewport(500)
         try {
           const { inset } = renderDrawer()
-          const a = screen.getByTestId('a') as HTMLInputElement
+          const a = screen.getByTestId<HTMLInputElement>('a')
           const button = screen.getByTestId('button')
           a.addEventListener('focusin', () => button.focus())
           tap(a)

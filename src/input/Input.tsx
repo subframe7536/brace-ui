@@ -527,7 +527,7 @@ export function Input(props: InputProps): JSX.Element {
   const ownerState = useFieldControlOwnerContext()
   return (
     <Show when={ownerState} fallback={<StandaloneInput {...props} />}>
-      {(state) => <OwnedInput {...props} ownerState={state() as InputState} />}
+      {(state) => <OwnedInput {...props} ownerState={state()} />}
     </Show>
   )
 }

@@ -724,7 +724,7 @@ describe('select.Root', () => {
       userClick(screen.getByRole('option', { name: 'Cherry' }))
       onValueChange.mockClear()
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       expect(onValueChange).toHaveBeenCalledTimes(1)
       expect(onValueChange.mock.calls[0]?.[0]).toBe('apple')
       expect(onValueChange.mock.calls[0]?.[1]?.reason).toBe(REASONS.none)
@@ -1249,7 +1249,7 @@ describe('select.Root', () => {
     function Popup(props: {
       defaultOpen?: boolean
       open?: () => boolean
-      onOpenChange?: Select.Root.Props<string>['onOpenChange']
+      onOpenChange?: Select.Root.Props['onOpenChange']
       onOpenChangeComplete?: (open: boolean) => void
       actionsRef?: (actions: SelectRootActions) => void
     }) {
@@ -1950,10 +1950,7 @@ describe('select.Root', () => {
   describe('prop: itemToStringLabel', () => {
     it('formats single object value label in Select.Value', () => {
       render(() => (
-        <Select.Root
-          defaultValue={{ id: 1, name: 'Ada' }}
-          itemToStringLabel={(u) => (u as { id: number; name: string }).name}
-        >
+        <Select.Root defaultValue={{ id: 1, name: 'Ada' }} itemToStringLabel={(u) => u.name}>
           <Select.Trigger>
             <Select.Value />
           </Select.Trigger>
@@ -1990,7 +1987,7 @@ describe('select.Root', () => {
       render(() => (
         <Select.Root
           defaultOpen
-          defaultValue={users[0]!}
+          defaultValue={users[0]}
           isItemEqualToValue={(a, b) => a.id === b.id}
           itemToStringLabel={(u) => `User: ${u.name}`}
         >
@@ -2100,7 +2097,7 @@ describe('select.Root', () => {
         <Select.Root
           name="user"
           defaultValue={{ id: 42, name: 'Ada' }}
-          itemToStringValue={(u) => String((u as { id: number; name: string }).id)}
+          itemToStringValue={(u) => String(u.id)}
         >
           <Select.Trigger>
             <Select.Value />
@@ -2194,10 +2191,10 @@ describe('select.Root', () => {
         <Select.Root
           name="user"
           defaultOpen
-          defaultValue={users[0]!}
+          defaultValue={users[0]}
           isItemEqualToValue={(a, b) => a.id === b.id}
-          itemToStringLabel={(u) => (u as { id: number; name: string }).name}
-          itemToStringValue={(u) => String((u as { id: number; name: string }).id)}
+          itemToStringLabel={(u) => u.name}
+          itemToStringValue={(u) => String(u.id)}
         >
           <Select.Trigger>
             <Select.Value />
@@ -2260,7 +2257,7 @@ describe('select.Root', () => {
         </form>
       ))
 
-      const formData = new FormData(screen.getByTestId('form') as HTMLFormElement)
+      const formData = new FormData(screen.getByTestId<HTMLFormElement>('form'))
       expect(formData.get('user')).toBe('user_99')
     })
   })
@@ -2658,7 +2655,7 @@ describe('select.Root', () => {
           <BasicSelect rootProps={{ name: 'fruit', disabled: true, defaultValue: 'apple' }} />
         </form>
       ))
-      const data = new FormData(screen.getByTestId('form') as HTMLFormElement)
+      const data = new FormData(screen.getByTestId<HTMLFormElement>('form'))
       expect(data.get('fruit')).toBeNull()
     })
 
@@ -2960,7 +2957,7 @@ describe('select.Root', () => {
       userClick(screen.getByRole('option', { name: 'Cherry' }))
       expect(screen.getByRole('combobox').textContent).toContain('Cherry')
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       flush()
       expect(screen.getByRole('combobox').textContent).toContain('Apple')
     })
@@ -2986,7 +2983,7 @@ describe('select.Root', () => {
         ),
       ).toEqual(['apple', 'cherry'])
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       flush()
       expect(
         Array.from(document.querySelectorAll('input[name="fruits"]')).map(
@@ -3055,7 +3052,7 @@ describe('select.Root', () => {
       flush()
       expect(field.hasAttribute('data-dirty')).toBe(true)
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       flush()
       expect(field.hasAttribute('data-dirty')).toBe(false)
     })
@@ -3189,7 +3186,7 @@ describe('select.Root', () => {
       expect(trigger.textContent).toContain('Monospace')
       expect(reasons).toEqual([REASONS.itemPress])
 
-      const hidden = document.querySelector('input[name="font"]') as HTMLInputElement | null
+      const hidden = document.querySelector<HTMLInputElement>('input[name="font"]')
       expect(hidden?.value).toBe('mono')
     })
 

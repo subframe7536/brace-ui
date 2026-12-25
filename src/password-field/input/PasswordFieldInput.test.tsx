@@ -31,7 +31,7 @@ describe('<PasswordField.Input />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     expect(input.classList.contains('masked')).toBe(true)
     expect(input.hasAttribute(PasswordFieldInputDataAttributes.revealed)).toBe(false)
 
@@ -63,7 +63,7 @@ describe('<PasswordField.Input />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     expect(input.getAttribute('type')).toBe('password')
     expect(input.getAttribute('autocomplete')).toBe('current-password')
     expect(input.getAttribute('autocapitalize')).toBe('off')
@@ -85,7 +85,7 @@ describe('<PasswordField.Input />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     expect(input.getAttribute('autocomplete')).toBe('new-password')
     expect(input.getAttribute('autocapitalize')).toBe('on')
     expect(input.getAttribute('autocorrect')).toBe('on')
@@ -102,7 +102,7 @@ describe('<PasswordField.Input />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     expect(input.getAttribute('type')).toBe('text')
 
     fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
@@ -141,7 +141,7 @@ describe('<PasswordField.Input />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     const toggle = screen.getByRole('button', { name: 'Show password' })
 
     expect(input.value).toBe('hunter2')
@@ -167,7 +167,7 @@ describe('<PasswordField.Input />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     expect(input.type).toBe('text')
 
     const previousTypes: Array<string | null> = []
@@ -203,13 +203,13 @@ describe('<PasswordField.Input />', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
     flush()
-    const firstInput = screen.getByTestId('input-1') as HTMLInputElement
+    const firstInput = screen.getByTestId<HTMLInputElement>('input-1')
     expect(firstInput.type).toBe('text')
 
     setShowFirst(false)
     flush()
 
-    const replacement = screen.getByTestId('input-2') as HTMLInputElement
+    const replacement = screen.getByTestId<HTMLInputElement>('input-2')
     expect(replacement).not.toBe(firstInput)
     expect(replacement.type).toBe('text')
   })
@@ -223,7 +223,7 @@ describe('<PasswordField.Input />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     const toggle = screen.getByRole('button', { name: 'Show password' })
 
     expect(input.getAttribute('autocomplete')).toBe('new-password')
@@ -246,7 +246,7 @@ describe('<PasswordField.Input />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     const toggle = screen.getByRole('button', { name: 'Show password' })
 
     expect(input.getAttribute('autocomplete')).toBe('current-password')
@@ -268,7 +268,7 @@ describe('<PasswordField.Input />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     expect(input.hasAttribute(PasswordFieldInputDataAttributes.disabled)).toBe(true)
     expect(input.disabled).toBe(true)
   })
@@ -283,7 +283,7 @@ describe('<PasswordField.Input />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     expect(input.id).toBe('password')
     expect((document.querySelector('label') as HTMLLabelElement).control).toBe(input)
     expect(
@@ -363,7 +363,7 @@ describe('<PasswordField.Input />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     expect(input.value).toBe('')
 
     fireEvent.input(input, { target: { value: 'secret' } })
@@ -421,7 +421,7 @@ describe('<PasswordField.Input />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     expect(input.type).toBe('text')
     expect(input.classList.contains('is-revealed')).toBe(true)
     expect(input.style.letterSpacing).toBe('0px')
@@ -447,7 +447,7 @@ describe('<PasswordField.Input />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const label = screen.getByText('Password')
 
       expect(input.getAttribute('aria-labelledby')).toBe(label.id)
@@ -474,7 +474,7 @@ describe('<PasswordField.Input />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       expect(validate).toHaveBeenCalledTimes(0)
 
       fireEvent.input(input, { target: { value: 'a' } })
@@ -494,7 +494,7 @@ describe('<PasswordField.Input />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       expect(input.getAttribute('aria-invalid')).toBe('true')
       expect(input.hasAttribute(PasswordFieldInputDataAttributes.invalid)).toBe(true)
     })
@@ -515,7 +515,7 @@ describe('<PasswordField.Input />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       expect(screen.getByTestId('error').textContent).toBe('Incorrect password')
 
       fireEvent.input(input, { target: { value: 'a' } })
@@ -550,7 +550,7 @@ describe('<PasswordField.Input />', () => {
       ))
       flush()
 
-      const other = screen.getByTestId('other') as HTMLInputElement
+      const other = screen.getByTestId<HTMLInputElement>('other')
       expect(other.name).toBe('other')
 
       fireEvent.input(other, { target: { value: 'a' } })
@@ -603,7 +603,7 @@ describe('<PasswordField.Input />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('pw') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('pw')
       expect(input.value).toBe('init')
       expect(screen.getByTestId('err').textContent).toBe('Server error')
 

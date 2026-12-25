@@ -181,7 +181,7 @@ describe('<Slider.Thumb />', () => {
       expect(screen.getByTestId('t1').getAttribute('data-index')).toBe('1')
       expect(screen.getByTestId('t2').getAttribute('data-index')).toBe('2')
 
-      const sliders = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const sliders = screen.getAllByRole<HTMLInputElement>('slider')
       expect(sliders[0]!.value).toBe('15')
       expect(sliders[1]!.value).toBe('45')
       expect(sliders[2]!.value).toBe('85')
@@ -230,7 +230,7 @@ describe('<Slider.Thumb />', () => {
         </Slider.Root>
       ))
 
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       expect(input.name).toBe('gain')
       expect(input.getAttribute('form')).toBe('audio-form')
     })
@@ -277,7 +277,7 @@ describe('<Slider.Thumb />', () => {
         </Slider.Root>
       ))
 
-      const [low, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low, high] = screen.getAllByRole<HTMLInputElement>('slider')
 
       fireEvent.keyDown(low!, { key: 'ArrowRight' })
       expect(low!.value).toBe('35')
@@ -315,7 +315,7 @@ describe('<Slider.Thumb />', () => {
         </DirectionProvider>
       ))
 
-      const slider = screen.getByRole('slider') as HTMLInputElement
+      const slider = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(slider, { key: 'ArrowLeft' })
       expect(slider.value).toBe('51')
 
@@ -336,7 +336,7 @@ describe('<Slider.Thumb />', () => {
         </DirectionProvider>
       ))
 
-      const slider = screen.getByRole('slider') as HTMLInputElement
+      const slider = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(slider, { key: 'ArrowUp' })
       expect(slider.value).toBe('51')
 
@@ -355,7 +355,7 @@ describe('<Slider.Thumb />', () => {
         </Slider.Root>
       ))
 
-      const slider = screen.getByRole('slider') as HTMLInputElement
+      const slider = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(slider, { key: 'PageDown' })
       expect(slider.value).toBe('40')
 
@@ -374,7 +374,7 @@ describe('<Slider.Thumb />', () => {
         </Slider.Root>
       ))
 
-      const slider = screen.getByRole('slider') as HTMLInputElement
+      const slider = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(slider, { key: 'PageUp' })
       expect(slider.value).toBe('100')
 
@@ -397,7 +397,7 @@ describe('<Slider.Thumb />', () => {
         </Slider.Root>
       ))
 
-      const [, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [, high] = screen.getAllByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(high!, { key: 'Home' })
       expect(high!.value).toBe('40')
     })
@@ -413,7 +413,7 @@ describe('<Slider.Thumb />', () => {
         </Slider.Root>
       ))
 
-      const slider = screen.getByRole('slider') as HTMLInputElement
+      const slider = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(slider, { key: 'ArrowRight' })
       expect(slider.value).toBe('0.2')
 
@@ -477,7 +477,7 @@ describe('<Slider.Thumb />', () => {
         </Slider.Root>
       ))
 
-      const [first, second] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [first, second] = screen.getAllByRole<HTMLInputElement>('slider')
       expect(first!.disabled).toBe(true)
       expect(second!.disabled).toBe(false)
 
@@ -506,7 +506,7 @@ describe('<Slider.Thumb />', () => {
         </Slider.Root>
       ))
 
-      const slider = screen.getByRole('slider') as HTMLInputElement
+      const slider = screen.getByRole<HTMLInputElement>('slider')
       slider.value = '64'
       fireEvent.change(slider)
       expect(onValueChange).toHaveBeenCalledWith(
@@ -716,7 +716,7 @@ describe('<Slider.Thumb />', () => {
       const [val, setVal] = createSignal(25)
 
       render(() => (
-        <Slider.Root value={val()} onValueChange={(v) => setVal(v as number)}>
+        <Slider.Root value={val()} onValueChange={(v) => setVal(v)}>
           <Slider.Control>
             <Slider.Track>
               <Slider.Thumb>
@@ -864,7 +864,7 @@ describe('<Slider.Thumb />', () => {
         </Slider.Root>
       ))
 
-      const slider = screen.getByRole('slider') as HTMLInputElement
+      const slider = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(slider, { key: 'ArrowRight' })
       expect(slider.value).toBe('50')
       expect(onValueChange).not.toHaveBeenCalled()
@@ -887,7 +887,7 @@ describe('<Slider.Thumb />', () => {
         </Slider.Root>
       ))
 
-      const slider = screen.getByRole('slider') as HTMLInputElement
+      const slider = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(slider, { key: 'ArrowRight' })
       expect(keys).toEqual(['ArrowRight'])
       expect(slider.value).toBe('51')

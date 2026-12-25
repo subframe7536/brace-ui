@@ -100,7 +100,8 @@ const wrappedTuples = new WeakMap<ReadonlyArray<unknown>, [unknown, unknown]>()
  */
 const eventTypeGetter =
   typeof Event !== 'undefined'
-    ? Object.getOwnPropertyDescriptor(Event.prototype, 'type')?.get
+    ? // oxlint-disable-next-line typescript/unbound-method -- invoked via `.call(value)` below
+      Object.getOwnPropertyDescriptor(Event.prototype, 'type')?.get
     : undefined
 
 function isDOMEvent(value: unknown): value is Event {

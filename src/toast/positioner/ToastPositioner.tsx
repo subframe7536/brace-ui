@@ -230,7 +230,7 @@ export function ToastPositioner(props: ToastPositionerProps): JSX.Element {
         data-align={align()}
         data-anchor-hidden={anchorHidden()}
         {...rest}
-        ref={[props.ref, (node) => setEl(node as HTMLDivElement)]}
+        ref={[props.ref, (node) => setEl(node)]}
         baseStyle={baseStyle()}
       />
     </ToastPositionerProvider>

@@ -68,7 +68,7 @@ function mockElementBox(el: HTMLElement, box: MockBox): void {
     toJSON() {
       return this
     },
-  } as DOMRect)
+  })
 }
 
 function installMockResizeObserver(): { trigger: () => void } {
@@ -609,13 +609,12 @@ describe('<Tabs.Indicator />', () => {
     vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
       const style = origGetComputedStyle(el)
       if (el === tab1) {
-        return {
-          ...style,
-          width: '80px',
-          height: '40px',
-          transform: 'matrix(1, 0, 0, 1, 10, 5)',
-          translate: 'none',
-        } as CSSStyleDeclaration
+        return Object.create(style, {
+          width: { value: '80px' },
+          height: { value: '40px' },
+          transform: { value: 'matrix(1, 0, 0, 1, 10, 5)' },
+          translate: { value: 'none' },
+        }) as CSSStyleDeclaration
       }
       return style
     })
@@ -656,13 +655,12 @@ describe('<Tabs.Indicator />', () => {
     vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
       const style = origGetComputedStyle(el)
       if (el === tab1) {
-        return {
-          ...style,
-          width: '80px',
-          height: '40px',
-          transform: 'matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 15, 4, 0, 1)',
-          translate: 'none',
-        } as CSSStyleDeclaration
+        return Object.create(style, {
+          width: { value: '80px' },
+          height: { value: '40px' },
+          transform: { value: 'matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 15, 4, 0, 1)' },
+          translate: { value: 'none' },
+        }) as CSSStyleDeclaration
       }
       return style
     })
@@ -704,13 +702,12 @@ describe('<Tabs.Indicator />', () => {
     vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
       const style = origGetComputedStyle(el)
       if (el === tab1) {
-        return {
-          ...style,
-          width: '100px',
-          height: '40px',
-          transform: 'none',
-          translate: '10% 50%',
-        } as CSSStyleDeclaration
+        return Object.create(style, {
+          width: { value: '100px' },
+          height: { value: '40px' },
+          transform: { value: 'none' },
+          translate: { value: '10% 50%' },
+        }) as CSSStyleDeclaration
       }
       return style
     })
@@ -744,13 +741,12 @@ describe('<Tabs.Indicator />', () => {
     vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
       const style = origGetComputedStyle(el)
       if (el === tab1) {
-        return {
-          ...style,
-          width: '80.4px',
-          height: '39.6px',
-          transform: 'none',
-          translate: 'none',
-        } as CSSStyleDeclaration
+        return Object.create(style, {
+          width: { value: '80.4px' },
+          height: { value: '39.6px' },
+          transform: { value: 'none' },
+          translate: { value: 'none' },
+        }) as CSSStyleDeclaration
       }
       return style
     })
@@ -784,13 +780,12 @@ describe('<Tabs.Indicator />', () => {
     vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
       const style = origGetComputedStyle(el)
       if (el === tab1) {
-        return {
-          ...style,
-          width: '50px',
-          height: '20px',
-          transform: 'none',
-          translate: 'none',
-        } as CSSStyleDeclaration
+        return Object.create(style, {
+          width: { value: '50px' },
+          height: { value: '20px' },
+          transform: { value: 'none' },
+          translate: { value: 'none' },
+        }) as CSSStyleDeclaration
       }
       return style
     })

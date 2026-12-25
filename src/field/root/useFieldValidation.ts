@@ -403,7 +403,7 @@ export function useFieldValidation(params: UseFieldValidationParameters): FieldV
       ...ext,
       ...(describedBy !== undefined ? { 'aria-describedby': describedBy } : undefined),
       ...(inv ? { 'aria-invalid': 'true' as const } : undefined),
-    } as TProps & FieldAriaProps
+    }
   }
 
   return {

@@ -506,7 +506,7 @@ function calculateEmphasizedLines(
           existing?.strong ||
           ((existing?.containingRangeDepth ?? 0) >= 1 && directive.lineHighlight),
         position: existing?.position ?? 'single',
-        lineHighlight: Boolean(existing?.lineHighlight || directive.lineHighlight),
+        lineHighlight: existing?.lineHighlight || directive.lineHighlight,
         focus: directive.focus || existing?.focus,
         paddingFrameMaxSize: directive.paddingFrameMaxSize ?? existing?.paddingFrameMaxSize,
         focusFramesMaxSize: directive.focusFramesMaxSize ?? existing?.focusFramesMaxSize,

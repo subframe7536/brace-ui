@@ -68,7 +68,9 @@ export default function Page(): JSX.Element {
       class="flex w-full max-w-64 flex-col gap-4"
       errors={errors()}
       onClearErrors={setErrors}
-      onFormSubmit={handleFormSubmit}
+      onFormSubmit={(values) => {
+        void handleFormSubmit(values)
+      }}
     >
       <Field.Root name="name" class="flex flex-col items-start gap-1">
         <Field.Label class="text-sm font-bold text-neutral-950 dark:text-white">Name</Field.Label>

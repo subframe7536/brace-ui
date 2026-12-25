@@ -9,9 +9,19 @@ import type { ToastProviderContextValue } from './ToastProviderContext'
 
 function withStore(
   initialToasts: Array<ToastManagerAddOptions<any>>,
+  fn: (store: ToastProviderContextValue) => Promise<void>,
+  options?: { timeout?: number | Accessor<number>; limit?: number | Accessor<number> },
+): Promise<void>
+function withStore(
+  initialToasts: Array<ToastManagerAddOptions<any>>,
+  fn: (store: ToastProviderContextValue) => void,
+  options?: { timeout?: number | Accessor<number>; limit?: number | Accessor<number> },
+): void
+function withStore(
+  initialToasts: Array<ToastManagerAddOptions<any>>,
   fn: (store: ToastProviderContextValue) => void | Promise<void>,
   options: { timeout?: number | Accessor<number>; limit?: number | Accessor<number> } = {},
-) {
+): void | Promise<void> {
   let dispose: (() => void) | undefined
   const store = createRoot((d) => {
     dispose = d

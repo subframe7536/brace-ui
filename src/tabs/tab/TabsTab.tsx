@@ -15,7 +15,7 @@ import type { TabsRootOrientation } from '../root/TabsRoot'
 import { useTabsRootContext } from '../root/TabsRootContext'
 import type { TabsTabRegistration } from '../root/TabsRootContext'
 
-export type TabsTabValue = any | null
+export type TabsTabValue = any
 
 export type TabsTabActivationDirection = 'left' | 'right' | 'up' | 'down' | 'none'
 
@@ -34,7 +34,7 @@ export interface TabsTabSize {
 export interface TabsTabMetadata {
   disabled: boolean
   id: string | undefined
-  value: TabsTabValue | undefined
+  value: TabsTabValue
 }
 
 export interface TabsTabState extends Record<string, unknown> {

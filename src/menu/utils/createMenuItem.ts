@@ -214,7 +214,7 @@ export function createMenuItem(options: CreateMenuItemOptions): MenuItemBehavior
         clientY: event.clientY,
         screenX: event.screenX,
         screenY: event.screenY,
-      } as PointerEventInit),
+      }),
     )
   }
 

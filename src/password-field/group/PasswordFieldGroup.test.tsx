@@ -78,7 +78,7 @@ describe('<PasswordField.Group />', () => {
     flush()
 
     const group = screen.getByTestId('group')
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
 
     expect(group.hasAttribute(PasswordFieldGroupDataAttributes.invalid)).toBe(true)
     expect(group.hasAttribute(PasswordFieldGroupDataAttributes.focused)).toBe(false)

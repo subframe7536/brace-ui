@@ -24,7 +24,7 @@ describe('<Toggle />', () => {
       </Toggle>
     ))
 
-    const button = screen.getByRole('button', { name: 'Bold' }) as HTMLButtonElement
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Bold' })
     expect(button.tagName).toBe('BUTTON')
     expect(button.getAttribute('type')).toBe('button')
     expect(button.hasAttribute('form')).toBe(false)

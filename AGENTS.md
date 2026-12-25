@@ -160,3 +160,13 @@ Follow the `base-ui-parity` skill for the full workflow. Minimum steps:
 - Full reference: `node_modules/solid-js/CHEATSHEET.md`; the same text is the `solid-2.0-cheatsheet` skill in `node_modules/solid-js/skills/`.
 - Diagnostics: dev builds print `[CODE] message` plus an `in <App> › …` owner line. The first report of each code ends with a footer naming `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md`, one section per code (`STRICT_READ_UNTRACKED`, `REACTIVE_WRITE_IN_OWNED_SCOPE`, `LOADING_ON_OUTSIDE_HOLD`, …). Fix the cause; never suppress a code.
 - Evidence loops: `node_modules/@solidjs/diagnostics/skills/agent-loops/SKILL.md` (`captureArtifact`). With `@solidjs/vite-plugin`'s `diagnostics` option the dev server answers `POST /__solid/diagnostics` (`begin`, `active`, `whyDidRun`, `costs`, `end`).
+
+## Fast Feedback Loop
+
+After edits, prefer short targeted checks before running the full suite:
+
+- Lint (agent-friendly output, exits non-zero on error/warning): `pnpm exec oxlint --disable-nested-config --format agent --max-warnings 0 --report-unused-disable-directives <paths>`
+- Typecheck: `pnpm run typecheck` (root) and `pnpm --filter brace-ui-docs run typecheck` (docs)
+- Tests for edited files: `pnpm run test --changed` (or `pnpm run test --sinceLastRun` after a baseline run, experimental). Vitest automatically switches to its short agent reporter when it detects an agent.
+- Retrying known failures only: `pnpm run test --lastFailed` (never use `--lastFailed` to select tests after a new edit).
+- Before finishing or committing, still run the full required checks: `pnpm run test && pnpm run qa && pnpm run build` (and `pnpm run docs:generate` / `pnpm run check:parity` when public APIs, JSDoc, tests, or demos change).

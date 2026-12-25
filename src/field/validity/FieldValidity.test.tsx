@@ -26,7 +26,7 @@ describe('<Field.Validity />', () => {
       </Form>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
 
     expect(latestState?.validity.valid).toBe(null)
     expect(screen.getByTestId('status').textContent).toBe('null')
@@ -60,7 +60,7 @@ describe('<Field.Validity />', () => {
       </Field.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     expect(latestState?.validity.valid).toBe(null)
 
     fireEvent.focus(input)

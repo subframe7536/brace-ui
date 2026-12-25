@@ -42,7 +42,7 @@ describe('<ScrollArea.Corner />', () => {
 
     expect(screen.queryByTestId('corner')).toBeNull()
 
-    const viewport = screen.getByTestId('viewport') as HTMLDivElement
+    const viewport = screen.getByTestId<HTMLDivElement>('viewport')
     mockViewportMetrics(viewport)
     fireEvent.scroll(viewport)
 
@@ -67,7 +67,7 @@ describe('<ScrollArea.Corner />', () => {
       </ScrollArea.Root>
     ))
 
-    const viewport = screen.getByTestId('viewport') as HTMLDivElement
+    const viewport = screen.getByTestId<HTMLDivElement>('viewport')
     mockViewportMetrics(viewport)
     fireEvent.scroll(viewport)
 
@@ -90,7 +90,7 @@ describe('<ScrollArea.Corner />', () => {
       </ScrollArea.Root>
     ))
 
-    const viewport = screen.getByTestId('viewport') as HTMLDivElement
+    const viewport = screen.getByTestId<HTMLDivElement>('viewport')
     mockViewportMetrics(viewport)
     fireEvent.scroll(viewport)
 

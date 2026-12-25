@@ -91,10 +91,10 @@ export function NavigationMenuLink(props: NavigationMenuLinkProps): JSX.Element 
   return (
     <Render
       defaultTag="a"
-      state={state}
       aria-current={active() ? 'page' : undefined}
       data-active={active()}
       {...rest}
+      state={state}
       ref={[props.ref, (el) => setLinkElement(el as HTMLElement)]}
       onClick={composeHandlers(props.onClick, handleClick) as ElementPropsOf<'a'>['onClick']}
       onFocus={composeHandlers(props.onFocus, handleFocus) as ElementPropsOf<'a'>['onFocus']}

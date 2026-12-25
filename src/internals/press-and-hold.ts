@@ -171,9 +171,7 @@ export function createPressAndHold(options: CreatePressAndHoldOptions): PressAnd
 
     stop()
 
-    const win =
-      (event?.view as Window | null | undefined) ??
-      (typeof window !== 'undefined' ? window : undefined)
+    const win = event?.view ?? (typeof window !== 'undefined' ? window : undefined)
     const releaseListeners = attachGlobalListeners(win)
     state = { status: 'starting', releaseListeners }
 
@@ -218,9 +216,7 @@ export function createPressAndHold(options: CreatePressAndHoldOptions): PressAnd
 
     pause()
 
-    const win =
-      (event?.view as Window | null | undefined) ??
-      (typeof window !== 'undefined' ? window : undefined)
+    const win = event?.view ?? (typeof window !== 'undefined' ? window : undefined)
     const releaseListeners = attachGlobalListeners(win)
     const repeatTimer = setInterval(() => {
       if (state.status !== 'repeating' || options.isDisabled?.()) {

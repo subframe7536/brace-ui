@@ -119,7 +119,7 @@ describe('p1 Core Display & Form Controls', () => {
           </NumberField.Root>
         ))
 
-        const spinbutton = screen.getByRole('spinbutton') as HTMLInputElement
+        const spinbutton = screen.getByRole<HTMLInputElement>('spinbutton')
         expect(visibleEl).toBe(spinbutton)
         expect(hiddenEl).not.toBe(spinbutton)
         expect(spinbutton.getAttribute('aria-valuemin')).toBe('0')
@@ -252,7 +252,7 @@ describe('p1 Core Display & Form Controls', () => {
         </OTPField.Root>
       ))
 
-      const slot0 = screen.getByTestId('slot-0') as HTMLInputElement
+      const slot0 = screen.getByTestId<HTMLInputElement>('slot-0')
       fireEvent.focus(slot0)
       flush()
       expect(states.at(-1)).toBe(0)
@@ -302,10 +302,10 @@ describe('p1 Core Display & Form Controls', () => {
         </form>
       ))
 
-      const control = screen.getByTestId('slider-control') as HTMLDivElement
-      const thumb = screen.getByTestId('slider-thumb') as HTMLDivElement
+      const control = screen.getByTestId<HTMLDivElement>('slider-control')
+      const thumb = screen.getByTestId<HTMLDivElement>('slider-thumb')
       const rangeInput = thumb.querySelector('input[type="range"]') as HTMLInputElement
-      const form = screen.getByTestId('slider-form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('slider-form')
 
       vi.spyOn(control, 'getBoundingClientRect').mockReturnValue({
         left: 0,
@@ -317,7 +317,7 @@ describe('p1 Core Display & Form Controls', () => {
         x: 0,
         y: 0,
         toJSON: () => ({}),
-      } as DOMRect)
+      })
 
       let capturedPointerId: number | null = null
       const setPointerCapture = vi.fn<(id: number) => void>((id) => {
@@ -402,7 +402,7 @@ describe('p1 Core Display & Form Controls', () => {
         </Slider.Root>
       ))
 
-      const inputs = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const inputs = screen.getAllByRole<HTMLInputElement>('slider')
       expect(inputs[0]!.getAttribute('step')).toBe('any')
       expect(inputs[0]!.getAttribute('aria-readonly')).toBe('true')
       expect(inputs[0]!.getAttribute('aria-valuemin')).toBe('0')
@@ -411,7 +411,7 @@ describe('p1 Core Display & Form Controls', () => {
       expect(inputs[1]!.getAttribute('aria-valuemax')).toBe('100')
 
       // readOnly preserves focusability and blocks native value-changing key defaults
-      const input0 = inputs[0]! as HTMLInputElement
+      const input0 = inputs[0]!
       input0.focus()
       expect(document.activeElement).toBe(input0)
       const kd = new KeyboardEvent('keydown', {
@@ -508,7 +508,7 @@ describe('p1 Core Display & Form Controls', () => {
       ))
       flush()
 
-      const form = screen.getByTestId('slider-reset-form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('slider-reset-form')
       const inputs = form.querySelectorAll<HTMLInputElement>('input[type="range"]')
       expect(inputs[0]!.defaultValue).toBe('25')
       expect(inputs[1]!.defaultValue).toBe('72')

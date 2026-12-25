@@ -91,7 +91,6 @@ export function MenuLinkItem(props: MenuLinkItemProps): JSX.Element {
   return (
     <Render
       defaultTag="a"
-      state={state}
       id={id()}
       role="menuitem"
       aria-selected={ariaSelected()}
@@ -99,6 +98,7 @@ export function MenuLinkItem(props: MenuLinkItemProps): JSX.Element {
       hidden={!isVisible() ? true : undefined}
       data-highlighted={highlighted()}
       {...rest}
+      state={state}
       ref={[props.ref, (node) => setEl(node)]}
       onClick={composeHandlers(props.onClick, handleClick)}
       onKeyDown={composeHandlers(props.onKeyDown, (event) => {

@@ -52,7 +52,7 @@ describe('<FileField.Root />', () => {
       flush()
 
       const root = screen.getByTestId('root')
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
 
       expect(root.hasAttribute('data-empty')).toBe(true)
       expect(input.type).toBe('file')
@@ -76,7 +76,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const clickSpy = vi.spyOn(input, 'click')
 
       fireEvent.click(screen.getByRole('button', { name: 'Upload' }))
@@ -101,7 +101,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const singleInput = screen.getByTestId('single-input') as HTMLInputElement
+      const singleInput = screen.getByTestId<HTMLInputElement>('single-input')
       selectFilesOnInput(singleInput, [fileA])
       expect(screen.getByText('a.txt')).toBeTruthy()
 
@@ -124,7 +124,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const multiInput = screen.getByTestId('multi-input') as HTMLInputElement
+      const multiInput = screen.getByTestId<HTMLInputElement>('multi-input')
       selectFilesOnInput(multiInput, [fileA])
       selectFilesOnInput(multiInput, [fileB])
       expect(screen.getByText('a.txt')).toBeTruthy()
@@ -142,7 +142,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      selectFilesOnInput(screen.getByTestId('input') as HTMLInputElement, [])
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('input'), [])
       expect(onValueChange).not.toHaveBeenCalled()
       expect(onReject).not.toHaveBeenCalled()
     })
@@ -168,7 +168,7 @@ describe('<FileField.Root />', () => {
       flush()
 
       expect(screen.getByText('a.txt')).toBeTruthy()
-      selectFilesOnInput(screen.getByTestId('input') as HTMLInputElement, [fileB])
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('input'), [fileB])
       expect(screen.getByText('b.txt')).toBeTruthy()
       expect(files()).toEqual([fileB])
 
@@ -195,7 +195,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       expect(input.getAttribute('accept')).toBe('image/*,.pdf')
 
       const png = createTestFile('photo.png', 500, 'image/png')
@@ -232,7 +232,7 @@ describe('<FileField.Root />', () => {
       const mozFile = createTestFile('moz-dropped', 100, 'application/x-moz-file')
       const badFile = createTestFile('script.sh', 100, 'text/x-shellscript')
 
-      selectFilesOnInput(screen.getByTestId('input-1') as HTMLInputElement, [
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('input-1'), [
         upperPng,
         jsonFile,
         archive,
@@ -252,7 +252,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      selectFilesOnInput(screen.getByTestId('input-2') as HTMLInputElement, [badFile])
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('input-2'), [badFile])
       expect(onValueChangeAll.mock.calls[0]?.[0]).toEqual([badFile])
     })
 
@@ -280,7 +280,7 @@ describe('<FileField.Root />', () => {
       const exactMax = createTestFile('max.txt', 1000, 'text/plain')
       const aboveMax = createTestFile('huge.txt', 1001, 'text/plain')
 
-      selectFilesOnInput(screen.getByTestId('input') as HTMLInputElement, [
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('input'), [
         emptyFile,
         belowMin,
         exactMin,
@@ -314,7 +314,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      selectFilesOnInput(screen.getByTestId('single-input') as HTMLInputElement, [f1, f2])
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('single-input'), [f1, f2])
       expect(onValueChange.mock.calls[0]?.[0]).toEqual([f1])
       expect(onReject.mock.calls[0]?.[0]).toEqual([{ file: f2, reason: 'too-many-files' }])
       single.unmount()
@@ -338,7 +338,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const multiInput = screen.getByTestId('multi-input') as HTMLInputElement
+      const multiInput = screen.getByTestId<HTMLInputElement>('multi-input')
       selectFilesOnInput(multiInput, [f1])
       selectFilesOnInput(multiInput, [f2, f3])
 
@@ -361,7 +361,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      selectFilesOnInput(screen.getByTestId('zero-input') as HTMLInputElement, [f1])
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('zero-input'), [f1])
       expect(onValueChange).not.toHaveBeenCalled()
       expect(onReject.mock.calls[0]?.[0]).toEqual([{ file: f1, reason: 'too-many-files' }])
     })
@@ -394,7 +394,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      selectFilesOnInput(screen.getByTestId('input-1') as HTMLInputElement, [invalid])
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('input-1'), [invalid])
       expect(onReject).toHaveBeenCalledTimes(1)
       expect(onValueChange).not.toHaveBeenCalled()
       expect(screen.getByText('existing.png')).toBeTruthy()
@@ -416,7 +416,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      selectFilesOnInput(screen.getByTestId('input-2') as HTMLInputElement, [valid, invalid])
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('input-2'), [valid, invalid])
       expect(onValueChangeCanceled).not.toHaveBeenCalled()
     })
 
@@ -434,7 +434,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       // Same-batch duplicate
       selectFilesOnInput(input, [f1, f1Copy, f1DifferentModified])
       expect(onValueChange).toHaveBeenCalledTimes(1)
@@ -456,7 +456,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const input2 = screen.getByTestId('input-2') as HTMLInputElement
+      const input2 = screen.getByTestId<HTMLInputElement>('input-2')
       selectFilesOnInput(input2, [f1])
       selectFilesOnInput(input2, [f1Copy])
 
@@ -493,7 +493,7 @@ describe('<FileField.Root />', () => {
       const undefFile = createTestFile('undef.txt', 10, 'text/plain')
       const good = createTestFile('public.txt', 10, 'text/plain')
 
-      selectFilesOnInput(screen.getByTestId('input') as HTMLInputElement, [
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('input'), [
         bad,
         emptyMsg,
         undefFile,
@@ -538,10 +538,10 @@ describe('<FileField.Root />', () => {
       flush()
 
       const root = screen.getByTestId('root')
-      const input = screen.getByTestId('input') as HTMLInputElement
-      const trigger = screen.getByTestId('trigger') as HTMLButtonElement
-      const clear = screen.getByTestId('clear') as HTMLButtonElement
-      const del = screen.getByTestId('delete') as HTMLButtonElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
+      const trigger = screen.getByTestId<HTMLButtonElement>('trigger')
+      const clear = screen.getByTestId<HTMLButtonElement>('clear')
+      const del = screen.getByTestId<HTMLButtonElement>('delete')
       const clickSpy = vi.spyOn(input, 'click')
 
       expect(root.hasAttribute('data-disabled')).toBe(true)
@@ -595,10 +595,10 @@ describe('<FileField.Root />', () => {
       flush()
 
       const root = screen.getByTestId('root')
-      const input = screen.getByTestId('input') as HTMLInputElement
-      const trigger = screen.getByTestId('trigger') as HTMLButtonElement
-      const clear = screen.getByTestId('clear') as HTMLButtonElement
-      const del = screen.getByTestId('delete') as HTMLButtonElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
+      const trigger = screen.getByTestId<HTMLButtonElement>('trigger')
+      const clear = screen.getByTestId<HTMLButtonElement>('clear')
+      const del = screen.getByTestId<HTMLButtonElement>('delete')
       const clickSpy = vi.spyOn(input, 'click')
 
       expect(root.hasAttribute('data-readonly')).toBe(true)
@@ -638,7 +638,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const clearBtn = screen.getByRole('button', { name: 'Clear all' }) as HTMLButtonElement
+      const clearBtn = screen.getByRole<HTMLButtonElement>('button', { name: 'Clear all' })
       expect(clearBtn.disabled).toBe(false)
 
       fireEvent.click(screen.getByRole('button', { name: 'Remove one.txt' }))
@@ -695,7 +695,7 @@ describe('<FileField.Root />', () => {
       const trigger = screen.getByTestId('trigger')
       const clear = screen.getByTestId('clear')
       const del = screen.getByTestId('delete')
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const clickSpy = vi.spyOn(input, 'click')
 
       expect(trigger.tagName).toBe('SPAN')
@@ -762,7 +762,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const clickSpy = vi.spyOn(input, 'click')
 
       fireEvent.click(screen.getByRole('button', { name: 'Pick' }))
@@ -796,7 +796,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       expect(input.type).toBe('file')
       expect(input.id).toBe('custom-file-id')
       expect(input.name).toBe('attachments')
@@ -859,7 +859,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       expect(Array.from(input.files ?? [])).toEqual([f1])
 
       // Trigger a change with f2 using the writable files slot so syncInputFiles writes back [f1, f2].
@@ -907,9 +907,9 @@ describe('<FileField.Root />', () => {
       flush()
 
       const root = screen.getByTestId('root')
-      const input = screen.getByTestId('input') as HTMLInputElement
-      const label = screen.getByText('Avatar') as HTMLLabelElement
-      const trigger = screen.getByRole('button', { name: 'Upload' }) as HTMLButtonElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
+      const label = screen.getByText<HTMLLabelElement>('Avatar')
+      const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Upload' })
 
       expect(root.hasAttribute('data-disabled')).toBe(true)
       expect(input.disabled).toBe(true)
@@ -950,7 +950,7 @@ describe('<FileField.Root />', () => {
       expect(root.hasAttribute('data-filled')).toBe(true)
       expect(root.hasAttribute('data-dirty')).toBe(false)
 
-      selectFilesOnInput(screen.getByTestId('input') as HTMLInputElement, [added])
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('input'), [added])
       expect(screen.getByText('added.txt')).toBeTruthy()
       expect(root.hasAttribute('data-dirty')).toBe(true)
 
@@ -978,7 +978,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      selectFilesOnInput(screen.getByTestId('input') as HTMLInputElement, [added])
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('input'), [added])
       expect(onValueChange).toHaveBeenCalledTimes(1)
 
       fireEvent.reset(screen.getByTestId('ext-form'))
@@ -1000,7 +1000,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       expect(input.webkitdirectory).toBe(true)
       expect(input.hasAttribute('webkitdirectory')).toBe(true)
       expect(input.hasAttribute('directory')).toBe(true)
@@ -1026,7 +1026,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const input1 = screen.getByTestId('input-1') as HTMLInputElement
+      const input1 = screen.getByTestId<HTMLInputElement>('input-1')
       selectFilesOnInput(input1, [f1, f2])
       expect(onValueChange).toHaveBeenLastCalledWith([f1, f2], expect.any(Object))
 
@@ -1044,7 +1044,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      const input2 = screen.getByTestId('input-2') as HTMLInputElement
+      const input2 = screen.getByTestId<HTMLInputElement>('input-2')
       selectFilesOnInput(input2, [f1, f2])
       selectFilesOnInput(input2, [f3])
       expect(onValueChange).toHaveBeenLastCalledWith([f1, f2, f3], expect.any(Object))
@@ -1068,7 +1068,7 @@ describe('<FileField.Root />', () => {
       ))
       flush()
 
-      selectFilesOnInput(screen.getByTestId('input') as HTMLInputElement, [
+      selectFilesOnInput(screen.getByTestId<HTMLInputElement>('input'), [
         fileInA,
         fileInB,
         fileInADup,
@@ -1102,7 +1102,7 @@ describe('<FileField.Root />', () => {
       flush()
 
       const liveRegion = screen.getByRole('status')
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
 
       expect(liveRegion.getAttribute('aria-live')).toBe('polite')
       expect(liveRegion.getAttribute('aria-atomic')).toBe('true')
@@ -1161,7 +1161,7 @@ describe('<FileField.Root />', () => {
       flush()
 
       const liveRegion = screen.getByRole('status')
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
 
       selectFilesOnInput(input, [fileA])
       expect(liveRegion.textContent).toBe('Uploaded 1 file(s)')

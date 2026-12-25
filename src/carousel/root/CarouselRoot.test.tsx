@@ -70,8 +70,8 @@ describe('<Carousel.Root />', () => {
     expect(root.style.getPropertyValue('--carousel-count')).toBe('3')
     expect(root.style.getPropertyValue('--carousel-progress')).toBe('0')
 
-    const prev = screen.getByRole('button', { name: 'Prev' }) as HTMLButtonElement
-    const next = screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement
+    const prev = screen.getByRole<HTMLButtonElement>('button', { name: 'Prev' })
+    const next = screen.getByRole<HTMLButtonElement>('button', { name: 'Next' })
     expect(prev.disabled).toBe(true)
     expect(prev.getAttribute('data-disabled')).toBe('')
     expect(next.disabled).toBe(false)
@@ -106,7 +106,7 @@ describe('<Carousel.Root />', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go to slide 4' }))
     expect(screen.getByTestId('slide-3').getAttribute('data-active')).toBe('')
     expect(root.style.getPropertyValue('--carousel-progress')).toBe('1')
-    expect((screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Next' }).disabled).toBe(true)
     expect(onIndexChange).toHaveBeenLastCalledWith(
       3,
       expect.objectContaining({ reason: 'indicator-press' }),
@@ -158,8 +158,8 @@ describe('<Carousel.Root />', () => {
   it('wraps around at ends when loop is enabled and respects step', () => {
     renderCarousel({ slideCount: 4, loop: true, step: 2 })
 
-    const prev = screen.getByRole('button', { name: 'Prev' }) as HTMLButtonElement
-    const next = screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement
+    const prev = screen.getByRole<HTMLButtonElement>('button', { name: 'Prev' })
+    const next = screen.getByRole<HTMLButtonElement>('button', { name: 'Next' })
     expect(prev.disabled).toBe(false)
     expect(next.disabled).toBe(false)
 
@@ -211,10 +211,10 @@ describe('<Carousel.Root />', () => {
     const track = screen.getByTestId('track')
     const slide0 = screen.getByTestId('slide-0')
     const indicatorGroup = screen.getByTestId('indicator-group')
-    const prev = screen.getByRole('button', { name: 'Prev' }) as HTMLButtonElement
-    const next = screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement
-    const indicator = screen.getByRole('button', { name: 'Go to slide 1' }) as HTMLButtonElement
-    const autoplayBtn = screen.getByRole('button', { name: 'Autoplay' }) as HTMLButtonElement
+    const prev = screen.getByRole<HTMLButtonElement>('button', { name: 'Prev' })
+    const next = screen.getByRole<HTMLButtonElement>('button', { name: 'Next' })
+    const indicator = screen.getByRole<HTMLButtonElement>('button', { name: 'Go to slide 1' })
+    const autoplayBtn = screen.getByRole<HTMLButtonElement>('button', { name: 'Autoplay' })
 
     expect(root.getAttribute('data-disabled')).toBe('')
     expect(viewport.getAttribute('data-disabled')).toBe('')
@@ -425,19 +425,16 @@ describe('<Carousel.Root />', () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       writable: true,
-      value: vi.fn<(query: string) => MediaQueryList>(
-        (query: string) =>
-          ({
-            matches: query === '(prefers-reduced-motion: reduce)',
-            media: query,
-            onchange: null,
-            addListener: vi.fn<() => void>(),
-            removeListener: vi.fn<() => void>(),
-            addEventListener: vi.fn<() => void>(),
-            removeEventListener: vi.fn<() => void>(),
-            dispatchEvent: vi.fn<() => boolean>(),
-          }) as unknown as MediaQueryList,
-      ),
+      value: vi.fn<(query: string) => MediaQueryList>((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn<() => void>(),
+        removeListener: vi.fn<() => void>(),
+        addEventListener: vi.fn<() => void>(),
+        removeEventListener: vi.fn<() => void>(),
+        dispatchEvent: vi.fn<() => boolean>(),
+      })),
     })
 
     renderCarousel({ slideCount: 3, autoplay: true, showAutoplayTrigger: true })

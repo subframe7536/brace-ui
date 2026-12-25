@@ -259,7 +259,7 @@ describe('<Tabs.Panel />', () => {
         width: 100,
         height: 40,
         toJSON: () => ({}),
-      } as DOMRect)
+      })
     }
 
     fireEvent.click(tab2!)

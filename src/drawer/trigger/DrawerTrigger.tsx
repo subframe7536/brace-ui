@@ -24,7 +24,7 @@ export interface DrawerTriggerProps<Payload = unknown> extends Omit<
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)
  */
 export function DrawerTrigger<Payload = unknown>(props: DrawerTriggerProps<Payload>): JSX.Element {
-  return <DialogTrigger {...(props as DialogTriggerProps<Payload>)} />
+  return <DialogTrigger {...props} />
 }
 
 export namespace DrawerTrigger {

@@ -136,7 +136,7 @@ export function TreeGroup<T = unknown>(props: TreeGroupProps<T>): JSX.Element {
             : undefined
         }
         data-ending-style={collapsible.transitionStatus() === 'ending' ? '' : undefined}
-        ref={[props.ref, (el) => panel.setPanelEl(el as HTMLElement)]}
+        ref={[props.ref, (el) => panel.setPanelEl(el)]}
       >
         {renderChildren()}
       </Render>

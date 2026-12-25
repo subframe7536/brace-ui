@@ -54,12 +54,12 @@ export function renderOverlayChildren<Payload>(
   isDirectFunction = false,
 ): JSX.Element {
   if (typeof children !== 'function') {
-    return children as JSX.Element
+    return children
   }
   if (!isDirectFunction && children.length === 0) {
     return children as JSX.Element
   }
-  const renderFn = children as (props: { payload: Payload | undefined }) => JSX.Element
+  const renderFn = children
   if (!untrackSetup) {
     return renderFn({
       get payload() {

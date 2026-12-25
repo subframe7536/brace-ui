@@ -46,13 +46,13 @@ export interface TabsRootProps extends BaseUIComponentProps<'div', TabsRootState
    * The value of the currently active `Tab`. Use when the component is controlled.
    * When the value is `null`, no Tab will be active.
    */
-  value?: TabsTabValue | undefined
+  value?: TabsTabValue
   /**
    * The default value. Use when the component is not controlled.
    * When the value is `null`, no Tab will be active.
    * @default 0
    */
-  defaultValue?: TabsTabValue | undefined
+  defaultValue?: TabsTabValue
   /**
    * The component orientation (layout flow direction).
    * @default 'horizontal'
@@ -82,8 +82,8 @@ export interface TabsRootProps extends BaseUIComponentProps<'div', TabsRootState
 }
 
 function computeActivationDirection(
-  oldValue: TabsTabValue | null,
-  newValue: TabsTabValue | null,
+  oldValue: TabsTabValue,
+  newValue: TabsTabValue,
   orientation: TabsRootOrientation,
   tabsByValue: ReadonlyMap<TabsTabValue, TabsTabRegistration>,
 ): TabsTabActivationDirection {
@@ -302,7 +302,7 @@ export function TabsRoot(props: TabsRootProps): JSX.Element {
       let hasSelected = false
       let selectedDisabled = false
       let hasFirstEnabled = false
-      let firstEnabledTabValue: TabsTabValue | undefined
+      let firstEnabledTabValue: TabsTabValue
 
       for (let i = 0; i < count; i += 1) {
         const tab = currentTabs[i]!

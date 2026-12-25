@@ -95,7 +95,7 @@ export function Toggle<Value extends string = string>(props: ToggleProps<Value>)
     },
   })
 
-  const [toggleRef, el] = createElementRegistrationRef<HTMLElement>((node) => {
+  const [toggleRef, el] = createElementRegistrationRef((node) => {
     if (toolbarManaged && toolbarRoot) {
       return toolbarRoot.registerItem(toolbarCompositeItem)
     }

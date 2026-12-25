@@ -45,7 +45,7 @@ describe('<Pagination.Item />', () => {
       </Pagination.Root>
     ))
 
-    const button = screen.getByRole('button', { name: '2' }) as HTMLButtonElement
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: '2' })
     expect(button.disabled).toBe(false)
     expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(button.getAttribute('data-disabled')).toBe('')
@@ -112,7 +112,7 @@ describe('<Pagination.Item />', () => {
       </Pagination.Root>
     ))
 
-    const item5 = screen.getByTestId('p-5') as HTMLButtonElement
+    const item5 = screen.getByTestId<HTMLButtonElement>('p-5')
     expect(item5.disabled).toBe(true)
     fireEvent.click(item5)
     expect(onPageChange).not.toHaveBeenCalled()

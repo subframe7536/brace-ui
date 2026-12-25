@@ -73,7 +73,7 @@ export function ScrollAreaContent(props: ScrollAreaContentProps): JSX.Element {
       ref={[
         props.ref,
         (el) => {
-          setContentEl(el as HTMLDivElement)
+          setContentEl(el)
         },
       ]}
       baseClass={SCROLL_AREA_CONTENT_CLASS_NAME}

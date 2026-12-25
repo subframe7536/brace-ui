@@ -1945,8 +1945,8 @@ describe('<RadioGroup />', () => {
       flush()
 
       const form = container.querySelector('form') as HTMLFormElement
-      const fsB = screen.getByTestId('fs-b') as HTMLFieldSetElement
-      const fsC = screen.getByTestId('fs-c') as HTMLFieldSetElement
+      const fsB = screen.getByTestId<HTMLFieldSetElement>('fs-b')
+      const fsC = screen.getByTestId<HTMLFieldSetElement>('fs-c')
       const radioC = screen.getByRole('radio', { name: 'Option C' })
 
       // Initially only disabled A is checked -> invalid
@@ -1999,7 +1999,7 @@ describe('<RadioGroup />', () => {
       flush()
 
       const form = container.querySelector('form') as HTMLFormElement
-      const fsB = screen.getByTestId('barred-fs-b') as HTMLFieldSetElement
+      const fsB = screen.getByTestId<HTMLFieldSetElement>('barred-fs-b')
       const inputB = fsB.querySelector('input[type="radio"]') as HTMLInputElement
       const radioC = screen.getByRole('radio', { name: 'Option C' })
 
@@ -2070,8 +2070,8 @@ describe('<RadioGroup />', () => {
       expect(nonNativeB.getAttribute('aria-checked')).toBe('false')
       expect(onValueChange).not.toHaveBeenCalled()
 
-      const nativeX = screen.getByRole('radio', { name: 'Native X' }) as HTMLButtonElement
-      const nativeY = screen.getByRole('radio', { name: 'Native Y' }) as HTMLButtonElement
+      const nativeX = screen.getByRole<HTMLButtonElement>('radio', { name: 'Native X' })
+      const nativeY = screen.getByRole<HTMLButtonElement>('radio', { name: 'Native Y' })
       expect(nativeX.disabled).toBe(true)
       expect(nativeX.getAttribute('tabindex')).toBe('-1')
       expect(nativeY.getAttribute('tabindex')).toBe('0')
@@ -2403,7 +2403,7 @@ describe('<RadioGroup />', () => {
         <RadioGroup
           defaultValue="a"
           disabled={allDisabled()}
-          inputRef={useSecondSet() ? ([ref3, ref4] as any) : ([ref1, ref2] as any)}
+          inputRef={useSecondSet() ? [ref3, ref4] : [ref1, ref2]}
         >
           <Radio.Root value="a" aria-label="A" />
           <Radio.Root value="b" aria-label="B" />
@@ -2473,7 +2473,7 @@ describe('<RadioGroup />', () => {
       ))
       flush()
 
-      const nativeRadio = screen.getByLabelText('Native') as HTMLInputElement
+      const nativeRadio = screen.getByLabelText<HTMLInputElement>('Native')
       nativeRadio.click()
       flush()
 
@@ -2522,7 +2522,7 @@ describe('<RadioGroup />', () => {
         ))
         flush()
 
-        const form = screen.getByTestId('native-form') as HTMLFormElement
+        const form = screen.getByTestId<HTMLFormElement>('native-form')
         expect(form.checkValidity()).toBe(true)
 
         // Disable selected item B -> must immediately invalidate in the same task after flush()

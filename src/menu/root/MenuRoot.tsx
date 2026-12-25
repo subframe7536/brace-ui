@@ -396,7 +396,7 @@ export function MenuRootInternal<Payload = unknown>(
         return
       }
       if (!nextOpen && hasFilter && untrack(query) !== '') {
-        setQueryState('', createChangeEventDetails('popup-close', undefined) as any)
+        setQueryState('', createChangeEventDetails<'popup-close'>('popup-close', undefined))
       }
       props.onOpenChangeComplete?.(nextOpen)
     },
@@ -510,7 +510,7 @@ export function MenuRootInternal<Payload = unknown>(
     props.triggerId !== undefined ? props.triggerId : activeTriggerId(),
   )
 
-  const highlightProjection = createHighlightProjection<string>()
+  const highlightProjection = createHighlightProjection()
   const highlightedItemId = highlightProjection.activeKey
 
   createEffect(
@@ -916,12 +916,8 @@ export function MenuRootInternal<Payload = unknown>(
           getSide: () => untrack(side),
           // A submenu's parent menus share its root id, so only its own subtree counts as arrived.
           isInsideTarget: (target, anchor) =>
-            Boolean(
-              (isNode(target) && containsComposed(anchor, target)) ||
-              (untrack(parent).type === 'menu'
-                ? containsInSubtree(target)
-                : containsInTree(target)),
-            ),
+            (isNode(target) && containsComposed(anchor, target)) ||
+            (untrack(parent).type === 'menu' ? containsInSubtree(target) : containsInTree(target)),
           onEnterInside: cancelHoverClose,
           onExitSafeArea: startCloseTimer,
         })

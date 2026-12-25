@@ -46,7 +46,7 @@ function mockRect(el: HTMLElement, rect: Partial<DOMRect>): void {
     toJSON() {
       return this
     },
-  } as DOMRect)
+  })
 }
 
 describe('<ScrollArea.Scrollbar /> & <ScrollArea.Thumb />', () => {

@@ -57,7 +57,7 @@ export function ScrollAreaCorner(props: ScrollAreaCornerProps): JSX.Element {
         ref={[
           props.ref,
           (el) => {
-            cornerEl = el as HTMLDivElement
+            cornerEl = el
             root.setCornerElement(cornerEl)
           },
         ]}

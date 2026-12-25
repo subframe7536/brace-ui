@@ -26,35 +26,33 @@ function mockCarouselGeometry(viewport: HTMLDivElement, slides: Array<HTMLElemen
     },
     configurable: true,
   })
-  viewport.scrollTo = scrollToSpy as unknown as typeof viewport.scrollTo
-  viewport.getBoundingClientRect = () =>
-    ({
-      left: 0,
-      right: width,
-      top: 0,
-      bottom: 200,
-      width,
-      height: 200,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    }) as DOMRect
+  viewport.scrollTo = scrollToSpy
+  viewport.getBoundingClientRect = () => ({
+    left: 0,
+    right: width,
+    top: 0,
+    bottom: 200,
+    width,
+    height: 200,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  })
 
   slides.forEach((slide, idx) => {
     Object.defineProperty(slide, 'offsetLeft', { value: idx * width, configurable: true })
     Object.defineProperty(slide, 'offsetWidth', { value: width, configurable: true })
-    slide.getBoundingClientRect = () =>
-      ({
-        left: idx * width - scrollLeft,
-        right: (idx + 1) * width - scrollLeft,
-        top: 0,
-        bottom: 200,
-        width,
-        height: 200,
-        x: idx * width - scrollLeft,
-        y: 0,
-        toJSON: () => ({}),
-      }) as DOMRect
+    slide.getBoundingClientRect = () => ({
+      left: idx * width - scrollLeft,
+      right: (idx + 1) * width - scrollLeft,
+      top: 0,
+      bottom: 200,
+      width,
+      height: 200,
+      x: idx * width - scrollLeft,
+      y: 0,
+      toJSON: () => ({}),
+    })
   })
 
   return {
@@ -88,7 +86,7 @@ describe('carousel controlled index reconciliation (F6)', () => {
     ))
     flush()
 
-    const viewport = screen.getByTestId('vp') as HTMLDivElement
+    const viewport = screen.getByTestId<HTMLDivElement>('vp')
     const slides = [screen.getByTestId('s0'), screen.getByTestId('s1'), screen.getByTestId('s2')]
     const geo = mockCarouselGeometry(viewport, slides)
 
@@ -147,7 +145,7 @@ describe('carousel controlled index reconciliation (F6)', () => {
     ))
     flush()
 
-    const viewport = screen.getByTestId('vp') as HTMLDivElement
+    const viewport = screen.getByTestId<HTMLDivElement>('vp')
     const slides = [screen.getByTestId('s0'), screen.getByTestId('s1'), screen.getByTestId('s2')]
     const geo = mockCarouselGeometry(viewport, slides)
 
@@ -205,7 +203,7 @@ describe('carousel controlled index reconciliation (F6)', () => {
     ))
     flush()
 
-    const viewport = screen.getByTestId('vp') as HTMLDivElement
+    const viewport = screen.getByTestId<HTMLDivElement>('vp')
     const slides = [screen.getByTestId('s0'), screen.getByTestId('s1'), screen.getByTestId('s2')]
     const geo = mockCarouselGeometry(viewport, slides)
 
@@ -222,7 +220,7 @@ describe('carousel controlled index reconciliation (F6)', () => {
         queuedTarget = target
       },
     )
-    viewport.scrollTo = asyncScrollTo as unknown as typeof viewport.scrollTo
+    viewport.scrollTo = asyncScrollTo
 
     // Same-task 0 -> 1 -> 0 while physical scrollLeft is still 0 (parent accepts onIndexChange)
     setIndex(1)

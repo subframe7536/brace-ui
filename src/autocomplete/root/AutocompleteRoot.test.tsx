@@ -9,7 +9,7 @@ import { Autocomplete } from '../index'
 const FRUITS = ['Apple', 'Apricot', 'Banana', 'Blueberry', 'Cherry', 'Date']
 const TAGS = ['SolidJS', 'TypeScript', 'Vitest', 'Floating UI']
 
-interface TestAutocompleteProps extends Omit<Autocomplete.Root.Props<any>, 'children'> {
+interface TestAutocompleteProps extends Omit<Autocomplete.Root.Props, 'children'> {
   inputProps?: Autocomplete.Input.Props
   withTrigger?: boolean
   withClear?: boolean
@@ -78,7 +78,7 @@ describe('<Autocomplete.Root />', () => {
           onItemHighlighted={highlight}
         />
       ))
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'a' } })
       fireEvent.mouseMove(screen.getByText('Avocado'))
       expect(input.value).toBe('a')
@@ -101,7 +101,7 @@ describe('<Autocomplete.Root />', () => {
   it('restarts autoHighlight after editing the same trimmed query', () => {
     const [items, setItems] = createSignal(['Apple', 'Apricot'])
     render(() => <TestAutocomplete open items={items()} filter={null} autoHighlight />)
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
     fireEvent.input(input, { target: { value: 'ap' } })
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.keyDown(input, { key: 'ArrowUp' })
@@ -159,7 +159,7 @@ describe('<Autocomplete.Root />', () => {
           <TestAutocomplete onValueChange={change} />
         </Field.Root>
       ))
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.name).toBe('addressLine1')
       fireEvent.input(input, { target: { value: '1 Test St' } })
       const hidden = container.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!
@@ -177,7 +177,7 @@ describe('<Autocomplete.Root />', () => {
     (mode) => {
       const [items, setItems] = createSignal(['Apple', 'Apricot', 'Banana'])
       render(() => <TestAutocomplete defaultOpen mode={mode} items={items()} />)
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       expect(input.value).toBe('Apricot')
@@ -189,7 +189,7 @@ describe('<Autocomplete.Root />', () => {
   )
   it('ignores an Enter that commits composition text', () => {
     render(() => <TestAutocomplete defaultOpen autoHighlight="always" />)
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
     fireEvent.compositionStart(input)
     fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
     expect(input.value).toBe('')
@@ -199,14 +199,14 @@ describe('<Autocomplete.Root />', () => {
     it('renders empty input by default when uncontrolled', () => {
       render(() => <TestAutocomplete />)
       flush()
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('')
     })
 
     it('initializes uncontrolled input with defaultValue', () => {
       render(() => <TestAutocomplete defaultValue="Ban" defaultOpen />)
       flush()
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('Ban')
       expect(screen.getByRole('option', { name: 'Banana' })).toBeTruthy()
       expect(screen.queryByRole('option', { name: 'Apple' })).toBeNull()
@@ -217,7 +217,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={TAGS} onValueChange={onValueChange} withEmpty />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'so' } })
       flush()
 
@@ -247,7 +247,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('Vi')
       expect(screen.getByRole('option', { name: 'Vitest' })).toBeTruthy()
       expect(screen.queryByRole('option', { name: 'SolidJS' })).toBeNull()
@@ -263,7 +263,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete value={val()} defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('App')
       expect(screen.getByRole('option', { name: 'Apple' })).toBeTruthy()
 
@@ -278,7 +278,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete value={null as unknown as string} defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('')
       expect(screen.getAllByRole('option')).toHaveLength(FRUITS.length)
     })
@@ -288,7 +288,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultValue="Apple" onValueChange={onValueChange} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: '' } })
       flush()
 
@@ -307,7 +307,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.click(screen.getByRole('option', { name: 'Apple' }))
       flush()
 
@@ -323,7 +323,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('Banana')
 
       fireEvent.click(screen.getByTestId('clear'))
@@ -341,7 +341,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete value="Cherry" onValueChange={onValueChange} defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'Ch' } })
       flush()
 
@@ -355,7 +355,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.getAttribute('aria-autocomplete')).toBe('list')
 
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -370,7 +370,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={TAGS} mode="both" defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.getAttribute('aria-autocomplete')).toBe('both')
 
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -386,7 +386,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={TAGS} mode="both" defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(input.value).toBe('SolidJS')
@@ -409,7 +409,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(input.value).toBe('SolidJS')
@@ -423,7 +423,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={TAGS} mode="both" />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 't' } })
       flush()
       expect(input.value).toBe('t')
@@ -437,7 +437,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete mode="inline" />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.getAttribute('aria-autocomplete')).toBe('inline')
 
       fireEvent.input(input, { target: { value: 'xyz' } })
@@ -453,7 +453,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete mode="none" />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.getAttribute('aria-autocomplete')).toBe('none')
 
       fireEvent.input(input, { target: { value: 'xyz' } })
@@ -470,7 +470,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete mode="both" readOnly={isReadOnly()} defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(input.value).toBe('Apple')
@@ -486,7 +486,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete mode="both" defaultOpen onValueChange={onValueChange} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(input.value).toBe('Apple')
@@ -529,7 +529,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(input.value).toBe('First Item')
@@ -541,7 +541,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'AP' } })
       flush()
 
@@ -556,7 +556,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete filter={startsWithFilter} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'b' } })
       flush()
 
@@ -571,7 +571,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete filter={null} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'zzzzz' } })
       flush()
 
@@ -582,7 +582,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete mode="both" />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'ap' } })
       flush()
       expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Apple', 'Apricot'])
@@ -599,7 +599,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete mode="inline" filter={customFilter} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'app' } })
       flush()
 
@@ -612,7 +612,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete mode="none" filter={customFilter} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'app' } })
       flush()
 
@@ -644,7 +644,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete withEmpty />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'nonexistent' } })
       flush()
 
@@ -656,7 +656,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={['Café', 'Croissant', 'Éclair']} locale="fr" />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'cafe' } })
       flush()
 
@@ -669,7 +669,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'ap' } })
       flush()
 
@@ -682,7 +682,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete autoHighlight />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'ap' } })
       flush()
 
@@ -700,7 +700,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete autoHighlight />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'ch' } })
       flush()
 
@@ -712,7 +712,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete autoHighlight openOnInputClick />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.click(input)
       flush()
 
@@ -731,7 +731,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.click(input)
       flush()
 
@@ -765,7 +765,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete autoHighlight />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'ban' } })
       flush()
       expect(screen.getByRole('option', { name: 'Banana' }).hasAttribute('data-highlighted')).toBe(
@@ -783,7 +783,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete autoHighlight withEmpty />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'ap' } })
       flush()
       expect(input.getAttribute('aria-activedescendant')).toBeTruthy()
@@ -812,7 +812,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={asyncItems()} autoHighlight />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'ap' } })
       flush()
       expect(screen.queryAllByRole('option')).toHaveLength(0)
@@ -829,7 +829,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={asyncItems()} autoHighlight="always" inline />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       input.focus()
       flush()
 
@@ -874,7 +874,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete keepHighlight defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       const banana = screen.getByRole('option', { name: 'Banana' })
       fireEvent.mouseMove(banana)
       flush()
@@ -893,7 +893,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       const banana = screen.getByRole('option', { name: 'Banana' })
       fireEvent.mouseMove(banana)
       flush()
@@ -915,7 +915,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultOpen onItemHighlighted={onItemHighlighted} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
 
@@ -1009,7 +1009,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultOpen onItemHighlighted={onItemHighlighted} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(onItemHighlighted).toHaveBeenLastCalledWith('Apple', expect.anything())
@@ -1035,7 +1035,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       fireEvent.keyDown(input, { key: 'Enter' })
@@ -1059,7 +1059,7 @@ describe('<Autocomplete.Root />', () => {
       fireEvent.click(screen.getByRole('option', { name: 'Banana' }))
       flush()
 
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Banana')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Banana')
       expect(handleSubmit).not.toHaveBeenCalled()
     })
 
@@ -1077,7 +1077,7 @@ describe('<Autocomplete.Root />', () => {
       fireEvent.click(screen.getByRole('option', { name: 'Banana' }))
       flush()
 
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Banana')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Banana')
       expect(handleSubmit).toHaveBeenCalledTimes(1)
     })
 
@@ -1092,7 +1092,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       fireEvent.keyDown(input, { key: 'Enter' })
@@ -1252,7 +1252,7 @@ describe('<Autocomplete.Root />', () => {
 
       fireEvent.click(screen.getByRole('option', { name: 'Banana' }))
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Banana')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Banana')
       expect(screen.getByRole('listbox')).toBeTruthy()
     })
 
@@ -1493,7 +1493,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete onOpenChange={onOpenChange} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
 
@@ -1509,7 +1509,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete onOpenChange={onOpenChange} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowUp' })
       flush()
 
@@ -1524,7 +1524,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={['A', 'B', 'C']} defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('option', { name: 'A' }).hasAttribute('data-highlighted')).toBe(true)
@@ -1561,7 +1561,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={['A', 'B']} loopFocus={false} defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -1577,7 +1577,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={['Apple', 'Disabled', 'Banana']} defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
@@ -1595,7 +1595,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultOpen defaultValue="ap" />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
@@ -1622,7 +1622,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultOpen onOpenChange={onOpenChange} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'Escape' })
       flush()
 
@@ -1637,7 +1637,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'Ban' } })
       flush()
       expect(screen.getByRole('listbox')).toBeTruthy()
@@ -1652,7 +1652,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -1668,7 +1668,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
 
@@ -1692,7 +1692,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       const outside = screen.getByTestId('outside')
       fireEvent.blur(input, { relatedTarget: outside })
       flush()
@@ -1716,7 +1716,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       input.focus()
       fireEvent.input(input, { target: { value: 'ap' } })
       expect(screen.getByRole('listbox')).toBeTruthy()
@@ -1747,7 +1747,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultOpen withTrigger />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       const trigger = screen.getByTestId('trigger')
       fireEvent.blur(input, { relatedTarget: trigger })
       flush()
@@ -1760,7 +1760,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete onValueChange={onValueChange} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.compositionStart(input, { target: { value: '' } })
       fireEvent.input(input, { target: { value: 'a' } })
       fireEvent.input(input, { target: { value: 'ap' } })
@@ -1780,7 +1780,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown', isComposing: true })
       flush()
 
@@ -1800,7 +1800,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'Escape' })
       flush()
 
@@ -1813,7 +1813,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete disabled openOnInputClick withTrigger />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.disabled).toBe(true)
       expect(input.hasAttribute('data-disabled')).toBe(true)
 
@@ -1843,7 +1843,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete readOnly mode="both" />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.readOnly).toBe(true)
       expect(input.getAttribute('aria-readonly')).toBe('true')
       expect(input.getAttribute('aria-autocomplete')).toBe('none')
@@ -1855,7 +1855,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete readOnly defaultValue="Apple" onValueChange={onValueChange} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('listbox')).toBeTruthy()
@@ -1869,7 +1869,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete readOnly mode="both" defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
 
@@ -1900,7 +1900,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={items} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'yellow' } })
       flush()
 
@@ -1923,7 +1923,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'jap' } })
       flush()
 
@@ -1938,7 +1938,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={items} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'beta' } })
       flush()
 
@@ -1981,7 +1981,7 @@ describe('<Autocomplete.Root />', () => {
       expect(screen.getByText('Citrus')).toBeTruthy()
       expect(screen.getByText('Berries')).toBeTruthy()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'berry' } })
       flush()
 
@@ -2133,7 +2133,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.getAttribute('form')).toBe('external-form')
     })
 
@@ -2145,12 +2145,12 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'Cherry' } })
       flush()
       expect(input.value).toBe('Cherry')
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       flush()
       expect(input.value).toBe('Apple')
     })
@@ -2163,7 +2163,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.required).toBe(true)
       expect(input.getAttribute('aria-required')).toBe('true')
       expect(input.hasAttribute('data-required')).toBe(true)
@@ -2178,7 +2178,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'Enter' })
       flush()
 
@@ -2250,7 +2250,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.disabled).toBe(true)
       expect(input.hasAttribute('data-disabled')).toBe(true)
     })
@@ -2264,7 +2264,7 @@ describe('<Autocomplete.Root />', () => {
       flush()
 
       const field = screen.getByTestId('field')
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(field.hasAttribute('data-touched')).toBe(false)
       expect(input.hasAttribute('data-touched')).toBe(false)
 
@@ -2285,7 +2285,7 @@ describe('<Autocomplete.Root />', () => {
       flush()
 
       const field = screen.getByTestId('field')
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(field.hasAttribute('data-dirty')).toBe(false)
 
       fireEvent.input(input, { target: { value: 'Banana' } })
@@ -2307,7 +2307,7 @@ describe('<Autocomplete.Root />', () => {
       flush()
 
       const field = screen.getByTestId('field')
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(field.hasAttribute('data-filled')).toBe(false)
 
       fireEvent.input(input, { target: { value: 'a' } })
@@ -2340,7 +2340,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.hasAttribute('data-focused')).toBe(false)
 
       fireEvent.focus(input)
@@ -2376,7 +2376,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.focus(input)
       fireEvent.blur(input)
       flush()
@@ -2393,7 +2393,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.focus(input)
       fireEvent.blur(input)
       flush()
@@ -2451,7 +2451,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.hasAttribute('data-list-empty')).toBe(false)
 
       fireEvent.input(input, { target: { value: 'no-match' } })
@@ -2494,7 +2494,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.classList.contains('ac-closed')).toBe(true)
 
       fireEvent.click(input)
@@ -2660,7 +2660,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.click(screen.getByRole('option', { name: 'Two' }))
       flush()
       expect(input.value).toBe('Two')
@@ -2688,7 +2688,7 @@ describe('<Autocomplete.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('option', { name: 'First' }).hasAttribute('data-highlighted')).toBe(
@@ -2700,7 +2700,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.click(screen.getByRole('option', { name: 'Apple' }))
       flush()
       expect(screen.queryByRole('listbox')).toBeNull()
@@ -2741,7 +2741,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: '  cherry  ' } })
       flush()
 
@@ -2792,7 +2792,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete onValueChange={onValueChange} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.change(input, { target: { value: 'Date' } })
       flush()
 
@@ -2806,7 +2806,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultValue="Apple" withClear />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.click(screen.getByTestId('clear'))
       flush()
 
@@ -2817,7 +2817,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultValue="Ap" defaultOpen withClear />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('option', { name: 'Apple' }).hasAttribute('data-highlighted')).toBe(
@@ -2842,7 +2842,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete mode="inline" defaultValue="Ap" defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('Ap')
 
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -2861,7 +2861,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete items={['First', 'Middle', 'Last']} defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowUp' })
       flush()
 
@@ -2874,7 +2874,7 @@ describe('<Autocomplete.Root />', () => {
       render(() => <TestAutocomplete defaultValue="a" defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'End' })
       flush()
 
@@ -2918,10 +2918,10 @@ describe('audit D1: submitOnItemClick commits selection before submit', () => {
     fireEvent.click(screen.getByText('apple'))
     flush()
     expect(submitted).toEqual(['apple'])
-    expect((getByRole('combobox') as HTMLInputElement).value).toBe('apple')
+    expect(getByRole<HTMLInputElement>('combobox').value).toBe('apple')
 
     // Reopen and select via ArrowDown + Enter
-    const input = getByRole('combobox') as HTMLInputElement
+    const input = getByRole<HTMLInputElement>('combobox')
     fireEvent.input(input, { target: { value: 'ap' } })
     flush()
     fireEvent.keyDown(input, { key: 'ArrowDown' })

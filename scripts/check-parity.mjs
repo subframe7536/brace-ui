@@ -194,7 +194,7 @@ function walkFiles(dir, prefix = '') {
       results.push(rel)
     }
   }
-  return results.sort()
+  return results.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 }
 
 // ---------------------------------------------------------------------------
@@ -359,7 +359,7 @@ function parseIndexModules(indexPath) {
       }
     }
   }
-  return [...modules].sort()
+  return [...modules].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 }
 
 function parseExportedNames(filePath) {
@@ -367,7 +367,7 @@ function parseExportedNames(filePath) {
   if (!info) {
     return []
   }
-  return [...info.valueExports].sort()
+  return [...info.valueExports].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 }
 
 function parseExportedTypes(filePath) {
@@ -378,9 +378,9 @@ function parseExportedTypes(filePath) {
   const typeAllSources = info.exportAlls
     .filter((exp) => exp.isType && !exp.exportedAs)
     .map((exp) => exp.source)
-    .sort()
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
   return {
-    namedTypes: [...info.typeExports].sort(),
+    namedTypes: [...info.typeExports].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
     typeAllSources,
   }
 }
@@ -435,7 +435,7 @@ function getNamespaceMembers(filePath, symbolName, visited = new Set()) {
     }
   }
 
-  return { hasNamespace, members: [...members].sort() }
+  return { hasNamespace, members: [...members].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) }
 }
 
 /**
@@ -903,7 +903,11 @@ function getComponentTypeInfo(filePath, localName, kind /* 'Props' | 'State' */)
       keys.add(k)
     }
   }
-  return { found: nodes.length > 0, keys: [...keys].sort(), extendsBaseUI }
+  return {
+    found: nodes.length > 0,
+    keys: [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    extendsBaseUI,
+  }
 }
 
 function getModulePartSources(modDir) {
@@ -1065,7 +1069,7 @@ function analyzeTestFile(filePath) {
     skippedCount,
     conformanceCount,
     describes,
-    propGroups: [...propGroups].sort(),
+    propGroups: [...propGroups].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
     testTitles,
   }
 }
@@ -1292,7 +1296,7 @@ function checkDocsExamples(mod, docSubdir, docSlug, docContent) {
         .readdirSync(baseDemosDir, { withFileTypes: true })
         .filter((e) => e.isDirectory() && !e.name.startsWith('_'))
         .map((e) => e.name)
-        .sort()
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     : []
 
   const localDemoFiles = fs.existsSync(localDemosDir)
@@ -1336,12 +1340,12 @@ function checkDocsExamples(mod, docSubdir, docSlug, docContent) {
     const missingProps = []
 
     if (baseAnalysis && localAnalysis) {
-      for (const part of [...baseAnalysis.parts].sort()) {
+      for (const part of [...baseAnalysis.parts].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
         if (!localAnalysis.parts.has(part)) {
           missingParts.push(part)
         }
       }
-      for (const api of [...baseAnalysis.apis].sort()) {
+      for (const api of [...baseAnalysis.apis].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
         if (REACT_ONLY_DEMO_APIS.has(api)) {
           continue
         }
@@ -1354,7 +1358,7 @@ function checkDocsExamples(mod, docSubdir, docSlug, docContent) {
           continue
         }
         const lProps = localAnalysis.propsByPart.get(part) ?? new Set()
-        for (const p of [...bProps].sort()) {
+        for (const p of [...bProps].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
           const qualifiedProp = `${part}.${p}`
           if (REACT_ONLY_DEMO_PROPS.has(qualifiedProp)) {
             continue
@@ -1691,7 +1695,10 @@ function checkModule(mod, context) {
     }
     const baseEntries = parseAttributeEntries(path.join(baseDir, baseRel))
     const localEntries = parseAttributeEntries(path.join(localDir, localRel))
-    const keyDiff = diffSets([...baseEntries.keys()].sort(), [...localEntries.keys()].sort())
+    const keyDiff = diffSets(
+      [...baseEntries.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+      [...localEntries.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    )
     if (keyDiff.missing.length > 0) {
       missingDataAttrKeys[basename] = keyDiff.missing
     }
@@ -1754,7 +1761,10 @@ function checkModule(mod, context) {
     }
     const baseEntries = parseAttributeEntries(path.join(baseDir, baseRel))
     const localEntries = parseAttributeEntries(path.join(localDir, localRel))
-    const keyDiff = diffSets([...baseEntries.keys()].sort(), [...localEntries.keys()].sort())
+    const keyDiff = diffSets(
+      [...baseEntries.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+      [...localEntries.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    )
     if (keyDiff.missing.length > 0) {
       missingCssVarKeys[basename] = keyDiff.missing
     }
@@ -1813,7 +1823,10 @@ function checkModule(mod, context) {
     localTestMap.set(normalizeTestName(rel), rel)
   }
 
-  const testDiff = diffSets([...baseTestMap.keys()].sort(), [...localTestMap.keys()].sort())
+  const testDiff = diffSets(
+    [...baseTestMap.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    [...localTestMap.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+  )
   if (testDiff.missing.length > 0) {
     issues.push({
       category: 'tests',
@@ -1828,7 +1841,9 @@ function checkModule(mod, context) {
   let localConformanceCount = 0
   const testSuiteDetails = []
 
-  const allTestNames = [...new Set([...baseTestMap.keys(), ...localTestMap.keys()])].sort()
+  const allTestNames = [...new Set([...baseTestMap.keys(), ...localTestMap.keys()])].sort((a, b) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  )
   for (const name of allTestNames) {
     const baseRel = baseTestMap.get(name)
     const localRel = localTestMap.get(name)

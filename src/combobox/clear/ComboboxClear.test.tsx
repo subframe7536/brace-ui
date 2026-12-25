@@ -62,7 +62,7 @@ describe('<Combobox.Clear />', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
     expect(input.value).toBe('App')
 
     fireEvent.click(screen.getByTestId('clear'))
@@ -121,7 +121,7 @@ describe('<Combobox.Clear />', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
     expect(input.value).toBe('Apple')
 
     fireEvent.click(screen.getByTestId('clear'))
@@ -158,7 +158,7 @@ describe('<Combobox.Clear />', () => {
     fireEvent.click(screen.getByTestId('clear'))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
     expect(input.value).toBe('')
   })
 
@@ -231,7 +231,7 @@ describe('<Combobox.Clear />', () => {
     ))
     flush()
 
-    const clear = screen.getByTestId('clear') as HTMLButtonElement
+    const clear = screen.getByTestId<HTMLButtonElement>('clear')
     expect(clear.disabled).toBe(true)
     expect(clear.hasAttribute('data-disabled')).toBe(true)
 
@@ -252,7 +252,7 @@ describe('<Combobox.Clear />', () => {
     ))
     flush()
 
-    const clear = screen.getByTestId('clear') as HTMLButtonElement
+    const clear = screen.getByTestId<HTMLButtonElement>('clear')
     expect(clear.disabled).toBe(true)
     expect(clear.hasAttribute('data-disabled')).toBe(true)
 
@@ -276,7 +276,7 @@ describe('<Combobox.Clear />', () => {
     ))
     flush()
 
-    const clear = screen.getByTestId('clear') as HTMLButtonElement
+    const clear = screen.getByTestId<HTMLButtonElement>('clear')
     fireEvent.click(clear)
     flush()
     expect(onValueChange).not.toHaveBeenCalled()

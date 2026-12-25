@@ -51,7 +51,7 @@ describe('<Accordion.Trigger />', () => {
       </Accordion.Root>
     ))
 
-    const trigger = screen.getByRole('button', { name: 'Trigger' }) as HTMLButtonElement
+    const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Trigger' })
     expect(trigger.disabled).toBe(true)
     expect(trigger.hasAttribute('aria-disabled')).toBe(false)
     expect(trigger.hasAttribute(AccordionTriggerDataAttributes.disabled)).toBe(true)
@@ -69,7 +69,7 @@ describe('<Accordion.Trigger />', () => {
       </Accordion.Root>
     ))
 
-    const trigger = screen.getByRole('button', { name: 'Trigger' }) as HTMLButtonElement
+    const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Trigger' })
     expect(trigger.disabled).toBe(true)
     expect(trigger.hasAttribute(AccordionTriggerDataAttributes.disabled)).toBe(true)
   })

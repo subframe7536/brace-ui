@@ -135,7 +135,7 @@ describe('dialog.Root detached triggers and handle', () => {
       </div>
     ))
 
-    const t1 = screen.getByRole('button', { name: 'Disabled Trigger' }) as HTMLButtonElement
+    const t1 = screen.getByRole<HTMLButtonElement>('button', { name: 'Disabled Trigger' })
     expect(t1.disabled).toBe(true)
     expect(t1.hasAttribute('data-disabled')).toBe(true)
 

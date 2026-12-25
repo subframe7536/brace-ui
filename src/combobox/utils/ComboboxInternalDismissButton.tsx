@@ -75,9 +75,7 @@ export function ComboboxInternalDismissButton(): JSX.Element {
   const ctx = useComboboxRootContext()
   const behavior = createDismissBehavior(ctx)
 
-  const [dismissRef] = createElementRegistrationRef<HTMLElement>((node) =>
-    ctx.registerDismissElement(node),
-  )
+  const [dismissRef] = createElementRegistrationRef((node) => ctx.registerDismissElement(node))
 
   return (
     <span

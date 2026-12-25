@@ -322,7 +322,7 @@ describe('<FileField.Dropzone />', () => {
       flush()
 
       const dz = screen.getByTestId('dz')
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const clickSpy = vi.spyOn(input, 'click')
 
       expect(dz.getAttribute('role')).toBe('button')
@@ -343,7 +343,7 @@ describe('<FileField.Dropzone />', () => {
       flush()
 
       const dzNoClick = screen.getByTestId('dz-noclick')
-      const input2 = screen.getByTestId('input-2') as HTMLInputElement
+      const input2 = screen.getByTestId<HTMLInputElement>('input-2')
       const clickSpy2 = vi.spyOn(input2, 'click')
 
       // noClick with default allowPaste (false) omits both role="button" and tabindex
@@ -396,7 +396,7 @@ describe('<FileField.Dropzone />', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const clickSpy = vi.spyOn(input, 'click')
 
       // Clicking nested Trigger should open file picker exactly once
@@ -430,7 +430,7 @@ describe('<FileField.Dropzone />', () => {
       flush()
 
       const dropzone = screen.getByTestId('dropzone')
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       const clickSpy = vi.spyOn(input, 'click')
 
       fireEvent.keyDown(dropzone, { key: 'Enter' })
@@ -1859,8 +1859,8 @@ describe('<FileField.Dropzone />', () => {
       const outside = screen.getByTestId('outside')
       const dzPasteOnly = screen.getByTestId('dz-paste-only')
       const dzNoPaste = screen.getByTestId('dz-no-paste')
-      const pasteOnlyInput = screen.getByTestId('input-paste-only') as HTMLInputElement
-      const noPasteInput = screen.getByTestId('input-no-paste') as HTMLInputElement
+      const pasteOnlyInput = screen.getByTestId<HTMLInputElement>('input-paste-only')
+      const noPasteInput = screen.getByTestId<HTMLInputElement>('input-no-paste')
       const pasteOnlyClickSpy = vi.spyOn(pasteOnlyInput, 'click')
       const noPasteClickSpy = vi.spyOn(noPasteInput, 'click')
 
@@ -1949,7 +1949,7 @@ describe('<FileField.Dropzone />', () => {
       flush()
 
       const dzDisabled = screen.getByTestId('dz-disabled')
-      const clickSpy = vi.spyOn(screen.getByTestId('input-disabled') as HTMLInputElement, 'click')
+      const clickSpy = vi.spyOn(screen.getByTestId<HTMLInputElement>('input-disabled'), 'click')
 
       expect(dzDisabled.getAttribute('aria-disabled')).toBe('true')
       expect(dzDisabled.getAttribute('tabindex')).toBeNull()
@@ -1979,7 +1979,7 @@ describe('<FileField.Dropzone />', () => {
       flush()
 
       const dzReadOnly = screen.getByTestId('dz-readonly')
-      const clickSpyRO = vi.spyOn(screen.getByTestId('input-readonly') as HTMLInputElement, 'click')
+      const clickSpyRO = vi.spyOn(screen.getByTestId<HTMLInputElement>('input-readonly'), 'click')
 
       expect(dzReadOnly.hasAttribute('data-readonly')).toBe(true)
       fireEvent.click(dzReadOnly)

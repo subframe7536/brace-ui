@@ -17,7 +17,7 @@ describe('<Menu.Root /> detached triggers', () => {
           <Menu.Root handle={handle} disabled={disabled()} />
         </>
       ))
-      const button = screen.getByRole('button') as HTMLButtonElement
+      const button = screen.getByRole<HTMLButtonElement>('button')
       expect(button.disabled).toBe(true)
       setDisabled(false)
       flush()
@@ -318,7 +318,7 @@ describe('<Menu.Root /> detached triggers', () => {
       </div>
     ))
 
-    const t1 = screen.getByRole('button', { name: 'T1', hidden: true }) as HTMLButtonElement
+    const t1 = screen.getByRole<HTMLButtonElement>('button', { name: 'T1', hidden: true })
     expect(t1.disabled).toBe(true)
     fireEvent.click(t1)
     expect(screen.queryByRole('menu')).toBeNull()

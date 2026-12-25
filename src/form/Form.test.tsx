@@ -37,7 +37,7 @@ describe('<Form />', () => {
       />
     ))
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     expect(form.tagName).toBe('FORM')
     expect(capturedRef).toBe(form)
   })
@@ -493,7 +493,7 @@ describe('<Form />', () => {
     expect(screen.getByTestId('error')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Disable' }))
-    expect((screen.getByTestId('control') as HTMLInputElement).disabled).toBe(true)
+    expect(screen.getByTestId<HTMLInputElement>('control').disabled).toBe(true)
     expect(screen.getByTestId('control').hasAttribute('aria-invalid')).toBe(false)
     expect(screen.queryByTestId('error')).toBeNull()
 
@@ -529,7 +529,7 @@ describe('<Form />', () => {
     expect(screen.getByTestId('control').getAttribute('aria-invalid')).toBe('true')
 
     fireEvent.click(screen.getByRole('button', { name: 'Disable' }))
-    expect((screen.getByTestId('control') as HTMLInputElement).disabled).toBe(true)
+    expect(screen.getByTestId<HTMLInputElement>('control').disabled).toBe(true)
     expect(screen.getByTestId('control').hasAttribute('aria-invalid')).toBe(false)
 
     fireEvent.click(submit)
@@ -971,12 +971,12 @@ describe('<Form />', () => {
   describe('prop: noValidate', () => {
     it('disables native validation if set to true (default)', () => {
       render(() => <Form data-testid="form" />)
-      expect((screen.getByTestId('form') as HTMLFormElement).noValidate).toBe(true)
+      expect(screen.getByTestId<HTMLFormElement>('form').noValidate).toBe(true)
     })
 
     it('enables native validation if set to false', () => {
       render(() => <Form noValidate={false} data-testid="form" />)
-      expect((screen.getByTestId('form') as HTMLFormElement).noValidate).toBe(false)
+      expect(screen.getByTestId<HTMLFormElement>('form').noValidate).toBe(false)
     })
   })
 
@@ -1294,8 +1294,8 @@ describe('<Form />', () => {
       ))
 
       flush()
-      const inputA = screen.getByTestId('input-a') as HTMLInputElement
-      const inputForeign = screen.getByTestId('input-foreign') as HTMLInputElement
+      const inputA = screen.getByTestId<HTMLInputElement>('input-a')
+      const inputForeign = screen.getByTestId<HTMLInputElement>('input-foreign')
 
       // Form A's own input shows Form A's error; foreign input owned by form-b does not
       expect(inputA.getAttribute('aria-invalid')).toBe('true')
@@ -1436,7 +1436,7 @@ describe('<Form />', () => {
       expect(submitA).not.toHaveBeenCalled()
 
       // B-owned Input nested under A keeps its own native pattern validity on blur and Field.actions.validate
-      const inputB = screen.getByTestId('input-b-pattern') as HTMLInputElement
+      const inputB = screen.getByTestId<HTMLInputElement>('input-b-pattern')
       fireEvent.focus(inputB)
       fireEvent.blur(inputB)
       flush()

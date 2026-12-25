@@ -214,7 +214,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox onValueChange={onValueChange} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(screen.queryByRole('listbox')).toBeNull()
 
       fireEvent.click(input)
@@ -238,7 +238,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox withEmpty />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'ch' } })
       flush()
 
@@ -255,7 +255,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox defaultValue="Banana" />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('Banana')
 
       fireEvent.click(input)
@@ -296,7 +296,7 @@ describe('<Combobox.Root />', () => {
       fireEvent.click(screen.getByRole('option', { name: 'Apple' }))
       flush()
       expect(screen.queryByRole('listbox')).toBeNull()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Apple')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Apple')
     })
 
     it('supports diacritic-insensitive matching by default', () => {
@@ -626,7 +626,7 @@ describe('<Combobox.Root />', () => {
             </Combobox.Portal>
           </Combobox.Root>
         ))
-        const input = screen.getByRole('combobox') as HTMLInputElement
+        const input = screen.getByRole<HTMLInputElement>('combobox')
         if (query) {
           fireEvent.input(input, { target: { value: query } })
         }
@@ -1280,9 +1280,9 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox disabled defaultValue="Apple" defaultOpen withTrigger withClear />)
       flush()
 
-      expect((screen.getByRole('combobox') as HTMLInputElement).disabled).toBe(true)
-      expect((screen.getByTestId('trigger') as HTMLButtonElement).disabled).toBe(true)
-      expect((screen.getByTestId('clear') as HTMLButtonElement).disabled).toBe(true)
+      expect(screen.getByRole<HTMLInputElement>('combobox').disabled).toBe(true)
+      expect(screen.getByTestId<HTMLButtonElement>('trigger').disabled).toBe(true)
+      expect(screen.getByTestId<HTMLButtonElement>('clear').disabled).toBe(true)
       expect(screen.getByRole('option', { name: 'Apple' }).getAttribute('aria-disabled')).toBe(
         'true',
       )
@@ -1369,8 +1369,8 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      expect((screen.getByRole('combobox') as HTMLInputElement).disabled).toBe(true)
-      expect((screen.getByTestId('trigger') as HTMLButtonElement).disabled).toBe(true)
+      expect(screen.getByRole<HTMLInputElement>('combobox').disabled).toBe(true)
+      expect(screen.getByTestId<HTMLButtonElement>('trigger').disabled).toBe(true)
     })
 
     it('reactively enables and disables interactions when disabled signal toggles', () => {
@@ -1378,7 +1378,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox disabled={disabled()} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.disabled).toBe(true)
 
       setDisabled(false)
@@ -1438,7 +1438,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox readOnly />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.readOnly).toBe(true)
       expect(input.getAttribute('aria-readonly')).toBe('true')
       expect(input.hasAttribute('data-readonly')).toBe(true)
@@ -1519,7 +1519,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox readOnly />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       input.focus()
       expect(document.activeElement).toBe(input)
       expect(input.disabled).toBe(false)
@@ -1579,7 +1579,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox readOnly={ro()} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.readOnly).toBe(true)
 
       setRo(false)
@@ -1594,7 +1594,7 @@ describe('<Combobox.Root />', () => {
       const { container } = render(() => <TestCombobox required />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
       expect(input.required).toBe(false)
       expect(input.getAttribute('aria-required')).toBe('true')
@@ -1640,7 +1640,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox required={false} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.required).toBe(false)
       expect(input.hasAttribute('aria-required')).toBe(false)
       expect(input.hasAttribute('data-required')).toBe(false)
@@ -1651,7 +1651,7 @@ describe('<Combobox.Root />', () => {
       const { container } = render(() => <TestCombobox required={req()} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
       expect(input.required).toBe(false)
       expect(hidden.required).toBe(false)
@@ -1694,7 +1694,7 @@ describe('<Combobox.Root />', () => {
       const { container } = render(() => <TestCombobox required defaultValue="Apple" />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
       expect(input.required).toBe(false)
       expect(input.getAttribute('aria-required')).toBe('true')
@@ -1709,7 +1709,7 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       const hidden = container.querySelector('input[aria-hidden="true"]') as HTMLInputElement
       expect(input.required).toBe(false)
       expect(input.getAttribute('aria-required')).toBe('true')
@@ -3307,7 +3307,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox multiple defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'Ap' } })
       flush()
       fireEvent.click(screen.getByRole('option', { name: 'Apple' }))
@@ -3499,7 +3499,7 @@ describe('<Combobox.Root />', () => {
     it('keeps input empty on initial mount when multiple has defaultValue', () => {
       render(() => <TestCombobox multiple defaultValue={['Apple', 'Banana']} />)
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('')
     })
 
     it('does not overwrite input with selected labels on blur in multiple mode', () => {
@@ -3508,7 +3508,7 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.blur(input, { relatedTarget: document.body })
       flush()
 
@@ -3680,9 +3680,7 @@ describe('<Combobox.Root />', () => {
         <TestCombobox
           items={['Apple', 'Banana']}
           defaultValue="apple"
-          isItemEqualToValue={(a: string, b: string) =>
-            String(a).toLowerCase() === String(b).toLowerCase()
-          }
+          isItemEqualToValue={(a: string, b: string) => a.toLowerCase() === b.toLowerCase()}
           defaultOpen
         />
       ))
@@ -3819,7 +3817,7 @@ describe('<Combobox.Root />', () => {
       render(() => (
         <TestCombobox
           items={[1, 2, 3]}
-          defaultValue={'2' as any}
+          defaultValue="2"
           isItemEqualToValue={(a: any, b: any) => Number(a) === Number(b)}
           defaultOpen
         />
@@ -3905,7 +3903,7 @@ describe('<Combobox.Root />', () => {
         />
       ))
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Banana [BAN]')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Banana [BAN]')
     })
 
     it('formats newly selected object into input value', () => {
@@ -3920,7 +3918,7 @@ describe('<Combobox.Root />', () => {
 
       fireEvent.click(screen.getByRole('option', { name: 'Cherry' }))
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Cherry (4)')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Cherry (4)')
     })
 
     it('uses itemToStringLabel for built-in filtering of object items', () => {
@@ -3976,7 +3974,7 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'partial' } })
       flush()
       expect(input.value).toBe('partial')
@@ -3997,7 +3995,7 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Item-APL')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Item-APL')
       expect(screen.getAllByRole('option')).toHaveLength(FRUIT_OBJECTS.length)
     })
 
@@ -4011,7 +4009,7 @@ describe('<Combobox.Root />', () => {
         />
       ))
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('20%')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('20%')
       expect(screen.getByTestId('value').textContent).toBe('20%')
     })
 
@@ -4025,11 +4023,11 @@ describe('<Combobox.Root />', () => {
         />
       ))
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('APL')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('APL')
 
       setVal(FRUIT_OBJECTS[2]!)
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('BAN')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('BAN')
     })
 
     it('handles null selectedValue gracefully without invoking itemToStringLabel on null', () => {
@@ -4038,7 +4036,7 @@ describe('<Combobox.Root />', () => {
         <TestCombobox items={FRUIT_OBJECTS} defaultValue={null} itemToStringLabel={toLabel} />
       ))
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('')
     })
 
     it('supports objects without a label property using itemToStringLabel', () => {
@@ -4068,7 +4066,7 @@ describe('<Combobox.Root />', () => {
         </Combobox.Root>
       ))
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Widget B')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Widget B')
     })
 
     it('updates input value when itemToStringLabel formats selected item via keyboard Enter', () => {
@@ -4081,7 +4079,7 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'Enter' })
       flush()
@@ -4140,13 +4138,13 @@ describe('<Combobox.Root />', () => {
 
       fireEvent.click(screen.getByRole('option', { name: 'Apple' }))
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('')
     })
 
     it('falls back to item.label when itemToStringLabel is omitted on objects', () => {
       render(() => <TestCombobox items={FRUIT_OBJECTS} defaultValue={FRUIT_OBJECTS[3]} />)
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Cherry')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Cherry')
     })
 
     it('does not conflict with itemToStringValue for form submission', () => {
@@ -4163,7 +4161,7 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Apple')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Apple')
       expect(new FormData(container.querySelector('form') as HTMLFormElement).get('fruit')).toBe(
         '1',
       )
@@ -4409,7 +4407,7 @@ describe('<Combobox.Root />', () => {
     it('supports uncontrolled defaultValue in single mode', () => {
       render(() => <TestCombobox defaultValue="Cherry" withValue />)
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Cherry')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Cherry')
       expect(screen.getByTestId('value').textContent).toBe('Cherry')
     })
 
@@ -4430,7 +4428,7 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('Apple')
 
       fireEvent.click(screen.getByRole('option', { name: 'Cherry' }))
@@ -4449,7 +4447,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox value={val()} onValueChange={setVal} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('Apple')
 
       setVal(null)
@@ -4465,7 +4463,7 @@ describe('<Combobox.Root />', () => {
       fireEvent.click(screen.getByRole('option', { name: 'Banana' }))
       flush()
       expect(onValueChange).toHaveBeenCalledWith('Banana', expect.any(Object))
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Apple')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Apple')
     })
 
     it('calls onValueChange with reason "item-press" on pointer selection', () => {
@@ -4525,7 +4523,7 @@ describe('<Combobox.Root />', () => {
       fireEvent.click(screen.getByTestId('clear'))
       flush()
       expect(screen.getByTestId('value').textContent).toBe('Apple')
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Apple')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Apple')
     })
 
     it('keeps popup open when item selection is canceled via details.cancel()', () => {
@@ -4561,7 +4559,7 @@ describe('<Combobox.Root />', () => {
       flush()
 
       expect(screen.getByTestId('value').textContent).toBe('0')
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('0')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('0')
       expect(screen.getByTestId('clear')).toBeTruthy()
     })
 
@@ -4576,7 +4574,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox onValueChange={onValueChange} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.click(input)
       flush()
       fireEvent.click(screen.getByRole('option', { name: 'Apple' }))
@@ -4594,7 +4592,7 @@ describe('<Combobox.Root />', () => {
     it('supports null defaultValue explicitly', () => {
       render(() => <TestCombobox defaultValue={null} withValue />)
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('')
       expect(screen.getByTestId('value').textContent).toBe('')
     })
 
@@ -4637,7 +4635,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox value={val()} />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('')
 
       setVal('Cherry')
@@ -4648,7 +4646,7 @@ describe('<Combobox.Root />', () => {
     it('preserves defaultInputValue over defaultValue label when both are specified', () => {
       render(() => <TestCombobox defaultValue="Apple" defaultInputValue="Custom text" />)
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Custom text')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Custom text')
     })
 
     it('supports fillInputOnItemPress={false} keeping input untouched after selection', () => {
@@ -4663,7 +4661,7 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'Ap' } })
       flush()
       fireEvent.click(screen.getByRole('option', { name: 'Apple' }))
@@ -4679,7 +4677,7 @@ describe('<Combobox.Root />', () => {
     it('initializes input with defaultInputValue', () => {
       render(() => <TestCombobox defaultInputValue="Ban" defaultOpen />)
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Ban')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Ban')
       expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Banana'])
     })
 
@@ -4688,7 +4686,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox inputValue={q()} onInputValueChange={setQ} defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       expect(input.value).toBe('Ap')
       expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Apple', 'Apricot'])
 
@@ -4763,7 +4761,7 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'Blocked' } })
       flush()
       expect(screen.queryByRole('listbox')).toBeNull()
@@ -4785,7 +4783,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox inputValue="Locked" defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'Changed' } })
       flush()
       expect(input.value).toBe('Locked')
@@ -4794,7 +4792,7 @@ describe('<Combobox.Root />', () => {
     it('supports numeric inputValue prop', () => {
       render(() => <TestCombobox inputValue={42 as unknown as string} />)
       flush()
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('42')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('42')
     })
 
     it('clears typed inputValue in multiple mode upon selecting an item', () => {
@@ -4835,7 +4833,7 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'Ba' } })
       flush()
       fireEvent.blur(input, { relatedTarget: document.body })
@@ -4852,7 +4850,7 @@ describe('<Combobox.Root />', () => {
       render(() => <TestCombobox defaultOpen />)
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.input(input, { target: { value: 'unmatched' } })
       flush()
       expect(input.value).toBe('unmatched')
@@ -5587,7 +5585,7 @@ describe('<Combobox.Root />', () => {
       flush()
 
       expect(onValueChange).toHaveBeenCalledWith('Lemon', expect.any(Object))
-      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Lemon')
+      expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Lemon')
     })
 
     it('navigates seamlessly across group boundaries with ArrowDown', () => {
@@ -5711,7 +5709,7 @@ describe('<Combobox.Root />', () => {
       flush()
 
       const form = container.querySelector('form') as HTMLFormElement
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
 
       fireEvent.click(screen.getByRole('option', { name: 'Cherry' }))
       flush()
@@ -5909,9 +5907,9 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      expect((screen.getByRole('combobox') as HTMLInputElement).disabled).toBe(true)
-      expect((screen.getByTestId('trigger') as HTMLButtonElement).disabled).toBe(true)
-      expect((screen.getByTestId('clear') as HTMLButtonElement).disabled).toBe(true)
+      expect(screen.getByRole<HTMLInputElement>('combobox').disabled).toBe(true)
+      expect(screen.getByTestId<HTMLButtonElement>('trigger').disabled).toBe(true)
+      expect(screen.getByTestId<HTMLButtonElement>('clear').disabled).toBe(true)
     })
   })
 
@@ -5967,7 +5965,7 @@ describe('<Combobox.Root />', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       input.focus()
       input.setSelectionRange(0, 0)
       fireEvent.keyDown(input, { key: 'ArrowLeft' })
@@ -6759,7 +6757,7 @@ describe('audit regressions D6, D7, D9', () => {
     flush()
 
     expect(screen.getByRole('rowgroup')).toBeTruthy()
-    const input = screen.getByTestId('grid-input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('grid-input')
 
     // Down -> A1, RTL ArrowLeft -> skips disabled A2 -> A3
     fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -6806,7 +6804,7 @@ describe('audit regressions D6, D7, D9', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
 
     // Negative control: unfiltered toggle does NOT request close
     fireEvent.click(screen.getByRole('option', { name: 'Banana' }))
@@ -6930,7 +6928,7 @@ describe('audit regressions D6, D7, D9', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('virt-grid-input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('virt-grid-input')
 
     // Before any highlight, ArrowRight / ArrowLeft preserve native caret movement (not defaultPrevented, no highlight)
     const rightBefore = new KeyboardEvent('keydown', {
@@ -6980,7 +6978,7 @@ describe('audit regressions D6, D7, D9', () => {
     ))
     flush()
 
-    const input = screen.getByRole('combobox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('combobox')
     // First edit while open with controlled inputValue
     fireEvent.input(input, { target: { value: 'ap' } })
     flush()
@@ -7046,8 +7044,8 @@ describe('audit regressions D6, D7, D9', () => {
     ))
     flush()
 
-    const untouchedInput = screen.getByTestId('untouched-input') as HTMLInputElement
-    const typedInput = screen.getByTestId('typed-input') as HTMLInputElement
+    const untouchedInput = screen.getByTestId<HTMLInputElement>('untouched-input')
+    const typedInput = screen.getByTestId<HTMLInputElement>('typed-input')
     expect(untouchedInput.value).toBe('Apple')
     expect(typedInput.value).toBe('Apple')
 
@@ -7099,7 +7097,7 @@ describe('audit regressions D6, D7, D9', () => {
     fireEvent.click(trigger)
     flush()
 
-    const departingInput = screen.getByTestId('nested-single-input') as HTMLInputElement
+    const departingInput = screen.getByTestId<HTMLInputElement>('nested-single-input')
     fireEvent.input(departingInput, { target: { value: 'ban' } })
     flush()
     fireEvent.keyDown(departingInput, { key: 'ArrowDown' })
@@ -7130,7 +7128,7 @@ describe('audit regressions D6, D7, D9', () => {
     fireEvent.click(trigger)
     flush()
     expect(screen.getByRole('listbox')).toBeTruthy()
-    const freshInput = screen.getByTestId('nested-single-input') as HTMLInputElement
+    const freshInput = screen.getByTestId<HTMLInputElement>('nested-single-input')
     fireEvent.input(freshInput, { target: { value: 'ap' } })
     flush()
     expect(onInputValueChange).toHaveBeenLastCalledWith(
@@ -7219,7 +7217,7 @@ describe('audit regressions D6, D7, D9', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('partial-virt-input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('partial-virt-input')
     fireEvent.keyDown(input, { key: 'ArrowDown' }) // A1
     fireEvent.keyDown(input, { key: 'ArrowRight' }) // A2
     flush()
@@ -7298,7 +7296,7 @@ describe('audit regressions D6, D7, D9', () => {
     ))
     flush()
 
-    const labelInput = screen.getByTestId('canceled-label-input') as HTMLInputElement
+    const labelInput = screen.getByTestId<HTMLInputElement>('canceled-label-input')
     expect(labelInput.value).toBe('Alice')
     // Canceled edit must not claim query ownership
     fireEvent.input(labelInput, { target: { value: 'Al' } })
@@ -7314,7 +7312,7 @@ describe('audit regressions D6, D7, D9', () => {
     const trigger = screen.getByTestId('canceled-default-trigger')
     fireEvent.click(trigger)
     flush()
-    let defaultInput = screen.getByTestId('canceled-default-input') as HTMLInputElement
+    let defaultInput = screen.getByTestId<HTMLInputElement>('canceled-default-input')
     expect(defaultInput.value).toBe('ap')
     fireEvent.input(defaultInput, { target: { value: 'ban' } })
     flush()
@@ -7324,7 +7322,7 @@ describe('audit regressions D6, D7, D9', () => {
     flush()
     fireEvent.click(trigger)
     flush()
-    defaultInput = screen.getByTestId('canceled-default-input') as HTMLInputElement
+    defaultInput = screen.getByTestId<HTMLInputElement>('canceled-default-input')
     expect(defaultInput.value).toBe('ap')
   })
 
@@ -7380,7 +7378,7 @@ describe('audit regressions D6, D7, D9', () => {
     ))
     flush()
 
-    const ignoredInput = screen.getByTestId('ignored-ctrl-input') as HTMLInputElement
+    const ignoredInput = screen.getByTestId<HTMLInputElement>('ignored-ctrl-input')
     // User types 'ap', parent ignores it
     fireEvent.input(ignoredInput, { target: { value: 'ap' } })
     flush()
@@ -7400,7 +7398,7 @@ describe('audit regressions D6, D7, D9', () => {
     expect(onIgnoredChange).not.toHaveBeenCalled()
 
     // Synchronous transform 'ap' -> 'AP' IS an accepted user proposal and clears on Escape
-    const transformInput = screen.getByTestId('transform-ctrl-input') as HTMLInputElement
+    const transformInput = screen.getByTestId<HTMLInputElement>('transform-ctrl-input')
     fireEvent.input(transformInput, { target: { value: 'ap' } })
     flush()
     expect(transformInput.value).toBe('AP')
@@ -7457,7 +7455,7 @@ describe('audit regressions D6, D7, D9', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('stride-virt-input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('stride-virt-input')
     fireEvent.keyDown(input, { key: 'ArrowDown' }) // A1 (0)
     fireEvent.keyDown(input, { key: 'ArrowRight' }) // A2 (1)
     fireEvent.keyDown(input, { key: 'ArrowDown' }) // B2 (4)
@@ -7520,7 +7518,7 @@ describe('audit regressions D6, D7, D9', () => {
       </Combobox.Root>
     ))
     flush()
-    const raggedInput = screen.getByTestId('ragged-virt-input') as HTMLInputElement
+    const raggedInput = screen.getByTestId<HTMLInputElement>('ragged-virt-input')
     fireEvent.keyDown(raggedInput, { key: 'ArrowDown' }) // 0
     fireEvent.keyDown(raggedInput, { key: 'ArrowRight' }) // 1
     fireEvent.keyDown(raggedInput, { key: 'ArrowDown' }) // 4 (R1C1)
@@ -7690,8 +7688,8 @@ describe('audit regressions D6, D7, D9', () => {
     ))
     flush()
 
-    const labelForm = screen.getByTestId('reset-label-form') as HTMLFormElement
-    const labelInput = screen.getByTestId('reset-label-input') as HTMLInputElement
+    const labelForm = screen.getByTestId<HTMLFormElement>('reset-label-form')
+    const labelInput = screen.getByTestId<HTMLInputElement>('reset-label-input')
     expect(labelInput.value).toBe('Alice')
 
     // User types 'Al' then 'Alice' (same text as selected label) -> takes typed ownership
@@ -7720,11 +7718,11 @@ describe('audit regressions D6, D7, D9', () => {
     expect(labelInput.value).toBe('Alicia')
 
     // Nested explicit defaultInputValue="ap": canceled reset via details.cancel() preserves ownership
-    const nestedForm = screen.getByTestId('reset-nested-form') as HTMLFormElement
+    const nestedForm = screen.getByTestId<HTMLFormElement>('reset-nested-form')
     const nestedTrigger = screen.getByTestId('reset-nested-trigger')
     fireEvent.click(nestedTrigger)
     flush()
-    let nestedInput = screen.getByTestId('reset-nested-input') as HTMLInputElement
+    let nestedInput = screen.getByTestId<HTMLInputElement>('reset-nested-input')
     expect(nestedInput.value).toBe('ap')
     fireEvent.input(nestedInput, { target: { value: 'ban' } })
     flush()
@@ -7744,7 +7742,7 @@ describe('audit regressions D6, D7, D9', () => {
     flush()
     fireEvent.click(nestedTrigger)
     flush()
-    nestedInput = screen.getByTestId('reset-nested-input') as HTMLInputElement
+    nestedInput = screen.getByTestId<HTMLInputElement>('reset-nested-input')
     expect(nestedInput.value).toBe('ap')
   })
 
@@ -7797,7 +7795,7 @@ describe('audit regressions D6, D7, D9', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('noncontig-virt-input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('noncontig-virt-input')
     fireEvent.keyDown(input, { key: 'ArrowDown' }) // A1 (0)
     fireEvent.keyDown(input, { key: 'ArrowRight' }) // A2 (1)
     flush()
@@ -7861,8 +7859,8 @@ describe('audit regressions D6, D7, D9', () => {
     ))
     flush()
 
-    const form = screen.getByTestId('late-reset-form') as HTMLFormElement
-    const input = screen.getByTestId('late-reset-input') as HTMLInputElement
+    const form = screen.getByTestId<HTMLFormElement>('late-reset-form')
+    const input = screen.getByTestId<HTMLInputElement>('late-reset-input')
     expect(input.value).toBe('Alice')
 
     // User types 'Al' then 'Alice' -> takes typed ownership
@@ -7955,7 +7953,7 @@ describe('audit regressions D6, D7, D9', () => {
     fireEvent.click(screen.getByText('Banana'))
     flush()
 
-    const input = screen.getByTestId('cb-late-cancel-input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('cb-late-cancel-input')
     expect(input.value).toBe('Banana')
     onValueChange.mockClear()
     onInputValueChange.mockClear()
@@ -8016,7 +8014,7 @@ describe('audit regressions D6, D7, D9', () => {
     flush()
     fireEvent.click(screen.getByText('Banana'))
     flush()
-    const input = screen.getByTestId('cb-rb-input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('cb-rb-input')
     expect(input.value).toBe('Banana')
 
     // Case A: simulate post-onReset late cancel where selected-label effect flushes before cancel

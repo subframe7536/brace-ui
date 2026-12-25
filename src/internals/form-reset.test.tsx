@@ -303,8 +303,8 @@ describe('createFormResetListener', () => {
       </form>
     ))
 
-    const form = screen.getByTestId('form') as HTMLFormElement
-    const uncontrolledInput = screen.getByTestId('u') as HTMLInputElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
+    const uncontrolledInput = screen.getByTestId<HTMLInputElement>('u')
     fireEvent.input(uncontrolledInput, { target: { value: 'edited' } })
     expect(uncontrolledInput.value).toBe('edited')
 
@@ -347,7 +347,7 @@ describe('createFormResetListener', () => {
     setAmount(42)
     flush()
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     form.reset()
     const snapshot = Object.fromEntries(new FormData(form).entries())
 
@@ -395,7 +395,7 @@ describe('unified form-reset contract across controls', () => {
     ))
     flush()
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     form.reset()
     flush()
 
@@ -425,7 +425,7 @@ describe('unified form-reset contract across controls', () => {
     ))
     flush()
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     form.reset()
     flush()
 
@@ -473,7 +473,7 @@ describe('unified form-reset contract across controls', () => {
     onRadioChange.mockClear()
     onRatingChange.mockClear()
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     form.reset()
     flush()
 
@@ -500,7 +500,7 @@ describe('unified form-reset contract across controls', () => {
     ))
     flush()
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     form.reset()
     flush()
 
@@ -525,14 +525,14 @@ describe('unified form-reset contract across controls', () => {
     ))
     flush()
 
-    const memo = screen.getByTestId('memo') as HTMLTextAreaElement
-    const txt = screen.getByTestId('txt') as HTMLInputElement
+    const memo = screen.getByTestId<HTMLTextAreaElement>('memo')
+    const txt = screen.getByTestId<HTMLInputElement>('txt')
     memo.value = 'memo-changed'
     fireEvent.input(memo)
     fireEvent.input(txt, { target: { value: 'changed' } })
     flush()
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     form.reset()
     // Immediate FormData check right after form.reset()
     const fd = new FormData(form)
@@ -573,13 +573,13 @@ describe('unified form-reset contract across controls', () => {
     ))
     flush()
 
-    const cbInput = screen.getByTestId('cb-input') as HTMLInputElement
-    const sibling = screen.getByTestId('sibling') as HTMLInputElement
+    const cbInput = screen.getByTestId<HTMLInputElement>('cb-input')
+    const sibling = screen.getByTestId<HTMLInputElement>('sibling')
     fireEvent.input(cbInput, { target: { value: 'Ban' } })
     fireEvent.input(sibling, { target: { value: 'edited' } })
     flush()
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     form.reset()
     const fd = new FormData(form)
     // Sibling still resets normally; Combobox inputValue stays 'Ban' because its channel canceled
@@ -614,12 +614,7 @@ describe('unified form-reset contract across controls', () => {
           onCheckedChange={(c) => setChecked(c)}
           data-testid="ctrl-cb"
         />
-        <RadioGroup
-          name="rg"
-          defaultValue="a"
-          value={radio()}
-          onValueChange={(v) => setRadio(String(v))}
-        >
+        <RadioGroup name="rg" defaultValue="a" value={radio()} onValueChange={(v) => setRadio(v)}>
           <Radio.Root value="a" data-testid="ctrl-ra" />
           <Radio.Root value="b" data-testid="ctrl-rb" />
         </RadioGroup>
@@ -627,8 +622,8 @@ describe('unified form-reset contract across controls', () => {
     ))
     flush()
 
-    const form = screen.getByTestId('form') as HTMLFormElement
-    const input = screen.getByTestId('ctrl-input') as HTMLInputElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
+    const input = screen.getByTestId<HTMLInputElement>('ctrl-input')
     const cbHidden = form.querySelector('input[type="checkbox"][name="cb"]') as HTMLInputElement
 
     // Transition controlled checkbox away from mount-time defaultChecked (false -> true)
@@ -764,11 +759,11 @@ describe('unified form-reset contract across controls', () => {
 
     // Mutate nested uncontrolled inner checkbox and foreign-form input
     fireEvent.click(screen.getByTestId('inner-a'))
-    const foreignInput = screen.getByTestId('foreign-input') as HTMLInputElement
+    const foreignInput = screen.getByTestId<HTMLInputElement>('foreign-input')
     foreignInput.value = 'foreign-edited'
     flush()
 
-    const hostForm = screen.getByTestId('host-form') as HTMLFormElement
+    const hostForm = screen.getByTestId<HTMLFormElement>('host-form')
     hostForm.reset()
     await Promise.resolve()
     flush()
@@ -852,10 +847,10 @@ describe('unified form-reset contract across controls', () => {
     ))
     flush()
 
-    const form = screen.getByTestId('seq-form') as HTMLFormElement
-    const input = screen.getByTestId('seq-input') as HTMLInputElement
-    const omittedInput = screen.getByTestId('seq-omitted-input') as HTMLInputElement
-    const textarea = screen.getByTestId('seq-textarea') as HTMLTextAreaElement
+    const form = screen.getByTestId<HTMLFormElement>('seq-form')
+    const input = screen.getByTestId<HTMLInputElement>('seq-input')
+    const omittedInput = screen.getByTestId<HTMLInputElement>('seq-omitted-input')
+    const textarea = screen.getByTestId<HTMLTextAreaElement>('seq-textarea')
     const checkbox = screen.getByTestId('seq-checkbox')
     const checkboxNative = form.querySelector(
       'input[type="checkbox"][name="agree"]',

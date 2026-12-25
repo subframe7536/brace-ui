@@ -547,11 +547,7 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
       return Math.min(Math.max(0, truncated), total - 1)
     }
 
-    const details = createChangeEventDetails(
-      reason,
-      event as never,
-      trigger,
-    ) as CarouselRootChangeEventDetails
+    const details = createChangeEventDetails<CarouselRootChangeEventReason>(reason, event, trigger)
     const isControlled = untrack(() => props.index !== undefined)
     let resolvedNext: number | null = null
 
@@ -1067,17 +1063,16 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
     },
   }
 
-  const cssVars = (): JSX.CSSProperties =>
-    ({
-      [CarouselRootCssVars.carouselPageHeight]: pageHeight() ? `${pageHeight()}px` : undefined,
-      [CarouselRootCssVars.carouselPage]: String(page()),
-      [CarouselRootCssVars.carouselPageCount]: String(pages().length),
-      [CarouselRootCssVars.carouselInterval]: `${autoplayInterval()}ms`,
-      [CarouselRootCssVars.carouselIndex]: String(index()),
-      [CarouselRootCssVars.carouselCount]: String(count()),
-      [CarouselRootCssVars.carouselStep]: String(step()),
-      [CarouselRootCssVars.carouselProgress]: String(progress()),
-    }) as JSX.CSSProperties
+  const cssVars = (): JSX.CSSProperties => ({
+    [CarouselRootCssVars.carouselPageHeight]: pageHeight() ? `${pageHeight()}px` : undefined,
+    [CarouselRootCssVars.carouselPage]: String(page()),
+    [CarouselRootCssVars.carouselPageCount]: String(pages().length),
+    [CarouselRootCssVars.carouselInterval]: `${autoplayInterval()}ms`,
+    [CarouselRootCssVars.carouselIndex]: String(index()),
+    [CarouselRootCssVars.carouselCount]: String(count()),
+    [CarouselRootCssVars.carouselStep]: String(step()),
+    [CarouselRootCssVars.carouselProgress]: String(progress()),
+  })
 
   const rest = omit(
     props,

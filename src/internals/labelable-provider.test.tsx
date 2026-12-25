@@ -32,8 +32,8 @@ describe('labelable-provider', () => {
         </LabelableProvider>
       ))
 
-      const label = screen.getByText('Username') as HTMLLabelElement
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const label = screen.getByText<HTMLLabelElement>('Username')
+      const input = screen.getByRole<HTMLInputElement>('textbox')
 
       expect(input.id).toBeTruthy()
       expect(label.htmlFor).toBe(input.id)
@@ -62,8 +62,8 @@ describe('labelable-provider', () => {
         </LabelableProvider>
       ))
 
-      const label = screen.getByText('Email') as HTMLLabelElement
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const label = screen.getByText<HTMLLabelElement>('Email')
+      const input = screen.getByRole<HTMLInputElement>('textbox')
 
       expect(input.id).toBe('email-input')
       expect(label.htmlFor).toBe('email-input')
@@ -109,8 +109,8 @@ describe('labelable-provider', () => {
         </LabelableProvider>
       ))
 
-      const label = screen.getByText('Scoped') as HTMLLabelElement
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const label = screen.getByText<HTMLLabelElement>('Scoped')
+      const input = screen.getByRole<HTMLInputElement>('textbox')
 
       expect(input.id).toBe('disabled-id')
       expect(label.htmlFor).not.toBe('disabled-id')
@@ -128,7 +128,7 @@ describe('labelable-provider', () => {
       }
 
       render(() => <StandaloneControl />)
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       expect(input.id).toBeTruthy()
     })
   })
@@ -346,10 +346,10 @@ describe('labelable-provider', () => {
         </>
       ))
 
-      const labelA = screen.getByText('A') as HTMLLabelElement
-      const labelB = screen.getByText('B') as HTMLLabelElement
-      const inputA = screen.getByTestId('input-A') as HTMLInputElement
-      const inputB = screen.getByTestId('input-B') as HTMLInputElement
+      const labelA = screen.getByText<HTMLLabelElement>('A')
+      const labelB = screen.getByText<HTMLLabelElement>('B')
+      const inputA = screen.getByTestId<HTMLInputElement>('input-A')
+      const inputB = screen.getByTestId<HTMLInputElement>('input-B')
 
       expect(labelA.htmlFor).toBe(inputA.id)
       expect(labelB.htmlFor).toBe(inputB.id)

@@ -157,7 +157,7 @@ export function createCollapsiblePanel(
   )
 
   const shouldRender = (): boolean =>
-    Boolean(keepMounted() || hiddenUntilFound() || context.mounted() || context.open())
+    keepMounted() || hiddenUntilFound() || context.mounted() || context.open()
 
   const panelId = useManagedIdRegistration(
     idProp,
@@ -168,7 +168,7 @@ export function createCollapsiblePanel(
   )
 
   createEffect(
-    () => Boolean(keepMounted() || hiddenUntilFound()),
+    () => keepMounted() || hiddenUntilFound(),
     (sticky) => {
       context.setPanelMounted(sticky)
       return () => {
@@ -179,8 +179,7 @@ export function createCollapsiblePanel(
   const activePanelEl = (): HTMLElement | null => (shouldRender() ? panelEl() : null)
 
   const isHidden = (): boolean => !context.open() && !context.mounted()
-  const persistStartingStyle = (): boolean =>
-    Boolean(hiddenUntilFound() && isHidden() && !isKeyframeAnim())
+  const persistStartingStyle = (): boolean => hiddenUntilFound() && isHidden() && !isKeyframeAnim()
 
   createEffect(
     () => ({
@@ -424,7 +423,7 @@ export function CollapsiblePanel(props: CollapsiblePanelProps): JSX.Element {
         }
         data-ending-style={context.transitionStatus() === 'ending'}
         {...rest}
-        ref={[props.ref, (el) => panel.setPanelEl(el as HTMLElement)]}
+        ref={[props.ref, (el) => panel.setPanelEl(el)]}
         baseStyle={getPanelDimensionsStyle(
           CollapsiblePanelCssVars.collapsiblePanelHeight,
           CollapsiblePanelCssVars.collapsiblePanelWidth,

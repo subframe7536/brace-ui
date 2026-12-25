@@ -139,14 +139,14 @@ describe('<Toast.Action />', () => {
       </Toast.Provider>
     ))
 
-    const propDisabled = screen.getByTestId('prop-disabled') as HTMLButtonElement
+    const propDisabled = screen.getByTestId<HTMLButtonElement>('prop-disabled')
     expect(propDisabled.disabled).toBe(true)
     expect(propDisabled.getAttribute('data-disabled')).toBe('')
     expect(propDisabled.className).toBe('act-warning')
     expect(propDisabled.style.opacity).toBe('0.5')
     fireEvent.click(propDisabled)
 
-    const actionDisabled = screen.getByTestId('action-disabled') as HTMLButtonElement
+    const actionDisabled = screen.getByTestId<HTMLButtonElement>('action-disabled')
     expect(actionDisabled.disabled).toBe(true)
     fireEvent.click(actionDisabled)
 

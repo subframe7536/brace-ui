@@ -165,7 +165,7 @@ export function NavigationMenuContent(props: NavigationMenuContentProps): JSX.El
         data-ending-style={contentTransition.transitionStatus() === 'ending'}
         data-activation-direction={root.activationDirection() ?? undefined}
         {...rest}
-        ref={[props.ref, transitionRef, (node) => setEl(node as HTMLDivElement)]}
+        ref={[props.ref, transitionRef, (node) => setEl(node)]}
         baseStyle={baseStyle()}
         onFocus={composeHandlers(props.onFocus, handleFocus) as ElementPropsOf<'div'>['onFocus']}
         onBlur={composeHandlers(props.onBlur, handleBlur) as ElementPropsOf<'div'>['onBlur']}

@@ -43,7 +43,7 @@ export function renderDialogLabelPart<
       defaultTag={options.defaultTag as 'h2'}
       {...(rest as Record<string, unknown>)}
       id={id()}
-      ref={[props.ref as JSX.Ref<HTMLHeadingElement>, (node) => setEl(node)]}
+      ref={[props.ref, (node) => setEl(node)]}
     />
   )
 }

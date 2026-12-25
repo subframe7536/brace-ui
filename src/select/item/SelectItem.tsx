@@ -358,7 +358,7 @@ export function SelectItem<Value = unknown>(props: SelectItemProps<Value>): JSX.
     const [textLabel, setTextLabel] = createSignal<string>('')
     const [measuredLabel, setMeasuredLabel] = createSignal<string>('')
 
-    const [registerEl, el] = createElementRegistrationRef<HTMLElement>((node) => {
+    const [registerEl, el] = createElementRegistrationRef((node) => {
       const text = node.textContent?.trim() ?? ''
       if (text) {
         setMeasuredLabel(text)

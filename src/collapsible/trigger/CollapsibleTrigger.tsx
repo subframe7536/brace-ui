@@ -23,7 +23,7 @@ export interface CollapsibleTriggerProps
 export function CollapsibleTrigger(props: CollapsibleTriggerProps): JSX.Element {
   const context = useCollapsibleRootContext()
 
-  const disabled = (): boolean => Boolean(props.disabled || context.disabled())
+  const disabled = (): boolean => props.disabled || context.disabled()
   const isNativeButton = (): boolean => props.nativeButton ?? true
 
   const button = createButtonBehavior({

@@ -381,7 +381,7 @@ export function DrawerPopup(props: DrawerPopupProps): JSX.Element {
         typeof strength === 'number' && Number.isFinite(strength) && strength > 0
           ? `${strength}`
           : '1',
-    } as JSX.CSSProperties
+    }
   }
 
   const rest = omit(props, 'initialFocus', 'finalFocus', 'ref', 'onKeyDown')

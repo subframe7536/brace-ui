@@ -102,7 +102,7 @@ export interface NavigationMenuRootContextValue<Value = any> {
 }
 
 const [NavigationMenuRootProvider, useRawNavigationMenuRootContext] =
-  createContextProvider<NavigationMenuRootContextValue<any>>('NavigationMenuRoot')
+  createContextProvider<NavigationMenuRootContextValue>('NavigationMenuRoot')
 
 function useNavigationMenuRootContext<Value = any>(
   optional?: false,

@@ -86,7 +86,7 @@ export function ToastViewport(props: ToastViewportProps): JSX.Element {
         event.preventDefault()
         ctx.setPrevFocusElement(getActiveElement(doc) as HTMLElement | null)
         try {
-          viewport?.focus({ preventScroll: true, focusVisible: true } as FocusOptions)
+          viewport?.focus({ preventScroll: true, focusVisible: true })
         } catch {
           viewport?.focus({ preventScroll: true })
         }
@@ -336,7 +336,7 @@ export function ToastViewport(props: ToastViewportProps): JSX.Element {
         aria-label="Notifications"
         data-expanded={ctx.expanded()}
         {...rest}
-        ref={[props.ref, viewportRef, (node) => setEl(node as HTMLDivElement)]}
+        ref={[props.ref, viewportRef, (node) => setEl(node)]}
         baseStyle={baseStyle()}
         onMouseEnter={composeHandlers(props.onMouseEnter, handleMouseEnter)}
         onMouseMove={composeHandlers(props.onMouseMove, handleMouseEnter)}

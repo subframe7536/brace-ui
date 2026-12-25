@@ -44,7 +44,7 @@ describe('<Menu.Item /> aria-selected for Safari VoiceOver', () => {
         </Menu.Root>
       </Menu.FilterProvider>
     ))
-    return screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+    return screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' })
   }
 
   function highlight(input: HTMLInputElement, times: number) {

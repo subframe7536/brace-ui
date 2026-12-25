@@ -19,7 +19,7 @@ describe('select.Trigger', () => {
     function pressTrigger(
       options: {
         container?: ShadowRoot
-        onOpenChange?: Select.Root.Props<string>['onOpenChange']
+        onOpenChange?: Select.Root.Props['onOpenChange']
         release?: boolean
       } = {},
     ): HTMLElement {

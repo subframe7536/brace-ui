@@ -46,7 +46,7 @@ export function CalendarPrevTrigger(props: CalendarPrevTriggerProps): JSX.Elemen
 
   const root = useCalendarRootContext()
   const step = (): CalendarNavigationStep => props.step ?? 'auto'
-  const isDisabled = (): boolean => Boolean(props.disabled || !root.canNavigatePrev(step()))
+  const isDisabled = (): boolean => props.disabled || !root.canNavigatePrev(step())
 
   const button = createButtonBehavior({
     disabled: isDisabled,

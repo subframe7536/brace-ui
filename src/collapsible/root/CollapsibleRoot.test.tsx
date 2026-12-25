@@ -98,7 +98,7 @@ describe('<Collapsible.Root />', () => {
       ))
 
       const root = screen.getByTestId('root')
-      const trigger = screen.getByRole('button', { name: 'Toggle' }) as HTMLButtonElement
+      const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Toggle' })
       expect(root.hasAttribute('data-disabled')).toBe(true)
       expect(trigger.disabled).toBe(true)
     })

@@ -12,7 +12,7 @@ export function getPushedThumbValues(
   max: number,
   step: number,
   minStepsBetweenValues: number,
-  initialValues?: ReadonlyArray<number> | undefined,
+  initialValues?: ReadonlyArray<number>,
 ): Array<number> {
   const nextValues = values.slice()
   const minValueDifference = step * minStepsBetweenValues

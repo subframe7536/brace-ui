@@ -167,7 +167,7 @@ export function TabsList(props: TabsListProps): JSX.Element {
         data-orientation={root.orientation()}
         data-activation-direction={root.tabActivationDirection()}
         {...rest}
-        ref={[props.ref, (el) => setTabsListElement(el as HTMLDivElement)]}
+        ref={[props.ref, (el) => setTabsListElement(el)]}
         onKeyDown={
           composeHandlers(props.onKeyDown, handleKeyDown) as ElementPropsOf<'div'>['onKeyDown']
         }

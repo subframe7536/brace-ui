@@ -411,10 +411,10 @@ export const DEFAULT_FIELD_ROOT_CONTEXT: FieldRootContextValue = {
   state: DEFAULT_FIELD_ROOT_STATE,
   registerFieldControl: NOOP,
   validation: {
-    getValidationProps: (<TProps extends Record<string, unknown> = Record<string, never>>(
+    getValidationProps: <TProps extends Record<string, unknown> = Record<string, never>>(
       _disabled: boolean,
       props: TProps = EMPTY_OBJECT as TProps,
-    ) => props as TProps & FieldAriaProps) as FieldValidation['getValidationProps'],
+    ) => props as TProps & FieldAriaProps,
     getInputElement: () => null,
     setInputElement: NOOP,
     registeredInputs: createNoopInputsMap(),
@@ -461,7 +461,7 @@ export function useFieldRootContext(optional = true): FieldRootContextValue {
 export function useSetFieldFocused(
   disabled: MaybeAccessor<boolean | undefined>,
   focusTarget: Accessor<Element | null | undefined>,
-  onFocusedChange?: ((focused: boolean) => void) | undefined,
+  onFocusedChange?: (focused: boolean) => void,
 ): (focused: boolean) => void {
   const fieldCtx = useFieldRootContext()
   if (fieldCtx.hasProvider === false && !onFocusedChange) {
@@ -800,7 +800,7 @@ export function resolveFieldAriaProps<TInvalid = JSX.AriaAttributes['aria-invali
     const ariaInvalid = (): TInvalid | 'true' | undefined => {
       const ext = options.externalAriaInvalid()
       if (ext !== undefined) {
-        return ((ext as unknown) === true ? 'true' : ext) as TInvalid | 'true' | undefined
+        return (ext as unknown) === true ? 'true' : ext
       }
       return options.stateInvalid() && !options.disabled() ? 'true' : undefined
     }
@@ -818,10 +818,7 @@ export function resolveFieldAriaProps<TInvalid = JSX.AriaAttributes['aria-invali
   const ariaInvalid = (): TInvalid | 'true' | undefined => {
     const fromValidation = validationProps()['aria-invalid']
     if (fromValidation !== undefined) {
-      return ((fromValidation as unknown) === true ? 'true' : fromValidation) as
-        | TInvalid
-        | 'true'
-        | undefined
+      return (fromValidation as unknown) === true ? 'true' : fromValidation
     }
     const ext = options.externalAriaInvalid()
     if (ext !== undefined) {

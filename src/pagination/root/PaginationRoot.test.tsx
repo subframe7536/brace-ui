@@ -38,13 +38,13 @@ describe('<Pagination.Root />', () => {
     expect(page1.getAttribute('data-current')).toBe('')
 
     // Previous is disabled at the first-page boundary and remains focusable by default
-    const prev = screen.getByRole('button', { name: 'Previous' }) as HTMLButtonElement
+    const prev = screen.getByRole<HTMLButtonElement>('button', { name: 'Previous' })
     expect(prev.disabled).toBe(false)
     expect(prev.getAttribute('aria-disabled')).toBe('true')
     expect(prev.getAttribute('data-disabled')).toBe('')
     expect(prev.getAttribute('tabindex')).toBe('0')
 
-    const next = screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement
+    const next = screen.getByRole<HTMLButtonElement>('button', { name: 'Next' })
     expect(next.disabled).toBe(false)
     expect(next.getAttribute('aria-disabled')).toBeNull()
   })
@@ -370,7 +370,7 @@ describe('<Pagination.Root />', () => {
     const nav = screen.getByRole('navigation', { name: 'Pagination' })
     expect(nav.getAttribute('data-disabled')).toBe('')
 
-    for (const button of screen.getAllByRole('button') as Array<HTMLButtonElement>) {
+    for (const button of screen.getAllByRole<HTMLButtonElement>('button')) {
       expect(button.disabled).toBe(true)
       expect(button.getAttribute('data-disabled')).toBe('')
     }
@@ -390,7 +390,7 @@ describe('<Pagination.Root />', () => {
       </Pagination.Root>
     ))
 
-    const prev = screen.getByRole('button', { name: 'Previous' }) as HTMLButtonElement
+    const prev = screen.getByRole<HTMLButtonElement>('button', { name: 'Previous' })
     expect(prev.disabled).toBe(true)
     expect(prev.getAttribute('aria-disabled')).toBeNull()
   })

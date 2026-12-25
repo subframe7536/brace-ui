@@ -40,7 +40,7 @@ export function StepperSeparator(props: StepperSeparatorProps): JSX.Element {
 
   const completed = (): boolean => {
     if (props.completed !== undefined) {
-      return Boolean(props.completed)
+      return props.completed
     }
     return item ? item.completed() : false
   }

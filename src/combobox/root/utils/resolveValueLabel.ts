@@ -38,7 +38,7 @@ export function flattenLeafItems<Item>(
     return []
   }
   if (!isGroupedItems(items)) {
-    return items as ReadonlyArray<Item>
+    return items
   }
   const flat: Array<Item> = []
   for (const group of items) {
@@ -75,12 +75,12 @@ function extractLabelNode(
   itemToStringLabel?: (item: any) => string,
 ): JSX.Element {
   if (candidate !== null && typeof candidate === 'object' && 'label' in candidate) {
-    const rawLabel = (candidate as { label: unknown }).label
+    const rawLabel = candidate.label
     if (rawLabel === null || rawLabel === undefined) {
       return ''
     }
     if (typeof rawLabel === 'object' || typeof rawLabel === 'function') {
-      return rawLabel as JSX.Element
+      return rawLabel
     }
     return String(rawLabel)
   }

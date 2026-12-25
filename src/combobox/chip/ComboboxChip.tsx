@@ -34,7 +34,7 @@ export function ComboboxChip(props: ComboboxChipProps): JSX.Element {
   const ctx = useComboboxRootContext()
   const chipsCtx = useComboboxChipsContext()
   const direction = useDirection()
-  const [chipRef, el] = createElementRegistrationRef<HTMLElement>((node) => {
+  const [chipRef, el] = createElementRegistrationRef((node) => {
     if (!chipsCtx) {
       return
     }

@@ -44,7 +44,7 @@ describe('<Field.Error />', () => {
       </Field.Root>
     ))
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     fireEvent.focus(input)
     fireEvent.input(input, { target: { value: 'a' } })
     fireEvent.input(input, { target: { value: '' } })

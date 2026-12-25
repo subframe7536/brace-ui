@@ -34,7 +34,7 @@ describe('<OTPField.Input /> Android', () => {
     ))
     flush()
 
-    const inputs = screen.getAllByRole('textbox') as Array<HTMLInputElement>
+    const inputs = screen.getAllByRole<HTMLInputElement>('textbox')
     inputs[0]!.focus()
     flush()
 

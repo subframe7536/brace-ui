@@ -2,7 +2,6 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, onSettled, untrack } from 'solid-js'
 
 import { DialogRoot } from '../../dialog/root/DialogRoot'
-import type { DialogRootProps } from '../../dialog/root/DialogRoot'
 import { useDialogContext } from '../../dialog/root/DialogRootContext'
 import { createChangeEventDetails } from '../../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../../internals/event-details'
@@ -383,11 +382,11 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRootProps<Payload>): 
     if (!nextOpen && points && points.length > 0) {
       setActiveSnapPoint(
         untrack(resolvedDefaultSnapPoint),
-        createChangeEventDetails(
+        createChangeEventDetails<DrawerRootSnapPointChangeEventReason>(
           eventDetails.reason,
           eventDetails.event,
-          eventDetails.trigger as HTMLElement | undefined,
-        ) as DrawerRootSnapPointChangeEventDetails,
+          eventDetails.trigger,
+        ),
       )
     }
   }
@@ -441,7 +440,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRootProps<Payload>): 
       <DialogRoot
         open={props.open}
         defaultOpen={props.defaultOpen}
-        onOpenChange={handleOpenChange as unknown as DialogRootProps<Payload>['onOpenChange']}
+        onOpenChange={handleOpenChange}
         onOpenChangeComplete={props.onOpenChangeComplete}
         disablePointerDismissal={props.disablePointerDismissal}
         modal={props.modal}

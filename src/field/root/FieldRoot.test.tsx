@@ -144,7 +144,7 @@ describe('<Field.Root />', () => {
         </Form>
       ))
 
-      expect((screen.getByRole('textbox') as HTMLInputElement).name).toBe('email')
+      expect(screen.getByRole<HTMLInputElement>('textbox').name).toBe('email')
       fireEvent.click(screen.getByRole('button', { name: 'Send' }))
       expect(onFormSubmit).toHaveBeenCalledWith({ email: 'a@b.com' }, expect.anything())
     })
@@ -194,7 +194,7 @@ describe('<Field.Root />', () => {
 
       expect(screen.getByTestId('root').hasAttribute('data-disabled')).toBe(true)
       expect(screen.getByTestId('label').hasAttribute('data-disabled')).toBe(true)
-      expect((screen.getByTestId('control') as HTMLInputElement).disabled).toBe(true)
+      expect(screen.getByTestId<HTMLInputElement>('control').disabled).toBe(true)
       expect(screen.getByTestId('control').hasAttribute('data-disabled')).toBe(true)
       expect(screen.getByTestId('desc').hasAttribute('data-disabled')).toBe(true)
     })
@@ -209,7 +209,7 @@ describe('<Field.Root />', () => {
       ))
 
       const root = screen.getByTestId('root')
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       expect(root.hasAttribute('data-disabled')).toBe(false)
       expect(input.disabled).toBe(false)
 
@@ -234,7 +234,7 @@ describe('<Field.Root />', () => {
       ))
 
       expect(screen.getByTestId('root').hasAttribute('data-disabled')).toBe(true)
-      expect((screen.getByRole('textbox') as HTMLInputElement).disabled).toBe(true)
+      expect(screen.getByRole<HTMLInputElement>('textbox').disabled).toBe(true)
     })
 
     it('keeps field disabled when Fieldset.Root is disabled even if Field.Root disabled={false}', () => {
@@ -247,7 +247,7 @@ describe('<Field.Root />', () => {
       ))
 
       expect(screen.getByTestId('root').hasAttribute('data-disabled')).toBe(true)
-      expect((screen.getByRole('textbox') as HTMLInputElement).disabled).toBe(true)
+      expect(screen.getByRole<HTMLInputElement>('textbox').disabled).toBe(true)
     })
 
     it('sets valid state to null when disabled unless invalid={true}', () => {
@@ -733,7 +733,7 @@ describe('<Field.Root />', () => {
         </Field.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       fireEvent.input(input, { target: { value: 'bad' } })
       expect(input.validity.customError).toBe(true)
       expect(input.validationMessage).toBe('Custom native msg')
@@ -750,7 +750,7 @@ describe('<Field.Root />', () => {
         </Field.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       fireEvent.input(input, { target: { value: 'x' } })
       expect(input.validationMessage).toBe('Line 1\nLine 2')
     })
@@ -1172,7 +1172,7 @@ describe('<Field.Root />', () => {
       flush()
       expect(screen.getByTestId('root').hasAttribute('data-invalid')).toBe(true)
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       input.value = 'good'
       actions?.validate()
       await Promise.resolve()
@@ -1214,7 +1214,7 @@ describe('<Field.Root />', () => {
       ))
 
       const root = screen.getByTestId('root')
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       fireEvent.input(input, { target: { value: 'bad' } })
       expect(validate).not.toHaveBeenCalled()
 
@@ -1734,7 +1734,7 @@ describe('<Field.Root />', () => {
       ))
 
       const root = screen.getByTestId('root')
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       expect(root.hasAttribute('data-disabled')).toBe(false)
       expect(input.disabled).toBe(false)
 
@@ -2011,7 +2011,7 @@ describe('<Field.Root />', () => {
         </Field.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       fireEvent.input(input, { target: { value: 'x' } })
       expect(screen.getByTestId('err')).toBeTruthy()
       expect(input.value).toBe('x')
@@ -2056,7 +2056,7 @@ describe('<Field.Root />', () => {
         </Field.Root>
       ))
 
-      const pwd = screen.getByTestId('pwd') as HTMLInputElement
+      const pwd = screen.getByTestId<HTMLInputElement>('pwd')
       expect(pwd.type).toBe('password')
       fireEvent.input(pwd, { target: { value: 's3cr3t' } })
       expect(screen.getByTestId('root').hasAttribute('data-filled')).toBe(true)
@@ -2070,7 +2070,7 @@ describe('<Field.Root />', () => {
         </Field.Root>
       ))
 
-      const search = screen.getByRole('searchbox') as HTMLInputElement
+      const search = screen.getByRole<HTMLInputElement>('searchbox')
       fireEvent.input(search, { target: { value: 'solidjs' } })
       expect(screen.getByTestId('root').hasAttribute('data-filled')).toBe(true)
     })
@@ -2321,7 +2321,7 @@ describe('<Field.Root />', () => {
         </Field.Root>
       ))
 
-      const input = screen.getByRole('textbox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('textbox')
       fireEvent.input(input, { target: { value: 'updated' } })
       actions?.validate()
       await Promise.resolve()

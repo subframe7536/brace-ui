@@ -137,7 +137,7 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   const defaultInputId = createId(undefined, 'slider-input')
   const labelableId = useLabelableId()
 
-  const disabled = (): boolean => Boolean(props.disabled || root.state.disabled)
+  const disabled = (): boolean => props.disabled || root.state.disabled
   const range = (): boolean => root.state.values.length > 1
   const vertical = (): boolean => root.state.orientation === 'vertical'
   const rtl = (): boolean => direction() === 'rtl'
@@ -556,7 +556,7 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
           restoringFocusVisible = true
           input.blur()
           try {
-            input.focus({ preventScroll: true, focusVisible: true } as FocusOptions)
+            input.focus({ preventScroll: true, focusVisible: true })
           } catch {
             input.focus({ preventScroll: true })
           }

@@ -86,7 +86,7 @@ describe('<Slider.Root />', () => {
       renderBasicSlider({ defaultValue: 25 })
 
       const root = screen.getByTestId('root')
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       expect(root.getAttribute('role')).toBe('group')
       expect(root.getAttribute('data-orientation')).toBe('horizontal')
       expect(input.value).toBe('25')
@@ -94,18 +94,18 @@ describe('<Slider.Root />', () => {
 
     it('defaults uncontrolled value to min when defaultValue is omitted', () => {
       renderBasicSlider({ min: 10, max: 50 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       expect(input.value).toBe('10')
     })
 
     it('initializes uncontrolled value with defaultValue', () => {
       renderBasicSlider({ defaultValue: 64 })
-      expect((screen.getByRole('slider') as HTMLInputElement).value).toBe('64')
+      expect(screen.getByRole<HTMLInputElement>('slider').value).toBe('64')
     })
 
     it('initializes uncontrolled range slider with defaultValue array', () => {
       renderRangeSlider({ defaultValue: [20, 80] })
-      const [low, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low, high] = screen.getAllByRole<HTMLInputElement>('slider')
       expect(low!.value).toBe('20')
       expect(high!.value).toBe('80')
     })
@@ -113,7 +113,7 @@ describe('<Slider.Root />', () => {
     it('supports single-element array defaultValue', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       renderBasicSlider({ defaultValue: [40], onValueChange })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       expect(input.value).toBe('40')
 
       fireEvent.keyDown(input, { key: 'ArrowRight' })
@@ -134,21 +134,21 @@ describe('<Slider.Root />', () => {
         </Slider.Root>
       ))
 
-      const sliders = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const sliders = screen.getAllByRole<HTMLInputElement>('slider')
       expect(sliders).toHaveLength(3)
       expect(sliders.map((s) => s.value)).toEqual(['10', '50', '90'])
     })
 
     it('sorts unsorted array defaultValue in ascending order', () => {
       renderRangeSlider({ defaultValue: [80, 20] })
-      const [low, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low, high] = screen.getAllByRole<HTMLInputElement>('slider')
       expect(low!.value).toBe('20')
       expect(high!.value).toBe('80')
     })
 
     it('clamps defaultValue below min and above max', () => {
       renderRangeSlider({ defaultValue: [-50, 200], min: 0, max: 100 })
-      const [low, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low, high] = screen.getAllByRole<HTMLInputElement>('slider')
       expect(low!.value).toBe('0')
       expect(high!.value).toBe('100')
     })
@@ -156,7 +156,7 @@ describe('<Slider.Root />', () => {
     it('supports controlled single value and updates DOM when signal changes', () => {
       const [val, setVal] = createSignal(30)
       render(() => (
-        <Slider.Root value={val()} onValueChange={(v) => setVal(v as number)}>
+        <Slider.Root value={val()} onValueChange={(v) => setVal(v)}>
           <Slider.Control>
             <Slider.Track>
               <Slider.Thumb />
@@ -165,7 +165,7 @@ describe('<Slider.Root />', () => {
         </Slider.Root>
       ))
 
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       expect(input.value).toBe('30')
 
       setVal(70)
@@ -176,7 +176,7 @@ describe('<Slider.Root />', () => {
     it('supports controlled range value and updates all thumbs when signal changes', () => {
       const [vals, setVals] = createSignal<Array<number>>([15, 85])
       render(() => (
-        <Slider.Root value={vals()} onValueChange={(v) => setVals(v as Array<number>)}>
+        <Slider.Root value={vals()} onValueChange={(v) => setVals(v)}>
           <Slider.Control>
             <Slider.Track>
               <Slider.Thumb index={0} />
@@ -186,7 +186,7 @@ describe('<Slider.Root />', () => {
         </Slider.Root>
       ))
 
-      const [low, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low, high] = screen.getAllByRole<HTMLInputElement>('slider')
       expect(low!.value).toBe('15')
       expect(high!.value).toBe('85')
 
@@ -208,7 +208,7 @@ describe('<Slider.Root />', () => {
         </Slider.Root>
       ))
 
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       expect(input.value).toBe('90')
 
       setVal(-10)
@@ -297,7 +297,7 @@ describe('<Slider.Root />', () => {
 
     it('disables nested range inputs for single and range sliders', () => {
       renderRangeSlider({ defaultValue: [20, 80], disabled: true })
-      const sliders = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const sliders = screen.getAllByRole<HTMLInputElement>('slider')
       expect(sliders[0]!.disabled).toBe(true)
       expect(sliders[1]!.disabled).toBe(true)
     })
@@ -306,7 +306,7 @@ describe('<Slider.Root />', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       renderBasicSlider({ defaultValue: 50, disabled: true, onValueChange })
 
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'ArrowRight' })
       fireEvent.keyDown(input, { key: 'PageUp' })
       fireEvent.keyDown(input, { key: 'End' })
@@ -394,7 +394,7 @@ describe('<Slider.Root />', () => {
       ))
 
       expect(screen.getByTestId('root').getAttribute('data-disabled')).toBe('')
-      expect((screen.getByRole('slider') as HTMLInputElement).disabled).toBe(true)
+      expect(screen.getByRole<HTMLInputElement>('slider').disabled).toBe(true)
     })
 
     it('inherits disabled state from parent Fieldset.Root', () => {
@@ -411,7 +411,7 @@ describe('<Slider.Root />', () => {
       ))
 
       expect(screen.getByTestId('root').getAttribute('data-disabled')).toBe('')
-      expect((screen.getByRole('slider') as HTMLInputElement).disabled).toBe(true)
+      expect(screen.getByRole<HTMLInputElement>('slider').disabled).toBe(true)
     })
 
     it('re-enables interaction when disabled toggles from true to false', () => {
@@ -426,7 +426,7 @@ describe('<Slider.Root />', () => {
         </Slider.Root>
       ))
 
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'ArrowRight' })
       expect(input.value).toBe('50')
 
@@ -619,14 +619,14 @@ describe('<Slider.Root />', () => {
 
     it('applies custom positive min to nested input and default value', () => {
       renderBasicSlider({ min: 20, max: 100 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       expect(input.min).toBe('20')
       expect(input.value).toBe('20')
     })
 
     it('applies negative min and allows stepping into negative values', () => {
       renderBasicSlider({ min: -50, max: 50, defaultValue: 0, step: 10 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'ArrowLeft' })
       expect(input.value).toBe('-10')
       fireEvent.keyDown(input, { key: 'Home' })
@@ -635,12 +635,12 @@ describe('<Slider.Root />', () => {
 
     it('clamps defaultValue below min to min', () => {
       renderBasicSlider({ min: 25, max: 100, defaultValue: 5 })
-      expect((screen.getByRole('slider') as HTMLInputElement).value).toBe('25')
+      expect(screen.getByRole<HTMLInputElement>('slider').value).toBe('25')
     })
 
     it('clamps keyboard ArrowDown and ArrowLeft at min', () => {
       renderBasicSlider({ min: 10, max: 100, defaultValue: 11 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'ArrowLeft' })
       expect(input.value).toBe('10')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -649,7 +649,7 @@ describe('<Slider.Root />', () => {
 
     it('clamps Home key to custom min', () => {
       renderBasicSlider({ min: 15, max: 100, defaultValue: 80 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'Home' })
       expect(input.value).toBe('15')
     })
@@ -681,12 +681,12 @@ describe('<Slider.Root />', () => {
 
     it('applies custom max to nested input', () => {
       renderBasicSlider({ min: 0, max: 250, defaultValue: 100 })
-      expect((screen.getByRole('slider') as HTMLInputElement).max).toBe('250')
+      expect(screen.getByRole<HTMLInputElement>('slider').max).toBe('250')
     })
 
     it('supports negative max values', () => {
       renderBasicSlider({ min: -100, max: -20, defaultValue: -50 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       expect(input.max).toBe('-20')
       fireEvent.keyDown(input, { key: 'End' })
       expect(input.value).toBe('-20')
@@ -694,12 +694,12 @@ describe('<Slider.Root />', () => {
 
     it('clamps defaultValue above max to max', () => {
       renderBasicSlider({ min: 0, max: 50, defaultValue: 80 })
-      expect((screen.getByRole('slider') as HTMLInputElement).value).toBe('50')
+      expect(screen.getByRole<HTMLInputElement>('slider').value).toBe('50')
     })
 
     it('clamps keyboard ArrowUp and ArrowRight at max', () => {
       renderBasicSlider({ min: 0, max: 50, defaultValue: 49 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'ArrowRight' })
       expect(input.value).toBe('50')
       fireEvent.keyDown(input, { key: 'ArrowUp' })
@@ -708,7 +708,7 @@ describe('<Slider.Root />', () => {
 
     it('clamps End key to custom max', () => {
       renderBasicSlider({ min: 0, max: 75, defaultValue: 20 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'End' })
       expect(input.value).toBe('75')
     })
@@ -735,7 +735,7 @@ describe('<Slider.Root />', () => {
   describe('prop: minStepsBetweenValues', () => {
     it('defaults to 0 allowing range thumbs to meet at the same value', () => {
       renderRangeSlider({ defaultValue: [49, 50] })
-      const [low, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low, high] = screen.getAllByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(low!, { key: 'ArrowRight' })
       expect(low!.value).toBe('50')
       expect(high!.value).toBe('50')
@@ -743,21 +743,21 @@ describe('<Slider.Root />', () => {
 
     it('enforces minimum gap via keyboard ArrowRight on lower thumb', () => {
       renderRangeSlider({ defaultValue: [40, 50], minStepsBetweenValues: 10 })
-      const [low] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low] = screen.getAllByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(low!, { key: 'ArrowRight' })
       expect(low!.value).toBe('40')
     })
 
     it('enforces minimum gap via keyboard ArrowLeft on upper thumb', () => {
       renderRangeSlider({ defaultValue: [40, 50], minStepsBetweenValues: 10 })
-      const [, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [, high] = screen.getAllByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(high!, { key: 'ArrowLeft' })
       expect(high!.value).toBe('50')
     })
 
     it('enforces minimum gap with PageUp and PageDown', () => {
       renderRangeSlider({ defaultValue: [30, 50], largeStep: 15, minStepsBetweenValues: 10 })
-      const [low, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low, high] = screen.getAllByRole<HTMLInputElement>('slider')
       // 30 + 15 = 45 violates gap 10 from 50
       fireEvent.keyDown(low!, { key: 'PageUp' })
       expect(low!.value).toBe('30')
@@ -768,21 +768,21 @@ describe('<Slider.Root />', () => {
 
     it('restricts End key on lower thumb to upperValue - step * minStepsBetweenValues', () => {
       renderRangeSlider({ defaultValue: [10, 70], step: 5, minStepsBetweenValues: 3 })
-      const [low] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low] = screen.getAllByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(low!, { key: 'End' })
       expect(low!.value).toBe('55')
     })
 
     it('restricts Home key on upper thumb to lowerValue + step * minStepsBetweenValues', () => {
       renderRangeSlider({ defaultValue: [20, 80], step: 5, minStepsBetweenValues: 3 })
-      const [, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [, high] = screen.getAllByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(high!, { key: 'Home' })
       expect(high!.value).toBe('35')
     })
 
     it('multiplies minStepsBetweenValues by custom step size', () => {
       renderRangeSlider({ defaultValue: [20, 40], step: 5, minStepsBetweenValues: 3 })
-      const [low] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low] = screen.getAllByRole<HTMLInputElement>('slider')
       // Gap is 20, min gap is 15 -> one step of 5 brings low to 25 (gap 15, valid)
       fireEvent.keyDown(low!, { key: 'ArrowRight' })
       expect(low!.value).toBe('25')
@@ -804,7 +804,7 @@ describe('<Slider.Root />', () => {
         </Slider.Root>
       ))
 
-      const [, mid] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [, mid] = screen.getAllByRole<HTMLInputElement>('slider')
       // min gap = 20 -> mid can move between 40 and 60
       fireEvent.keyDown(mid!, { key: 'Home' })
       expect(mid!.value).toBe('40')
@@ -891,7 +891,7 @@ describe('<Slider.Root />', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       renderBasicSlider({ defaultValue: 25, onValueChange })
 
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       input.value = '72'
       fireEvent.change(input)
       expect(onValueChange).toHaveBeenCalledWith(
@@ -955,7 +955,7 @@ describe('<Slider.Root />', () => {
       })
       renderBasicSlider({ defaultValue: 50, onValueChange })
 
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'ArrowRight' })
       expect(onValueChange).toHaveBeenCalledWith(51, expect.objectContaining({ isCanceled: true }))
       expect(input.value).toBe('50')
@@ -974,7 +974,7 @@ describe('<Slider.Root />', () => {
               details.cancel()
               return
             }
-            setVal(next as Array<number>)
+            setVal(next)
           }}
         >
           <Slider.Control>
@@ -986,7 +986,7 @@ describe('<Slider.Root />', () => {
         </Slider.Root>
       ))
 
-      const [low, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low, high] = screen.getAllByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(low!, { key: 'ArrowRight' })
       expect(low!.value).toBe('20')
       expect(onValueChange).toHaveBeenCalledWith(
@@ -1041,7 +1041,7 @@ describe('<Slider.Root />', () => {
 
       fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' })
       onValueChange.mockClear()
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       form.reset()
       fireEvent(form, new Event('reset'))
 
@@ -1095,7 +1095,7 @@ describe('<Slider.Root />', () => {
       const onValueCommitted = vi.fn<(...args: Array<any>) => any>()
       renderBasicSlider({ defaultValue: 25, onValueCommitted })
 
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       input.value = '80'
       fireEvent.change(input)
       expect(onValueCommitted).toHaveBeenCalledWith(
@@ -1303,7 +1303,7 @@ describe('<Slider.Root />', () => {
 
     it('handles ArrowUp and ArrowDown in vertical mode', () => {
       renderBasicSlider({ defaultValue: 50, orientation: 'vertical' })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
 
       fireEvent.keyDown(input, { key: 'ArrowUp' })
       expect(input.value).toBe('51')
@@ -1344,7 +1344,7 @@ describe('<Slider.Root />', () => {
   describe('prop: step', () => {
     it('defaults step to 1', () => {
       renderBasicSlider({ defaultValue: 50 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       expect(input.step).toBe('1')
       fireEvent.keyDown(input, { key: 'ArrowRight' })
       expect(input.value).toBe('51')
@@ -1352,7 +1352,7 @@ describe('<Slider.Root />', () => {
 
     it('increments and decrements by custom integer step', () => {
       renderBasicSlider({ defaultValue: 50, step: 5 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'ArrowRight' })
       expect(input.value).toBe('55')
       fireEvent.keyDown(input, { key: 'ArrowLeft' })
@@ -1361,7 +1361,7 @@ describe('<Slider.Root />', () => {
 
     it('supports decimal step values without floating-point drift', () => {
       renderBasicSlider({ defaultValue: 0.25, min: 0, max: 1, step: 0.25 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'ArrowRight' })
       expect(input.value).toBe('0.5')
       fireEvent.keyDown(input, { key: 'ArrowRight' })
@@ -1383,7 +1383,7 @@ describe('<Slider.Root />', () => {
 
     it('supports largeStep with Shift+ArrowUp and Shift+ArrowDown', () => {
       renderBasicSlider({ defaultValue: 50, step: 2, largeStep: 20 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'ArrowUp', shiftKey: true })
       expect(input.value).toBe('70')
       fireEvent.keyDown(input, { key: 'ArrowDown', shiftKey: true })
@@ -1392,7 +1392,7 @@ describe('<Slider.Root />', () => {
 
     it('supports largeStep with PageUp and PageDown', () => {
       renderBasicSlider({ defaultValue: 50, step: 1, largeStep: 25 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'PageUp' })
       expect(input.value).toBe('75')
       fireEvent.keyDown(input, { key: 'PageDown' })
@@ -1401,19 +1401,19 @@ describe('<Slider.Root />', () => {
 
     it('defaults largeStep to 10 when omitted', () => {
       renderBasicSlider({ defaultValue: 40 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'PageUp' })
       expect(input.value).toBe('50')
     })
 
     it('forwards step attribute to nested range input', () => {
       renderBasicSlider({ defaultValue: 10, step: 2.5 })
-      expect((screen.getByRole('slider') as HTMLInputElement).step).toBe('2.5')
+      expect(screen.getByRole<HTMLInputElement>('slider').step).toBe('2.5')
     })
 
     it('rounds off-step defaultValue on keyboard step', () => {
       renderBasicSlider({ defaultValue: 13, min: 0, max: 100, step: 10 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       // 13 rounds to 10, then + 10 = 20
       fireEvent.keyDown(input, { key: 'ArrowRight' })
       expect(input.value).toBe('20')
@@ -1421,7 +1421,7 @@ describe('<Slider.Root />', () => {
 
     it('handles non-divisible range by clamping at max', () => {
       renderBasicSlider({ defaultValue: 9, min: 0, max: 10, step: 3 })
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'ArrowRight' })
       expect(input.value).toBe('10')
     })
@@ -1685,11 +1685,11 @@ describe('<Slider.Root />', () => {
         </form>
       ))
 
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'ArrowRight' })
       expect(input.value).toBe('31')
 
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       form.reset()
       fireEvent(form, new Event('reset'))
       expect(input.value).toBe('31')
@@ -1709,13 +1709,13 @@ describe('<Slider.Root />', () => {
         </form>
       ))
 
-      const [low, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low, high] = screen.getAllByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(low!, { key: 'PageUp' })
       fireEvent.keyDown(high!, { key: 'PageDown' })
       expect(low!.value).toBe('30')
       expect(high!.value).toBe('70')
 
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       form.reset()
       fireEvent(form, new Event('reset'))
       expect(low!.value).toBe('30')
@@ -1743,11 +1743,11 @@ describe('<Slider.Root />', () => {
         </form>
       ))
 
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(input, { key: 'ArrowRight' })
       expect(input.value).toBe('31')
 
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       fireEvent(form, new Event('reset', { cancelable: true }))
       expect(input.value).toBe('31')
     })
@@ -1765,9 +1765,9 @@ describe('<Slider.Root />', () => {
         </form>
       ))
 
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       fireEvent(form, new Event('reset'))
-      expect((screen.getByRole('slider') as HTMLInputElement).value).toBe('60')
+      expect(screen.getByRole<HTMLInputElement>('slider').value).toBe('60')
     })
 
     it('submits single slider value via FormData with name prop', () => {
@@ -1783,7 +1783,7 @@ describe('<Slider.Root />', () => {
         </form>
       ))
 
-      const data = new FormData(screen.getByTestId('form') as HTMLFormElement)
+      const data = new FormData(screen.getByTestId<HTMLFormElement>('form'))
       expect(data.get('volume')).toBe('42')
     })
 
@@ -1801,7 +1801,7 @@ describe('<Slider.Root />', () => {
         </form>
       ))
 
-      const data = new FormData(screen.getByTestId('form') as HTMLFormElement)
+      const data = new FormData(screen.getByTestId<HTMLFormElement>('form'))
       expect(data.getAll('range')).toEqual(['15', '85'])
     })
 
@@ -1818,7 +1818,7 @@ describe('<Slider.Root />', () => {
         </Field.Root>
       ))
 
-      expect((screen.getByRole('slider') as HTMLInputElement).name).toBe('field-slider')
+      expect(screen.getByRole<HTMLInputElement>('slider').name).toBe('field-slider')
     })
 
     it('associates Field.Label with Slider.Root via labelable context', () => {
@@ -1878,7 +1878,7 @@ describe('<Slider.Root />', () => {
         </>
       ))
 
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       expect(input.getAttribute('form')).toBe('external-form')
     })
 
@@ -1896,7 +1896,7 @@ describe('<Slider.Root />', () => {
         </DirectionProvider>
       ))
 
-      const [low, high] = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const [low, high] = screen.getAllByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(low!, { key: 'ArrowLeft' })
       expect(low!.value).toBe('21')
 
@@ -1971,7 +1971,7 @@ describe('<Slider.Root />', () => {
         </Slider.Root>
       ))
 
-      const input = screen.getByRole('slider') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('slider')
       expect(input.value).toBe('80')
 
       setMaxVal(60)
@@ -2012,8 +2012,8 @@ describe('<Slider.Root />', () => {
         </form>
       ))
 
-      const form = screen.getByTestId('form') as HTMLFormElement
-      const sliders = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const form = screen.getByTestId<HTMLFormElement>('form')
+      const sliders = screen.getAllByRole<HTMLInputElement>('slider')
       const [canceledInput, controlledInput, rangeLowInput] = sliders
 
       canceledInput!.value = '75'
@@ -2065,10 +2065,8 @@ describe('<Slider.Root />', () => {
         </form>
       ))
 
-      const form = screen.getByTestId('slider-same-task-form') as HTMLFormElement
-      const [uncontrolledInput, controlledInput] = screen.getAllByRole(
-        'slider',
-      ) as Array<HTMLInputElement>
+      const form = screen.getByTestId<HTMLFormElement>('slider-same-task-form')
+      const [uncontrolledInput, controlledInput] = screen.getAllByRole<HTMLInputElement>('slider')
 
       // Same task (before flush!): FormData must reflect accepted 82, not stale 60
       uncontrolledInput!.value = '82'
@@ -2158,7 +2156,7 @@ describe('<Slider.Root />', () => {
           </div>
         ))
 
-        const other = screen.getByTestId('other') as HTMLButtonElement
+        const other = screen.getByTestId<HTMLButtonElement>('other')
         const control = screen.getByTestId('control')
         mockRect(control, { left: 0, right: 100, width: 100 })
         const input = container.querySelector('input[type="range"]') as HTMLInputElement
@@ -2278,7 +2276,7 @@ describe('<Slider.Root />', () => {
           <Slider.Root
             name="cRange"
             value={ctrlRange()}
-            onValueChange={(next) => setCtrlRange(next as Array<number>)}
+            onValueChange={(next) => setCtrlRange(next)}
           >
             <Slider.Control>
               <Slider.Track>
@@ -2327,7 +2325,7 @@ describe('<Slider.Root />', () => {
       ))
       flush()
 
-      const form = screen.getByTestId('raw-slider-form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('raw-slider-form')
       const byName = (name: string) =>
         Array.from(form.querySelectorAll<HTMLInputElement>(`input[type="range"][name="${name}"]`))
 
@@ -2417,7 +2415,7 @@ describe('<Slider.Root />', () => {
           </div>
         ))
 
-        const other = screen.getByTestId('other-btn') as HTMLButtonElement
+        const other = screen.getByTestId<HTMLButtonElement>('other-btn')
         const control = screen.getByTestId('gated-control')
         mockRect(control, { left: 0, right: 100, width: 100 })
         const input = container.querySelector('input[type="range"]') as HTMLInputElement
@@ -2529,7 +2527,7 @@ describe('<Slider.Root />', () => {
             type="button"
             data-testid="slider-action-btn"
             onClick={() => {
-              void triggerSliderAction().catch((error) => {
+              void triggerSliderAction().catch((error: unknown) => {
                 actionError = error
               })
             }}

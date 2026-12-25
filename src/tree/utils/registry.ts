@@ -125,8 +125,8 @@ export function buildRegistry<T>(
       const needsLoad = children === undefined && canLoad && !options.isItemLeaf?.(raw)
       const disabled =
         rootDisabled ||
-        (options.isItemDisabled ? Boolean(options.isItemDisabled(raw)) : defaultIsItemDisabled(raw))
-      const selectable = options.isItemSelectable ? Boolean(options.isItemSelectable(raw)) : true
+        (options.isItemDisabled ? options.isItemDisabled(raw) : defaultIsItemDisabled(raw))
+      const selectable = options.isItemSelectable ? options.isItemSelectable(raw) : true
       const label = options.itemToStringLabel
         ? (options.itemToStringLabel(raw) ?? key)
         : defaultItemToStringLabel(raw, key)

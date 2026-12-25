@@ -59,7 +59,7 @@ interface HighlightCell {
  * without pulling in `@solidjs/signals/store`.
  */
 export function createHighlightProjection<Key = string>(
-  initialKey?: Key | null | undefined,
+  initialKey?: Key | null,
 ): HighlightProjection<Key> {
   const normalizedInitial = initialKey ?? undefined
   let currentKey: Key | undefined = normalizedInitial

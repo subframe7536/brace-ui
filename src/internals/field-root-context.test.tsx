@@ -280,7 +280,7 @@ describe('field-root-context', () => {
       </FieldRootContextProvider>
     ))
 
-    const inputA = screen.getByTestId('control-a') as HTMLInputElement
+    const inputA = screen.getByTestId<HTMLInputElement>('control-a')
     const status = screen.getByTestId('focused')
 
     expect(status.textContent).toBe('false')

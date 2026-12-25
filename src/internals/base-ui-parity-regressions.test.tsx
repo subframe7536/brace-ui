@@ -100,7 +100,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const form = screen.getByTestId('form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('form')
       fireEvent.submit(form)
       expect(onFormSubmit).not.toHaveBeenCalled()
 
@@ -189,7 +189,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       fireEvent.pointerDown(screen.getByTestId('inc'), { button: 0, pointerType: 'mouse' })
       fireEvent.pointerUp(screen.getByTestId('inc'), { button: 0, pointerType: 'mouse' })
       flush()
-      expect((screen.getByTestId('num-input') as HTMLInputElement).value).toBe('6')
+      expect(screen.getByTestId<HTMLInputElement>('num-input').value).toBe('6')
 
       fireEvent.click(screen.getByTestId('sel-trigger'))
       flush()
@@ -200,11 +200,11 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
       expect(screen.getByTestId('sel-trigger').textContent).toContain('Blue')
 
-      const form = screen.getByTestId('reset-form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('reset-form')
       form.reset()
       flush()
 
-      expect((screen.getByTestId('num-input') as HTMLInputElement).value).toBe('5')
+      expect(screen.getByTestId<HTMLInputElement>('num-input').value).toBe('5')
       expect(screen.getByTestId('sel-trigger').textContent).toContain('Red')
     })
   })
@@ -237,7 +237,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const form = screen.getByTestId('multi-form') as HTMLFormElement
+      const form = screen.getByTestId<HTMLFormElement>('multi-form')
       const data = new FormData(form)
       expect(data.getAll('tags')).toEqual(['1', '2'])
       expect(data.has('empty-multi')).toBe(false)
@@ -269,7 +269,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
 
       expect(onValueChange).toHaveBeenCalledWith('Banana', expect.any(Object))
-      expect((screen.getByTestId('cb-input') as HTMLInputElement).value).toBe('Banana')
+      expect(screen.getByTestId<HTMLInputElement>('cb-input').value).toBe('Banana')
     })
   })
 
@@ -354,7 +354,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('cb-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('cb-input')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
 
@@ -405,7 +405,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('ac-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('ac-input')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(screen.getByRole('option', { name: 'Alpha' }).hasAttribute('data-highlighted')).toBe(
@@ -747,13 +747,13 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const input = screen.getByRole('combobox') as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('combobox')
       fireEvent.click(input)
       flush()
       fireEvent.click(screen.getByRole('option', { name: 'Beta' }))
       flush()
       expect(input.value).toBe('Beta')
-      expect(new FormData(formEl!).get('choice')).toBe('Beta')
+      expect(new FormData(formEl).get('choice')).toBe('Beta')
 
       fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
       flush()
@@ -767,7 +767,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
         'Alpha',
         expect.objectContaining({ reason: 'none' }),
       )
-      expect(new FormData(formEl!).get('choice')).toBe('Alpha')
+      expect(new FormData(formEl).get('choice')).toBe('Alpha')
     })
 
     it('f05: canceling autofill on Select and Combobox preserves original FormData value', () => {
@@ -840,14 +840,14 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       fireEvent.input(selectHidden)
       flush()
       expect(screen.getByTestId('cancel-select-trigger').textContent).toContain('Canada')
-      expect(new FormData(selectForm!).get('country')).toBe('CA')
+      expect(new FormData(selectForm).get('country')).toBe('CA')
 
       const cbHidden = comboboxForm!.querySelector<HTMLInputElement>('input[name="letter"]')!
       cbHidden.value = 'Beta'
       fireEvent.input(cbHidden)
       flush()
-      expect((screen.getByTestId('cancel-cb-input') as HTMLInputElement).value).toBe('Alpha')
-      expect(new FormData(comboboxForm!).get('letter')).toBe('Alpha')
+      expect(screen.getByTestId<HTMLInputElement>('cancel-cb-input').value).toBe('Alpha')
+      expect(new FormData(comboboxForm).get('letter')).toBe('Alpha')
     })
 
     it('f05: unfocused Select without items prop force-mounts options to match autofill', () => {
@@ -885,7 +885,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
 
       expect(onValueChange).toHaveBeenCalledWith('US', expect.objectContaining({ reason: 'none' }))
       expect(screen.getByTestId('lazy-select-trigger').textContent).toContain('United States')
-      expect(new FormData(formEl!).get('country')).toBe('US')
+      expect(new FormData(formEl).get('country')).toBe('US')
     })
 
     it('f07: Autocomplete renders hidden companion input (preventing single-input implicit submit) and Combobox End keeps highlight', () => {
@@ -930,7 +930,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       // Companion hidden input ensures the form has >1 text inputs so HTML5 implicit submit never triggers
       expect(autoForm!.querySelectorAll('input').length).toBeGreaterThanOrEqual(2)
 
-      const cbInput = screen.getByTestId('cb-end-input') as HTMLInputElement
+      const cbInput = screen.getByTestId<HTMLInputElement>('cb-end-input')
       fireEvent.keyDown(cbInput, { key: 'ArrowDown' })
       flush()
       fireEvent.keyDown(cbInput, { key: 'End' })
@@ -1059,8 +1059,8 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
         'Beta',
         expect.objectContaining({ reason: 'none' }),
       )
-      expect((screen.getByTestId('lazy-cb-input') as HTMLInputElement).value).toBe('Beta')
-      expect(new FormData(formEl!).get('choice')).toBe('Beta')
+      expect(screen.getByTestId<HTMLInputElement>('lazy-cb-input').value).toBe('Beta')
+      expect(new FormData(formEl).get('choice')).toBe('Beta')
       expect(screen.getByTestId('lazy-cb-positioner').hasAttribute('hidden')).toBe(true)
     })
 
@@ -1091,7 +1091,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('submit-auto-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('submit-auto-input')
       // Open with ArrowDown (Autocomplete does not auto-highlight on open)
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
@@ -1150,7 +1150,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('trigger-cb-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('trigger-cb-input')
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       flush()
       expect(onOpenChange).toHaveBeenLastCalledWith(
@@ -1195,9 +1195,9 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const fc = screen.getByTestId('f14-fc') as HTMLInputElement
+      const fc = screen.getByTestId<HTMLInputElement>('f14-fc')
       const fieldRoot = screen.getByTestId('f14-field')
-      const raw = screen.getByTestId('f14-input') as HTMLInputElement
+      const raw = screen.getByTestId<HTMLInputElement>('f14-input')
 
       fireEvent.input(fc, { target: { value: 'Bob' } })
       fireEvent.input(raw, { target: { value: 'Bob' } })
@@ -1258,7 +1258,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       fireEvent.click(screen.getByTestId('f14-cb'))
       fireEvent.click(screen.getByTestId('f14-cg-b'))
       fireEvent.click(screen.getByTestId('f14-rg-b'))
-      const sliders = screen.getAllByRole('slider') as Array<HTMLInputElement>
+      const sliders = screen.getAllByRole<HTMLInputElement>('slider')
       fireEvent.keyDown(sliders[0]!, { key: 'Home' })
       fireEvent.change(screen.getByTestId('f14-otp-0'), { target: { value: '13' } })
       fireEvent.input(screen.getByTestId('f14-txt'), { target: { value: 'new' } })
@@ -1290,7 +1290,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(sliders[0]!.value).toBe('0')
       expect(sliders[1]!.value).toBe('50')
 
-      const fd = new FormData(formEl!)
+      const fd = new FormData(formEl)
       expect(fd.get('sw')).toBe('on')
       expect(fd.get('cb')).toBe('on')
       expect(fd.getAll('cg')).toEqual(['A', 'B'])
@@ -1352,7 +1352,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       formEl!.reset()
       flush()
 
-      const fd = new FormData(formEl!)
+      const fd = new FormData(formEl)
       expect(screen.getByTestId('cb-unchecked-val').getAttribute('aria-checked')).toBe('true')
       expect(fd.get('terms')).toBe('yes')
       expect(screen.getByTestId('cb-indet').getAttribute('aria-checked')).toBe('mixed')
@@ -1368,7 +1368,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
       formEl!.reset()
       flush()
-      expect(new FormData(formEl!).get('locked')).toBeNull()
+      expect(new FormData(formEl).get('locked')).toBeNull()
     })
   })
 
@@ -1397,7 +1397,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const visibleInput = screen.getByTestId('req-cb-input') as HTMLInputElement
+      const visibleInput = screen.getByTestId<HTMLInputElement>('req-cb-input')
       const hiddenInput = formEl!.querySelector('input[name="fruit"]') as HTMLInputElement
 
       expect(visibleInput.hasAttribute('required')).toBe(false)
@@ -1439,7 +1439,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
         </form>
       ))
       flush()
-      const emptyQueryInput = screen.getByTestId('req-cb-empty-query') as HTMLInputElement
+      const emptyQueryInput = screen.getByTestId<HTMLInputElement>('req-cb-empty-query')
       const presetHidden = form2!.querySelector('input[name="preset_fruit"]') as HTMLInputElement
       expect(emptyQueryInput.value).toBe('')
       expect(emptyQueryInput.hasAttribute('required')).toBe(false)
@@ -1468,7 +1468,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const visibleInput = screen.getByTestId('req-multi-input') as HTMLInputElement
+      const visibleInput = screen.getByTestId<HTMLInputElement>('req-multi-input')
       expect(visibleInput.hasAttribute('required')).toBe(false)
       expect(visibleInput.getAttribute('aria-required')).toBe('true')
       expect(nativeForm!.checkValidity()).toBe(true)
@@ -1519,7 +1519,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      expect(new FormData(formEl!).get('pair')).toBe('1,2')
+      expect(new FormData(formEl).get('pair')).toBe('1,2')
 
       // Select [3, 4]
       fireEvent.click(screen.getByTestId('pair-trigger'))
@@ -1529,19 +1529,19 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       fireEvent.pointerUp(opt34)
       fireEvent.click(opt34)
       flush()
-      expect(new FormData(formEl!).get('pair')).toBe('3,4')
+      expect(new FormData(formEl).get('pair')).toBe('3,4')
 
       // Cancel reset -> stays 3,4
       cancelReset = true
       formEl!.reset()
       flush()
-      expect(new FormData(formEl!).get('pair')).toBe('3,4')
+      expect(new FormData(formEl).get('pair')).toBe('3,4')
 
       // Allow reset -> returns to 1,2
       cancelReset = false
       formEl!.reset()
       flush()
-      expect(new FormData(formEl!).get('pair')).toBe('1,2')
+      expect(new FormData(formEl).get('pair')).toBe('1,2')
     })
 
     it('p2 #4 & #7: Autocomplete popup input delegates form ownership to hidden input without duplicate names', () => {
@@ -1579,17 +1579,17 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       hiddenInput.value = 'Tokyo'
       fireEvent.input(hiddenInput)
       flush()
-      expect(new FormData(formEl!).getAll('city')).toEqual(['Tokyo'])
+      expect(new FormData(formEl).getAll('city')).toEqual(['Tokyo'])
       expect(formEl!.checkValidity()).toBe(true)
 
       // Open popup: visible popup input must NOT also have name or required
       fireEvent.click(screen.getByTestId('ac-popup-trigger'))
       flush()
-      const popupInput = screen.getByTestId('ac-popup-input') as HTMLInputElement
+      const popupInput = screen.getByTestId<HTMLInputElement>('ac-popup-input')
       expect(popupInput.hasAttribute('name')).toBe(false)
       expect(popupInput.hasAttribute('required')).toBe(false)
       expect(popupInput.value).toBe('Tokyo')
-      expect(new FormData(formEl!).getAll('city')).toEqual(['Tokyo'])
+      expect(new FormData(formEl).getAll('city')).toEqual(['Tokyo'])
     })
 
     it('p2 #7: Combobox autoComplete attaches to hidden submission input, while inline Autocomplete attaches to visible input', () => {
@@ -1617,12 +1617,12 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const cbVisible = screen.getByTestId('cb-ac-visible') as HTMLInputElement
+      const cbVisible = screen.getByTestId<HTMLInputElement>('cb-ac-visible')
       const cbHidden = formEl!.querySelector('input[name="country"]') as HTMLInputElement
       expect(cbVisible.getAttribute('autocomplete')).toBe('off')
       expect(cbHidden.getAttribute('autocomplete')).toBe('country')
 
-      const acVisible = screen.getByTestId('ac-inline-visible') as HTMLInputElement
+      const acVisible = screen.getByTestId<HTMLInputElement>('ac-inline-visible')
       expect(acVisible.getAttribute('name')).toBe('street')
       expect(acVisible.getAttribute('autocomplete')).toBe('street-address')
       expect(formEl!.querySelectorAll('input[name="street"]')).toHaveLength(1)
@@ -1684,7 +1684,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
 
       expect(onSelectChange).toHaveBeenCalledTimes(1)
       expect(selHidden.value).toBe('US')
-      expect(new FormData(formEl!).get('sel_af')).toBe('US')
+      expect(new FormData(formEl).get('sel_af')).toBe('US')
 
       cbHidden.value = 'Beta'
       fireEvent.input(cbHidden)
@@ -1693,8 +1693,8 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
 
       expect(onComboChange).toHaveBeenCalledTimes(1)
       expect(cbHidden.value).toBe('Alpha')
-      expect(new FormData(formEl!).get('cb_af')).toBe('Alpha')
-      expect((screen.getByTestId('cb-af-input') as HTMLInputElement).value).toBe('Alpha')
+      expect(new FormData(formEl).get('cb_af')).toBe('Alpha')
+      expect(screen.getByTestId<HTMLInputElement>('cb-af-input').value).toBe('Alpha')
     })
 
     it('p2 #5: Combobox autofill with popup search input updates selection without overwriting popup query', () => {
@@ -1722,14 +1722,14 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const visible = screen.getByTestId('cb-popup-af-input') as HTMLInputElement
+      const visible = screen.getByTestId<HTMLInputElement>('cb-popup-af-input')
       const hidden = formEl!.querySelector('input[name="popup_af"]') as HTMLInputElement
 
       hidden.value = 'Beta'
       fireEvent.input(hidden)
       flush()
 
-      expect(new FormData(formEl!).get('popup_af')).toBe('Beta')
+      expect(new FormData(formEl).get('popup_af')).toBe('Beta')
       expect(visible.value).toBe('')
     })
 
@@ -1768,7 +1768,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const visible = screen.getByTestId('derived-cb-input') as HTMLInputElement
+      const visible = screen.getByTestId<HTMLInputElement>('derived-cb-input')
       expect(visible.value).toBe('Alpha')
 
       // Select Beta
@@ -1777,21 +1777,21 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       fireEvent.click(screen.getByRole('option', { name: 'Beta' }))
       flush()
       expect(visible.value).toBe('Beta')
-      expect(new FormData(formEl!).get('derived_cb')).toBe('Beta')
+      expect(new FormData(formEl).get('derived_cb')).toBe('Beta')
 
       // Cancel reset -> both value and derived display text stay Beta
       cancelReset = true
       formEl!.reset()
       flush()
       expect(visible.value).toBe('Beta')
-      expect(new FormData(formEl!).get('derived_cb')).toBe('Beta')
+      expect(new FormData(formEl).get('derived_cb')).toBe('Beta')
 
       // Allow reset -> both value and derived display text return to Alpha
       cancelReset = false
       formEl!.reset()
       flush()
       expect(visible.value).toBe('Alpha')
-      expect(new FormData(formEl!).get('derived_cb')).toBe('Alpha')
+      expect(new FormData(formEl).get('derived_cb')).toBe('Alpha')
     })
 
     it('p2 #8: ComboboxInput Home/End does not throw on type="email" or type="number" inputs', () => {
@@ -1807,8 +1807,8 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const emailInput = screen.getByTestId('cb-email') as HTMLInputElement
-      const numberInput = screen.getByTestId('cb-number') as HTMLInputElement
+      const emailInput = screen.getByTestId<HTMLInputElement>('cb-email')
+      const numberInput = screen.getByTestId<HTMLInputElement>('cb-number')
 
       expect(() => {
         fireEvent.keyDown(emailInput, { key: 'Home' })
@@ -1833,7 +1833,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const input = screen.getByTestId('ime-cb-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('ime-cb-input')
       fireEvent.compositionStart(input)
       fireEvent.compositionEnd(input)
       fireEvent.keyDown(input, { key: 'Escape' })
@@ -1904,14 +1904,14 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       fireEvent.click(optB)
       flush()
 
-      const cbInput = screen.getByTestId('dyn-cb-input') as HTMLInputElement
+      const cbInput = screen.getByTestId<HTMLInputElement>('dyn-cb-input')
       fireEvent.keyDown(cbInput, { key: 'ArrowDown' })
       flush()
       fireEvent.click(screen.getByRole('option', { name: 'Beta' }))
       flush()
 
-      expect(new FormData(formA!).get('dyn_sel')).toBe('B')
-      expect(new FormData(formA!).get('dyn_cb')).toBe('Beta')
+      expect(new FormData(formA).get('dyn_sel')).toBe('B')
+      expect(new FormData(formA).get('dyn_cb')).toBe('Beta')
 
       // Dynamically switch form prop from formA to formB
       setFormId('dyn-form-b')
@@ -1920,14 +1920,14 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       // Resetting formA must NOT reset controls now owned by formB
       formA!.reset()
       flush()
-      expect(new FormData(formB!).get('dyn_sel')).toBe('B')
-      expect(new FormData(formB!).get('dyn_cb')).toBe('Beta')
+      expect(new FormData(formB).get('dyn_sel')).toBe('B')
+      expect(new FormData(formB).get('dyn_cb')).toBe('Beta')
 
       // Resetting formB MUST reset controls back to defaults
       formB!.reset()
       flush()
-      expect(new FormData(formB!).get('dyn_sel')).toBe('A')
-      expect(new FormData(formB!).get('dyn_cb')).toBe('Alpha')
+      expect(new FormData(formB).get('dyn_sel')).toBe('A')
+      expect(new FormData(formB).get('dyn_cb')).toBe('Alpha')
     })
 
     it('follow-up P1: popup Autocomplete registers hidden input for Form + Field.Root validation when closed and open', () => {
@@ -1983,7 +1983,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(onFormSubmit).not.toHaveBeenCalled()
 
       // Fill via popup input: Form submission succeeds with expected value
-      const popupInput = screen.getByTestId('fup-ac-input') as HTMLInputElement
+      const popupInput = screen.getByTestId<HTMLInputElement>('fup-ac-input')
       fireEvent.input(popupInput, { target: { value: 'Tokyo' } })
       flush()
       expect(formEl!.checkValidity()).toBe(true)
@@ -2019,28 +2019,28 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       ))
       flush()
 
-      const visible = screen.getByTestId('ctrl-cb-input') as HTMLInputElement
+      const visible = screen.getByTestId<HTMLInputElement>('ctrl-cb-input')
       expect(visible.value).toBe('Alpha')
-      expect(new FormData(formEl!).get('ctrl_cb')).toBe('Alpha')
+      expect(new FormData(formEl).get('ctrl_cb')).toBe('Alpha')
 
       // External controlled update to 'Beta'
       setVal('Beta')
       flush()
       expect(visible.value).toBe('Beta')
-      expect(new FormData(formEl!).get('ctrl_cb')).toBe('Beta')
+      expect(new FormData(formEl).get('ctrl_cb')).toBe('Beta')
 
       // form.reset() must preserve both 'Beta' FormData and derived visible text 'Beta'
       formEl!.reset()
       flush()
       expect(visible.value).toBe('Beta')
-      expect(new FormData(formEl!).get('ctrl_cb')).toBe('Beta')
+      expect(new FormData(formEl).get('ctrl_cb')).toBe('Beta')
 
       await new Promise<void>((resolve) => {
         setTimeout(resolve, 0)
       })
       flush()
       expect(visible.value).toBe('Beta')
-      expect(new FormData(formEl!).get('ctrl_cb')).toBe('Beta')
+      expect(new FormData(formEl).get('ctrl_cb')).toBe('Beta')
     })
 
     it('follow-up P2: autofill deduplicates input -> microtask -> change pairs and unchanged values for Select and Combobox', async () => {
@@ -2156,17 +2156,17 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
       expect(onSelectAccept).toHaveBeenCalledTimes(1)
       expect(onComboAccept).toHaveBeenCalledTimes(1)
-      expect(new FormData(formEl!).get('sel_accept')).toBe('JP')
-      expect(new FormData(formEl!).get('cb_accept')).toBe('Beta')
-      expect((screen.getByTestId('cb-accept-input') as HTMLInputElement).value).toBe('Beta')
+      expect(new FormData(formEl).get('sel_accept')).toBe('JP')
+      expect(new FormData(formEl).get('cb_accept')).toBe('Beta')
+      expect(screen.getByTestId<HTMLInputElement>('cb-accept-input').value).toBe('Beta')
 
       // Canceled: input -> microtask -> change fires callback only once and preserves FormData immediately
       selCancel.value = 'JP'
       fireEvent.input(selCancel)
       cbCancel.value = 'Beta'
       fireEvent.input(cbCancel)
-      expect(new FormData(formEl!).get('sel_cancel')).toBe('US')
-      expect(new FormData(formEl!).get('cb_cancel')).toBe('Alpha')
+      expect(new FormData(formEl).get('sel_cancel')).toBe('US')
+      expect(new FormData(formEl).get('cb_cancel')).toBe('Alpha')
       await Promise.resolve()
       selCancel.value = 'JP'
       fireEvent.change(selCancel)
@@ -2175,16 +2175,16 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
       expect(onSelectCancel).toHaveBeenCalledTimes(1)
       expect(onComboCancel).toHaveBeenCalledTimes(1)
-      expect(new FormData(formEl!).get('sel_cancel')).toBe('US')
-      expect(new FormData(formEl!).get('cb_cancel')).toBe('Alpha')
+      expect(new FormData(formEl).get('sel_cancel')).toBe('US')
+      expect(new FormData(formEl).get('cb_cancel')).toBe('Alpha')
 
       // Controlled decline (no cancel()): input -> microtask -> change fires callback only once
       selDecline.value = 'JP'
       fireEvent.input(selDecline)
       cbDecline.value = 'Beta'
       fireEvent.input(cbDecline)
-      expect(new FormData(formEl!).get('sel_decline')).toBe('US')
-      expect(new FormData(formEl!).get('cb_decline')).toBe('Alpha')
+      expect(new FormData(formEl).get('sel_decline')).toBe('US')
+      expect(new FormData(formEl).get('cb_decline')).toBe('Alpha')
       await Promise.resolve()
       selDecline.value = 'JP'
       fireEvent.change(selDecline)
@@ -2193,9 +2193,9 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
       expect(onSelectDecline).toHaveBeenCalledTimes(1)
       expect(onComboDecline).toHaveBeenCalledTimes(1)
-      expect(new FormData(formEl!).get('sel_decline')).toBe('US')
-      expect(new FormData(formEl!).get('cb_decline')).toBe('Alpha')
-      expect((screen.getByTestId('cb-decline-input') as HTMLInputElement).value).toBe('Alpha')
+      expect(new FormData(formEl).get('sel_decline')).toBe('US')
+      expect(new FormData(formEl).get('cb_decline')).toBe('Alpha')
+      expect(screen.getByTestId<HTMLInputElement>('cb-decline-input').value).toBe('Alpha')
 
       // Subsequent independent autofill after macrotask still fires normally
       await new Promise<void>((resolve) => {
@@ -2208,8 +2208,8 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
       expect(onSelectDecline).toHaveBeenCalledTimes(2)
       expect(onComboDecline).toHaveBeenCalledTimes(2)
-      expect(new FormData(formEl!).get('sel_decline')).toBe('US')
-      expect(new FormData(formEl!).get('cb_decline')).toBe('Alpha')
+      expect(new FormData(formEl).get('sel_decline')).toBe('US')
+      expect(new FormData(formEl).get('cb_decline')).toBe('Alpha')
     })
 
     it('follow-up P2: single-select Combobox with tuple values preserves reference identity, FormData, label, and dirty state across reset (default Object.is)', async () => {
@@ -2263,10 +2263,10 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
 
       const field = screen.getByTestId('tuple-field')
-      const input = screen.getByTestId('tuple-cb-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('tuple-cb-input')
       expect(field.hasAttribute('data-dirty')).toBe(false)
       expect(input.value).toBe('alpha#1')
-      expect(new FormData(formEl!).get('pair')).toBe('alpha:1')
+      expect(new FormData(formEl).get('pair')).toBe('alpha:1')
 
       // Select distinct array reference with identical elements -> dirty under default Object.is
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -2284,7 +2284,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(onValueChange.mock.calls[1]?.[0]).toBe(tupleA)
       expect(field.hasAttribute('data-dirty')).toBe(false)
       expect(input.value).toBe('alpha#1')
-      expect(new FormData(formEl!).get('pair')).toBe('alpha:1')
+      expect(new FormData(formEl).get('pair')).toBe('alpha:1')
 
       // Select tupleB, then reset back to tupleA
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -2295,7 +2295,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(onValueChange.mock.calls[2]?.[0]).toBe(tupleB)
       expect(field.hasAttribute('data-dirty')).toBe(true)
       expect(input.value).toBe('beta#2')
-      expect(new FormData(formEl!).get('pair')).toBe('beta:2')
+      expect(new FormData(formEl).get('pair')).toBe('beta:2')
 
       formEl!.reset()
       flush()
@@ -2303,7 +2303,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(onValueChange.mock.calls[3]?.[0]).toBe(tupleA)
       expect(field.hasAttribute('data-dirty')).toBe(false)
       expect(input.value).toBe('alpha#1')
-      expect(new FormData(formEl!).get('pair')).toBe('alpha:1')
+      expect(new FormData(formEl).get('pair')).toBe('alpha:1')
 
       await new Promise<void>((resolve) => {
         setTimeout(resolve, 0)
@@ -2311,7 +2311,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
       expect(field.hasAttribute('data-dirty')).toBe(false)
       expect(input.value).toBe('alpha#1')
-      expect(new FormData(formEl!).get('pair')).toBe('alpha:1')
+      expect(new FormData(formEl).get('pair')).toBe('alpha:1')
     })
 
     it('follow-up P2: single-select Combobox with array values passes whole values to custom isItemEqualToValue and honors reset cancellation', async () => {
@@ -2374,10 +2374,10 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
 
       const field = screen.getByTestId('arr-field')
-      const input = screen.getByTestId('arr-cb-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('arr-cb-input')
       expect(field.hasAttribute('data-dirty')).toBe(false)
       expect(input.value).toBe('["alpha","one"]')
-      expect(new FormData(formEl!).get('arr_val')).toBe('["alpha","one"]')
+      expect(new FormData(formEl).get('arr_val')).toBe('["alpha","one"]')
 
       // Select arrB -> dirty, updated display text and FormData
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -2386,7 +2386,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
       expect(field.hasAttribute('data-dirty')).toBe(true)
       expect(input.value).toBe('["beta","two"]')
-      expect(new FormData(formEl!).get('arr_val')).toBe('["beta","two"]')
+      expect(new FormData(formEl).get('arr_val')).toBe('["beta","two"]')
 
       // Cancel reset -> stays arrB, stays dirty, keeps display text and FormData
       cancelNextReset = true
@@ -2396,7 +2396,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(onValueChange.mock.calls[1]?.[0]).toBe(arrA)
       expect(field.hasAttribute('data-dirty')).toBe(true)
       expect(input.value).toBe('["beta","two"]')
-      expect(new FormData(formEl!).get('arr_val')).toBe('["beta","two"]')
+      expect(new FormData(formEl).get('arr_val')).toBe('["beta","two"]')
 
       await new Promise<void>((resolve) => {
         setTimeout(resolve, 0)
@@ -2404,7 +2404,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
       expect(field.hasAttribute('data-dirty')).toBe(true)
       expect(input.value).toBe('["beta","two"]')
-      expect(new FormData(formEl!).get('arr_val')).toBe('["beta","two"]')
+      expect(new FormData(formEl).get('arr_val')).toBe('["beta","two"]')
 
       // Allow reset -> restores exact arrA reference, clears dirty, restores display text and FormData
       cancelNextReset = false
@@ -2414,7 +2414,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(onValueChange.mock.calls[2]?.[0]).toBe(arrA)
       expect(field.hasAttribute('data-dirty')).toBe(false)
       expect(input.value).toBe('["alpha","one"]')
-      expect(new FormData(formEl!).get('arr_val')).toBe('["alpha","one"]')
+      expect(new FormData(formEl).get('arr_val')).toBe('["alpha","one"]')
 
       // Select arrAClone (equal by customEq) -> not dirty and reset is a no-op
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -2488,9 +2488,9 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
 
       const field = screen.getByTestId('multi-field')
-      const input = screen.getByTestId('multi-cb-input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('multi-cb-input')
       expect(field.hasAttribute('data-dirty')).toBe(false)
-      expect(new FormData(formEl!).getAll('tags')).toEqual(['1'])
+      expect(new FormData(formEl).getAll('tags')).toEqual(['1'])
 
       // Add tag2 -> dirty, FormData has both entries
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -2499,7 +2499,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
       expect(onValueChange).toHaveBeenCalledTimes(1)
       expect(field.hasAttribute('data-dirty')).toBe(true)
-      expect(new FormData(formEl!).getAll('tags')).toEqual(['1', '2'])
+      expect(new FormData(formEl).getAll('tags')).toEqual(['1', '2'])
 
       // Cancel reset -> retains ['1', '2'] and dirty state
       cancelNextReset = true
@@ -2507,7 +2507,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       flush()
       expect(onValueChange).toHaveBeenCalledTimes(2)
       expect(field.hasAttribute('data-dirty')).toBe(true)
-      expect(new FormData(formEl!).getAll('tags')).toEqual(['1', '2'])
+      expect(new FormData(formEl).getAll('tags')).toEqual(['1', '2'])
 
       // Allow reset -> restores [tag1] as a shallow-copied array and clears dirty state
       cancelNextReset = false
@@ -2518,7 +2518,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(resetVal).toEqual([tag1])
       expect(resetVal).not.toBe(defaultTags)
       expect(field.hasAttribute('data-dirty')).toBe(false)
-      expect(new FormData(formEl!).getAll('tags')).toEqual(['1'])
+      expect(new FormData(formEl).getAll('tags')).toEqual(['1'])
 
       // Subsequent reset with element-wise equal selection is a no-op
       formEl!.reset()

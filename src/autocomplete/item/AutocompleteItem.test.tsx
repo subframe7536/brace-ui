@@ -97,7 +97,7 @@ describe('<Autocomplete.Item />', () => {
       flush()
 
       expect(onValueChange).not.toHaveBeenCalled()
-      expect((screen.getByTestId('input') as HTMLInputElement).value).toBe('')
+      expect(screen.getByTestId<HTMLInputElement>('input').value).toBe('')
     })
   })
 
@@ -145,7 +145,7 @@ describe('<Autocomplete.Item />', () => {
     ))
     flush()
 
-    const input = screen.getByTestId('input') as HTMLInputElement
+    const input = screen.getByTestId<HTMLInputElement>('input')
     fireEvent.click(input)
     flush()
     fireEvent.click(screen.getByRole('option', { name: 'banana' }))

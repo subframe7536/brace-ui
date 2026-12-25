@@ -50,7 +50,7 @@ describe('<Menu.FilterProvider /> webkit / IME & input attributes', () => {
       </Menu.FilterProvider>
     ))
 
-    const input = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' })
     fireEvent.compositionStart(input, { target: { value: '' } })
     fireEvent.input(input, { target: { value: 'ap' } })
     expect(onValueChange).not.toHaveBeenCalled()
@@ -196,7 +196,7 @@ describe('<Menu.FilterProvider /> webkit / IME & input attributes', () => {
       </Menu.FilterProvider>
     ))
 
-    const input = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' })
     fireEvent.click(screen.getByTestId('clear'))
     expect(input.value).toBe('')
     expect(document.activeElement).toBe(input)
@@ -300,7 +300,7 @@ describe('<Menu.FilterProvider /> webkit / IME & input attributes', () => {
     ))
 
     const form = screen.getByTestId('enclosing-form')
-    const input = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search' })
     expect(form.contains(input)).toBe(true)
     expect(input.getAttribute('form')).toBe('base-ui-filter-input-no-form')
     expect(input.form).toBeNull()

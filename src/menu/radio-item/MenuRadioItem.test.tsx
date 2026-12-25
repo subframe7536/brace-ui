@@ -144,7 +144,7 @@ describe('<Menu.RadioItem />', () => {
           <Menu.Portal>
             <Menu.Positioner>
               <Menu.Popup>
-                <Menu.RadioGroup value={val()} onValueChange={(v) => setVal(String(v))}>
+                <Menu.RadioGroup value={val()} onValueChange={(v) => setVal(v)}>
                   <Menu.RadioItem value="a">Alpha</Menu.RadioItem>
                   <Menu.RadioItem value="b">Beta</Menu.RadioItem>
                 </Menu.RadioGroup>

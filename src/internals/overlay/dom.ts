@@ -98,9 +98,10 @@ export function isWebKitEngine(win?: Window): boolean {
   const targetWin = win ?? (typeof window !== 'undefined' ? window : undefined)
   // Blink only ships the unprefixed `backdrop-filter`, while WebKit (Safari and all iOS browsers)
   // also supports the prefixed name. The UA check covers environments without `CSS.supports`.
-  const css = (
-    targetWin as (Window & { CSS?: { supports?: (declaration: string) => boolean } }) | undefined
-  )?.CSS
+  const css =
+    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- required by tsrs DOM types
+    (targetWin as (Window & { CSS?: { supports?: (declaration: string) => boolean } }) | undefined)
+      ?.CSS
   if (typeof css?.supports === 'function' && css.supports('-webkit-backdrop-filter:none')) {
     return true
   }
@@ -212,7 +213,7 @@ export function getComposedElementDescendants(container: Element): Array<Element
  */
 export function resolvePortalMount(
   container: Element | ShadowRoot | null | undefined,
-  ownerNode?: Node | null | undefined,
+  ownerNode?: Node | null,
 ): Element | ShadowRoot | undefined {
   if (container) {
     return container

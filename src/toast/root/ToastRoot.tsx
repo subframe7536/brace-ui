@@ -46,7 +46,7 @@ export interface ToastRootProps extends BaseUIComponentProps<'div', ToastRootSta
   /**
    * The toast to render.
    */
-  toast: ToastRootToastObject<any>
+  toast: ToastRootToastObject
   /**
    * Direction(s) in which the toast can be swiped to dismiss.
    * @default ['down', 'right']
@@ -280,7 +280,7 @@ export function ToastRoot(props: ToastRootProps): JSX.Element {
         ref={[
           props.ref,
           (node) => {
-            const div = node as HTMLDivElement
+            const div = node
             if (div) {
               const currentId = untrack(() => toast().id)
               ctx.setToastElement(currentId, div)

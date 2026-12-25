@@ -54,8 +54,7 @@ export function StepperPrevious(props: StepperPreviousProps): JSX.Element {
     return undefined
   })
 
-  const disabled = (): boolean =>
-    Boolean(props.disabled || root.disabled() || prevItem() === undefined)
+  const disabled = (): boolean => props.disabled || root.disabled() || prevItem() === undefined
   const nativeButton = (): boolean => props.nativeButton ?? true
 
   const button = createButtonBehavior({

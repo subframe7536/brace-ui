@@ -108,18 +108,17 @@ describe('<PreviewCard.Positioner />', () => {
 
   it('supports custom anchor element and positions relative to it instead of the trigger', async () => {
     const customAnchor = document.createElement('div')
-    customAnchor.getBoundingClientRect = () =>
-      ({
-        x: 240,
-        y: 180,
-        top: 180,
-        left: 240,
-        right: 360,
-        bottom: 230,
-        width: 120,
-        height: 50,
-        toJSON: () => {},
-      }) as DOMRect
+    customAnchor.getBoundingClientRect = () => ({
+      x: 240,
+      y: 180,
+      top: 180,
+      left: 240,
+      right: 360,
+      bottom: 230,
+      width: 120,
+      height: 50,
+      toJSON: () => {},
+    })
     document.body.append(customAnchor)
 
     const [anchor, setAnchor] = createSignal<HTMLElement | undefined>(undefined)
@@ -130,18 +129,17 @@ describe('<PreviewCard.Positioner />', () => {
           <PreviewCard.Trigger
             href="#"
             ref={(el) => {
-              el.getBoundingClientRect = () =>
-                ({
-                  x: 10,
-                  y: 20,
-                  top: 20,
-                  left: 10,
-                  right: 50,
-                  bottom: 40,
-                  width: 40,
-                  height: 20,
-                  toJSON: () => {},
-                }) as DOMRect
+              el.getBoundingClientRect = () => ({
+                x: 10,
+                y: 20,
+                top: 20,
+                left: 10,
+                right: 50,
+                bottom: 40,
+                width: 40,
+                height: 20,
+                toJSON: () => {},
+              })
             }}
           >
             Link

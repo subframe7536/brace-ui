@@ -105,13 +105,13 @@ describe('<Menu.FilterProvider /> + <Menu.SubmenuRoot />', () => {
 
     const trigger = screen.getByRole('menuitem', { name: 'More' })
     fireEvent.click(trigger)
-    const input = screen.getByRole('searchbox', { name: 'Sub search' }) as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Sub search' })
     fireEvent.input(input, { target: { value: 'alp' } })
     expect(screen.queryByRole('menuitem', { name: 'Beta' })).toBeNull()
 
     fireEvent.keyDown(document, { key: 'Escape' })
     fireEvent.click(trigger)
-    const reopenedInput = screen.getByRole('searchbox', { name: 'Sub search' }) as HTMLInputElement
+    const reopenedInput = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Sub search' })
     expect(reopenedInput.value).toBe('')
     expect(screen.getByRole('menuitem', { name: 'Beta' })).toBeTruthy()
   })

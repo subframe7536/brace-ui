@@ -102,7 +102,7 @@ describe('select filter parts', () => {
       const popup = screen.getByTestId('popup')
       expect(popup.getAttribute('role')).toBe('dialog')
 
-      const input = screen.getByRole('searchbox', { name: 'Filter fruits' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter fruits' })
       expect(input.getAttribute('name')).toBe('search')
       expect(input.getAttribute('form')).toBe('base-ui-filter-input-no-form')
       expect(input.getAttribute('autocomplete')).toBe('off')
@@ -277,7 +277,7 @@ describe('select filter parts', () => {
         </Select.FilterProvider>
       ))
 
-      const input = screen.getByRole('searchbox', { name: 'Filter' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter' })
       fireEvent.input(input, { target: { value: 'app' } })
       expect(screen.getAllByRole('option')).toHaveLength(1)
 
@@ -370,7 +370,7 @@ describe('select filter parts', () => {
         </Select.FilterProvider>
       ))
 
-      const input = screen.getByRole('searchbox', { name: 'Filter' }) as HTMLInputElement
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Filter' })
       expect(input.value).toBe('app')
       expect(screen.getAllByRole('option')).toHaveLength(1)
 

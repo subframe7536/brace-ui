@@ -18,7 +18,7 @@ describe('<Button />', () => {
       </Button>
     ))
 
-    const button = screen.getByRole('button', { name: 'Click me' }) as HTMLButtonElement
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Click me' })
     expect(button.tagName).toBe('BUTTON')
     expect(button.type).toBe('button')
     expect(button.hasAttribute('role')).toBe(false)
@@ -34,7 +34,7 @@ describe('<Button />', () => {
       </Button>
     ))
 
-    const button = screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Submit' })
     expect(button.getAttribute('type')).toBe('submit')
     expect(button.getAttribute('form')).toBe('signup-form')
     expect(button.getAttribute('name')).toBe('action')

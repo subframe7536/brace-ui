@@ -35,7 +35,7 @@ export function ComboboxList(props: ComboboxListProps): JSX.Element {
   const ctx = useComboboxRootContext()
   const hasPositionerContext = Boolean(useComboboxPositionerContext(true))
 
-  const [listRef, el] = createElementRegistrationRef<HTMLElement>((node) => {
+  const [listRef, el] = createElementRegistrationRef((node) => {
     ctx.setListElement(node)
     if (!hasPositionerContext) {
       ctx.setPositionerElement(node)

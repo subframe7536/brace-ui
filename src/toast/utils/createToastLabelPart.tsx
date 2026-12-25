@@ -59,7 +59,7 @@ export function renderToastLabelPart<
         data-type={rootCtx.toast().type}
         {...(rest as Record<string, unknown>)}
         id={id()}
-        ref={[props.ref as JSX.Ref<HTMLHeadingElement>, (node) => setEl(node as HTMLElement)]}
+        ref={[props.ref, (node) => setEl(node as HTMLElement)]}
       >
         {resolvedChildren()}
       </Render>

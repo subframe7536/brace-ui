@@ -882,8 +882,8 @@ describe('calendar', () => {
         />
       ))
 
-      expect((getByText('Prev') as HTMLButtonElement).disabled).toBe(true)
-      expect((getByText('Next') as HTMLButtonElement).disabled).toBe(true)
+      expect(getByText<HTMLButtonElement>('Prev').disabled).toBe(true)
+      expect(getByText<HTMLButtonElement>('Next').disabled).toBe(true)
     })
 
     it('supports controlled visibleMonth and cancelable focus/month/view changes', async () => {

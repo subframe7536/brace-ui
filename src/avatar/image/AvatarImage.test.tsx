@@ -914,7 +914,7 @@ describe('audit regression B6: cached Avatar.Image skips initial data-starting-s
         </Avatar.Root>
       ))
       flush()
-      const uncachedImg = screen.getByTestId('uncached-km') as HTMLImageElement
+      const uncachedImg = screen.getByTestId<HTMLImageElement>('uncached-km')
       expect(uncachedImg.hasAttribute('data-starting-style')).toBe(false)
       uncachedImg.dataset.loaded = '1'
       fireEvent.load(uncachedImg)

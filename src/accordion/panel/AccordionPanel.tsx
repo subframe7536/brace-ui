@@ -78,7 +78,7 @@ export function AccordionPanel(props: AccordionPanelProps): JSX.Element {
         }
         data-ending-style={collapsible.transitionStatus() === 'ending'}
         {...rest}
-        ref={[props.ref, (el) => panel.setPanelEl(el as HTMLElement)]}
+        ref={[props.ref, (el) => panel.setPanelEl(el)]}
         baseStyle={getPanelDimensionsStyle(
           AccordionPanelCssVars.accordionPanelHeight,
           AccordionPanelCssVars.accordionPanelWidth,

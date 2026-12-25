@@ -1076,6 +1076,7 @@ export function AriaCombobox<
       pendingInitialSelectionHighlight = false
       triggerDragActive = false
       pendingControlledTypedQuery = undefined
+      // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- runtime callers may pass numeric inputValue
       const currentQuery = String(untrack(inputValue)).trim()
       const hadQueryChange = untrack(queryChangedAfterOpen)
       if (!untrack(inline)) {
@@ -1111,7 +1112,7 @@ export function AriaCombobox<
       ) {
         pendingOpenHighlight = {
           direction: eventDetails.event.key === 'ArrowUp' ? 'prev' : 'next',
-          event: eventDetails.event as KeyboardEvent,
+          event: eventDetails.event,
         }
         pendingInitialSelectionHighlight = false
       } else {
@@ -1302,6 +1303,7 @@ export function AriaCombobox<
   const initialSelectedForDirty = untrack(selectedValue)
   const hasSelectedValue = createMemo(() => {
     if (selectionMode() === 'none') {
+      // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- runtime callers may pass numeric inputValue
       return String(inputValue()).length > 0
     }
     return itemHasValue(selectedValue(), multiple(), props.itemToStringValue)
@@ -1495,7 +1497,8 @@ export function AriaCombobox<
       }
       const expectedHiddenValue =
         mode === 'none'
-          ? String(nextInputAfterReset ?? '')
+          ? // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- runtime callers may pass numeric inputValue
+            String(nextInputAfterReset ?? '')
           : serializeSelectionForHiddenInput(nextSelectedAfterReset)
       const hiddenEl = untrack(hiddenInputElement)
       if (hiddenEl && hiddenEl.isConnected) {
@@ -1528,6 +1531,7 @@ export function AriaCombobox<
     if (!open() && cq !== null) {
       return cq
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- runtime callers may pass numeric inputValue
     return String(inputValue()).trim()
   })
 
@@ -1698,7 +1702,7 @@ export function AriaCombobox<
     return compareItemEquality(resolvedVal, current, eq)
   }
 
-  const highlightProjection = createHighlightProjection<string>()
+  const highlightProjection = createHighlightProjection()
   const indexHighlightProjection = createHighlightProjection<number>()
   const highlightedId = highlightProjection.activeKey
 
@@ -2033,6 +2037,7 @@ export function AriaCombobox<
       }
       const pendingQuery = pendingQueryHighlight
       if (pendingQuery) {
+        // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- runtime callers may pass numeric inputValue
         const currentHasQuery = String(q).trim() !== ''
         if (pendingQuery.hasQuery === currentHasQuery) {
           // Wait until the DOM item list reflects the settled filtered collection.
@@ -2627,7 +2632,8 @@ export function AriaCombobox<
     const nextValue = inputEl.value
     const getExpectedHiddenValue = (): string =>
       mode === 'none'
-        ? String(untrack(inputValue) ?? '')
+        ? // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- runtime callers may pass numeric inputValue
+          String(untrack(inputValue) ?? '')
         : (untrack(serializedHiddenValues)[0] ?? '')
 
     if (event.type === 'change' && lastAutofillValue !== null) {
@@ -2745,7 +2751,8 @@ export function AriaCombobox<
         autocomplete={hiddenInputOwnsValue() ? formAutoComplete() : undefined}
         value={
           selectionMode() === 'none'
-            ? String(inputValue() ?? '')
+            ? // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- runtime callers may pass numeric inputValue
+              String(inputValue() ?? '')
             : multiple()
               ? serializedHiddenValues().join(',')
               : (serializedHiddenValues()[0] ?? '')

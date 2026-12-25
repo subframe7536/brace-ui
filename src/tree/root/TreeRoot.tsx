@@ -18,7 +18,6 @@ import type {
   TreeRootChangeEventDetails,
   TreeRootChangeEventReason,
   TreeRootFocusEventDetails,
-  TreeSelectionValueInput,
 } from '../utils/state'
 
 import { TreeRootProvider } from './TreeRootContext'
@@ -333,8 +332,8 @@ export function TreeRoot<T = unknown, Mode extends TreeSelectionMode = 'single'>
     onExpandedValueChange: (value, details) => props.onExpandedValueChange?.(value, details),
     expandOnClick: () => props.expandOnClick !== false,
     selectionMode: () => props.selectionMode ?? 'single',
-    value: () => props.value as TreeSelectionValueInput,
-    defaultValue: () => props.defaultValue as TreeSelectionValueInput,
+    value: () => props.value,
+    defaultValue: () => props.defaultValue,
     onValueChange: (value, details) =>
       props.onValueChange?.(value as TreeRootOutputValue<Mode>, details),
     checkable: () => Boolean(props.checkable),

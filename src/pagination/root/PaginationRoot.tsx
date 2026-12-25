@@ -170,11 +170,11 @@ export function PaginationRoot(props: PaginationRootProps): JSX.Element {
     }
 
     const maxPages = untrack(() => latest(resolvePageCount))
-    const details = createChangeEventDetails(
+    const details = createChangeEventDetails<PaginationRootChangeEventReason>(
       reason,
-      event as never,
+      event,
       trigger,
-    ) as PaginationRootChangeEventDetails
+    )
 
     setRawPage((prev) => {
       const current = clampPage(normalizeInteger(prev, 1, 1, Number.MAX_SAFE_INTEGER), maxPages)

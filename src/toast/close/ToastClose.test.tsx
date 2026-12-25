@@ -97,7 +97,7 @@ describe('<Toast.Close />', () => {
       </Toast.Provider>
     ))
 
-    const disabledBtn = screen.getByTestId('close-disabled') as HTMLButtonElement
+    const disabledBtn = screen.getByTestId<HTMLButtonElement>('close-disabled')
     expect(disabledBtn.disabled).toBe(true)
     expect(disabledBtn.getAttribute('data-disabled')).toBe('')
     expect(disabledBtn.className).toBe('cls-error')

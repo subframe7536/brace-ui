@@ -1047,8 +1047,7 @@ describe('dialog.Root', () => {
       const requestPointerLockSpy = vi.fn<() => Promise<void>>(() => Promise.resolve())
 
       try {
-        Element.prototype.requestPointerLock =
-          requestPointerLockSpy as unknown as typeof originalRequestPointerLock
+        Element.prototype.requestPointerLock = requestPointerLockSpy
 
         render(() => (
           <Dialog.Root defaultOpen modal={false}>

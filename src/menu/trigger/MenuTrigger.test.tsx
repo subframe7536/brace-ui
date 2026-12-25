@@ -474,7 +474,7 @@ describe('<Menu.Trigger />', () => {
         </Menu.Root>
       ))
 
-      const trigger = screen.getByRole('button', { name: 'Disabled' }) as HTMLButtonElement
+      const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Disabled' })
       expect(trigger.disabled).toBe(true)
       expect(trigger.getAttribute('data-disabled')).toBe('')
 
@@ -520,7 +520,7 @@ describe('<Menu.Trigger />', () => {
         </Menu.Root>
       ))
 
-      const trigger = screen.getByRole('button', { name: 'Toggle' }) as HTMLButtonElement
+      const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Toggle' })
       expect(trigger.disabled).toBe(true)
 
       setIsDisabled(false)

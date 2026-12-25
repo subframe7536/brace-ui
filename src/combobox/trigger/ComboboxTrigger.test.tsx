@@ -69,13 +69,13 @@ describe('<Combobox.Trigger />', () => {
   it('defaults button type to "button"', () => {
     renderWithExternalInput()
     flush()
-    expect((screen.getByTestId('trigger') as HTMLButtonElement).type).toBe('button')
+    expect(screen.getByTestId<HTMLButtonElement>('trigger').type).toBe('button')
   })
 
   it('allows overriding button type prop', () => {
     renderWithExternalInput({}, { type: 'submit' })
     flush()
-    expect((screen.getByTestId('trigger') as HTMLButtonElement).type).toBe('submit')
+    expect(screen.getByTestId<HTMLButtonElement>('trigger').type).toBe('submit')
   })
 
   describe('prop: disabled', () => {
@@ -83,7 +83,7 @@ describe('<Combobox.Trigger />', () => {
       renderWithExternalInput({}, { disabled: true })
       flush()
 
-      const trigger = screen.getByTestId('trigger') as HTMLButtonElement
+      const trigger = screen.getByTestId<HTMLButtonElement>('trigger')
       expect(trigger.disabled).toBe(true)
       expect(trigger.hasAttribute('data-disabled')).toBe(true)
     })
@@ -105,7 +105,7 @@ describe('<Combobox.Trigger />', () => {
       renderWithExternalInput({ disabled: true })
       flush()
 
-      const trigger = screen.getByTestId('trigger') as HTMLButtonElement
+      const trigger = screen.getByTestId<HTMLButtonElement>('trigger')
       expect(trigger.disabled).toBe(true)
       expect(trigger.hasAttribute('data-disabled')).toBe(true)
     })
@@ -121,7 +121,7 @@ describe('<Combobox.Trigger />', () => {
       ))
       flush()
 
-      const trigger = screen.getByTestId('trigger') as HTMLButtonElement
+      const trigger = screen.getByTestId<HTMLButtonElement>('trigger')
       expect(trigger.disabled).toBe(true)
       expect(trigger.hasAttribute('data-disabled')).toBe(true)
     })
@@ -167,7 +167,7 @@ describe('<Combobox.Trigger />', () => {
       renderWithExternalInput({ disabled: false }, { disabled: true })
       flush()
 
-      const trigger = screen.getByTestId('trigger') as HTMLButtonElement
+      const trigger = screen.getByTestId<HTMLButtonElement>('trigger')
       expect(trigger.disabled).toBe(true)
       fireEvent.click(trigger)
       flush()
@@ -810,7 +810,7 @@ describe('audit regressions D8 & D11', () => {
     // First open: untouched explicit defaultInputValue is preserved
     fireEvent.click(trigger)
     flush()
-    let input = screen.getByTestId('default-val-input') as HTMLInputElement
+    let input = screen.getByTestId<HTMLInputElement>('default-val-input')
     expect(input.value).toBe('Ap')
 
     // Close without editing -> reopen still preserves untouched defaultInputValue
@@ -818,7 +818,7 @@ describe('audit regressions D8 & D11', () => {
     flush()
     fireEvent.click(trigger)
     flush()
-    input = screen.getByTestId('default-val-input') as HTMLInputElement
+    input = screen.getByTestId<HTMLInputElement>('default-val-input')
     expect(input.value).toBe('Ap')
 
     // User edits query -> close -> reopen starts with fresh empty search
@@ -829,7 +829,7 @@ describe('audit regressions D8 & D11', () => {
     flush()
     fireEvent.click(trigger)
     flush()
-    input = screen.getByTestId('default-val-input') as HTMLInputElement
+    input = screen.getByTestId<HTMLInputElement>('default-val-input')
     expect(input.value).toBe('')
   })
 
@@ -876,7 +876,7 @@ describe('audit regressions D8 & D11', () => {
     // Open popup -> input stays blank and Banana is highlighted
     fireEvent.click(trigger)
     flush()
-    expect((screen.getByTestId('ta-input') as HTMLInputElement).value).toBe('')
+    expect(screen.getByTestId<HTMLInputElement>('ta-input').value).toBe('')
     expect(screen.getByRole('option', { name: 'Banana' }).hasAttribute('data-highlighted')).toBe(
       true,
     )

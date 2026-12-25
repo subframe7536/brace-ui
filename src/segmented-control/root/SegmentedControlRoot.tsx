@@ -185,10 +185,10 @@ export function SegmentedControlRoot<T extends string = string>(
   >({
     value: () => props.value,
     defaultValue: () => props.defaultValue ?? null,
-    onChange: (next, details) => props.onValueChange?.((next ?? null) as T | null, details),
+    onChange: (next, details) => props.onValueChange?.(next ?? null, details),
   })
 
-  const checkedValue = (): T | null => (rawValue() ?? null) as T | null
+  const checkedValue = (): T | null => rawValue() ?? null
 
   let previousCheckedKey: string | null = null
   const checkedMap = createProjection<Record<string, boolean>>((draft) => {
@@ -544,7 +544,7 @@ export function SegmentedControlRoot<T extends string = string>(
         data-filled={state.filled}
         data-focused={state.focused}
         {...rest}
-        ref={[props.ref, (el) => setRootElement(el as HTMLDivElement)]}
+        ref={[props.ref, (el) => setRootElement(el)]}
         onKeyDown={onRootKeyDown}
         onFocusOut={onRootFocusOut}
       />

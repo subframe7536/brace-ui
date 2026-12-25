@@ -42,7 +42,7 @@ describe('<Select.Root /> x <Field.Root /> x <Form />', () => {
     flush()
     expect(trigger.textContent).toContain('Banana')
 
-    const form = screen.getByTestId('form') as HTMLFormElement
+    const form = screen.getByTestId<HTMLFormElement>('form')
     fireEvent.submit(form)
     expect(onFormSubmit).toHaveBeenCalledTimes(1)
     expect(onFormSubmit.mock.calls[0]![0]).toEqual({ fruit: 'banana' })
@@ -63,7 +63,7 @@ describe('<Select.Root /> x <Field.Root /> x <Form />', () => {
       </Field.Root>
     ))
 
-    const trigger = screen.getByTestId('trigger') as HTMLButtonElement
+    const trigger = screen.getByTestId<HTMLButtonElement>('trigger')
     expect(trigger.disabled).toBe(true)
   })
 

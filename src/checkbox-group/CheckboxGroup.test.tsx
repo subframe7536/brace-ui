@@ -1145,7 +1145,7 @@ describe('<CheckboxGroup />', () => {
       expect(pear.getAttribute('aria-checked')).toBe('true')
       onValueChange.mockClear()
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       flush()
       expect(apple.getAttribute('aria-checked')).toBe('false')
       expect(pear.getAttribute('aria-checked')).toBe('true')
@@ -1166,7 +1166,7 @@ describe('<CheckboxGroup />', () => {
       fireEvent.click(apple)
       expect(apple.getAttribute('aria-checked')).toBe('true')
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       flush()
       expect(apple.getAttribute('aria-checked')).toBe('true')
     })
@@ -1182,7 +1182,7 @@ describe('<CheckboxGroup />', () => {
         </Form>
       ))
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       flush()
       expect(handleValueChange).not.toHaveBeenCalled()
       expect(screen.getByRole('checkbox', { name: 'Apple' }).getAttribute('aria-checked')).toBe(
@@ -1211,7 +1211,7 @@ describe('<CheckboxGroup />', () => {
       fireEvent.click(pear)
       expect(pear.getAttribute('aria-checked')).toBe('true')
 
-      ;(screen.getByTestId('form') as HTMLFormElement).reset()
+      screen.getByTestId<HTMLFormElement>('form').reset()
       flush()
       expect(pear.getAttribute('aria-checked')).toBe('true')
     })
@@ -1382,8 +1382,8 @@ describe('<CheckboxGroup />', () => {
       ))
 
       const inputs = Array.from(
-        container.querySelectorAll('input[type="checkbox"]'),
-      ) as Array<HTMLInputElement>
+        container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+      )
       expect(inputs).toHaveLength(2)
       expect(inputs[0]!.checked).toBe(true)
       expect(inputs[1]!.checked).toBe(false)
@@ -1403,8 +1403,8 @@ describe('<CheckboxGroup />', () => {
       ))
 
       const inputs = Array.from(
-        container.querySelectorAll('input[type="checkbox"]'),
-      ) as Array<HTMLInputElement>
+        container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+      )
       expect(inputs[0]!.name).toBe('toppings')
       expect(inputs[1]!.name).toBe('toppings')
     })

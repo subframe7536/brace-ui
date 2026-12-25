@@ -127,7 +127,7 @@ export function MenuSubmenuTrigger(props: MenuSubmenuTriggerProps): JSX.Element 
   // Mirrors upstream `useClick` with `event: 'mousedown'`, `toggle: true`, `ignoreMouse:
   // openOnHover` and `stickIfOpen: openOnHover`. Mouse presses are left to hover when `openOnHover`
   // is on; touch, screen reader and keyboard activation still toggle.
-  let pointerType: 'mouse' | 'pen' | 'touch' | 'virtual' | string | undefined
+  let pointerType: 'mouse' | 'pen' | 'touch' | 'virtual' | (string & {}) | undefined
   const frame = createAnimationFrame()
 
   function getNextOpen(isClickLikeOpenEventType: (type: string) => boolean): boolean {

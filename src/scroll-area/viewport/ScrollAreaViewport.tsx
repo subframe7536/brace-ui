@@ -436,7 +436,7 @@ export function ScrollAreaViewport(props: ScrollAreaViewportProps): JSX.Element 
         ref={[
           props.ref,
           (el) => {
-            const divEl = el as HTMLDivElement
+            const divEl = el
             // Register before layout effects read styles to avoid a second document restyle.
             removeCSSVariableInheritance()
             root.setViewportElement(divEl)

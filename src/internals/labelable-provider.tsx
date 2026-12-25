@@ -476,7 +476,7 @@ export function focusElementWithVisible(element: HTMLElement): void {
     // Available from Chrome 144+ (January 2026).
     // Safari and Firefox already support it.
     focusVisible: true,
-  } as FocusOptions)
+  })
 }
 
 function handlePointerDown(event: PointerEvent): void {

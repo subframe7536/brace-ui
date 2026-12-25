@@ -317,6 +317,9 @@ export function createSafePolygonMatcher(origin: Point): SafePolygonMatcher {
             top,
           )
           break
+        case 'inline-start':
+        case 'inline-end':
+          break
       }
 
       if (isInsideTroughRect) {

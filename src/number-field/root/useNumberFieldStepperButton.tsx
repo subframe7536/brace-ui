@@ -10,7 +10,6 @@ import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/ty
 import { mergeGetterState } from '../../internals/utils'
 import { NUMBER_FIELD_REASONS } from '../utils/constants'
 import { parseNumber } from '../utils/parse'
-import type { EventWithOptionalKeyState } from '../utils/types'
 
 import type {
   NumberFieldRepeatOptions,
@@ -149,7 +148,7 @@ export function useNumberFieldStepperButton(
     return isIncrement ? val >= root.maxWithDefault() : val <= root.minWithDefault()
   }
 
-  const disabled = (): boolean => Boolean(props.disabled || root.state.disabled || isAtBoundary())
+  const disabled = (): boolean => props.disabled || root.state.disabled || isAtBoundary()
   const readOnly = (): boolean => root.state.readOnly
   const isNative = (): boolean => props.nativeButton ?? true
 
@@ -162,7 +161,7 @@ export function useNumberFieldStepperButton(
     focusableWhenDisabled: () => true,
     nativeButton: isNative,
     tabIndex: () => (typeof props.tabindex === 'boolean' ? -1 : (props.tabindex ?? -1)),
-    type: () => (props.type as 'button' | 'submit' | 'reset' | undefined) ?? 'button',
+    type: () => props.type ?? 'button',
   })
 
   let lastTriggerEvent: PointerEvent | MouseEvent | undefined
@@ -255,7 +254,7 @@ export function useNumberFieldStepperButton(
     const triggerEvent = lastTriggerEvent
     const currentValue = pendingRawValue ?? undefined
     pendingRawValue = null
-    const amount = root.getStepAmount(triggerEvent as EventWithOptionalKeyState)
+    const amount = root.getStepAmount(triggerEvent)
     root.incrementValue(amount, {
       direction: isIncrement ? 1 : -1,
       currentValue,
@@ -419,7 +418,7 @@ export function useNumberFieldStepperButton(
   }
 
   createEffect(
-    () => Boolean(props.disabled || root.state.disabled || readOnly()),
+    () => props.disabled || root.state.disabled || readOnly(),
     (isInactive) => {
       if (isInactive && (isHolding || touchSettleTimer !== undefined || activePointerId !== null)) {
         cancelHold()

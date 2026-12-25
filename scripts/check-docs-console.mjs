@@ -83,8 +83,12 @@ if (hasMissingGeneratedTypesMd(path.join(docsRoot, 'pages'))) {
   }
 }
 
-const routes = collectRoutes(path.join(docsRoot, 'pages')).sort()
-const demoFiles = collectDemoFiles(path.join(docsRoot, 'pages')).sort()
+const routes = collectRoutes(path.join(docsRoot, 'pages')).sort((a, b) =>
+  a < b ? -1 : a > b ? 1 : 0,
+)
+const demoFiles = collectDemoFiles(path.join(docsRoot, 'pages')).sort((a, b) =>
+  a < b ? -1 : a > b ? 1 : 0,
+)
 const snapshotPath = path.join(os.tmpdir(), `brace-ui-docs-ssr-${process.pid}.json`)
 
 const ssrRouteIssues = []

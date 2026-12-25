@@ -63,7 +63,7 @@ export function StepperTrigger(props: StepperTriggerProps): JSX.Element {
   const list = useStepperListContext()
   const item = useStepperItemContext()
 
-  const disabled = (): boolean => Boolean(props.disabled || item.triggerDisabled())
+  const disabled = (): boolean => props.disabled || item.triggerDisabled()
   const nativeButton = (): boolean => props.nativeButton ?? true
 
   const id = createId(

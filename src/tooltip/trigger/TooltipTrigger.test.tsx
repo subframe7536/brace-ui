@@ -305,7 +305,7 @@ describe('audit regression F15: Tooltip nested trigger hover and non-focus-visib
               delay={0}
               data-testid="trigger"
               ref={(el) => {
-                triggerRef = el as HTMLButtonElement
+                triggerRef = el
               }}
             >
               Info
@@ -412,14 +412,14 @@ describe('audit regression F15: Tooltip nested trigger hover and non-focus-visib
         iframeTimers.set(id, realId)
         return id
       }) as typeof iframeWin.setTimeout)
-      const clearTimeoutSpy = vi.spyOn(iframeWin, 'clearTimeout').mockImplementation(((
-        id?: number,
-      ) => {
-        if (id !== undefined && iframeTimers.has(id)) {
-          globalThis.clearTimeout(iframeTimers.get(id)!)
-          iframeTimers.delete(id)
-        }
-      }) as typeof iframeWin.clearTimeout)
+      const clearTimeoutSpy = vi
+        .spyOn(iframeWin, 'clearTimeout')
+        .mockImplementation((id?: number) => {
+          if (id !== undefined && iframeTimers.has(id)) {
+            globalThis.clearTimeout(iframeTimers.get(id))
+            iframeTimers.delete(id)
+          }
+        })
 
       const parentEvents: Array<boolean> = []
       const { unmount } = render(

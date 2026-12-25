@@ -484,7 +484,7 @@ export function NumberFieldInput(props: NumberFieldInputProps): JSX.Element {
       type={props.type ?? 'text'}
       autocomplete={props.autocomplete ?? 'off'}
       autocorrect={props.autocorrect ?? 'off'}
-      spellcheck={props.spellcheck ?? ('false' as unknown as boolean)}
+      spellcheck={props.spellcheck ?? 'false'}
       aria-roledescription={props['aria-roledescription'] ?? 'Number field'}
       aria-valuemin={
         props.role === 'spinbutton'

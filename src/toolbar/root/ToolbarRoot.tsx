@@ -219,7 +219,7 @@ export function ToolbarRoot(props: ToolbarRootProps): JSX.Element {
         ref={[
           props.ref,
           (el) => {
-            rootElement = el as HTMLDivElement
+            rootElement = el
           },
         ]}
         onFocusIn={composeHandlers(props.onFocusIn, handleFocusIn)}

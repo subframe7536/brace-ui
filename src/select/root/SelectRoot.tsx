@@ -348,7 +348,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     setScrollArrowCount((count) => count + 1)
     return () => setScrollArrowCount((count) => Math.max(0, count - 1))
   }
-  const highlightProjection = createHighlightProjection<string>()
+  const highlightProjection = createHighlightProjection()
   const highlightedId = highlightProjection.activeKey
   const registeredItemsMap = new Map<string, SelectRegisteredItem>()
   const [registeredItemsVersion, setRegisteredItemsVersion] = createSignal(0, { ownedWrite: true })
@@ -446,7 +446,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     }
 
     const matchesQuery = (text: string): boolean => {
-      const customFilter = filterProvider!.filter()
+      const customFilter = filterProvider.filter()
       if (customFilter === null) {
         return true
       }
@@ -455,7 +455,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
         return true
       }
       if (typeof customFilter === 'function') {
-        return Boolean(customFilter(text, trimmed))
+        return customFilter(text, trimmed)
       }
       return defaultFilter().contains(text, trimmed)
     }
@@ -532,11 +532,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     if (props.itemToStringValue) {
       return props.itemToStringValue(current as Value) !== ''
     }
-    if (
-      typeof current === 'object' &&
-      'value' in current &&
-      (current as { value: unknown }).value === null
-    ) {
+    if (typeof current === 'object' && 'value' in current && current.value === null) {
       return false
     }
     return true
@@ -705,14 +701,14 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
         (itemValue as { label?: unknown }).label !== undefined &&
         (itemValue as { label?: unknown }).label !== null
       ) {
-        return String((itemValue as { label: unknown }).label)
+        return String(itemValue.label)
       }
       if (
         'value' in itemValue &&
         (itemValue as { value?: unknown }).value !== undefined &&
         (itemValue as { value?: unknown }).value !== null
       ) {
-        return String((itemValue as { value: unknown }).value)
+        return String(itemValue.value)
       }
     }
     return String(itemValue)
@@ -888,7 +884,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
       }
     }
     if (matched !== undefined && !itemEquals(matched, untrack(value))) {
-      setValueState(matched as any, details)
+      setValueState(matched, details)
     }
     const expectedAfter = untrack(serializedFormValue)
     if (inputEl.value !== expectedAfter) {

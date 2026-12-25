@@ -309,7 +309,7 @@ export function ScrollAreaScrollbar(props: ScrollAreaScrollbarProps): JSX.Elemen
           ref={[
             props.ref,
             (el) => {
-              setScrollbarEl(el as HTMLDivElement)
+              setScrollbarEl(el)
             },
           ]}
           onPointerDown={composeHandlers(props.onPointerDown, handleTrackPointerDown)}

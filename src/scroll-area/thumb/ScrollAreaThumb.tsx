@@ -106,7 +106,7 @@ export function ScrollAreaThumb(props: ScrollAreaThumbProps): JSX.Element {
       ref={[
         props.ref,
         (el) => {
-          thumbEl = el as HTMLDivElement
+          thumbEl = el
           if (untrack(vertical)) {
             root.setThumbYElement(thumbEl)
           } else {

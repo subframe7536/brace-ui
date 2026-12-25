@@ -1227,7 +1227,7 @@ describe('drawer.Viewport', () => {
       ))
 
       const popup = screen.getByTestId('popup')
-      const input = screen.getByTestId('input') as HTMLInputElement
+      const input = screen.getByTestId<HTMLInputElement>('input')
       mockSize(popup, 300, 200)
       input.focus()
       input.setSelectionRange(0, 5)

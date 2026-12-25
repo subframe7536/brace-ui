@@ -178,13 +178,13 @@ function getInitialAnchorDate(
   fallbackToday: CalendarDate,
 ): CalendarDate {
   if (mode === 'single' && value && typeof value === 'object' && 'day' in value) {
-    return value as CalendarDate
+    return value
   }
   if (mode === 'multiple' && Array.isArray(value) && value.length > 0) {
     return value[0] as CalendarDate
   }
   if (mode === 'range' && value && typeof value === 'object' && 'start' in value) {
-    return (value as CalendarDateRange).start
+    return value.start
   }
   return fallbackToday
 }
@@ -644,7 +644,7 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
 
   const resolvedDefaultValue = (): CalendarValue => {
     if (props.defaultValue !== undefined) {
-      return props.defaultValue as CalendarValue
+      return props.defaultValue
     }
     return mode() === 'multiple' ? EMPTY_DATES : null
   }
@@ -653,7 +653,7 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
     CalendarValue,
     CalendarRootChangeEventDetails
   >({
-    value: () => props.value as CalendarValue | undefined,
+    value: () => props.value,
     defaultValue: resolvedDefaultValue,
     onChange: (nextValue, details) => {
       ;(
@@ -785,7 +785,7 @@ export function CalendarRoot(props: CalendarRootProps): JSX.Element {
           const srcDay = srcDays[d]!
           const dstDay = dstDays[d]
           if (!dstDay) {
-            dstDays[d] = srcDay as MutableCalendarDate
+            dstDays[d] = srcDay
             continue
           }
           dstDay.year = srcDay.year

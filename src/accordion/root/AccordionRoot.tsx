@@ -123,7 +123,7 @@ export function AccordionRoot<Value = any>(props: AccordionRootProps<Value>): JS
     AccordionRootChangeEventDetails
   >({
     value: () => props.value,
-    defaultValue: () => props.defaultValue ?? (EMPTY_ARRAY as AccordionValue<Value>),
+    defaultValue: () => props.defaultValue ?? EMPTY_ARRAY,
     onChange: (nextValue, eventDetails) => {
       props.onValueChange?.(nextValue, eventDetails)
     },

@@ -48,7 +48,7 @@ describe('segmentedControl.Item', () => {
       </SegmentedControl.Root>
     ))
 
-    const lifetime = screen.getByRole('radio', { name: 'Lifetime' }) as HTMLButtonElement
+    const lifetime = screen.getByRole<HTMLButtonElement>('radio', { name: 'Lifetime' })
     expect(lifetime.disabled).toBe(true)
     expect(lifetime.getAttribute('aria-disabled')).toBe('true')
     expect(lifetime.hasAttribute('data-disabled')).toBe(true)

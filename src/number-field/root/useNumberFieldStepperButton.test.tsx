@@ -100,19 +100,19 @@ describe('useNumberFieldStepperButton', () => {
         it('seeds an empty field with 0', () => {
           render(() => <TestNumberField defaultValue={undefined} />)
           fireEvent.click(screen.getByRole('button'))
-          expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('0')
+          expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('0')
         })
 
         it('steps once from defaultValue=0', () => {
           render(() => <TestNumberField />)
           fireEvent.click(screen.getByRole('button'))
-          expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe(steps[1])
+          expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe(steps[1])
         })
 
         it('seeds an empty fully-negative range in range on the first step', () => {
           render(() => <TestNumberField defaultValue={undefined} min={-10} max={-5} />)
           fireEvent.click(screen.getByRole('button'))
-          expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('-5')
+          expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('-5')
         })
 
         it('seeds an empty field in range without directional snapping', () => {
@@ -120,7 +120,7 @@ describe('useNumberFieldStepperButton', () => {
             <TestNumberField defaultValue={undefined} min={-10} max={-5} step={2} snapOnStep />
           ))
           fireEvent.click(screen.getByRole('button'))
-          expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('-5')
+          expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('-5')
         })
 
         it('only calls onValueChange once per step', () => {
@@ -149,7 +149,7 @@ describe('useNumberFieldStepperButton', () => {
             </NumberField.Root>
           ))
 
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
           fireEvent.click(screen.getByText('external'))
           flush()
           expect(input.value).toBe((1.23456).toLocaleString())
@@ -163,7 +163,7 @@ describe('useNumberFieldStepperButton', () => {
           const onValueChange = vi.fn<(...args: Array<any>) => any>()
           render(() => <TestNumberField defaultValue={1.23456} onValueChange={onValueChange} />)
 
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
           expect(input.value).toBe((1.23456).toLocaleString())
 
           fireEvent.click(screen.getByLabelText(label))
@@ -175,7 +175,7 @@ describe('useNumberFieldStepperButton', () => {
           const onValueChange = vi.fn<(...args: Array<any>) => any>()
           render(() => <TestNumberField defaultValue={undefined} onValueChange={onValueChange} />)
 
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
           const button = screen.getByLabelText(label)
 
           fireEvent.focus(input)
@@ -233,7 +233,7 @@ describe('useNumberFieldStepperButton', () => {
 
         it('respects shiftKey and altKey modifiers on click', () => {
           render(() => <TestNumberField defaultValue={10} step={1} smallStep={0.5} largeStep={5} />)
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
           const button = screen.getByRole('button')
 
           fireEvent.click(button, { shiftKey: true })
@@ -248,7 +248,7 @@ describe('useNumberFieldStepperButton', () => {
       describe('dirty input', () => {
         it('steps when input is dirty but not blurred (click)', () => {
           render(() => <TestNumberField />)
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
           input.focus()
           fireEvent.input(input, { target: { value: '100' } })
           fireEvent.click(screen.getByRole('button'))
@@ -257,7 +257,7 @@ describe('useNumberFieldStepperButton', () => {
 
         it('steps when input is dirty but not blurred (pointerdown)', () => {
           render(() => <TestNumberField />)
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
           input.focus()
           fireEvent.input(input, { target: { value: '100' } })
           fireEvent.pointerDown(screen.getByRole('button'), { button: 0, pointerType: 'mouse' })
@@ -270,7 +270,7 @@ describe('useNumberFieldStepperButton', () => {
             <TestNumberField defaultValue={undefined} value={0} onValueChange={onValueChange} />
           ))
 
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
           input.focus()
           fireEvent.input(input, { target: { value: '100' } })
           onValueChange.mockClear()
@@ -290,7 +290,7 @@ describe('useNumberFieldStepperButton', () => {
             <TestNumberField onValueChange={onValueChange} onValueCommitted={onValueCommitted} />
           ))
 
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
           input.focus()
           fireEvent.input(input, { target: { value: '100' } })
           fireEvent.click(screen.getByRole('button'))
@@ -303,7 +303,7 @@ describe('useNumberFieldStepperButton', () => {
           const onValueChange = vi.fn<(...args: Array<any>) => any>()
           render(() => <TestNumberField step={2} snapOnStep onValueChange={onValueChange} />)
 
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
           input.focus()
           fireEvent.input(input, { target: { value: '7' } })
           onValueChange.mockClear()
@@ -327,7 +327,7 @@ describe('useNumberFieldStepperButton', () => {
         ])('steps on quick touch ($order)', ({ clickFirst }) => {
           render(() => <TestNumberField />)
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           function tap() {
             fireEvent.pointerDown(button, { pointerType: 'touch', button: 0 })
@@ -380,7 +380,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField onValueCommitted={onValueCommitted} />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           fireEvent.pointerDown(button, { button: 0, pointerType: 'mouse' })
           expect(input.value).toBe(steps[1])
@@ -410,7 +410,7 @@ describe('useNumberFieldStepperButton', () => {
           fireEvent.pointerUp(button, { button: 0, pointerType: 'mouse' })
           fireEvent.click(button, { detail: 1 })
 
-          expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe(steps[1])
+          expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe(steps[1])
         })
 
         it('stops calling onValueChange once the boundary is reached', () => {
@@ -419,7 +419,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField {...boundary.props} onValueChange={handleValueChange} />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           fireEvent.pointerDown(button, { button: 0, pointerType: 'mouse' })
           expect(input.value).toBe(String(boundary.value))
@@ -443,9 +443,7 @@ describe('useNumberFieldStepperButton', () => {
           vi.advanceTimersByTime(START_AUTO_CHANGE_DELAY + CHANGE_VALUE_TICK_DELAY * 2)
           flush()
 
-          expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe(
-            String(boundary.value),
-          )
+          expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe(String(boundary.value))
           expect(onValueCommitted).not.toHaveBeenCalled()
 
           fireEvent.pointerUp(button, { button: 0, pointerType: 'mouse' })
@@ -481,7 +479,7 @@ describe('useNumberFieldStepperButton', () => {
           ))
 
           const button = screen.getByLabelText(label)
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           fireEvent.click(button)
           flush()
@@ -508,7 +506,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           fireEvent.pointerDown(button, { button: 0, pointerType: 'mouse' })
           expect(input.value).toBe(steps[1])
@@ -527,7 +525,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           fireEvent.pointerDown(button, { button: 0, pointerType: 'mouse' })
           expect(input.value).toBe(steps[1])
@@ -553,7 +551,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           fireEvent.pointerDown(button, { button: 0, pointerType: 'mouse' })
           expect(input.value).toBe(steps[1])
@@ -582,7 +580,7 @@ describe('useNumberFieldStepperButton', () => {
           const [disabled, setDisabled] = createSignal(false)
           render(() => <TestNumberField disabled={disabled()} />)
 
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
           const button = screen.getByRole('button', { name: label })
 
           fireEvent.pointerDown(button, { button: 0, pointerType: 'mouse' })
@@ -638,7 +636,7 @@ describe('useNumberFieldStepperButton', () => {
         it('does not step when readOnly', () => {
           render(() => <TestNumberField defaultValue={undefined} readOnly />)
           fireEvent.click(screen.getByRole('button'))
-          expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('')
+          expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('')
         })
 
         it('does not step when root is disabled', () => {
@@ -648,7 +646,7 @@ describe('useNumberFieldStepperButton', () => {
           ))
 
           fireEvent.click(screen.getByRole('button'))
-          expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('')
+          expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('')
           expect(handleValueChange).not.toHaveBeenCalled()
         })
 
@@ -661,8 +659,8 @@ describe('useNumberFieldStepperButton', () => {
             </NumberField.Root>
           ))
 
-          const input = screen.getByRole('textbox') as HTMLInputElement
-          const button = screen.getByRole('button') as HTMLButtonElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
+          const button = screen.getByRole<HTMLButtonElement>('button')
           expect(button.disabled).toBe(false)
           expect(button.getAttribute('aria-disabled')).toBe('true')
           expect(button.getAttribute('tabindex')).toBe('-1')
@@ -698,7 +696,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField repeat={{ delay: 100, interval: 40, throttle: 90 }} />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           fireEvent.pointerDown(button, { button: 0, pointerType: 'mouse' })
           expect(input.value).toBe(steps[1])
@@ -731,7 +729,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField repeat={{ pointerTypes: 'touch' }} />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           fireEvent.pointerDown(button, { button: 0, pointerType: 'mouse' })
           expect(input.value).toBe(steps[1])
@@ -767,7 +765,7 @@ describe('useNumberFieldStepperButton', () => {
             ))
 
             const button = screen.getByRole('button')
-            const input = screen.getByRole('textbox') as HTMLInputElement
+            const input = screen.getByRole<HTMLInputElement>('textbox')
 
             const downEvent = new PointerEvent('pointerdown', {
               bubbles: true,
@@ -810,7 +808,7 @@ describe('useNumberFieldStepperButton', () => {
           ))
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           fireEvent.pointerDown(button, { button: 0, pointerId: 3, pointerType: 'touch' })
           vi.advanceTimersByTime(20)
@@ -837,7 +835,7 @@ describe('useNumberFieldStepperButton', () => {
           ))
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           // Scroll gesture (> 8px) during settle cancels repeat
           fireEvent.pointerDown(button, {
@@ -885,7 +883,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField onValueCommitted={onValueCommitted} />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           fireEvent.pointerDown(button, { button: 0, pointerId: 1, pointerType: 'mouse' })
           vi.advanceTimersByTime(START_AUTO_CHANGE_DELAY)
@@ -915,7 +913,7 @@ describe('useNumberFieldStepperButton', () => {
           ))
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           // Finger 1 starts holding
           fireEvent.pointerDown(button, { button: 0, pointerId: 1, pointerType: 'touch' })
@@ -1045,7 +1043,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           const dispatchPointerClick = (pointerId: number, pointerType: string) => {
             const clickEvent = new MouseEvent('click', {
@@ -1097,7 +1095,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           const dispatchPointerClick = (pointerId: number, pointerType: string) => {
             const clickEvent = new MouseEvent('click', {
@@ -1139,7 +1137,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField repeat={{ pointerTypes: 'touch' }} />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           const dispatchPointerClick = (pointerId: number, pointerType: string) => {
             const clickEvent = new MouseEvent('click', {
@@ -1183,7 +1181,7 @@ describe('useNumberFieldStepperButton', () => {
 
             const button = screen.getByRole('button')
             const outside = screen.getByTestId('outside')
-            const input = screen.getByRole('textbox') as HTMLInputElement
+            const input = screen.getByRole<HTMLInputElement>('textbox')
 
             const dispatchPointerClick = (pointerId: number, type: string) => {
               const clickEvent = new MouseEvent('click', {
@@ -1231,7 +1229,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField repeat={{ pointerTypes: 'all' }} />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           const dispatchPointerClick = (pointerId: number, pointerType: string) => {
             const clickEvent = new MouseEvent('click', {
@@ -1268,7 +1266,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField repeat={{ pointerTypes: 'touch' }} />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           const dispatchPointerClick = (pointerId: number, pointerType: string) => {
             const clickEvent = new MouseEvent('click', {
@@ -1316,7 +1314,7 @@ describe('useNumberFieldStepperButton', () => {
           render(() => <TestNumberField />)
 
           const button = screen.getByRole('button')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           fireEvent.pointerDown(button, { button: 0, pointerId: 30, pointerType: 'mouse' })
           expect(input.value).toBe(steps[1])
@@ -1630,7 +1628,7 @@ describe('useNumberFieldStepperButton', () => {
 
           const child = screen.getByTestId('light-child')
           const outside = screen.getByTestId('light-outside')
-          const input = screen.getByRole('textbox') as HTMLInputElement
+          const input = screen.getByRole<HTMLInputElement>('textbox')
 
           fireEvent.pointerDown(child, { button: 0, pointerId: 1, pointerType: 'mouse' })
           expect(input.value).toBe(steps[1])

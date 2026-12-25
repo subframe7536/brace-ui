@@ -20,7 +20,7 @@ export function SelectItemText(props: SelectItemTextProps): JSX.Element {
   const rest = omit(props, 'ref')
   const bindRef = !selectCtx?.filter
     ? createElementSetterRef(itemCtx.setTextElement)
-    : createElementRegistrationRef<HTMLElement>((node) => {
+    : createElementRegistrationRef((node) => {
         itemCtx.setTextElement(node)
         const text = node.textContent?.trim() ?? ''
         if (text) {

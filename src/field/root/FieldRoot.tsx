@@ -121,7 +121,7 @@ function FieldRootInner(props: FieldRootProps): JSX.Element {
   const validationDebounceTime = () => props.validationDebounceTime ?? 0
 
   let markedDirty = untrack(dirty)
-  const isMarkedDirty = () => Boolean(untrack(() => props.dirty) ?? markedDirty)
+  const isMarkedDirty = () => untrack(() => props.dirty) ?? markedDirty
 
   const setDirty: FieldRootContextValue['setDirty'] = (v) => {
     if (props.dirty !== undefined) {
