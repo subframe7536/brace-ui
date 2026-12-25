@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
 import { Show, createSignal, flush } from 'solid-js'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { Dialog } from '../../dialog'
 import { useDialogContext } from '../../dialog/root/DialogRootContext'
@@ -574,8 +574,7 @@ describe('alertDialog.Root', () => {
         </AlertDialog.Trigger>
         <AlertDialog.Root handle={alertHandle}>
           {({ payload }) => {
-            const _num: number | undefined = payload
-            void _num
+            expectTypeOf(payload).toEqualTypeOf<number | undefined>()
             return null
           }}
         </AlertDialog.Root>

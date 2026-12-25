@@ -188,3 +188,11 @@ export function isExemptFromFieldsetDisabled(el: HTMLElement | null): boolean {
   }
   return sawDisabledFieldset
 }
+
+/**
+ * Forces a synchronous layout reflow so pending style changes (such as temporarily
+ * disabled transitions) commit before subsequent style updates.
+ */
+export function forceReflow(element: HTMLElement): number {
+  return element.offsetWidth
+}

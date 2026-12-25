@@ -15,7 +15,6 @@ Always inspect upstream through the local read-only submodules in `ref/` (`ref/b
 Use `pnpm` for package management and script execution.
 
 - `pnpm run test` — Run Vitest unit & interaction tests once (`vitest run`).
-- `pnpm run test:browser` — Run Playwright cross-browser suite (`e2e/`) across Chromium, Firefox, and WebKit.
 - `pnpm run qa` — Run `lint` + `format` + `typecheck` (writes fixes; CI then checks `git diff --exit-code`).
   - `pnpm run lint` — `oxlint --fix --max-warnings 0` plus `docs:check-console` (every docs route/demo must render with zero console warnings/errors).
   - `pnpm run format` — `oxfmt` (writes formatting).

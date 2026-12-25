@@ -677,7 +677,7 @@ describe('numberField parse', () => {
       return style === 'percent' ? Number(`${number}e-2`) : number
     }
 
-    const supportedLocales = Intl.NumberFormat.supportedLocalesOf(
+    const allSupportedLocales = Intl.NumberFormat.supportedLocalesOf(
       [
         ...numberFormatLocales,
         ...Intl.supportedValuesOf('numberingSystem').map((system) => `en-u-nu-${system}`),
@@ -692,6 +692,55 @@ describe('numberField parse', () => {
         localeMatcher: 'lookup',
       },
     )
+
+    // Many regional locales share identical formatting rules (e.g. ~200 `en-*` variants).
+    // Keep one representative per distinct format shape across numbering system, grouping
+    // threshold, currency, accounting sign, percent, scientific, and plural unit forms.
+    const seenSignatures = new Set<string>()
+    const supportedLocales = allSupportedLocales.filter((locale) => {
+      const ord = new Intl.NumberFormat(locale, { useGrouping: true })
+      const eur = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' })
+      const usd = new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency: 'USD',
+        currencyDisplay: 'narrowSymbol',
+      })
+      const cve = new Intl.NumberFormat(locale, { style: 'currency', currency: 'CVE' })
+      const pct = new Intl.NumberFormat(locale, { style: 'percent' })
+      const sci = new Intl.NumberFormat(locale, { notation: 'scientific' })
+      const acc = new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency: 'USD',
+        currencySign: 'accounting',
+      })
+      const unit = new Intl.NumberFormat(locale, {
+        style: 'unit',
+        unit: 'foot',
+        unitDisplay: 'long',
+      })
+      const signature = [
+        ord.resolvedOptions().numberingSystem,
+        ord.format(11_111.1),
+        ord.format(1_234_567.89),
+        ord.format(-1234.5),
+        eur.format(1234.5),
+        eur.format(1.01),
+        usd.format(-1234.5),
+        cve.format(12.5),
+        pct.format(0.123),
+        sci.format(12_345),
+        acc.format(-1234.5),
+        unit.format(1),
+        unit.format(2),
+        unit.format(7),
+      ].join('|')
+
+      if (seenSignatures.has(signature)) {
+        return false
+      }
+      seenSignatures.add(signature)
+      return true
+    })
 
     // Bound the cost of each test on engines with different locale inventories.
     const batches = Array.from({ length: Math.ceil(supportedLocales.length / 30) }, (_, index) => {

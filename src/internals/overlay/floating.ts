@@ -33,6 +33,7 @@ import type {
   PositionerOffset,
   Side,
 } from '../types'
+import { forceReflow } from '../utils'
 
 import {
   parseFloatingPlacement,
@@ -611,7 +612,7 @@ export function useFloatingPosition(options: FloatingPositionOptions): void {
                 }
                 if (isFirstPosition) {
                   // Commit the position with transitions off, then hand them back.
-                  void floating.offsetWidth
+                  forceReflow(floating)
                   floating.style.transition = previousTransition
                   publishPositioned(true)
                 }

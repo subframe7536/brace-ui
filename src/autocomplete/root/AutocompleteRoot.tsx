@@ -25,8 +25,8 @@ export function AutocompleteRoot<ItemValue = any>(
 
   const [internalValue, setInternalValue] = createSignal(untrack(() => props.defaultValue ?? ''))
   const [inlineInputValue, setInlineInputValue] = createSignal((prev?: string) => {
-    void props.value
-    if (isControlled() || !enableInline() || prev === undefined) {
+    const controlledValue = props.value
+    if (controlledValue !== undefined || !enableInline() || prev === undefined) {
       return ''
     }
     return prev

@@ -48,17 +48,25 @@ export function AvatarImage(props: AvatarImageProps): JSX.Element {
 
   const keepMounted = () => Boolean(props.keepMounted)
 
-  const derivedKeepMountedStatus = createMemo<ImageLoadingStatus>(() => {
-    if (!keepMounted()) {
-      return 'idle'
-    }
+  const preloadProps = createMemo(() => ({
+    src: typeof props.src === 'string' ? props.src : undefined,
+    srcset: typeof props.srcset === 'string' ? props.srcset : undefined,
+    sizes: typeof props.sizes === 'string' ? props.sizes : undefined,
+    crossorigin: typeof props.crossorigin === 'string' ? props.crossorigin : undefined,
+    referrerpolicy: typeof props.referrerpolicy === 'string' ? props.referrerpolicy : undefined,
+  }))
+
+  const keepMountedDeps = () => [
+    props.src,
+    props.srcset,
+    props.sizes,
+    props.crossorigin,
+    props.referrerpolicy,
+    props.render,
+  ]
+
+  const readKeepMountedStatus = (): ImageLoadingStatus => {
     const image = imageEl()
-    void props.src
-    void props.srcset
-    void props.sizes
-    void props.crossorigin
-    void props.referrerpolicy
-    void props.render
     if (!image) {
       return 'idle'
     }
@@ -66,33 +74,22 @@ export function AvatarImage(props: AvatarImageProps): JSX.Element {
       return 'loading'
     }
     return image.naturalWidth > 0 ? 'loaded' : 'error'
+  }
+
+  const derivedKeepMountedStatus = createMemo<ImageLoadingStatus>(() => {
+    keepMountedDeps()
+    return keepMounted() ? readKeepMountedStatus() : 'idle'
   })
 
   // Single writable derivation for loading status across preload and `keepMounted` modes.
   // Async `onload` / `onerror` callbacks override the derived status until source inputs change.
   const [imageLoadingStatus, setImageLoadingStatus] = createSignal<ImageLoadingStatus>(() => {
     if (keepMounted()) {
-      const image = imageEl()
-      void props.src
-      void props.srcset
-      void props.sizes
-      void props.crossorigin
-      void props.referrerpolicy
-      void props.render
-      if (!image) {
-        return 'idle'
-      }
-      if (!image.complete) {
-        return 'loading'
-      }
-      return image.naturalWidth > 0 ? 'loaded' : 'error'
+      keepMountedDeps()
+      return readKeepMountedStatus()
     }
 
-    const src = typeof props.src === 'string' ? props.src : undefined
-    const srcset = typeof props.srcset === 'string' ? props.srcset : undefined
-    void props.sizes
-    void props.crossorigin
-    void props.referrerpolicy
+    const { src, srcset } = preloadProps()
 
     if (!src && !srcset) {
       return 'error'
@@ -107,11 +104,7 @@ export function AvatarImage(props: AvatarImageProps): JSX.Element {
   createEffect(
     () => ({
       enabled: !keepMounted(),
-      src: typeof props.src === 'string' ? props.src : undefined,
-      srcset: typeof props.srcset === 'string' ? props.srcset : undefined,
-      sizes: typeof props.sizes === 'string' ? props.sizes : undefined,
-      crossorigin: typeof props.crossorigin === 'string' ? props.crossorigin : undefined,
-      referrerpolicy: typeof props.referrerpolicy === 'string' ? props.referrerpolicy : undefined,
+      ...preloadProps(),
     }),
     ({ enabled, src, srcset, sizes, crossorigin, referrerpolicy }) => {
       if (!enabled || (!src && !srcset)) {

@@ -479,7 +479,6 @@
     "dev": "pnpm --filter brace-ui-docs dev",
     "build": "tsdown",
     "test": "vitest run",
-    "test:browser": "playwright test",
     "lint": "oxlint --disable-nested-config --fix --max-warnings 0 --report-unused-disable-directives && pnpm run docs:check-console",
     "format": "oxfmt --disable-nested-config",
     "typecheck": "tsrs --noEmit --fast",

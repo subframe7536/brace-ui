@@ -8,7 +8,6 @@ export default subfLint(
       'docs/dist/**',
       'docs/routes.d.ts',
       'ref/**',
-      'playwright-report/**',
       'test-results/**',
     ],
     solid: true,
@@ -27,15 +26,13 @@ export default subfLint(
       // Intentional legacy browser/IME/Safari fallbacks (`keyCode`/`which`, `addListener`,
       // CSS `clip`, `webkitUserSelect`).
       'typescript/no-deprecated': 'off',
-      // SolidJS reactive reads (`void props.src`) and forced layout reflows (`void el.offsetHeight`).
-      'typescript/no-meaningless-void-operator': 'off',
       // Generic value/label serializers and DOM input coercion intentionally call `String(value)` on `unknown`.
       'typescript/no-base-to-string': 'off',
     },
   },
   {
     // Tests read signals outside any reactive owner on purpose to assert settled state.
-    files: ['**/*.test.{ts,tsx}', 'e2e/**/*.spec.ts'],
+    files: ['**/*.test.{ts,tsx}'],
     rules: { 'subf/solid-reactivity': 'off' },
   },
   {

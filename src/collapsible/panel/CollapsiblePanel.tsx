@@ -8,6 +8,7 @@ import { Render } from '../../internals/render'
 import { getFiniteAnimations } from '../../internals/transition-status'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { BaseUIComponentProps } from '../../internals/types'
+import { forceReflow } from '../../internals/utils'
 import type { CollapsibleRootState } from '../root/CollapsibleRoot'
 import { useCollapsibleRootContext, useManagedIdRegistration } from '../root/CollapsibleRootContext'
 import type { CollapsibleRootContextValue } from '../root/CollapsibleRootContext'
@@ -246,7 +247,7 @@ export function createCollapsiblePanel(
           if (nextDimensions.height !== undefined) {
             el.style.setProperty(heightVar, `${nextDimensions.height}px`)
           }
-          void el.offsetHeight
+          forceReflow(el)
           el.style.transition = prevTransition
           if (hadEndingStyle) {
             el.setAttribute('data-ending-style', '')
