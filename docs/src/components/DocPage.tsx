@@ -103,7 +103,7 @@ export function DocPage(props: DocPageProps): JSX.Element {
             <Show when={props.description || markdownHref() || sourceHref() || props.baseUiHref}>
               <div class="-mt-2 flex flex-col items-start gap-4 text-lg leading-7 text-(--gray-t1) [text-wrap:pretty]">
                 <Show when={props.description}>
-                  <p class="m-0">{props.description}</p>
+                  <p class="m-0 max-w-[65ch]">{props.description}</p>
                 </Show>
                 <Show when={markdownHref() || sourceHref() || props.baseUiHref}>
                   <div class="flex max-w-full flex-wrap items-center gap-x-6 gap-y-0">

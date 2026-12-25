@@ -5,24 +5,26 @@ import type { PresetWind4Theme } from '@subf/unocss'
 import { normalizeDataVariants } from './build/data-variants.ts'
 import { getDocsShikiCss } from './build/shiki.ts'
 
+const prose =
+  'mb-4 max-w-[65ch] text-base leading-relaxed text-[var(--color-foreground)] [text-wrap:pretty]'
+
 const shortcuts = {
   'docs-h1':
     'mb-4 text-4xl leading-tight font-bold tracking-tight text-[var(--color-foreground)] [text-wrap:balance]',
   'docs-h2':
     'mt-10 mb-4 text-xl leading-snug font-bold tracking-tight text-[var(--color-foreground)] scroll-mt-[calc(var(--header-height)+1rem)] [text-wrap:balance]',
   'docs-h3':
-    'mt-8 mb-1.5 text-lg leading-7 font-bold tracking-tight text-[var(--color-foreground)] scroll-mt-[calc(var(--header-height)+1rem)] [text-wrap:balance]',
+    'mt-8 mb-1.5 text-lg leading-7 font-semibold tracking-tight text-[var(--color-foreground)] scroll-mt-[calc(var(--header-height)+1rem)] [text-wrap:balance]',
   'docs-h4':
-    'mt-8 mb-1.5 text-base leading-6 font-bold text-[var(--color-foreground)] scroll-mt-[calc(var(--header-height)+1rem)] [text-wrap:balance]',
-  'docs-p': 'mb-4 text-base leading-6 text-[var(--color-foreground)]',
-  'docs-ul': 'mb-4 ml-4 list-disc space-y-0.5 text-base leading-6 text-[var(--color-foreground)]',
-  'docs-ol':
-    'mb-4 ml-7 list-decimal space-y-0.5 text-base leading-6 text-[var(--color-foreground)]',
-  'docs-li': 'mb-0.5 leading-6 [&>p]:mb-2',
+    'mt-8 mb-1.5 text-base leading-6 font-semibold text-[var(--color-foreground)] scroll-mt-[calc(var(--header-height)+1rem)] [text-wrap:balance]',
+  'docs-p': prose,
+  'docs-ul': `${prose} ml-4 list-disc space-y-0.5`,
+  'docs-ol': `${prose} ml-7 list-decimal space-y-0.5`,
+  'docs-li': 'mb-0.5 [&>p]:mb-2',
   'docs-a':
     'inline w-fit text-current underline decoration-1 underline-offset-4 hover:no-underline active:(bg-[var(--gray-t2)] text-[var(--gray-s1)]) focus-visible:(outline-2 outline-current outline-offset-2)',
   'docs-blockquote':
-    'my-5 border border-[var(--color-border)] bg-[var(--gray-s2)] px-4 py-3 text-sm leading-5 text-[var(--gray-t1)] [&>p]:mb-0',
+    'my-5 border border-[var(--color-border)] bg-[var(--gray-s2)] px-4 py-3 text-sm leading-5 text-[var(--gray-t1)]',
   'docs-inline-code':
     'bg-sky-50 border-1 border-sky-200 px-1 font-mono text-sm leading-normal text-sky-800 dark:(bg-sky-900/50 border-sky-600/50 text-sky-100) [-webkit-box-decoration-break:clone]',
   'docs-strong': 'font-bold text-[var(--color-foreground)]',
@@ -258,6 +260,18 @@ body {
 
 ::selection {
   background-color: var(--color-selection);
+}
+
+.docs-h2 + .docs-h3,
+.docs-h3 + .docs-h4 {
+  margin-top: 1rem;
+}
+
+.docs-blockquote > .docs-p {
+  margin-bottom: 0;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
 }
 
 /* Base UI link with inline code */
