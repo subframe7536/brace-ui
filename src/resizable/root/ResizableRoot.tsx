@@ -525,16 +525,20 @@ export function ResizableRoot(props: ResizableRootProps): JSX.Element {
       return
     }
 
-    const next = resizeFromHandle({
+    const current = resolved()
+    const hasCollapsible = specs.some((spec) => spec.collapsible)
+    const floorSpecs = hasCollapsible ? panelSpecs(true) : specs
+    const candidate = resizeFromHandle({
       handleIndex: precedingIndex,
       deltaPercentage,
       altKey,
-      initialSizes: resolved(),
-      panels: specs,
+      initialSizes: current,
+      panels: floorSpecs,
     })
+    const next = hasCollapsible ? resolveThresholdedSizes(candidate, current, specs) : candidate
     // Always consume the key so reaching a min/max boundary does not scroll the page.
     event.preventDefault()
-    if (!hasSizeChange(resolved(), next)) {
+    if (!hasSizeChange(current, next)) {
       return
     }
 

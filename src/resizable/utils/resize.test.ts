@@ -381,4 +381,55 @@ describe('resize', () => {
     // Middle panel must remain locked at 0.4
     expect(nextSizes[1]).toBeCloseTo(0.4, 6)
   })
+
+  it('resizePanelToSize does not strand a collapsed neighbor between collapsedSize and min', () => {
+    const panels = [
+      { panelId: 'left', min: 0.2, max: 0.6, collapsible: true, collapsedSize: 0.05 },
+      { panelId: 'center', min: 0.2, max: 0.6 },
+      { panelId: 'right', min: 0.2, max: 0.6, collapsible: true, collapsedSize: 0.05 },
+    ].map(panel)
+
+    const collapsed = collapsePanel({
+      panelIndex: 2,
+      strategy: RESIZE_FLAG_BOTH,
+      initialSizes: [0.3, 0.4, 0.3],
+      panels,
+    })
+    expect(collapsed[0]).toBeCloseTo(0.35, 6)
+    expect(collapsed[1]).toBeCloseTo(0.6, 6)
+    expect(collapsed[2]).toBeCloseTo(0.05, 6)
+
+    const resizedBoth = resizePanelToSize({
+      panelIndex: 1,
+      size: 0.5,
+      strategy: RESIZE_FLAG_BOTH,
+      initialSizes: collapsed,
+      panels,
+    })
+    expect(resizedBoth[2]).toBeCloseTo(0.05, 6)
+    expect(resizedBoth[1]).toBeCloseTo(0.6, 6)
+    expect(resizedBoth[0]).toBeCloseTo(0.35, 6)
+
+    const resizedFollowing = resizePanelToSize({
+      panelIndex: 1,
+      size: 0.5,
+      strategy: RESIZE_FLAG_FOLLOWING,
+      initialSizes: collapsed,
+      panels,
+    })
+    expect(resizedFollowing[2]).toBeCloseTo(0.05, 6)
+    expect(resizedFollowing[1]).toBeCloseTo(0.6, 6)
+    expect(resizedFollowing[0]).toBeCloseTo(0.35, 6)
+
+    const resizedPreceding = resizePanelToSize({
+      panelIndex: 1,
+      size: 0.5,
+      strategy: RESIZE_FLAG_PRECEDING,
+      initialSizes: collapsed,
+      panels,
+    })
+    expect(resizedPreceding[2]).toBeCloseTo(0.05, 6)
+    expect(resizedPreceding[1]).toBeCloseTo(0.5, 6)
+    expect(resizedPreceding[0]).toBeCloseTo(0.45, 6)
+  })
 })

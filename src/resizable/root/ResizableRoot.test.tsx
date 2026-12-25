@@ -935,4 +935,27 @@ describe('<Resizable.Root />', () => {
       window.cancelAnimationFrame = originalCancelRaf
     }
   })
+
+  it('applies collapsible snap thresholds on keyboard resize', () => {
+    const { container, getByRole } = render(() => (
+      <Resizable.Root defaultValue={{ nav: 20, main: 80 }} step={10}>
+        <Resizable.Panel id="nav" min={20} collapsible collapsedSize={5}>
+          Nav
+        </Resizable.Panel>
+        <Resizable.Handle />
+        <Resizable.Panel id="main">Main</Resizable.Panel>
+      </Resizable.Root>
+    ))
+
+    const nav = container.querySelector<HTMLElement>('#nav')!
+    const handle = getByRole('separator')
+
+    fireEvent.keyDown(handle, { key: 'ArrowLeft' })
+    expect(panelBasis(nav)).toBeCloseTo(5, 3)
+    expect(nav.hasAttribute('data-collapsed')).toBe(true)
+
+    fireEvent.keyDown(handle, { key: 'ArrowRight' })
+    expect(panelBasis(nav)).toBeCloseTo(20, 3)
+    expect(nav.hasAttribute('data-expanded')).toBe(true)
+  })
 })

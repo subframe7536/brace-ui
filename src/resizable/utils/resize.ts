@@ -392,12 +392,20 @@ export function resizePanelToSize(input: {
   const allowedSize = clamp(requestedSize, panel.min, panel.max)
   const deltaPercentage = allowedSize - (input.initialSizes[input.panelIndex] ?? 0)
 
+  const panels = input.panels.map((candidate, index) => {
+    if (index === input.panelIndex) {
+      return candidate
+    }
+    const currentSize = input.initialSizes[index] ?? 0
+    return isPanelCollapsed(currentSize, candidate) ? { ...candidate, resizable: false } : candidate
+  })
+
   return resizePanelByDelta({
     panelIndex: input.panelIndex,
     deltaPercentage,
     strategy: input.strategy,
     initialSizes: input.initialSizes,
-    panels: input.panels,
+    panels,
   })
 }
 
