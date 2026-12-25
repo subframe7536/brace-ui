@@ -419,7 +419,17 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
   }
 
   function syncRenderedItems(): void {
-    const sorted = Array.from(registeredMap.entries()).sort(([a], [b]) => compareDomOrder(a, b))
+    const entries = Array.from(registeredMap.entries())
+    let isSorted = true
+    for (let i = 1; i < entries.length; i += 1) {
+      const prevEl = entries[i - 1]![0]
+      const currEl = entries[i]![0]
+      if (prevEl.nextElementSibling !== currEl && compareDomOrder(prevEl, currEl) > 0) {
+        isSorted = false
+        break
+      }
+    }
+    const sorted = isSorted ? entries : entries.sort(([a], [b]) => compareDomOrder(a, b))
     const nextElements: Array<HTMLElement> = []
     const nextMap = new Map<HTMLElement, number>()
     const nextEntries: Array<RenderedItem & { index: number }> = []
