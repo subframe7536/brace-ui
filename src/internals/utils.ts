@@ -196,3 +196,34 @@ export function isExemptFromFieldsetDisabled(el: HTMLElement | null): boolean {
 export function forceReflow(element: HTMLElement): number {
   return element.offsetWidth
 }
+
+/**
+ * Reads `props.children` through its property descriptor so SolidJS 2.0 getter
+ * tracking is preserved without triggering eager-read warnings.
+ */
+function readChildrenProp(props: { children?: unknown }): unknown {
+  const desc = Object.getOwnPropertyDescriptor(props, 'children')
+  return desc?.get ? desc.get.call(props) : Reflect.get(props, 'children')
+}
+
+/**
+ * Detects whether `props.children` was passed directly as a function prop (e.g.
+ * `<Root>{(ctx) => ...}</Root>` or `<Root>{(x = fallback) => ...}</Root>`) rather
+ * than produced by a SolidJS 2.0 JSX getter (such as `<Show>`, `<For>`, or `<Switch>`).
+ */
+export function hasDirectFunctionChildren(props: { children?: unknown }): boolean {
+  const desc = Object.getOwnPropertyDescriptor(props, 'children')
+  return Boolean(desc && !desc.get && typeof desc.value === 'function')
+}
+
+/**
+ * Distinguishes a render-prop callback passed as `props.children` from a SolidJS 2.0
+ * reactive JSX expression (`<Show>`, `<For>`, `<Switch>`, or getter-wrapped children).
+ */
+export function isRenderPropChildren(props: { children?: unknown }): boolean {
+  if (hasDirectFunctionChildren(props)) {
+    return true
+  }
+  const value = readChildrenProp(props)
+  return typeof value === 'function' && value.length > 0
+}

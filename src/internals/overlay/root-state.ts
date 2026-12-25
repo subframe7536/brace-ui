@@ -21,16 +21,6 @@ export type OverlayChildren<Payload = unknown> =
   | ((props: { payload: Payload | undefined }) => JSX.Element)
 
 /**
- * Detects whether `props.children` was passed directly as a function prop (e.g.
- * `<Root>{(ctx) => ...}</Root>` or `<Root>{({ payload = 'x' } = {}) => ...}</Root>`) rather
- * than produced by a Solid JSX getter (such as `<Show>`, `<For>`, or `<Switch>`).
- */
-export function hasDirectFunctionChildren(props: { children?: unknown }): boolean {
-  const desc = Object.getOwnPropertyDescriptor(props, 'children')
-  return Boolean(desc && !desc.get && typeof desc.value === 'function')
-}
-
-/**
  * Renders overlay children with a Solid-native reactivity contract:
  * - Plain JSX and Solid control-flow accessors (`<Show>`, `<For>`, `<Switch>`) pass through
  *   directly so conditional JSX expressions stay reactive.

@@ -9,6 +9,7 @@ import { createCollapsibleRoot } from '../../collapsible/root/CollapsibleRootCon
 import { Render } from '../../internals/render'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { BaseUIComponentProps } from '../../internals/types'
+import { isRenderPropChildren } from '../../internals/utils'
 import { useTreeItemContext } from '../item/TreeItemContext'
 import { useTreeRootContext } from '../root/TreeRootContext'
 import type { TreeItemInstance } from '../utils/state'
@@ -99,18 +100,6 @@ function TreeBranchGroup<T = unknown>(props: TreeGroupProps<T>): JSX.Element {
 
   const elementProps = omit(props, 'keepMounted', 'hiddenUntilFound', 'ref', 'children')
 
-  const renderChildren = (): JSX.Element => {
-    const children = props.children
-    if (typeof children === 'function') {
-      return (
-        <For each={itemContext.item.children as Array<TreeItemInstance<T>>}>
-          {(child) => children(child)}
-        </For>
-      )
-    }
-    return children
-  }
-
   return (
     <Show when={panel.shouldRender()}>
       <Render
@@ -135,7 +124,11 @@ function TreeBranchGroup<T = unknown>(props: TreeGroupProps<T>): JSX.Element {
         data-ending-style={collapsible.transitionStatus() === 'ending' ? '' : undefined}
         ref={[props.ref, (el) => panel.setPanelEl(el)]}
       >
-        {renderChildren()}
+        <Show when={isRenderPropChildren(props)} fallback={props.children as JSX.Element}>
+          <For each={itemContext.item.children as Array<TreeItemInstance<T>>}>
+            {props.children as (item: TreeItemInstance<T>) => JSX.Element}
+          </For>
+        </Show>
       </Render>
     </Show>
   )

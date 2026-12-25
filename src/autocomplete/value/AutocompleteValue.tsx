@@ -1,6 +1,8 @@
 import type { JSX } from '@solidjs/web'
+import { Show } from 'solid-js'
 
 import { useComboboxRootContext } from '../../combobox/root/ComboboxRootContext'
+import { isRenderPropChildren } from '../../internals/utils'
 
 export interface AutocompleteValueState {}
 
@@ -17,19 +19,17 @@ export interface AutocompleteValueProps {
 export function AutocompleteValue(props: AutocompleteValueProps): JSX.Element {
   const { inputValue } = useComboboxRootContext()
 
-  const content = (): JSX.Element => {
-    const children = props.children
-    if (typeof children === 'function') {
-      // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- runtime callers may pass numeric input values
-      return children(String(inputValue()))
-    }
-    if (children !== undefined && children !== null) {
-      return children
-    }
-    return inputValue()
-  }
-
-  return <>{content()}</>
+  return (
+    <Show
+      when={isRenderPropChildren(props)}
+      fallback={(props.children as JSX.Element) ?? inputValue()}
+    >
+      {(props.children as (value: string) => JSX.Element)(
+        // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- runtime callers may pass numeric input values
+        String(inputValue()),
+      )}
+    </Show>
+  )
 }
 
 export namespace AutocompleteValue {

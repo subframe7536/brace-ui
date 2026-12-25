@@ -152,6 +152,51 @@ export function NumberFieldScrubArea(props: NumberFieldScrubAreaProps): JSX.Elem
   })
 
   // Register global scrubbing pointer listeners while actively scrubbing.
+  const handleScrubPointerUp = (event: PointerEvent) => {
+    const handler = () => {
+      try {
+        const doc = scrubAreaNode?.ownerDocument ?? document
+        doc.exitPointerLock?.()
+      } catch {
+        // Ignore pointer lock errors.
+      } finally {
+        scrubbingActive = false
+        onScrubbingChange(false, event)
+        root.onValueCommitted(
+          root.getLastChangedValue() ?? untrack(() => root.state.value),
+          createGenericEventDetails(NUMBER_FIELD_REASONS.scrub, event as never),
+        )
+
+        const downTarget = pointerDownTarget
+        const input = untrack(root.inputElement)
+        if (!didMove && downTarget !== null && input) {
+          const win = input.ownerDocument?.defaultView ?? window
+          const MouseEventConstructor = win.MouseEvent
+          syntheticClickTimeout.start(0, () => {
+            if (nativeClickReceived) {
+              return
+            }
+            downTarget.dispatchEvent(
+              new MouseEventConstructor('click', {
+                bubbles: true,
+                cancelable: true,
+              }),
+            )
+          })
+        }
+
+        didMove = false
+        pointerDownTarget = null
+      }
+    }
+
+    if (isGeckoEngine()) {
+      exitPointerLockTimeout.start(20, handler)
+    } else {
+      handler()
+    }
+  }
+
   createEffect(
     () => [isScrubbing(), root.state.disabled, root.state.readOnly] as const,
     ([scrubbing, disabled, readOnly]) => {
@@ -160,51 +205,6 @@ export function NumberFieldScrubArea(props: NumberFieldScrubAreaProps): JSX.Elem
       }
 
       let cumulativeDelta = 0
-
-      const handleScrubPointerUp = (event: PointerEvent) => {
-        const handler = () => {
-          try {
-            const doc = scrubAreaNode?.ownerDocument ?? document
-            doc.exitPointerLock?.()
-          } catch {
-            // Ignore pointer lock errors.
-          } finally {
-            scrubbingActive = false
-            onScrubbingChange(false, event)
-            root.onValueCommitted(
-              root.getLastChangedValue() ?? untrack(() => root.state.value),
-              createGenericEventDetails(NUMBER_FIELD_REASONS.scrub, event as never),
-            )
-
-            const downTarget = pointerDownTarget
-            const input = untrack(root.inputElement)
-            if (!didMove && downTarget !== null && input) {
-              const win = input.ownerDocument?.defaultView ?? window
-              const MouseEventConstructor = win.MouseEvent
-              syntheticClickTimeout.start(0, () => {
-                if (nativeClickReceived) {
-                  return
-                }
-                downTarget.dispatchEvent(
-                  new MouseEventConstructor('click', {
-                    bubbles: true,
-                    cancelable: true,
-                  }),
-                )
-              })
-            }
-
-            didMove = false
-            pointerDownTarget = null
-          }
-        }
-
-        if (isGeckoEngine()) {
-          exitPointerLockTimeout.start(20, handler)
-        } else {
-          handler()
-        }
-      }
 
       const handleScrubPointerMove = (event: PointerEvent) => {
         if (!scrubbingActive) {
@@ -239,7 +239,8 @@ export function NumberFieldScrubArea(props: NumberFieldScrubAreaProps): JSX.Elem
         }
       }
 
-      const win = (root.inputElement() ?? scrubAreaEl())?.ownerDocument?.defaultView ?? window
+      const win =
+        untrack(() => root.inputElement() ?? scrubAreaEl())?.ownerDocument?.defaultView ?? window
       const unsubUp = attachEventListener(win, 'pointerup', handleScrubPointerUp, true)
       const unsubMove = attachEventListener(win, 'pointermove', handleScrubPointerMove, true)
 

@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { useDirection } from '../../internals/direction-context'
-import { createElementRegistrationRef } from '../../internals/element-ref'
+import { createElementRegistrationRef, invokeRef } from '../../internals/element-ref'
 import { createChangeEventDetails } from '../../internals/event-details'
 import { composeHandlers } from '../../internals/events'
 import { useFieldRootContext, useSetFieldFocused } from '../../internals/field-root-context'
@@ -331,7 +331,7 @@ export function ComboboxInput(props: ComboboxInputProps): JSX.Element {
       data-focused={ctx.inputFocused() || fieldCtx.state.focused}
       data-list-empty={listEmpty()}
       {...rest}
-      ref={[props.ref, inputRef]}
+      ref={[(node: HTMLInputElement) => invokeRef(props.ref, node), inputRef]}
       onCompositionStart={composeHandlers(props.onCompositionStart, (event) => {
         clearAndroidPostCommitGuard()
         if (isAndroidComboboxComposition()) {

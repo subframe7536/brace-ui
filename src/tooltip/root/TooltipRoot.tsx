@@ -7,13 +7,10 @@ import {
 } from '../../internals/overlay/dismissal'
 import { createHoverController } from '../../internals/overlay/hover'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
-import {
-  createDetachedOverlayRoot,
-  hasDirectFunctionChildren,
-} from '../../internals/overlay/root-state'
+import { createDetachedOverlayRoot } from '../../internals/overlay/root-state'
 import { REASONS } from '../../internals/reasons'
 import type { Align, Side } from '../../internals/types'
-import { createId } from '../../internals/utils'
+import { createId, hasDirectFunctionChildren } from '../../internals/utils'
 import type { TooltipHandle } from '../store/TooltipHandle'
 
 import { TooltipRootProvider } from './TooltipRootContext'

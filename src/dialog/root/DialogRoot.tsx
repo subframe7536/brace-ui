@@ -22,13 +22,10 @@ import { useOverlayHandle } from '../../internals/overlay/handle'
 import { beginNestedInitialFocus } from '../../internals/overlay/initial-focus'
 import type { OverlayStackEntry } from '../../internals/overlay/overlay-stack'
 import { createOverlayModalEffects, resolveOverlayPolicy } from '../../internals/overlay/policy'
-import {
-  hasDirectFunctionChildren,
-  renderOverlayChildren,
-} from '../../internals/overlay/root-state'
+import { renderOverlayChildren } from '../../internals/overlay/root-state'
 import { REASONS } from '../../internals/reasons'
 import { createTransitionStatus } from '../../internals/transition-status'
-import { createId } from '../../internals/utils'
+import { createId, hasDirectFunctionChildren } from '../../internals/utils'
 import type { DialogHandle } from '../store/DialogHandle'
 
 import { DialogProvider, useOptionalDialogContext } from './DialogRootContext'
@@ -417,8 +414,10 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
 
   function openWithPayload(nextPayload: Payload) {
     // Land the cleared trigger first so the derivations reset before the explicit payload write.
-    setActiveTriggerId(null)
-    flush()
+    if (untrack(resolvedActiveTriggerId) !== null) {
+      setActiveTriggerId(null)
+      flush()
+    }
     setTriggerElement(undefined)
     setPayload(() => nextPayload)
     setOpen(true, createOverlayChangeEventDetails(REASONS.imperativeAction))

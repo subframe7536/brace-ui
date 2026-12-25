@@ -15,7 +15,7 @@ export interface TooltipProviderContextValue {
   current: TooltipSession | undefined
   reset: () => void
   cancelReset: () => void
-  scheduleReset: () => void
+  scheduleReset: (timeoutOverride?: number) => void
 }
 
 export interface TooltipSession {

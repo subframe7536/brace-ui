@@ -4,6 +4,7 @@ import type { Accessor } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
+import { isRenderPropChildren } from '../../internals/utils'
 import { useFileFieldRootContext } from '../root/FileFieldRootContext'
 
 export interface FileFieldItemListState extends Record<string, unknown> {
@@ -56,8 +57,6 @@ export function FileFieldItemList(props: FileFieldItemListProps): JSX.Element {
   }
 
   const rest = omit(props, 'children')
-  const isRenderCallback = (): boolean =>
-    typeof props.children === 'function' && props.children.length > 0
 
   return (
     <Render
@@ -68,7 +67,7 @@ export function FileFieldItemList(props: FileFieldItemListProps): JSX.Element {
       data-disabled={disabled()}
       {...rest}
     >
-      <Show when={isRenderCallback()} fallback={props.children as JSX.Element}>
+      <Show when={isRenderPropChildren(props)} fallback={props.children as JSX.Element}>
         <For each={root.files()}>
           {props.children as (file: File, index: Accessor<number>) => JSX.Element}
         </For>

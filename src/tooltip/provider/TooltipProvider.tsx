@@ -43,8 +43,8 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
       group.current = undefined
     },
     cancelReset: cooldownTimer.clear,
-    scheduleReset() {
-      const timeout = props.timeout ?? 400
+    scheduleReset(timeoutOverride?: number) {
+      const timeout = timeoutOverride ?? props.timeout ?? 400
       if (timeout > 0) {
         cooldownTimer.start(timeout, group.reset)
       } else {
@@ -53,10 +53,10 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
     },
   }
   createEffect(
-    () => props.timeout,
-    () => {
+    () => props.timeout ?? 400,
+    (timeout) => {
       if (group.current?.closed) {
-        group.scheduleReset()
+        group.scheduleReset(timeout)
       }
     },
   )

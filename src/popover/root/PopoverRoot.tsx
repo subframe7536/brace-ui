@@ -11,15 +11,12 @@ import {
   calculateRelativePosition,
   getActivationDirection,
 } from '../../internals/overlay/popup-viewport'
-import {
-  createDetachedOverlayRoot,
-  hasDirectFunctionChildren,
-} from '../../internals/overlay/root-state'
+import { createDetachedOverlayRoot } from '../../internals/overlay/root-state'
 import type { Point } from '../../internals/overlay/safe-polygon'
 import { REASONS } from '../../internals/reasons'
 import { createTimeout } from '../../internals/timeout-manager'
 import type { Align, Side } from '../../internals/types'
-import { createId } from '../../internals/utils'
+import { createId, hasDirectFunctionChildren } from '../../internals/utils'
 import type { PopoverHandle } from '../store/PopoverHandle'
 
 import { PopoverProvider } from './PopoverRootContext'

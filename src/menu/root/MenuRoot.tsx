@@ -30,17 +30,14 @@ import {
   calculateRelativePosition,
   getActivationDirection,
 } from '../../internals/overlay/popup-viewport'
-import {
-  hasDirectFunctionChildren,
-  renderOverlayChildren,
-} from '../../internals/overlay/root-state'
+import { renderOverlayChildren } from '../../internals/overlay/root-state'
 import type { Point } from '../../internals/overlay/safe-polygon'
 import { acquireBodyScrollLock } from '../../internals/overlay/scroll-lock'
 import { createPopupTypeahead } from '../../internals/popup-typeahead'
 import { REASONS } from '../../internals/reasons'
 import { createTransitionStatus, getFiniteAnimations } from '../../internals/transition-status'
 import type { Align, Side } from '../../internals/types'
-import { createId } from '../../internals/utils'
+import { createId, hasDirectFunctionChildren } from '../../internals/utils'
 import { useOptionalMenubarContext } from '../../menubar/MenubarContext'
 import {
   MenuFilterProviderContextProvider,

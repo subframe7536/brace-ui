@@ -1871,15 +1871,17 @@ export function AriaCombobox<
     ) {
       lastNotifiedIndex = nextIdx
       lastNotifiedValue = resolvedNextVal
-      props.onItemHighlighted?.(
-        resolvedNextVal,
-        createGenericEventDetails(event ? reason : 'none', event, {
-          index: nextIdx,
-        }) as ComboboxHighlightEventDetails,
-      )
-      if (reason !== 'pointer') {
-        props.onInlineHighlight?.(resolvedNextVal)
-      }
+      untrack(() => {
+        props.onItemHighlighted?.(
+          resolvedNextVal,
+          createGenericEventDetails(event ? reason : 'none', event, {
+            index: nextIdx,
+          }) as ComboboxHighlightEventDetails,
+        )
+        if (reason !== 'pointer') {
+          props.onInlineHighlight?.(resolvedNextVal)
+        }
+      })
     }
   }
 

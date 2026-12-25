@@ -1,9 +1,10 @@
 import type { JSX } from '@solidjs/web'
-import { createMemo, omit } from 'solid-js'
+import { createMemo, omit, Show } from 'solid-js'
 
 import { createElementSetterRef } from '../../internals/element-ref'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
+import { isRenderPropChildren } from '../../internals/utils'
 import { useSelectContext } from '../root/SelectRootContext'
 
 export interface SelectValueState extends Record<string, unknown> {
@@ -52,14 +53,8 @@ export function SelectValue(props: SelectValueProps): JSX.Element {
     },
   }
 
-  const content = createMemo<JSX.Element>(() => {
+  const defaultContent = createMemo<JSX.Element>(() => {
     const current = ctx.value()
-    if (typeof props.children === 'function') {
-      return props.children(current)
-    }
-    if (props.children !== undefined) {
-      return props.children
-    }
     if (Array.isArray(current)) {
       if (current.length === 0) {
         return props.placeholder
@@ -102,7 +97,12 @@ export function SelectValue(props: SelectValueProps): JSX.Element {
       {...rest}
       ref={[props.ref, valueRef]}
     >
-      {content()}
+      <Show
+        when={isRenderPropChildren(props)}
+        fallback={(props.children as JSX.Element) ?? defaultContent()}
+      >
+        {(props.children as (value: unknown) => JSX.Element)(ctx.value())}
+      </Show>
     </Render>
   )
 }

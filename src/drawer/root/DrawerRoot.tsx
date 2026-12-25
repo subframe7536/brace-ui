@@ -7,11 +7,9 @@ import { createChangeEventDetails } from '../../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../../internals/event-details'
 import { attachEventListener } from '../../internals/event-listener'
 import { createOverlayChangeEventDetails } from '../../internals/overlay/dismissal'
-import {
-  hasDirectFunctionChildren,
-  renderOverlayChildren,
-} from '../../internals/overlay/root-state'
+import { renderOverlayChildren } from '../../internals/overlay/root-state'
 import { REASONS } from '../../internals/reasons'
+import { hasDirectFunctionChildren } from '../../internals/utils'
 import type { DrawerHandle } from '../handle'
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext'
 import { isAndroid, ownerWindow } from '../utils/swipe-dismiss'

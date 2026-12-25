@@ -1,8 +1,9 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { omit, Show } from 'solid-js'
 
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps } from '../../internals/types'
+import { isRenderPropChildren } from '../../internals/utils'
 import type { RatingRootState } from '../root/RatingRoot'
 import { useRatingRootContext } from '../root/RatingRootContext'
 
@@ -26,16 +27,6 @@ export interface RatingValueProps extends Omit<
 export function RatingValue(props: RatingValueProps): JSX.Element {
   const { state } = useRatingRootContext()
 
-  const renderedChildren = (): JSX.Element => {
-    if (typeof props.children === 'function') {
-      return props.children(state.value, state)
-    }
-    if (props.children !== undefined) {
-      return props.children
-    }
-    return String(state.value)
-  }
-
   const rest = omit(props, 'aria-live', 'children')
 
   return (
@@ -55,7 +46,15 @@ export function RatingValue(props: RatingValueProps): JSX.Element {
       data-focused={state.focused}
       {...rest}
     >
-      {renderedChildren()}
+      <Show
+        when={isRenderPropChildren(props)}
+        fallback={(props.children as JSX.Element) ?? String(state.value)}
+      >
+        {(props.children as (value: number, state: RatingValueState) => JSX.Element)(
+          state.value,
+          state,
+        )}
+      </Show>
     </Render>
   )
 }
