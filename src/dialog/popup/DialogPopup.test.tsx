@@ -937,4 +937,36 @@ describe('popup focus restoration when the focused element is removed', () => {
     fireEvent.click(closeBtn)
     expect(interactions.at(-1)).not.toBe('keyboard')
   })
+
+  it('preserves --nested-dialogs when parent popup uses a string style prop', () => {
+    const [childOpen, setChildOpen] = createSignal(false)
+    render(() => (
+      <Dialog.Root defaultOpen>
+        <Dialog.Portal>
+          <Dialog.Popup data-testid="parent" style="background: red;">
+            Parent
+            <Dialog.Root open={childOpen()}>
+              <Dialog.Portal>
+                <Dialog.Popup>Child</Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+    flush()
+
+    const parent = screen.getByTestId('parent')
+    expect(parent.style.getPropertyValue('--nested-dialogs')).toBe('')
+    expect(parent.style.background).toBe('red')
+
+    setChildOpen(true)
+    flush()
+    expect(parent.style.getPropertyValue('--nested-dialogs')).toBe('1')
+    expect(parent.style.background).toBe('red')
+
+    setChildOpen(false)
+    flush()
+    expect(parent.style.getPropertyValue('--nested-dialogs')).toBe('')
+  })
 })

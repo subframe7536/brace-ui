@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, omit } from 'solid-js'
+import { omit } from 'solid-js'
 
 import { composeHandlers } from '../../internals/events'
 import type { OverlayFocusTarget } from '../../internals/overlay/focus'
@@ -10,6 +10,7 @@ import type { BaseUIComponentProps } from '../../internals/types'
 import { useDialogContext } from '../root/DialogRootContext'
 
 import { createDialogPopupBehavior } from './createDialogPopupBehavior'
+import * as DialogPopupCssVars from './DialogPopupCssVars'
 
 export type FocusTarget = OverlayFocusTarget
 
@@ -58,7 +59,7 @@ export interface DialogPopupProps extends BaseUIComponentProps<'div', DialogPopu
 export function DialogPopup(props: DialogPopupProps): JSX.Element {
   const ctx = useDialogContext()
 
-  const { el, setEl, fallbackId, handleKeyDown } = createDialogPopupBehavior({
+  const { setEl, fallbackId, handleKeyDown } = createDialogPopupBehavior({
     ctx,
     id: () => props.id,
     render: () => props.render,
@@ -80,20 +81,6 @@ export function DialogPopup(props: DialogPopupProps): JSX.Element {
     attachOutsideClickListener: true,
   })
 
-  createEffect(
-    () => ({ node: el(), count: ctx.nestedOpenDialogCount() }),
-    ({ node, count }) => {
-      if (!node) {
-        return
-      }
-      if (count > 0) {
-        node.style.setProperty('--nested-dialogs', String(count))
-      } else {
-        node.style.removeProperty('--nested-dialogs')
-      }
-    },
-  )
-
   const state: DialogPopupState = {
     get open() {
       return ctx.open()
@@ -107,6 +94,11 @@ export function DialogPopup(props: DialogPopupProps): JSX.Element {
     get nestedDialogOpen() {
       return ctx.nestedOpenDialogCount() > 0
     },
+  }
+
+  const baseStyle = (): JSX.CSSProperties => {
+    const count = ctx.nestedOpenDialogCount()
+    return count > 0 ? { [DialogPopupCssVars.nestedDialogs]: String(count) } : {}
   }
 
   const rest = omit(props, 'id', 'initialFocus', 'finalFocus', 'ref', 'onKeyDown')
@@ -126,6 +118,7 @@ export function DialogPopup(props: DialogPopupProps): JSX.Element {
       data-nested={ctx.nested()}
       data-nested-dialog-open={ctx.nestedOpenDialogCount() > 0}
       {...rest}
+      baseStyle={baseStyle()}
       ref={[props.ref, (node) => setEl(node)]}
       onKeyDown={composeHandlers(props.onKeyDown, handleKeyDown)}
     />
