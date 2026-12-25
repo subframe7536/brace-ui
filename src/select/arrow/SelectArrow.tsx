@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { omit } from 'solid-js'
+import { Show, omit } from 'solid-js'
 
 import { createElementSetterRef } from '../../internals/element-ref'
 import { Render } from '../../internals/render'
@@ -41,17 +41,19 @@ export function SelectArrow(props: SelectArrowProps): JSX.Element {
   const rest = omit(props, 'ref')
 
   return (
-    <Render
-      defaultTag="div"
-      state={state}
-      aria-hidden="true"
-      data-open={ctx.open()}
-      data-closed={!ctx.open()}
-      data-side={ctx.side()}
-      data-align={ctx.align()}
-      {...rest}
-      ref={[props.ref, arrowRef]}
-    />
+    <Show when={!ctx.alignItemWithTriggerActive()}>
+      <Render
+        defaultTag="div"
+        state={state}
+        aria-hidden="true"
+        data-open={ctx.open()}
+        data-closed={!ctx.open()}
+        data-side={ctx.side()}
+        data-align={ctx.align()}
+        {...rest}
+        ref={[props.ref, arrowRef]}
+      />
+    </Show>
   )
 }
 

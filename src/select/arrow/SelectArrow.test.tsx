@@ -11,7 +11,7 @@ describe('Select.Arrow', () => {
           <Select.Value placeholder="Pick" />
         </Select.Trigger>
         <Select.Portal>
-          <Select.Positioner side="top" align="start">
+          <Select.Positioner side="top" align="start" alignItemWithTrigger={false}>
             <Select.Popup>
               <Select.Arrow
                 data-testid="arrow"
@@ -32,5 +32,25 @@ describe('Select.Arrow', () => {
     expect(arrow.getAttribute('data-side')).toBe('top')
     expect(arrow.getAttribute('data-align')).toBe('start')
     expect(arrow.className).toBe('arrow-top-start')
+  })
+
+  it('does not render when alignItemWithTrigger is active', () => {
+    render(() => (
+      <Select.Root defaultOpen>
+        <Select.Trigger>
+          <Select.Value placeholder="Pick" />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup>
+              <Select.Arrow data-testid="arrow" />
+              <Select.Item value="a">Alpha</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ))
+
+    expect(screen.queryByTestId('arrow')).toBeNull()
   })
 })
