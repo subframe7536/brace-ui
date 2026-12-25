@@ -149,13 +149,6 @@ export function ToggleGroup<Value extends string = string>(
     setGroupValueState(newGroupValue, details)
   }
 
-  const setActiveItem = (item: CompositeItem): void => {
-    const idx = untrack(composite.items).indexOf(item)
-    if (idx !== -1 && idx !== untrack(composite.activeIndex)) {
-      composite.setActiveIndex(idx)
-    }
-  }
-
   const handleFocusIn = (event: FocusEvent): void => {
     if (isInToolbar || untrack(disabled)) {
       return
@@ -224,14 +217,8 @@ export function ToggleGroup<Value extends string = string>(
     value: groupValue,
     setGroupValue,
     disabled,
-    activeElement: () => {
-      const idx = composite.activeIndex()
-      const items = composite.items()
-      return items[idx]?.element() ?? null
-    },
     registerItem: isInToolbar ? undefined : composite.registerItem,
     getItemTabIndex: isInToolbar ? undefined : composite.getItemTabIndex,
-    setActiveItem: isInToolbar ? undefined : setActiveItem,
   }
 
   const rest = omit(

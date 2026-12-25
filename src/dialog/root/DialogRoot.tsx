@@ -132,16 +132,12 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     setUnmountPreventedSignal(next)
   }
 
-  const [openReason, setOpenReason] = createSignal<string | undefined>(undefined)
-  const [openEvent, setOpenEvent] = createSignal<Event | undefined>(undefined)
   const [portalDocumentAccessor, setPortalDocumentAccessor] = createSignal<
     Accessor<Document | undefined> | undefined
   >(undefined)
   const portalDocument = createMemo(() => portalDocumentAccessor()?.())
   let pendingTransitionReason: {
     target: boolean
-    reason: string
-    event: Event | undefined
     interactionType: InteractionType
   } | null = null
   let committedOpenTarget = untrack(() => props.open ?? props.defaultOpen ?? false)
@@ -168,12 +164,8 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
         const interactionType = getLastInteractionType(doc, eventDetails.reason, eventDetails.event)
         pendingTransitionReason = {
           target: nextOpen,
-          reason: eventDetails.reason,
-          event: eventDetails.event,
           interactionType,
         }
-        setOpenReason(eventDetails.reason)
-        setOpenEvent(eventDetails.event)
       }
       if (!nextOpen && !eventDetails.isCanceled && eventDetails.isUnmountPrevented?.()) {
         setUnmountPrevented(true)
@@ -197,12 +189,8 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
     committedOpenTarget = isOpen
     if (pending && pending.target === isOpen) {
       committedInteractionType = pending.interactionType
-      setOpenReason(pending.reason)
-      setOpenEvent(pending.event)
     } else {
       committedInteractionType = ''
-      setOpenReason(REASONS.none)
-      setOpenEvent(undefined)
     }
   })
 
@@ -468,8 +456,6 @@ export function DialogRoot<Payload = unknown>(props: DialogRootProps<Payload>): 
 
   const contextValue: DialogContextValue<Payload> = {
     open,
-    openReason,
-    openEvent,
     resolveInteractionType,
     ownerDocument: resolvedOwnerDocument,
     syncOwnerDocument,

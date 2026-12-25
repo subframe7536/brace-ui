@@ -60,10 +60,6 @@ export interface TabsRootContextValue {
    */
   getTabPanelIdByValue: (tabValue: TabsTabValue) => string | undefined
   /**
-   * Registers a mounted TabPanel's ID for its value, returning a cleanup function.
-   */
-  registerMountedTabPanel: (panelValue: TabsTabValue, panelId: string) => () => void
-  /**
    * Registers a TabPanel's reactive metadata once on mount so `aria-controls` updates
    * in the same reactive flush as `value()` without an extra relay effect.
    */

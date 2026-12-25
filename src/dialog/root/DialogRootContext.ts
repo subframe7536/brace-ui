@@ -34,9 +34,7 @@ export interface DialogTriggerRegistration<Payload = unknown> {
 
 export interface DialogContextValue<Payload = unknown> {
   open: Accessor<boolean>
-  openReason?: Accessor<string | undefined>
-  openEvent?: Accessor<Event | undefined>
-  resolveInteractionType?: (targetOpen: boolean) => InteractionType
+  resolveInteractionType: (targetOpen: boolean) => InteractionType
   ownerDocument?: Accessor<Document | undefined>
   syncOwnerDocument?: () => void
   portalDocument?: Accessor<Document | undefined>

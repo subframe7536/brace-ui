@@ -24,7 +24,6 @@ import {
   focusTrigger,
   focusWithoutScrolling,
   getClosestFocusableElement,
-  getLastInteractionType,
   resolveOverlayFocusTarget,
 } from '../../internals/overlay/focus'
 import type { ResolvedFocusAction } from '../../internals/overlay/focus'
@@ -238,11 +237,7 @@ export function createDialogPopupBehavior(
       const activeEl = getActiveElement(doc)
       previouslyFocused = isHTMLElement(activeEl) ? activeEl : undefined
 
-      const openReason = ctx.openReason ? untrack(ctx.openReason) : undefined
-      const openEvent = ctx.openEvent ? untrack(ctx.openEvent) : undefined
-      const openInteraction = ctx.resolveInteractionType
-        ? ctx.resolveInteractionType(true)
-        : getLastInteractionType(doc, openReason ?? null, openEvent)
+      const openInteraction = ctx.resolveInteractionType(true)
       let initialFocusCurrent = true
       let resolvedInitAction: ResolvedFocusAction | undefined
       const isInitialFocusCurrent = (): boolean =>
@@ -313,17 +308,7 @@ export function createDialogPopupBehavior(
         if (wasFocusOut) {
           return
         }
-        const closeReason = wasEscape
-          ? REASONS.escapeKey
-          : ctx.openReason
-            ? untrack(ctx.openReason)
-            : undefined
-        const closeEvent = ctx.openEvent ? untrack(ctx.openEvent) : undefined
-        const closeInteraction = wasEscape
-          ? 'keyboard'
-          : ctx.resolveInteractionType
-            ? ctx.resolveInteractionType(false)
-            : getLastInteractionType(doc, closeReason ?? null, closeEvent)
+        const closeInteraction = wasEscape ? 'keyboard' : ctx.resolveInteractionType(false)
         const finalAction = resolveOverlayFocusTarget(untrack(options.finalFocus), closeInteraction)
         if (finalAction.type === 'none') {
           return
