@@ -2074,4 +2074,26 @@ describe('<Checkbox.Root /> change event details', () => {
 
     expect(handleChange.mock.results[0]?.value.event.type).toBe('change')
   })
+
+  it('preserves indeterminate property when a change is canceled on an indeterminate checkbox', () => {
+    render(() => (
+      <Checkbox.Root
+        checked={false}
+        indeterminate
+        onCheckedChange={(_checked, details) => {
+          details.cancel()
+        }}
+      />
+    ))
+    flush()
+
+    const input = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    expect(input.indeterminate).toBe(true)
+
+    fireEvent.click(screen.getByRole('checkbox'))
+    flush()
+
+    expect(input.checked).toBe(false)
+    expect(input.indeterminate).toBe(true)
+  })
 })

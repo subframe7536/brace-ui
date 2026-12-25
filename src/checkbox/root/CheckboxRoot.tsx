@@ -455,6 +455,11 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     event.stopPropagation()
   }
 
+  const restoreInputState = (input: HTMLInputElement): void => {
+    input.checked = untrack(checked)
+    input.indeterminate = untrack(computedIndeterminate)
+  }
+
   const handleInputChange = (
     event: Event & { currentTarget: HTMLInputElement; target: Element },
   ): void => {
@@ -463,7 +468,7 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
     }
     if (untrack(readOnly) || untrack(disabled)) {
       event.preventDefault()
-      event.currentTarget.checked = untrack(checked)
+      restoreInputState(event.currentTarget)
       return
     }
 
@@ -472,14 +477,14 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
 
     props.onCheckedChange?.(nextChecked, details)
     if (details.isCanceled) {
-      event.currentTarget.checked = untrack(checked)
+      restoreInputState(event.currentTarget)
       return
     }
 
     const gp = untrack(groupProps)
     gp?.onCheckedChange(nextChecked, details)
     if (details.isCanceled) {
-      event.currentTarget.checked = untrack(checked)
+      restoreInputState(event.currentTarget)
       return
     }
 
@@ -499,8 +504,11 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
       groupContext.setValue(nextGroupValue, details)
     }
 
-    if (event.currentTarget.checked !== untrack(checked)) {
-      event.currentTarget.checked = untrack(checked)
+    if (
+      event.currentTarget.checked !== untrack(checked) ||
+      event.currentTarget.indeterminate !== untrack(computedIndeterminate)
+    ) {
+      restoreInputState(event.currentTarget)
     }
   }
 
