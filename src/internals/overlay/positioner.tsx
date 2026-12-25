@@ -39,6 +39,7 @@ export interface OverlayPositionerContextValue {
  */
 export interface OverlayPortalContextValue {
   keepMounted: Accessor<boolean>
+  portalDocument?: Accessor<Document | undefined>
 }
 
 /**
@@ -273,10 +274,20 @@ export function FloatingPortal(props: {
   const shouldRender = () => keepMounted() || props.mounted()
   const rest = omit(portalProps, 'container', 'keepMounted', 'ref')
   const mount = createMemo(() => resolvePortalMount(portalProps.container, props.ownerNode?.()))
+  const portalDocument = createMemo<Document | undefined>(() => {
+    if (portalProps.container) {
+      return portalProps.container.ownerDocument ?? undefined
+    }
+    return (
+      mount()?.ownerDocument ??
+      props.ownerNode?.()?.ownerDocument ??
+      (typeof document !== 'undefined' ? document : undefined)
+    )
+  })
 
   return (
     <Show when={shouldRender()}>
-      <Provider value={{ keepMounted }}>
+      <Provider value={{ keepMounted, portalDocument }}>
         <Portal mount={mount()}>
           <Render defaultTag="div" {...rest} ref={portalProps.ref} />
         </Portal>

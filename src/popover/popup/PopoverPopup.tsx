@@ -36,6 +36,7 @@ import { registerRenderedId } from '../../internals/rendered-id'
 import type { TransitionStatus } from '../../internals/transition-status'
 import type { Align, BaseUIComponentProps, Side } from '../../internals/types'
 import { createId } from '../../internals/utils'
+import { usePopoverPortalContext } from '../portal/PopoverPortalContext'
 import { usePopoverPositionerContext } from '../positioner/PopoverPositionerContext'
 import { usePopoverContext } from '../root/PopoverRootContext'
 import type {
@@ -94,6 +95,7 @@ export interface PopoverPopupProps extends BaseUIComponentProps<'div', PopoverPo
  */
 export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
   const ctx = usePopoverContext()
+  const portalCtx = usePopoverPortalContext(true)
   const positioner = usePopoverPositionerContext()
   const [el, setEl] = createSignal<HTMLElement>()
 
@@ -134,11 +136,12 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
         return null
       }
       const node = el()
+      const portalDoc = portalCtx?.portalDocument?.()
       const triggerDoc = ctx.triggerElement()?.ownerDocument
       if (!node) {
         return null
       }
-      return node.isConnected ? node.ownerDocument : (triggerDoc ?? node.ownerDocument)
+      return node.isConnected ? node.ownerDocument : (portalDoc ?? triggerDoc ?? node.ownerDocument)
     },
     (ownerDoc) => {
       if (!ownerDoc) {
@@ -168,6 +171,7 @@ export function PopoverPopup(props: PopoverPopupProps): JSX.Element {
     () => ({
       isOpen: ctx.open(),
       node: el(),
+      portalDoc: portalCtx?.portalDocument?.(),
       triggerDoc: ctx.triggerElement()?.ownerDocument,
     }),
     ({ isOpen, node }) => {

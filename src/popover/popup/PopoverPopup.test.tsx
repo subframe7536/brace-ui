@@ -581,4 +581,48 @@ describe('Popover.Popup focus restoration when the focused element is removed', 
     await Promise.resolve()
     expect(document.activeElement).toBe(popup)
   })
+
+  it('re-applies focus in the new document when Popover.Portal migrates from iframe A to iframe B', async () => {
+    const frameA = document.createElement('iframe')
+    const frameB = document.createElement('iframe')
+    document.body.append(frameA, frameB)
+    const docA = frameA.contentDocument!
+    const docB = frameB.contentDocument!
+    const containerA = docA.createElement('div')
+    const containerB = docB.createElement('div')
+    docA.body.append(containerA)
+    docB.body.append(containerB)
+
+    const [container, setContainer] = createSignal<HTMLElement>(containerA)
+    render(() => (
+      <Popover.Root defaultOpen>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Portal container={container()}>
+          <Popover.Positioner>
+            <Popover.Popup data-testid="popup">
+              <button type="button" data-testid="inner">
+                Action
+              </button>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ))
+    flush()
+    await Promise.resolve()
+
+    const innerA = docA.querySelector('[data-testid="inner"]') as HTMLButtonElement
+    expect(docA.activeElement).toBe(innerA)
+
+    setContainer(containerB)
+    flush()
+    await Promise.resolve()
+
+    const innerB = docB.querySelector('[data-testid="inner"]') as HTMLButtonElement
+    expect(innerB.ownerDocument).toBe(docB)
+    expect(docB.activeElement).toBe(innerB)
+
+    frameA.remove()
+    frameB.remove()
+  })
 })

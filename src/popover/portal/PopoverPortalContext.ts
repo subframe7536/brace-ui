@@ -4,6 +4,7 @@ import { createContextProvider } from '../../internals/create-context-provider'
 
 export interface PopoverPortalContextValue {
   keepMounted: Accessor<boolean>
+  portalDocument?: Accessor<Document | undefined>
 }
 
 const [PopoverPortalProvider, usePopoverPortalContext] =
