@@ -379,10 +379,12 @@ export function createDialogPopupBehavior(
     },
   )
 
-  const [outsideDismissTick, setOutsideDismissTick] = createSignal(0)
-  createEffect(outsideDismissTick, (tick) => {
+  const [dismissTick, setDismissTick] = createSignal(0)
+  createEffect(dismissTick, (tick) => {
     if (tick > 0 && untrack(ctx.open)) {
       dismissedByPointerDownOutside = false
+      dismissedToOutsideFocusable = false
+      dismissedByEscape = false
     }
   })
 
@@ -429,8 +431,10 @@ export function createDialogPopupBehavior(
         ctx.setOpen(false, details)
         if (details.isCanceled) {
           dismissedByEscape = false
+          return
         }
-        if (!details.isCanceled && !details.isPropagationAllowed) {
+        setDismissTick((n) => n + 1)
+        if (!details.isPropagationAllowed) {
           markOverlayEscapeHandled(event)
           event.stopPropagation()
         }
@@ -465,8 +469,8 @@ export function createDialogPopupBehavior(
             dismissedToOutsideFocusable = false
             return
           }
-          if (dismissedByPointerDownOutside) {
-            setOutsideDismissTick((n) => n + 1)
+          if (dismissedByPointerDownOutside || dismissedToOutsideFocusable) {
+            setDismissTick((n) => n + 1)
           }
         },
       })

@@ -877,4 +877,64 @@ describe('popup focus restoration when the focused element is removed', () => {
     await Promise.resolve()
     expect(document.activeElement).toBe(outside)
   })
+
+  it('restores focus to trigger when Close is used after controlled outsidePress is ignored', () => {
+    const [open, setOpen] = createSignal(true)
+
+    render(() => (
+      <div>
+        <button type="button" data-testid="outside">
+          Outside
+        </button>
+        <Dialog.Root open={open()} modal={false}>
+          <Dialog.Trigger>Open</Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="popup">
+              <Dialog.Close onClick={() => setOpen(false)}>Close</Dialog.Close>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </div>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Open' })
+    const outside = screen.getByTestId('outside')
+
+    fireEvent.pointerDown(outside)
+    fireEvent.click(outside)
+    expect(screen.getByTestId('popup')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('does not report keyboard interaction for finalFocus after controlled Escape is ignored', () => {
+    const [open, setOpen] = createSignal(true)
+    const interactions: Array<string> = []
+
+    render(() => (
+      <Dialog.Root open={open()} modal={false}>
+        <Dialog.Trigger>Open</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Popup
+            data-testid="popup"
+            finalFocus={(interactionType) => {
+              interactions.push(interactionType)
+              return true
+            }}
+          >
+            <Dialog.Close onClick={() => setOpen(false)}>Close</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.getByTestId('popup')).toBeTruthy()
+
+    const closeBtn = screen.getByRole('button', { name: 'Close' })
+    fireEvent.pointerDown(closeBtn, { pointerType: 'mouse' })
+    fireEvent.click(closeBtn)
+    expect(interactions.at(-1)).not.toBe('keyboard')
+  })
 })
