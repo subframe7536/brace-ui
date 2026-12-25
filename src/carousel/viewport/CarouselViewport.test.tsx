@@ -1101,3 +1101,25 @@ it.each(['mouse', 'touch'])(
     expect(slides[2]!.getBoundingClientRect().left).toBe(0)
   },
 )
+
+it('preserves scroll-snap-type when disabled toggles during a pointer press below the drag threshold', () => {
+  const [disabled, setDisabled] = createSignal(false)
+  render(() => (
+    <Carousel.Root disabled={disabled()}>
+      <Carousel.Viewport data-testid="viewport">
+        <Carousel.Item>Slide 1</Carousel.Item>
+        <Carousel.Item>Slide 2</Carousel.Item>
+      </Carousel.Viewport>
+    </Carousel.Root>
+  ))
+  flush()
+
+  const viewport = screen.getByTestId('viewport')
+  expect(viewport.style.scrollSnapType).toBe('x mandatory')
+
+  fireEvent.pointerDown(viewport, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100 })
+  setDisabled(true)
+  flush()
+
+  expect(viewport.style.scrollSnapType).toBe('x mandatory')
+})

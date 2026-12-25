@@ -834,15 +834,20 @@ export function CarouselViewport(props: CarouselViewportProps): JSX.Element {
       }
     }
 
+    const hadMoved = hasMovedBeyondThreshold
     activePointerId = null
     hasMovedBeyondThreshold = false
     lastDragDelta = 0
     setHoldScrollSnapOff(false)
 
-    if (viewport) {
+    if (viewport && hadMoved) {
       viewport.style.scrollBehavior = ''
       viewport.style.userSelect = ''
-      viewport.style.scrollSnapType = ''
+      viewport.style.scrollSnapType = untrack(root.dragFree)
+        ? 'none'
+        : untrack(root.orientation) === 'horizontal'
+          ? 'x mandatory'
+          : 'y mandatory'
     }
   }
 

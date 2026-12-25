@@ -239,6 +239,10 @@ function normalizePositiveInt(value: number | undefined, fallback: number): numb
   return Math.trunc(value)
 }
 
+function sameNumberArray(a: Array<number>, b: Array<number>): boolean {
+  return a.length === b.length && a.every((n, i) => n === b[i])
+}
+
 const navigationOwners = [
   'input',
   'textarea',
@@ -327,18 +331,21 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
   const trackId = () => customId() ?? fallbackId()
   const [scrolling, setScrolling] = createSignal(false)
   const [measuredPages, setMeasuredPages] = createSignal<Array<number>>([], {
-    equals: (a, b) => a.length === b.length && a.every((n, i) => n === b[i]),
+    equals: sameNumberArray,
   })
   const slidesPerPage = () => props.slidesPerPage
-  const pages = createMemo(() => {
-    const size = slidesPerPage()
-    const measured = measuredPages()
-    if (size !== undefined && measured.length && measured.at(-1)! < count()) {
-      return measured
-    }
-    const stride = typeof size === 'number' ? normalizePositiveInt(size, 1) : 1
-    return Array.from({ length: Math.ceil(count() / stride) }, (_, i) => i * stride)
-  })
+  const pages = createMemo(
+    () => {
+      const size = slidesPerPage()
+      const measured = measuredPages()
+      if (size !== undefined && measured.length && measured.at(-1)! < count()) {
+        return measured
+      }
+      const stride = typeof size === 'number' ? normalizePositiveInt(size, 1) : 1
+      return Array.from({ length: Math.ceil(count() / stride) }, (_, i) => i * stride)
+    },
+    { equals: sameNumberArray },
+  )
   const pageOf = (n: number) =>
     Math.max(
       0,
@@ -841,6 +848,15 @@ export function CarouselRoot(props: CarouselRootProps): JSX.Element {
         target.removeAttribute('aria-hidden')
         if (!target.hasAttribute('tabindex')) {
           target.tabIndex = -1
+          target.addEventListener(
+            'blur',
+            () => {
+              if (target.getAttribute('tabindex') === '-1') {
+                target.removeAttribute('tabindex')
+              }
+            },
+            { once: true },
+          )
         }
         target.focus({ preventScroll: true })
       })
