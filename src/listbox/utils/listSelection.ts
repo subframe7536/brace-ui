@@ -151,8 +151,12 @@ export class ListSelection {
     const { controller } = this
     let nextValue: Array<unknown>
     if (controller.isItemDisabled(index)) {
-      // The root tracks an empty single selection as [null].
-      nextValue = controller.getMultiple() ? [] : [null]
+      // The root tracks an empty single selection as [null]. With multiple selection,
+      // keep any pre-selected disabled items since users can't deselect them.
+      nextValue =
+        controller.getMultiple() === false
+          ? [null]
+          : replaceWith(controller.getSelectedValues(), controller, [])
     } else {
       nextValue = select(controller.getSelectedValues(), controller, index)
     }
