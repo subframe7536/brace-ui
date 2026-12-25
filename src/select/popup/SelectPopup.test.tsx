@@ -1498,4 +1498,55 @@ describe('interaction-aware finalFocus (D5)', () => {
       expect(onOpenChange.mock.calls[0]![0]).toBe(false)
     })
   })
+
+  describe('prop: skipDisabled', () => {
+    it('skips disabled options on initial highlight, ArrowDown/Up, Home, and End', () => {
+      render(() => (
+        <Select.Root defaultOpen skipDisabled>
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.Item value="a" disabled>
+                  Alpha
+                </Select.Item>
+                <Select.Item value="b">Beta</Select.Item>
+                <Select.Item value="c" disabled>
+                  Gamma
+                </Select.Item>
+                <Select.Item value="d">Delta</Select.Item>
+                <Select.Item value="e" disabled>
+                  Epsilon
+                </Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ))
+
+      const popup = screen.getByRole('listbox')
+      const beta = screen.getByRole('option', { name: 'Beta' })
+      const delta = screen.getByRole('option', { name: 'Delta' })
+
+      expect(beta.hasAttribute('data-highlighted')).toBe(true)
+
+      fireEvent.keyDown(popup, { key: 'ArrowDown' })
+      flush()
+      expect(delta.hasAttribute('data-highlighted')).toBe(true)
+
+      fireEvent.keyDown(popup, { key: 'ArrowUp' })
+      flush()
+      expect(beta.hasAttribute('data-highlighted')).toBe(true)
+
+      fireEvent.keyDown(popup, { key: 'End' })
+      flush()
+      expect(delta.hasAttribute('data-highlighted')).toBe(true)
+
+      fireEvent.keyDown(popup, { key: 'Home' })
+      flush()
+      expect(beta.hasAttribute('data-highlighted')).toBe(true)
+    })
+  })
 })

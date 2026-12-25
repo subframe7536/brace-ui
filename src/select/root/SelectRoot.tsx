@@ -169,6 +169,11 @@ export interface SelectRootProps<Value = string, Multiple extends boolean | unde
    */
   highlightItemOnHover?: boolean | undefined
   /**
+   * Whether keyboard navigation skips disabled options.
+   * @default false
+   */
+  skipDisabled?: boolean | undefined
+  /**
    * Determines if the select enters a modal state when open.
    * @default true
    */
@@ -265,6 +270,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
   const required = () => Boolean(props.required)
   const modal = () => props.modal ?? true
   const highlightItemOnHover = () => props.highlightItemOnHover ?? true
+  const skipDisabled = () => Boolean(props.skipDisabled)
   const rootId = () => props.id
 
   const itemEquals = (a: unknown, b: unknown): boolean =>
@@ -913,6 +919,7 @@ export function SelectRoot<Value = string, Multiple extends boolean | undefined 
     required,
     modal,
     highlightItemOnHover,
+    skipDisabled,
     hasValue,
     isValueSelected,
     useItemSelected,

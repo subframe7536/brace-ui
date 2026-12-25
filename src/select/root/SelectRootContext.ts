@@ -93,6 +93,7 @@ export interface SelectContextValue {
   required: Accessor<boolean>
   modal: Accessor<boolean>
   highlightItemOnHover: Accessor<boolean>
+  skipDisabled: Accessor<boolean>
   hasValue: Accessor<boolean>
   isValueSelected: (itemValue: unknown) => boolean
   useItemSelected?: (getItemValue: Accessor<unknown>) => Accessor<boolean>

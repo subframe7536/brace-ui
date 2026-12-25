@@ -267,12 +267,13 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
               const currentId = untrack(ctx.highlightedId)
               const currentIndex = list.findIndex((item) => item.id === currentId)
               const shouldWrap = Boolean(untrack(filterCtx.autoHighlight))
+              const shouldSkipDisabled = untrack(ctx.skipDisabled)
               const next = findNextEnabledIndex(
                 list,
                 currentIndex,
                 event.key === 'ArrowDown' ? 1 : -1,
                 shouldWrap,
-                false,
+                shouldSkipDisabled,
               )
               if (next >= 0) {
                 highlightListItemByIndex(list, next, {
@@ -280,7 +281,7 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
                     ctx.setHighlightedId(item.id, REASONS.keyboard, event)
                   },
                   scrollContainer: untrack(ctx.listElement) ?? untrack(ctx.popupElement),
-                  allowDisabled: true,
+                  allowDisabled: !shouldSkipDisabled,
                 })
               } else if (!shouldWrap) {
                 ctx.setHighlightedId(undefined, REASONS.keyboard, event)
