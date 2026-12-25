@@ -150,27 +150,27 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
   interface TypeaheadEntry {
     value: any
     label: string
-    disabled: boolean
+    isDisabled: () => boolean
   }
 
-  const typeaheadEntries = (): Array<TypeaheadEntry> => {
-    const sourceItems = untrack(ctx.flatItems)
+  const typeaheadEntries = createMemo<Array<TypeaheadEntry>>(() => {
+    const sourceItems = ctx.flatItems()
     if (sourceItems.length > 0) {
       return sourceItems.map((item) => ({
-        value: ctx.resolveSourceItemValue(item),
+        value: untrack(() => ctx.resolveSourceItemValue(item)),
         label: ctx.stringifyValueLabel(item),
-        disabled: ctx.isSourceItemDisabled(item),
+        isDisabled: () => untrack(() => ctx.isSourceItemDisabled(item)),
       }))
     }
-    return untrack(ctx.items).map((item) => {
-      const val = ctx.resolveItemValue(item.value)
+    return ctx.items().map((item) => {
+      const val = untrack(() => ctx.resolveItemValue(item.value))
       return {
         value: val,
-        label: item.element()?.textContent?.trim() || ctx.stringifyValueLabel(val),
-        disabled: untrack(item.disabled),
+        label: untrack(item.element)?.textContent?.trim() || ctx.stringifyValueLabel(val),
+        isDisabled: () => untrack(item.disabled),
       }
     })
-  }
+  })
 
   const getSelectedEntryIndex = () => {
     const entries = typeaheadEntries()
@@ -189,7 +189,7 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): JSX.Element {
     },
     items: typeaheadEntries,
     getText: (item) => item.label,
-    isDisabled: (item) => item.disabled,
+    isDisabled: (item) => item.isDisabled(),
     getActiveIndex: getSelectedEntryIndex,
     onMatch(item) {
       ctx.setSelectedValue(item.value, createChangeEventDetails('none'))
