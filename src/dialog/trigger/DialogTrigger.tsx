@@ -115,6 +115,18 @@ export function DialogTrigger<Payload = unknown>(props: DialogTriggerProps<Paylo
     return !props.handle
   })
 
+  const isTriggerControlsMounted = createMemo(() => {
+    const ctx = resolvedCtx()
+    if (!ctx || !ctx.mounted()) {
+      return false
+    }
+    const activeId = ctx.activeTriggerId()
+    if (activeId !== null) {
+      return activeId === triggerId()
+    }
+    return !props.handle
+  })
+
   const state: DialogTriggerState = {
     get open() {
       return isTriggerOpen()
@@ -202,7 +214,7 @@ export function DialogTrigger<Payload = unknown>(props: DialogTriggerProps<Paylo
       aria-disabled={button.ariaDisabled()}
       aria-haspopup="dialog"
       aria-expanded={isTriggerOpen() ? 'true' : 'false'}
-      aria-controls={isTriggerOpen() ? resolvedCtx()?.popupId() : undefined}
+      aria-controls={isTriggerControlsMounted() ? resolvedCtx()?.popupId() : undefined}
       data-popup-open={isTriggerOpen()}
       data-disabled={button.dataDisabled()}
       {...rest}

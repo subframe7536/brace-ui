@@ -659,5 +659,48 @@ describe('Select.Trigger', () => {
         expect.objectContaining({ reason: 'none' }),
       )
     })
+
+    it('keeps aria-controls while popup remains mounted during exit transition', () => {
+      let actions: Select.Root.Actions | undefined
+      render(() => (
+        <Select.Root
+          actionsRef={(a) => {
+            actions = a
+          }}
+          onOpenChange={(nextOpen, details) => {
+            if (!nextOpen) {
+              details.preventUnmountOnClose()
+            }
+          }}
+        >
+          <Select.Trigger data-testid="trigger">
+            <Select.Value placeholder="Pick" />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.Item value="a">Alpha</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ))
+
+      const trigger = screen.getByTestId('trigger')
+      fireEvent.click(trigger)
+      flush()
+      const listbox = screen.getByRole('listbox')
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+      expect(trigger.getAttribute('aria-controls')).toBe(listbox.id)
+
+      actions?.close()
+      flush()
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+      expect(trigger.getAttribute('aria-controls')).toBe(listbox.id)
+
+      actions?.unmount()
+      flush()
+      expect(trigger.hasAttribute('aria-controls')).toBe(false)
+    })
   })
 })

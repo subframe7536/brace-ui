@@ -540,4 +540,43 @@ describe('<Popover.Trigger /> hover handoff after a press', () => {
     expect(screen.getByTestId('content').textContent).toBe('Two')
     expect(two.getAttribute('aria-expanded')).toBe('true')
   })
+
+  it('keeps aria-controls on active trigger while popup remains mounted after close', () => {
+    let actions: { close: () => void; unmount: () => void } | undefined
+    render(() => (
+      <Popover.Root
+        actionsRef={(a) => {
+          actions = a
+        }}
+        onOpenChange={(nextOpen, details) => {
+          if (!nextOpen) {
+            details.preventUnmountOnClose()
+          }
+        }}
+      >
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup>Body</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Open' })
+    fireEvent.click(trigger)
+    flush()
+    const popup = screen.getByRole('dialog')
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(trigger.getAttribute('aria-controls')).toBe(popup.id)
+
+    actions?.close()
+    flush()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(trigger.getAttribute('aria-controls')).toBe(popup.id)
+
+    actions?.unmount()
+    flush()
+    expect(trigger.hasAttribute('aria-controls')).toBe(false)
+  })
 })

@@ -161,6 +161,18 @@ export function PopoverTrigger<Payload = unknown>(
     return !props.handle
   })
 
+  const isTriggerControlsMounted = createMemo(() => {
+    const ctx = resolvedCtx()
+    if (!ctx || !ctx.mounted()) {
+      return false
+    }
+    const activeId = ctx.activeTriggerId()
+    if (activeId !== null) {
+      return activeId === triggerId()
+    }
+    return !props.handle
+  })
+
   const isPressOpened = createMemo(() => {
     const ctx = resolvedCtx()
     if (!ctx || !isTriggerOpen()) {
@@ -291,7 +303,7 @@ export function PopoverTrigger<Payload = unknown>(
         aria-disabled={!isNativeButton() && disabled() ? 'true' : undefined}
         aria-haspopup="dialog"
         aria-expanded={isTriggerOpen() ? 'true' : 'false'}
-        aria-controls={isTriggerOpen() ? resolvedCtx()?.popupId() : undefined}
+        aria-controls={isTriggerControlsMounted() ? resolvedCtx()?.popupId() : undefined}
         data-popup-open={isTriggerOpen()}
         data-pressed={isPressOpened()}
         data-disabled={disabled()}

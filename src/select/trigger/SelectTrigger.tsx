@@ -233,7 +233,7 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
       aria-disabled={!isNativeButton() && disabled() ? 'true' : undefined}
       aria-haspopup="listbox"
       aria-expanded={ctx.open() ? 'true' : 'false'}
-      aria-controls={ctx.open() ? ctx.listId() : undefined}
+      aria-controls={ctx.mounted() ? ctx.listId() : undefined}
       aria-labelledby={props['aria-labelledby'] ?? labelable.labelId() ?? ctx.labelId()}
       aria-readonly={ctx.readOnly() ? 'true' : undefined}
       aria-required={ctx.required() ? 'true' : undefined}
@@ -337,9 +337,9 @@ export function SelectTrigger(props: SelectTriggerProps): JSX.Element {
             )
           }
           return
+        }
         // Multiple mode intentionally disables closed typeahead because typing cannot
         // unambiguously toggle an item without opening the popup.
-        }
         if (!ctx.open() && !ctx.multiple() && !ctx.readOnly()) {
           closedTypeahead.handleKeyDown(event)
         }

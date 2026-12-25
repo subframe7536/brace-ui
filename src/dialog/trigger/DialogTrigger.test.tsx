@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@solidjs/testing-library'
+import { flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Dialog } from '../index'
@@ -102,5 +103,41 @@ describe('Dialog.Trigger', () => {
 
     fireEvent.click(trigger)
     expect(screen.getByRole('dialog').textContent).toContain('Link Dialog')
+  })
+
+  it('keeps aria-controls on active trigger while popup remains mounted after close', () => {
+    let actions: Dialog.Root.Actions | undefined
+    render(() => (
+      <Dialog.Root
+        actionsRef={(a) => {
+          actions = a
+        }}
+        onOpenChange={(nextOpen, details) => {
+          if (!nextOpen) {
+            details.preventUnmountOnClose()
+          }
+        }}
+      >
+        <Dialog.Trigger>Open</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Popup>Body</Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ))
+
+    const trigger = screen.getByRole('button', { name: 'Open' })
+    fireEvent.click(trigger)
+    const popup = screen.getByRole('dialog')
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(trigger.getAttribute('aria-controls')).toBe(popup.id)
+
+    actions?.close()
+    flush()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(trigger.getAttribute('aria-controls')).toBe(popup.id)
+
+    actions?.unmount()
+    flush()
+    expect(trigger.hasAttribute('aria-controls')).toBe(false)
   })
 })
