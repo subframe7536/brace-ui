@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createSignal, omit } from 'solid-js'
+import { Show, createMemo, createSignal, omit } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
 import { Render } from '../../internals/render'
@@ -31,7 +31,7 @@ export function renderToastLabelPart<
   const id = createId(() => props.id, options.idPrefix)
   const [el, setEl] = createSignal<HTMLElement | null>(null)
 
-  const resolvedChildren = () => props.children ?? options.getDefaultContent(rootCtx)
+  const resolvedChildren = createMemo(() => props.children ?? options.getDefaultContent(rootCtx))
   const shouldRender = () => isRenderableNode(resolvedChildren())
 
   registerRenderedId({

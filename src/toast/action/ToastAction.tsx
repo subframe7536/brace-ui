@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, omit } from 'solid-js'
+import { Show, createMemo, omit } from 'solid-js'
 
 import { createButtonBehavior } from '../../internals/button-behavior'
 import { composeHandlers } from '../../internals/events'
@@ -29,7 +29,7 @@ export function ToastAction(props: ToastActionProps): JSX.Element {
   const rootCtx = useToastRootContext()
 
   const actionProps = () => rootCtx.toast().actionProps
-  const computedChildren = () => actionProps()?.children ?? props.children
+  const computedChildren = createMemo(() => actionProps()?.children ?? props.children)
   const shouldRender = () => isRenderableNode(computedChildren())
 
   const isNativeButton = () => props.nativeButton ?? true
