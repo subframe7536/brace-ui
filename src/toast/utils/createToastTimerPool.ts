@@ -1,5 +1,29 @@
-import { createTimeout } from '../../internals/timeout-manager'
 import type { TimeoutController } from '../../internals/timeout-manager'
+
+function createManualTimeout(): TimeoutController {
+  let timerId: ReturnType<typeof setTimeout> | undefined
+
+  function clear(): void {
+    if (timerId !== undefined) {
+      clearTimeout(timerId)
+      timerId = undefined
+    }
+  }
+
+  return {
+    start(delay: number, fn: () => void): void {
+      clear()
+      timerId = setTimeout(() => {
+        timerId = undefined
+        fn()
+      }, delay)
+    },
+    clear,
+    isStarted(): boolean {
+      return timerId !== undefined
+    },
+  }
+}
 
 export type ToastTimerEntry =
   | {
@@ -66,7 +90,7 @@ export function createToastTimerPool(options: CreateToastTimerPoolOptions): Toas
     existingTimeout?: TimeoutController,
   ): ToastTimerEntry {
     const resolvedRemaining = remaining > 0 ? remaining : delay
-    const timeout = existingTimeout ?? createTimeout()
+    const timeout = existingTimeout ?? createManualTimeout()
     timeout.start(resolvedRemaining, () => {
       handleTimerFired(id)
       callback()
