@@ -91,4 +91,65 @@ describe('safe-polygon', () => {
       }).inside,
     ).toBe(true)
   })
+
+  it('matches physical trough detection for logical inline-start and inline-end sides', () => {
+    const anchor = rect(0, 0, 100, 40)
+    const floatingRight = rect(120, 0, 120, 100)
+    const rightMatcher = createSafePolygonMatcher([99, 20])
+    const inlineEndMatcher = createSafePolygonMatcher([99, 20])
+
+    expect(
+      rightMatcher.check({
+        clientX: 105,
+        clientY: 1,
+        isLeave: false,
+        isOverAnchor: false,
+        isOverFloating: false,
+        side: 'right',
+        anchorRect: anchor,
+        floatingRect: floatingRight,
+      }).inside,
+    ).toBe(true)
+    expect(
+      inlineEndMatcher.check({
+        clientX: 105,
+        clientY: 1,
+        isLeave: false,
+        isOverAnchor: false,
+        isOverFloating: false,
+        side: 'inline-end',
+        anchorRect: anchor,
+        floatingRect: floatingRight,
+      }).inside,
+    ).toBe(true)
+
+    const floatingLeft = rect(-140, 0, 120, 100)
+    const leftMatcher = createSafePolygonMatcher([1, 20])
+    const inlineStartMatcher = createSafePolygonMatcher([1, 20])
+
+    expect(
+      leftMatcher.check({
+        clientX: -5,
+        clientY: 1,
+        isLeave: false,
+        isOverAnchor: false,
+        isOverFloating: false,
+        side: 'left',
+        anchorRect: anchor,
+        floatingRect: floatingLeft,
+      }).inside,
+    ).toBe(true)
+    expect(
+      inlineStartMatcher.check({
+        clientX: -5,
+        clientY: 1,
+        isLeave: false,
+        isOverAnchor: false,
+        isOverFloating: false,
+        side: 'inline-start',
+        anchorRect: anchor,
+        floatingRect: floatingLeft,
+      }).inside,
+    ).toBe(true)
+  })
 })

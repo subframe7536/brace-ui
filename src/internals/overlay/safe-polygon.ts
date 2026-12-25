@@ -276,7 +276,7 @@ export function createSafePolygonMatcher(origin: Point): SafePolygonMatcher {
 
       // Rectangular trough between anchor and floating element.
       let isInsideTroughRect = false
-      switch (side) {
+      switch (physicalSide) {
         case 'top':
           isInsideTroughRect = isInsideAxisAlignedRect(
             clientX,
@@ -316,9 +316,6 @@ export function createSafePolygonMatcher(origin: Point): SafePolygonMatcher {
             floatingRect.left + 1,
             top,
           )
-          break
-        case 'inline-start':
-        case 'inline-end':
           break
       }
 
