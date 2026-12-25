@@ -208,7 +208,7 @@ describe('<Textarea />', () => {
       expect(textarea.style.height).toBe('')
     })
 
-    it('grows and shrinks with input, programmatic writes, controlled updates, and form reset', async () => {
+    it('grows and shrinks with input and controlled updates without patching value', () => {
       stubNoFieldSizing()
       const [value, setValue] = createSignal('One')
       const { unmount } = render(() => (
@@ -221,6 +221,7 @@ describe('<Textarea />', () => {
       ))
 
       const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
+      expect(Object.getOwnPropertyDescriptor(textarea, 'value')).toBeUndefined()
       expect(textarea.style.height).toBe('38px')
 
       fireEvent.input(textarea, { target: { value: 'One\nTwo\nThree' } })
@@ -230,12 +231,8 @@ describe('<Textarea />', () => {
       flush()
       expect(textarea.style.height).toBe('58px')
 
-      textarea.value = 'One\nTwo\nThree\nFour'
-      expect(textarea.style.height).toBe('98px')
-
       unmount()
       expect(textarea.style.height).toBe('')
-      expect(Object.getOwnPropertyDescriptor(textarea, 'value')).toBeUndefined()
     })
 
     it('shrinks back when a native form reset empties or restores defaultValue', async () => {
@@ -365,6 +362,65 @@ describe('<Textarea />', () => {
 
       fireEvent.input(textarea, { target: { value: 'One\nTwo\nThree' } })
       expect(textarea.style.height).toBe('')
+    })
+
+    it('updates maxRows in place without disconnecting ResizeObserver and toggles overflowY', () => {
+      stubNoFieldSizing()
+      const disconnect = vi.fn<() => void>()
+      class MockResizeObserver {
+        observe = vi.fn<() => void>()
+        unobserve = vi.fn<() => void>()
+        disconnect = disconnect
+      }
+      vi.stubGlobal('ResizeObserver', MockResizeObserver)
+
+      const [maxRows, setMaxRows] = createSignal<number | undefined>(2)
+      const { unmount } = render(() => (
+        <Textarea
+          autoResize
+          maxRows={maxRows()}
+          defaultValue={'One\nTwo\nThree'}
+          ref={(el) => {
+            mockTextareaMetrics(el)
+            el.style.lineHeight = '20px'
+          }}
+        />
+      ))
+
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
+      expect(textarea.style.maxHeight).toBe('40px')
+      expect(textarea.style.height).toBe('40px')
+      expect(textarea.style.overflowY).toBe('auto')
+
+      setMaxRows(4)
+      flush()
+      expect(disconnect).not.toHaveBeenCalled()
+      expect(textarea.style.maxHeight).toBe('80px')
+      expect(textarea.style.height).toBe('78px')
+      expect(textarea.style.overflowY).toBe('')
+
+      setMaxRows(undefined)
+      flush()
+      expect(disconnect).not.toHaveBeenCalled()
+      expect(textarea.style.maxHeight).toBe('')
+      expect(textarea.style.height).toBe('78px')
+
+      unmount()
+      expect(disconnect).toHaveBeenCalledTimes(1)
+    })
+
+    it('skips getComputedStyle when field-sizing: content is supported and maxRows is omitted', () => {
+      vi.stubGlobal('CSS', {
+        supports: (property: string, value: string) =>
+          property === 'field-sizing' && value === 'content',
+      })
+      const spy = vi.spyOn(window, 'getComputedStyle')
+      try {
+        render(() => <Textarea autoResize defaultValue={'One\nTwo'} />)
+        expect(spy).not.toHaveBeenCalled()
+      } finally {
+        spy.mockRestore()
+      }
     })
   })
 

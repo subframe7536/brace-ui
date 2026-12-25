@@ -40,12 +40,6 @@ function supportsFieldSizing(): boolean {
   )
 }
 
-/**
- * Sizes a textarea to its text content. Browsers that support `field-sizing: content`
- * handle it natively via CSS. Elsewhere, it measures `scrollHeight` on input, programmatic
- * `value` writes, form resets, and width changes via `ResizeObserver`.
- * CSS `min-height` and `max-height` bound its height in both modes.
- */
 interface TextareaBoxMetrics {
   isBorderBox: boolean
   lineHeight: number
@@ -53,6 +47,12 @@ interface TextareaBoxMetrics {
   paddingBottom: number
   borderTop: number
   borderBottom: number
+}
+
+interface TextareaAutoResizer {
+  fit: (force?: boolean) => void
+  setMaxRows: (maxRows: number | undefined) => void
+  dispose: () => void
 }
 
 function getTextareaBoxMetrics(el: HTMLTextAreaElement): TextareaBoxMetrics {
@@ -76,9 +76,8 @@ function getTextareaBoxMetrics(el: HTMLTextAreaElement): TextareaBoxMetrics {
 }
 
 function computeMaxRowsHeight(
-  el: HTMLTextAreaElement,
   maxRows: number | undefined,
-  metrics: TextareaBoxMetrics = getTextareaBoxMetrics(el),
+  metrics: TextareaBoxMetrics,
 ): number | undefined {
   if (maxRows === undefined || !Number.isFinite(maxRows) || maxRows <= 0) {
     return undefined
@@ -93,131 +92,145 @@ function computeMaxRowsHeight(
     : contentHeight
 }
 
-function fitTextareaContent(el: HTMLTextAreaElement, maxRows?: number): () => void {
+/**
+ * Sizes a textarea to its text content. Browsers that support `field-sizing: content`
+ * handle it natively via CSS. Elsewhere, it measures `scrollHeight` on input, controlled
+ * value syncs, form resets, `maxRows` updates, and width changes via `ResizeObserver`.
+ * CSS `min-height` and `max-height` bound its height in both modes.
+ */
+function createTextareaAutoResize(
+  el: HTMLTextAreaElement,
+  initialMaxRows?: number,
+): TextareaAutoResizer {
   const prevMaxHeight = el.style.maxHeight
   const prevOverflowY = el.style.overflowY
-  const maxHeightPx = computeMaxRowsHeight(el, maxRows)
+  let currentMaxRows = initialMaxRows
   let appliedMaxHeight = false
 
   if (supportsFieldSizing()) {
     el.style.setProperty('field-sizing', 'content')
-    if (maxHeightPx !== undefined) {
-      el.style.maxHeight = `${maxHeightPx}px`
-      appliedMaxHeight = true
+    const applyMaxHeight = (maxRows: number | undefined): void => {
+      const maxHeightPx =
+        maxRows !== undefined ? computeMaxRowsHeight(maxRows, getTextareaBoxMetrics(el)) : undefined
+      if (maxHeightPx !== undefined) {
+        el.style.maxHeight = `${maxHeightPx}px`
+        appliedMaxHeight = true
+      } else if (appliedMaxHeight) {
+        el.style.maxHeight = prevMaxHeight
+        appliedMaxHeight = false
+      }
     }
-    return () => {
-      el.style.removeProperty('field-sizing')
+    applyMaxHeight(initialMaxRows)
+
+    return {
+      fit() {},
+      setMaxRows(nextMaxRows) {
+        if (nextMaxRows === currentMaxRows) {
+          return
+        }
+        currentMaxRows = nextMaxRows
+        applyMaxHeight(nextMaxRows)
+      },
+      dispose() {
+        el.style.removeProperty('field-sizing')
+        if (appliedMaxHeight) {
+          el.style.maxHeight = prevMaxHeight
+        }
+      },
+    }
+  }
+
+  let metrics: TextareaBoxMetrics | undefined
+  let lastValue: string | undefined
+  let lastWidth = -1
+  let lastMaxHeight: string | undefined
+  let overflowing = false
+
+  const fit = (force = false): void => {
+    const currentValue = el.value
+    if (!force && currentValue === lastValue) {
+      return
+    }
+    lastValue = currentValue
+
+    const resolvedMetrics = (metrics ??= getTextareaBoxMetrics(el))
+    el.style.height = 'auto'
+    const measuredBorders = Math.max(0, el.offsetHeight - el.clientHeight)
+    const borders =
+      measuredBorders > 0
+        ? measuredBorders
+        : resolvedMetrics.borderTop + resolvedMetrics.borderBottom
+    const desired = resolvedMetrics.isBorderBox
+      ? el.scrollHeight + borders
+      : Math.max(0, el.scrollHeight - resolvedMetrics.paddingTop - resolvedMetrics.paddingBottom)
+    const resolvedMax =
+      currentMaxRows !== undefined
+        ? computeMaxRowsHeight(currentMaxRows, resolvedMetrics)
+        : undefined
+
+    if (resolvedMax !== undefined) {
+      const nextMaxHeight = `${resolvedMax}px`
+      if (nextMaxHeight !== lastMaxHeight) {
+        el.style.maxHeight = nextMaxHeight
+        lastMaxHeight = nextMaxHeight
+        appliedMaxHeight = true
+      }
+      const shouldOverflow = desired > resolvedMax
+      el.style.height = `${shouldOverflow ? resolvedMax : desired}px`
+      if (shouldOverflow !== overflowing) {
+        el.style.overflowY = shouldOverflow ? 'auto' : prevOverflowY
+        overflowing = shouldOverflow
+      }
+    } else {
       if (appliedMaxHeight) {
         el.style.maxHeight = prevMaxHeight
+        lastMaxHeight = undefined
+        appliedMaxHeight = false
       }
-    }
-  }
-
-  let width = -1
-  const fit = (): void => {
-    el.style.height = 'auto'
-    const metrics = getTextareaBoxMetrics(el)
-    const measuredBorders = Math.max(0, el.offsetHeight - el.clientHeight)
-    const borders = measuredBorders > 0 ? measuredBorders : metrics.borderTop + metrics.borderBottom
-    const desired = metrics.isBorderBox
-      ? el.scrollHeight + borders
-      : Math.max(0, el.scrollHeight - metrics.paddingTop - metrics.paddingBottom)
-    const resolvedMax = computeMaxRowsHeight(el, maxRows, metrics)
-    if (resolvedMax !== undefined) {
-      el.style.maxHeight = `${resolvedMax}px`
-      appliedMaxHeight = true
-    }
-    if (resolvedMax !== undefined && desired > resolvedMax) {
-      el.style.height = `${resolvedMax}px`
-      el.style.overflowY = 'auto'
-    } else {
-      el.style.height = `${desired}px`
-      if (resolvedMax !== undefined) {
+      if (overflowing) {
         el.style.overflowY = prevOverflowY
+        overflowing = false
       }
+      el.style.height = `${desired}px`
     }
   }
 
-  fit()
-
-  const ownDescriptor = Object.getOwnPropertyDescriptor(el, 'value')
-  const baseDescriptor =
-    ownDescriptor ?? Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')
-
-  let wrapperSetter: ((value: string) => void) | undefined
-  if (baseDescriptor?.get && baseDescriptor.set) {
-    // oxlint-disable-next-line typescript/unbound-method -- invoked via `.call(el)` below
-    const get = baseDescriptor.get
-    // oxlint-disable-next-line typescript/unbound-method -- invoked via `.call(el, value)` below
-    const set = baseDescriptor.set
-    wrapperSetter = (value: string) => {
-      set.call(el, value)
-      fit()
-    }
-    Object.defineProperty(el, 'value', {
-      configurable: true,
-      enumerable: baseDescriptor.enumerable,
-      get() {
-        return get.call(el)
-      },
-      set: wrapperSetter,
-    })
-  }
-
-  const onInput = (): void => {
-    fit()
-  }
-  el.addEventListener('input', onInput)
-
-  const ownerDoc = el.ownerDocument
-  let resetTimer: ReturnType<typeof setTimeout> | undefined
-  const onDocumentReset = (event: Event): void => {
-    if (event.target === el.form) {
-      if (resetTimer !== undefined) {
-        clearTimeout(resetTimer)
-      }
-      resetTimer = setTimeout(() => {
-        resetTimer = undefined
-        if (!event.defaultPrevented) {
-          fit()
-        }
-      }, 0)
-    }
-  }
-  ownerDoc.addEventListener('reset', onDocumentReset, true)
+  fit(true)
 
   const observer =
     typeof ResizeObserver === 'undefined'
       ? undefined
       : new ResizeObserver((entries) => {
           const entry = entries[0]
-          if (!entry || entry.contentRect.width === width) {
+          if (!entry || entry.contentRect.width === lastWidth) {
             return
           }
-          width = entry.contentRect.width
-          fit()
+          lastWidth = entry.contentRect.width
+          metrics = undefined
+          fit(true)
         })
   observer?.observe(el)
 
-  return () => {
-    el.removeEventListener('input', onInput)
-    ownerDoc.removeEventListener('reset', onDocumentReset, true)
-    if (resetTimer !== undefined) {
-      clearTimeout(resetTimer)
-    }
-    observer?.disconnect()
-    if (wrapperSetter && Object.getOwnPropertyDescriptor(el, 'value')?.set === wrapperSetter) {
-      if (ownDescriptor) {
-        Object.defineProperty(el, 'value', ownDescriptor)
-      } else {
-        delete (el as { value?: string }).value
+  return {
+    fit,
+    setMaxRows(nextMaxRows) {
+      if (nextMaxRows === currentMaxRows) {
+        return
       }
-    }
-    el.style.removeProperty('height')
-    if (appliedMaxHeight) {
-      el.style.maxHeight = prevMaxHeight
-      el.style.overflowY = prevOverflowY
-    }
+      currentMaxRows = nextMaxRows
+      metrics = undefined
+      fit(true)
+    },
+    dispose() {
+      observer?.disconnect()
+      el.style.removeProperty('height')
+      if (appliedMaxHeight) {
+        el.style.maxHeight = prevMaxHeight
+      }
+      if (overflowing) {
+        el.style.overflowY = prevOverflowY
+      }
+    },
   }
 }
 
@@ -298,9 +311,14 @@ export function Textarea(props: TextareaProps): JSX.Element {
   const [textareaElement, setTextareaElement] = createSignal<HTMLTextAreaElement | null>(null)
   const [inputSyncCount, setInputSyncCount] = createSignal(0)
   let textareaEl: HTMLTextAreaElement | null = null
+  let autoResizer: TextareaAutoResizer | undefined
+  let resetFitTimer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
   onCleanup(() => {
     disposed = true
+    if (resetFitTimer !== undefined) {
+      clearTimeout(resetFitTimer)
+    }
   })
 
   let hasAppliedDefaultValue = serializeValue(untrack(() => props.defaultValue)) !== undefined
@@ -338,6 +356,7 @@ export function Textarea(props: TextareaProps): JSX.Element {
       if (controlledVal !== undefined && el) {
         syncControlledElementValue(el, controlledVal)
         lastEmittedValue = controlledVal
+        autoResizer?.fit()
       }
     },
   )
@@ -360,12 +379,32 @@ export function Textarea(props: TextareaProps): JSX.Element {
   )
 
   createEffect(
-    () => [Boolean(props.autoResize), props.maxRows, textareaElement()] as const,
-    ([autoResize, maxRows, el]) => {
+    () => [Boolean(props.autoResize), textareaElement()] as const,
+    ([autoResize, el]) => {
       if (!autoResize || !el) {
+        autoResizer = undefined
         return
       }
-      return fitTextareaContent(el, maxRows)
+      const resizer = createTextareaAutoResize(
+        el,
+        untrack(() => props.maxRows),
+      )
+      autoResizer = resizer
+      return () => {
+        if (autoResizer === resizer) {
+          autoResizer = undefined
+        }
+        resizer.dispose()
+      }
+    },
+  )
+
+  createEffect(
+    () => [Boolean(props.autoResize), props.maxRows, textareaElement()] as const,
+    ([autoResize, maxRows]) => {
+      if (autoResize) {
+        autoResizer?.setMaxRows(maxRows)
+      }
     },
   )
 
@@ -432,6 +471,18 @@ export function Textarea(props: TextareaProps): JSX.Element {
       field.setDirty(resetValue !== (untrack(field.validityData).initialValue ?? ''))
       field.setFilled(resetValue !== '')
       form.clearErrors(untrack(name), el)
+
+      if (autoResizer) {
+        if (resetFitTimer !== undefined) {
+          clearTimeout(resetFitTimer)
+        }
+        resetFitTimer = setTimeout(() => {
+          resetFitTimer = undefined
+          if (!event.defaultPrevented) {
+            autoResizer?.fit()
+          }
+        }, 0)
+      }
     },
     () => (typeof props.form === 'string' ? props.form : undefined),
   )
@@ -478,11 +529,13 @@ export function Textarea(props: TextareaProps): JSX.Element {
         lastEmittedValue = textareaValue
         setInputSyncCount((c) => c + 1)
       }
+      autoResizer?.fit(!details.isCanceled)
       return
     }
 
     if (details.isCanceled) {
       event.currentTarget.value = uncontrolledValue
+      autoResizer?.fit()
       return
     }
 
@@ -496,6 +549,7 @@ export function Textarea(props: TextareaProps): JSX.Element {
       form.clearErrors(untrack(name), event.currentTarget)
       field.validation.change(textareaValue)
     }
+    autoResizer?.fit(true)
   }
 
   const handleChange = (
