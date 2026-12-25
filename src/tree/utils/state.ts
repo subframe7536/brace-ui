@@ -728,6 +728,24 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
   const checkedStates = createMemo(() =>
     resolveCheckedStates(registry(), new Set(storedCheckedKeys()), options.checkCascade()),
   )
+  let previousCheckedStates = new Map<string, TreeCheckedState>()
+  const checkedStatesMap = createProjection<Record<string, TreeCheckedState>>((draft) => {
+    const next = checkedStates()
+    for (const key of previousCheckedStates.keys()) {
+      if (!next.has(key) || next.get(key) === 'unchecked') {
+        delete draft[key]
+      }
+    }
+    for (const [key, state] of next) {
+      if (state === 'unchecked') {
+        continue
+      }
+      if (previousCheckedStates.get(key) !== state) {
+        draft[key] = state
+      }
+    }
+    previousCheckedStates = next
+  }, {})
   const unknownCheckedKeys = (): Array<string> => {
     const nodes = registry().nodes
     return storedCheckedKeys().filter((storedKey) => !nodes.has(storedKey))
@@ -736,7 +754,7 @@ export function createTreeState<T>(options: TreeStateOptions<T>): TreeState<T> {
     () => [...collectCheckedKeys(checkedStates()), ...unknownCheckedKeys()],
     { equals: sameKeys },
   )
-  const getCheckedState = (key: string): TreeCheckedState => checkedStates().get(key) ?? 'unchecked'
+  const getCheckedState = (key: string): TreeCheckedState => checkedStatesMap[key] ?? 'unchecked'
 
   function setChecked(key: string, checked: boolean, event?: Event): void {
     const current = registry()

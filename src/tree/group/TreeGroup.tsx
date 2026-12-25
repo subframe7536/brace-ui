@@ -56,7 +56,7 @@ export interface TreeGroupProps<T = unknown> extends Omit<
  * Requires explicit `children` (either JSX elements or a child render function).
  * Renders a `<div>` element.
  */
-export function TreeGroup<T = unknown>(props: TreeGroupProps<T>): JSX.Element {
+function TreeBranchGroup<T = unknown>(props: TreeGroupProps<T>): JSX.Element {
   const rootContext = useTreeRootContext()
   const itemContext = useTreeItemContext()
 
@@ -85,9 +85,6 @@ export function TreeGroup<T = unknown>(props: TreeGroupProps<T>): JSX.Element {
     resetDimensionsOnIdle: true,
   })
 
-  const shouldRender = (): boolean =>
-    !rootContext.virtualized() && itemContext.item.hasChildren && panel.shouldRender()
-
   const state: TreeGroupState = {
     get open() {
       return collapsible.open()
@@ -115,7 +112,7 @@ export function TreeGroup<T = unknown>(props: TreeGroupProps<T>): JSX.Element {
   }
 
   return (
-    <Show when={shouldRender()}>
+    <Show when={panel.shouldRender()}>
       <Render
         defaultTag="div"
         state={state}
@@ -140,6 +137,17 @@ export function TreeGroup<T = unknown>(props: TreeGroupProps<T>): JSX.Element {
       >
         {renderChildren()}
       </Render>
+    </Show>
+  )
+}
+
+export function TreeGroup<T = unknown>(props: TreeGroupProps<T>): JSX.Element {
+  const rootContext = useTreeRootContext()
+  const itemContext = useTreeItemContext()
+
+  return (
+    <Show when={!rootContext.virtualized() && itemContext.item.hasChildren}>
+      <TreeBranchGroup {...props} />
     </Show>
   )
 }
