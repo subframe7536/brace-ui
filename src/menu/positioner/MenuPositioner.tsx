@@ -224,26 +224,8 @@ export function MenuPositioner(props: MenuPositionerProps): JSX.Element {
       ctx.setSide(nextSide)
       ctx.setAlign(nextAlign)
     },
-    onPositionedChange() {
-      const node = untrack(el)
-      if (node && (untrack(isContextMenuRoot) || props.positionMethod === 'fixed')) {
-        node.style.position = 'fixed'
-      }
-    },
+    onPositionedChange() {},
   })
-
-  createEffect(
-    () => ({
-      node: el(),
-      pos: isContextMenuRoot() ? 'fixed' : (props.positionMethod ?? 'absolute'),
-      mounted: ctx.mounted(),
-    }),
-    ({ node, pos }) => {
-      if (node) {
-        node.style.position = pos
-      }
-    },
-  )
 
   const arrowStyles = createMemo<JSX.CSSProperties>(() => getFloatingArrowStyles(arrowData()))
   const arrowUncentered = (): boolean => (arrowData()?.centerOffset ?? 0) !== 0

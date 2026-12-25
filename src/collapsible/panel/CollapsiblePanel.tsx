@@ -264,29 +264,6 @@ export function createCollapsiblePanel(
   )
 
   createEffect(
-    () => {
-      const untilFound = hiddenUntilFound()
-      if (!untilFound) {
-        return null
-      }
-      return {
-        el: activePanelEl(),
-        hidden: isHidden(),
-      }
-    },
-    (state) => {
-      if (!state?.el) {
-        return
-      }
-      if (state.hidden) {
-        state.el.setAttribute('hidden', 'until-found')
-      } else {
-        state.el.removeAttribute('hidden')
-      }
-    },
-  )
-
-  createEffect(
     () => (hiddenUntilFound() ? activePanelEl() : null),
     (el) => {
       if (!el) {
