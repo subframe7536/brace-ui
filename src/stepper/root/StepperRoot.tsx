@@ -1,10 +1,11 @@
 import type { JSX } from '@solidjs/web'
-import { onCleanup, createMemo, createSignal, omit, untrack } from 'solid-js'
+import { createEffect, onCleanup, createMemo, createSignal, omit, untrack } from 'solid-js'
 
 import { createDomCollection } from '../../internals/composite'
 import { createControllableValue } from '../../internals/controllable-value'
+import { createChangeEventDetails } from '../../internals/event-details'
 import type { BaseUIChangeEventDetails } from '../../internals/event-details'
-import type { REASONS } from '../../internals/reasons'
+import { REASONS } from '../../internals/reasons'
 import { Render } from '../../internals/render'
 import type { BaseUIComponentProps, Orientation as BaseOrientation } from '../../internals/types'
 import { createId } from '../../internals/utils'
@@ -158,6 +159,8 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
   const navigationMode = (): StepperNavigationMode => props.navigationMode ?? 'manual'
   const activateOnFocus = (): boolean => navigationMode() === 'auto'
 
+  const isControlled = (): boolean => props.value !== undefined
+
   const [value, setValue] = createControllableValue<StepperValue, StepperRootChangeEventDetails>({
     value: () => props.value,
     defaultValue: () => initialDefaultValue,
@@ -251,6 +254,62 @@ export function StepperRoot(props: StepperRootProps): JSX.Element {
     disposed = true
     transitionSeq += 1
   })
+
+  // Uncontrolled roots own automatic fallback when the active step is disabled or blocked by linear ordering.
+  createEffect(
+    () => {
+      if (isControlled()) {
+        return null
+      }
+
+      const items = itemsCollection.items()
+      const isLinear = linear()
+      const currentValue = untrack(value)
+      const snapshots = items.map((item) => {
+        const stepValue = item.value()
+        return {
+          value: stepValue,
+          disabled: item.disabled(),
+          completed: item.completed(),
+          skippable: isLinear ? isStepSkippable(stepValue) : false,
+        }
+      })
+
+      const currentIdx = snapshots.findIndex((item) => Object.is(item.value, currentValue))
+      if (currentIdx < 0) {
+        return null
+      }
+
+      const currentItem = snapshots[currentIdx]!
+      if (currentItem.disabled) {
+        const firstEnabled = snapshots.find((item) => !item.disabled)
+        if (!firstEnabled) {
+          return null
+        }
+        return { currentValue, fallbackValue: firstEnabled.value }
+      }
+
+      if (isLinear) {
+        for (let i = 0; i < currentIdx; i += 1) {
+          const priorItem = snapshots[i]!
+          if (!priorItem.disabled && priorItem.completed === false && !priorItem.skippable) {
+            return { currentValue, fallbackValue: priorItem.value }
+          }
+        }
+      }
+
+      return null
+    },
+    (change) => {
+      if (!change || Object.is(change.fallbackValue, change.currentValue)) {
+        return
+      }
+      setValue(() => change.fallbackValue)
+      untrack(() =>
+        props.onValueChange?.(change.fallbackValue, createChangeEventDetails(REASONS.none)),
+      )
+    },
+  )
 
   const resolveForwardTransition = (
     fromValue: StepperValue,

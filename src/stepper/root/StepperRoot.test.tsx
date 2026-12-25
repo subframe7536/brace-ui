@@ -742,4 +742,99 @@ describe('<Stepper.Root />', () => {
     expect(screen.getByText('Linear Panel 1')).toBeTruthy()
     expect(t2.getAttribute('aria-disabled')).toBeNull()
   })
+
+  it('falls back to an enabled step when the active step becomes disabled dynamically', () => {
+    const [step1Disabled, setStep1Disabled] = createSignal(false)
+    const onValueChange =
+      vi.fn<(value: StepperValue, details: StepperRootChangeEventDetails) => void>()
+
+    render(() => (
+      <Stepper.Root defaultValue={0} onValueChange={onValueChange}>
+        <Stepper.List>
+          <Stepper.Item value={0}>
+            <Stepper.Trigger data-testid="dyn-t0">Step 1</Stepper.Trigger>
+          </Stepper.Item>
+          <Stepper.Item value={1} disabled={step1Disabled()}>
+            <Stepper.Trigger data-testid="dyn-t1">Step 2</Stepper.Trigger>
+          </Stepper.Item>
+          <Stepper.Item value={2}>
+            <Stepper.Trigger data-testid="dyn-t2">Step 3</Stepper.Trigger>
+          </Stepper.Item>
+        </Stepper.List>
+        <Stepper.Content value={0}>Dynamic Panel 0</Stepper.Content>
+        <Stepper.Content value={1}>Dynamic Panel 1</Stepper.Content>
+        <Stepper.Content value={2}>Dynamic Panel 2</Stepper.Content>
+      </Stepper.Root>
+    ))
+
+    fireEvent.click(screen.getByTestId('dyn-t1'))
+    expect(screen.getByText('Dynamic Panel 1')).toBeTruthy()
+
+    setStep1Disabled(true)
+    flush()
+
+    expect(screen.getByText('Dynamic Panel 0')).toBeTruthy()
+    expect(onValueChange.mock.calls.at(-1)?.[0]).toBe(0)
+    expect(onValueChange.mock.calls.at(-1)?.[1]?.reason).toBe(REASONS.none)
+  })
+
+  it('falls back when linear mode and an earlier uncompleted step become active', () => {
+    const [linear, setLinear] = createSignal(false)
+    const [step1Disabled, setStep1Disabled] = createSignal(true)
+
+    render(() => (
+      <Stepper.Root defaultValue={0} linear={linear()}>
+        <Stepper.List>
+          <Stepper.Item value={0}>
+            <Stepper.Trigger data-testid="lin-dyn-t0">Step 1</Stepper.Trigger>
+          </Stepper.Item>
+          <Stepper.Item value={1} disabled={step1Disabled()} completed={false}>
+            <Stepper.Trigger data-testid="lin-dyn-t1">Step 2</Stepper.Trigger>
+          </Stepper.Item>
+          <Stepper.Item value={2}>
+            <Stepper.Trigger data-testid="lin-dyn-t2">Step 3</Stepper.Trigger>
+          </Stepper.Item>
+        </Stepper.List>
+        <Stepper.Content value={0}>LinDyn Panel 0</Stepper.Content>
+        <Stepper.Content value={1}>LinDyn Panel 1</Stepper.Content>
+        <Stepper.Content value={2}>LinDyn Panel 2</Stepper.Content>
+      </Stepper.Root>
+    ))
+
+    fireEvent.click(screen.getByTestId('lin-dyn-t2'))
+    expect(screen.getByText('LinDyn Panel 2')).toBeTruthy()
+
+    setLinear(true)
+    setStep1Disabled(false)
+    flush()
+
+    expect(screen.getByText('LinDyn Panel 1')).toBeTruthy()
+  })
+
+  it('does not bounce back in uncontrolled linear mode when completed prop is omitted', () => {
+    render(() => (
+      <Stepper.Root defaultValue={0} linear>
+        <Stepper.List>
+          <Stepper.Item value={0}>
+            <Stepper.Trigger data-testid="plain-lin-t0">Step 1</Stepper.Trigger>
+          </Stepper.Item>
+          <Stepper.Item value={1}>
+            <Stepper.Trigger data-testid="plain-lin-t1">Step 2</Stepper.Trigger>
+          </Stepper.Item>
+          <Stepper.Item value={2}>
+            <Stepper.Trigger data-testid="plain-lin-t2">Step 3</Stepper.Trigger>
+          </Stepper.Item>
+        </Stepper.List>
+        <Stepper.Content value={0}>Plain Panel 0</Stepper.Content>
+        <Stepper.Content value={1}>Plain Panel 1</Stepper.Content>
+        <Stepper.Content value={2}>Plain Panel 2</Stepper.Content>
+      </Stepper.Root>
+    ))
+
+    fireEvent.click(screen.getByTestId('plain-lin-t1'))
+    expect(screen.getByText('Plain Panel 1')).toBeTruthy()
+
+    fireEvent.click(screen.getByTestId('plain-lin-t2'))
+    expect(screen.getByText('Plain Panel 2')).toBeTruthy()
+  })
 })
