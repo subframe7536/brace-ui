@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, omit, onCleanup, untrack } from 'solid-js'
+import { createEffect, createSignal, flush, omit, onCleanup, untrack } from 'solid-js'
 
 import { attachEventListener } from '../../internals/event-listener'
 import { composeHandlers } from '../../internals/events'
@@ -13,6 +13,8 @@ import { findRootOwnerId } from '../../menu/utils/findRootOwnerId'
 import { createVirtualAnchor, useContextMenuRootContext } from '../root/ContextMenuRootContext'
 
 const LONG_PRESS_DELAY = 500
+const LONG_PRESS_MOVE_THRESHOLD = 10
+const SUPPRESS_CONTEXT_MENU_DELAY = 1000
 
 export interface ContextMenuTriggerState extends Record<string, unknown> {
   /**
@@ -37,21 +39,43 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
   const menuCtx = useMenuRootContext()
   const [el, setEl] = createSignal<HTMLElement>()
 
-  let touchPosition: { x: number; y: number } | null = null
+  let pressPosition: { x: number; y: number } | null = null
+  let activePointerId: number | null = null
+  let suppressNextContextMenu = false
   const longPressTimeout = createTimeout()
   const allowMouseUpTimeout = createTimeout()
+  const suppressContextMenuTimeout = createTimeout()
   let allowMouseUp = false
   let removeMouseUpListener: (() => void) | null = null
 
   onCleanup(() => {
     removeMouseUpListener?.()
     removeMouseUpListener = null
+    suppressContextMenuTimeout.clear()
   })
 
-  function handleLongPress(x: number, y: number, event: MouseEvent | TouchEvent) {
-    const isTouchEvent = event.type.startsWith('touch')
+  function markLongPressOpened() {
+    suppressNextContextMenu = true
+    suppressContextMenuTimeout.start(SUPPRESS_CONTEXT_MENU_DELAY, () => {
+      suppressNextContextMenu = false
+    })
+  }
+
+  function clearSuppressedContextMenu() {
+    suppressNextContextMenu = false
+    suppressContextMenuTimeout.clear()
+  }
+
+  function handleLongPress(
+    x: number,
+    y: number,
+    event: MouseEvent | TouchEvent | PointerEvent | KeyboardEvent,
+  ) {
+    const isOffsetEvent =
+      event.type.startsWith('touch') ||
+      ('pointerType' in event && (event.pointerType === 'touch' || event.pointerType === 'pen'))
     ctxMenu.setInitialCursorPoint({ x, y })
-    ctxMenu.setAnchor(createVirtualAnchor(x, y, isTouchEvent ? 10 : 0))
+    ctxMenu.setAnchor(createVirtualAnchor(x, y, isOffsetEvent ? 10 : 0))
 
     allowMouseUp = false
     menuCtx.setOpen(true, REASONS.triggerPress, event)
@@ -61,8 +85,65 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
     })
   }
 
+  function highlightFirstItem(event: KeyboardEvent) {
+    menuCtx.sortItems()
+    const items = untrack(menuCtx.items)
+    const firstIndex = items.findIndex((item) => {
+      const visible = item.visible ? untrack(item.visible) : true
+      return visible && !untrack(item.disabled)
+    })
+    if (firstIndex >= 0) {
+      menuCtx.setHighlightedIndex(firstIndex, REASONS.keyboard, event, true)
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent) {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      untrack(menuCtx.disabled) ||
+      (event.key !== 'ContextMenu' && (!event.shiftKey || event.key !== 'F10'))
+    ) {
+      return
+    }
+    const targetEl = (event.currentTarget as HTMLElement | null) ?? untrack(el)
+    if (!targetEl) {
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+
+    const rect = targetEl.getBoundingClientRect()
+    const x = rect.left + rect.width / 2
+    const y = rect.top + rect.height / 2
+
+    ctxMenu.setInitialCursorPoint({ x, y })
+    ctxMenu.setAnchor(createVirtualAnchor(x, y, 0))
+    allowMouseUp = false
+    menuCtx.setOpen(true, REASONS.triggerPress, event, targetEl)
+    flush()
+
+    if (untrack(menuCtx.open)) {
+      highlightFirstItem(event)
+      if (untrack(menuCtx.items).length === 0) {
+        queueMicrotask(() => {
+          if (untrack(menuCtx.open)) {
+            highlightFirstItem(event)
+          }
+        })
+      }
+    }
+  }
+
   function handleContextMenu(event: MouseEvent) {
     if (untrack(menuCtx.disabled)) {
+      return
+    }
+    // Android/pen long press already opened the menu; ignore the paired native contextmenu event.
+    if (suppressNextContextMenu) {
+      clearSuppressedContextMenu()
+      event.preventDefault()
+      event.stopPropagation()
       return
     }
     menuCtx.allowMouseUpTriggerState.allow = true
@@ -107,14 +188,64 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
 
   function cancelLongPress() {
     longPressTimeout.clear()
-    touchPosition = null
+    pressPosition = null
+    activePointerId = null
   }
 
-  function handleTouchStart(event: TouchEvent) {
+  function handlePointerDown(event: PointerEvent) {
+    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') {
+      clearSuppressedContextMenu()
+      return
+    }
     if (untrack(menuCtx.disabled)) {
       cancelLongPress()
       return
     }
+    if (!event.isPrimary) {
+      cancelLongPress()
+      return
+    }
+    clearSuppressedContextMenu()
+    menuCtx.allowMouseUpTriggerState.allow = false
+    event.stopPropagation()
+    activePointerId = event.pointerId
+    pressPosition = { x: event.clientX, y: event.clientY }
+    longPressTimeout.start(LONG_PRESS_DELAY, () => {
+      if (pressPosition) {
+        markLongPressOpened()
+        handleLongPress(pressPosition.x, pressPosition.y, event)
+      }
+    })
+  }
+
+  function handlePointerMove(event: PointerEvent) {
+    if (activePointerId === null || event.pointerId !== activePointerId) {
+      return
+    }
+    if (longPressTimeout.isStarted() && pressPosition) {
+      const deltaX = Math.abs(event.clientX - pressPosition.x)
+      const deltaY = Math.abs(event.clientY - pressPosition.y)
+      if (deltaX > LONG_PRESS_MOVE_THRESHOLD || deltaY > LONG_PRESS_MOVE_THRESHOLD) {
+        cancelLongPress()
+      }
+    }
+  }
+
+  function handlePointerEnd(event: PointerEvent) {
+    if (activePointerId !== null && event.pointerId === activePointerId) {
+      cancelLongPress()
+    }
+  }
+
+  function handleTouchStart(event: TouchEvent) {
+    if (activePointerId !== null) {
+      return
+    }
+    if (untrack(menuCtx.disabled)) {
+      cancelLongPress()
+      return
+    }
+    clearSuppressedContextMenu()
     menuCtx.allowMouseUpTriggerState.allow = false
     if (event.touches.length !== 1) {
       cancelLongPress()
@@ -125,30 +256,41 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
     if (!touch) {
       return
     }
-    touchPosition = { x: touch.clientX, y: touch.clientY }
+    pressPosition = { x: touch.clientX, y: touch.clientY }
     longPressTimeout.start(LONG_PRESS_DELAY, () => {
-      if (touchPosition) {
-        handleLongPress(touchPosition.x, touchPosition.y, event)
+      if (pressPosition) {
+        markLongPressOpened()
+        handleLongPress(pressPosition.x, pressPosition.y, event)
       }
     })
   }
 
   function handleTouchMove(event: TouchEvent) {
+    if (activePointerId !== null) {
+      return
+    }
     if (event.touches.length !== 1) {
       cancelLongPress()
       return
     }
-    if (longPressTimeout.isStarted() && touchPosition) {
+    if (longPressTimeout.isStarted() && pressPosition) {
       const touch = event.touches[0]
       if (!touch) {
         return
       }
-      const deltaX = Math.abs(touch.clientX - touchPosition.x)
-      const deltaY = Math.abs(touch.clientY - touchPosition.y)
-      if (deltaX > 10 || deltaY > 10) {
+      const deltaX = Math.abs(touch.clientX - pressPosition.x)
+      const deltaY = Math.abs(touch.clientY - pressPosition.y)
+      if (deltaX > LONG_PRESS_MOVE_THRESHOLD || deltaY > LONG_PRESS_MOVE_THRESHOLD) {
         cancelLongPress()
       }
     }
+  }
+
+  function handleTouchEnd() {
+    if (activePointerId !== null) {
+      return
+    }
+    cancelLongPress()
   }
 
   createEffect(
@@ -184,7 +326,12 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
   const rest = omit(
     props,
     'ref',
+    'onKeyDown',
     'onContextMenu',
+    'onPointerDown',
+    'onPointerMove',
+    'onPointerUp',
+    'onPointerCancel',
     'onTouchStart',
     'onTouchMove',
     'onTouchEnd',
@@ -200,11 +347,16 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): JSX.Element 
       {...rest}
       ref={[props.ref, (node) => setEl(node)]}
       baseStyle={{ '-webkit-touch-callout': 'none' }}
+      onKeyDown={composeHandlers(props.onKeyDown, handleKeyDown)}
       onContextMenu={composeHandlers(props.onContextMenu, handleContextMenu)}
+      onPointerDown={composeHandlers(props.onPointerDown, handlePointerDown)}
+      onPointerMove={composeHandlers(props.onPointerMove, handlePointerMove)}
+      onPointerUp={composeHandlers(props.onPointerUp, handlePointerEnd)}
+      onPointerCancel={composeHandlers(props.onPointerCancel, handlePointerEnd)}
       onTouchStart={composeHandlers(props.onTouchStart, handleTouchStart)}
       onTouchMove={composeHandlers(props.onTouchMove, handleTouchMove)}
-      onTouchEnd={composeHandlers(props.onTouchEnd, cancelLongPress)}
-      onTouchCancel={composeHandlers(props.onTouchCancel, cancelLongPress)}
+      onTouchEnd={composeHandlers(props.onTouchEnd, handleTouchEnd)}
+      onTouchCancel={composeHandlers(props.onTouchCancel, handleTouchEnd)}
     />
   )
 }

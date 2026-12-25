@@ -842,4 +842,165 @@ describe('<ContextMenu.Trigger />', () => {
       }
     }
   })
+
+  describe('keyboard trigger and pointer long press', () => {
+    it('opens menu and highlights first enabled item on ContextMenu key and Shift+F10', () => {
+      render(() => (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger tabindex={0} data-testid="trigger">
+            Focusable Trigger
+          </ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item disabled>Disabled</ContextMenu.Item>
+                <ContextMenu.Item>First Enabled</ContextMenu.Item>
+                <ContextMenu.Item>Second Enabled</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+
+      const trigger = screen.getByTestId('trigger')
+      fireEvent.keyDown(trigger, { key: 'ContextMenu' })
+      expect(screen.getByRole('menu')).toBeTruthy()
+      const first = screen.getByRole('menuitem', { name: 'First Enabled' })
+      expect(first.hasAttribute('data-highlighted')).toBe(true)
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(screen.queryByRole('menu')).toBeNull()
+
+      fireEvent.keyDown(trigger, { key: 'F10', shiftKey: true })
+      expect(screen.getByRole('menu')).toBeTruthy()
+      expect(
+        screen.getByRole('menuitem', { name: 'First Enabled' }).hasAttribute('data-highlighted'),
+      ).toBe(true)
+    })
+
+    it('opens menu on pen pointer long press and ignores mouse pointer long press', () => {
+      vi.useFakeTimers()
+      render(() => (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger data-testid="trigger">Pen Area</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Edit</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+
+      const trigger = screen.getByTestId('trigger')
+      fireEvent.pointerDown(trigger, {
+        pointerType: 'mouse',
+        pointerId: 1,
+        isPrimary: true,
+        clientX: 20,
+        clientY: 20,
+      })
+      vi.advanceTimersByTime(600)
+      flush()
+      expect(screen.queryByRole('menu')).toBeNull()
+
+      fireEvent.pointerDown(trigger, {
+        pointerType: 'pen',
+        pointerId: 2,
+        isPrimary: true,
+        clientX: 30,
+        clientY: 40,
+      })
+      vi.advanceTimersByTime(499)
+      flush()
+      expect(screen.queryByRole('menu')).toBeNull()
+
+      vi.advanceTimersByTime(1)
+      flush()
+      expect(screen.getByRole('menu')).toBeTruthy()
+    })
+
+    it('cancels pointer long press on move beyond threshold or pointercancel', () => {
+      vi.useFakeTimers()
+      render(() => (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger data-testid="trigger">Pointer Area</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Copy</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+
+      const trigger = screen.getByTestId('trigger')
+      fireEvent.pointerDown(trigger, {
+        pointerType: 'touch',
+        pointerId: 1,
+        isPrimary: true,
+        clientX: 40,
+        clientY: 60,
+      })
+      fireEvent.pointerMove(trigger, {
+        pointerType: 'touch',
+        pointerId: 1,
+        isPrimary: true,
+        clientX: 60,
+        clientY: 90,
+      })
+      vi.advanceTimersByTime(600)
+      flush()
+      expect(screen.queryByRole('menu')).toBeNull()
+
+      fireEvent.pointerDown(trigger, {
+        pointerType: 'touch',
+        pointerId: 2,
+        isPrimary: true,
+        clientX: 40,
+        clientY: 60,
+      })
+      fireEvent.pointerCancel(trigger, { pointerType: 'touch', pointerId: 2, isPrimary: true })
+      vi.advanceTimersByTime(600)
+      flush()
+      expect(screen.queryByRole('menu')).toBeNull()
+    })
+
+    it('suppresses paired native contextmenu after pointer long press opens menu', () => {
+      vi.useFakeTimers()
+      const onOpenChange = vi.fn<(...args: Array<any>) => any>()
+      render(() => (
+        <ContextMenu.Root onOpenChange={onOpenChange}>
+          <ContextMenu.Trigger data-testid="trigger">Touch Area</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Share</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ))
+
+      const trigger = screen.getByTestId('trigger')
+      fireEvent.pointerDown(trigger, {
+        pointerType: 'touch',
+        pointerId: 1,
+        isPrimary: true,
+        clientX: 40,
+        clientY: 60,
+      })
+      vi.advanceTimersByTime(500)
+      flush()
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+
+      const nativeCtx = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+      trigger.dispatchEvent(nativeCtx)
+      flush()
+      expect(nativeCtx.defaultPrevented).toBe(true)
+      expect(onOpenChange).toHaveBeenCalledTimes(1)
+    })
+  })
 })
