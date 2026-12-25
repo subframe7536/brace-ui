@@ -683,17 +683,15 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
       reportValueInvalid(raw, createGenericEventDetails(REASONS.inputChange, event, invalidReasons))
     }
 
-    const committedValue = setValue(
+    setValue(
       normalizedValue,
       createChangeEventDetails(REASONS.inputChange, event),
       normalizedValue !== '' ? normalizedValue.length - 1 : undefined,
     )
 
-    if (committedValue === undefined || committedValue === null || committedValue === '') {
-      const currentVal = untrack(value)
-      if (event.currentTarget.value !== currentVal) {
-        event.currentTarget.value = currentVal
-      }
+    const currentVal = untrack(value)
+    if (event.currentTarget.value !== currentVal) {
+      event.currentTarget.value = currentVal
     }
   }
 

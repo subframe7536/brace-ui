@@ -1891,4 +1891,24 @@ describe('<OTPField.Root />', () => {
       expect(slot2.getAttribute('aria-invalid')).toBe('true')
     })
   })
+
+  it('keeps hidden input synced with committed value when controlled OTP ignores autofill', () => {
+    const { container } = render(() => (
+      <OTPField.Root length={4} value="12" name="otp">
+        <OTPField.Input aria-label="Digit 1" />
+        <OTPField.Input aria-label="Digit 2" />
+        <OTPField.Input aria-label="Digit 3" />
+        <OTPField.Input aria-label="Digit 4" />
+      </OTPField.Root>
+    ))
+    flush()
+
+    const hidden = container.querySelector<HTMLInputElement>('input[name="otp"]')!
+    expect(hidden.value).toBe('12')
+
+    fireEvent.input(hidden, { target: { value: '1234' } })
+    flush()
+
+    expect(hidden.value).toBe('12')
+  })
 })
