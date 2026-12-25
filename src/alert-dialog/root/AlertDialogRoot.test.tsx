@@ -28,7 +28,7 @@ function AlertDialogStateProbe(props: { 'data-testid'?: string }) {
   )
 }
 
-describe('alertDialog.Root', () => {
+describe('AlertDialog.Root', () => {
   it('renders ARIA attributes with role="alertdialog", aria-labelledby, and aria-describedby', () => {
     render(() => (
       <AlertDialog.Root open>

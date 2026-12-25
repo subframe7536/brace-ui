@@ -10,7 +10,7 @@ import { SegmentedControl } from '../index'
 
 import type { SegmentedControlRootActions } from './SegmentedControlRoot'
 
-describe('segmentedControl.Root', () => {
+describe('SegmentedControl.Root', () => {
   it('renders a radiogroup with default horizontal orientation and uncontrolled defaultValue', () => {
     render(() => (
       <SegmentedControl.Root aria-label="View" defaultValue="list">

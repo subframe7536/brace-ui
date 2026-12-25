@@ -187,7 +187,7 @@ describe('<Toggle />', () => {
     })
   })
 
-  describe('toggleGroupContext integration', () => {
+  describe('ToggleGroupContext integration', () => {
     it('syncs pressed state with ToggleGroupContext value and invokes setGroupValue', () => {
       const [groupValue, setGroupValueSignal] = createSignal<ReadonlyArray<string>>(['left'])
       const setGroupValue = vi.fn<(...args: Array<any>) => any>(

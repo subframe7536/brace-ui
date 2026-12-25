@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Select } from '../index'
 
-describe('select.GroupLabel', () => {
+describe('Select.GroupLabel', () => {
   it('is hidden from the accessibility tree by default', () => {
     render(() => (
       <Select.Root defaultOpen>

@@ -41,7 +41,7 @@ function asInternal<T, V>(col: unknown): ItemCollection<T, V> {
   return col as ItemCollection<T, V>
 }
 
-describe('combobox.createItems', () => {
+describe('Combobox.createItems', () => {
   describe('collection', () => {
     it('rejects an items object that is not a collection', () => {
       expect(() =>

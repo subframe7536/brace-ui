@@ -259,7 +259,7 @@ describe('<Toolbar.Button />', () => {
   })
 
   describe('rendering other Base UI components', () => {
-    describe('switch', () => {
+    describe('Switch', () => {
       it('renders a switch', () => {
         render(() => (
           <Toolbar.Root>
@@ -338,7 +338,7 @@ describe('<Toolbar.Button />', () => {
       })
     })
 
-    describe('menu', () => {
+    describe('Menu', () => {
       it('renders a menu trigger', () => {
         render(() => (
           <Toolbar.Root>
@@ -438,7 +438,7 @@ describe('<Toolbar.Button />', () => {
       })
     })
 
-    describe('select', () => {
+    describe('Select', () => {
       it('renders a select trigger', () => {
         render(() => (
           <Toolbar.Root>
@@ -538,7 +538,7 @@ describe('<Toolbar.Button />', () => {
       })
     })
 
-    describe('dialog', () => {
+    describe('Dialog', () => {
       it('renders a dialog trigger', () => {
         render(() => (
           <Toolbar.Root>
@@ -652,7 +652,7 @@ describe('<Toolbar.Button />', () => {
       })
     })
 
-    describe('alertDialog', () => {
+    describe('AlertDialog', () => {
       it('handles interactions', async () => {
         const onOpenChange = vi.fn<(...args: Array<any>) => any>()
 
@@ -719,7 +719,7 @@ describe('<Toolbar.Button />', () => {
       })
     })
 
-    describe('popover', () => {
+    describe('Popover', () => {
       it('renders a popover trigger', () => {
         render(() => (
           <Toolbar.Root>
@@ -806,7 +806,7 @@ describe('<Toolbar.Button />', () => {
       })
     })
 
-    describe('toggle and ToggleGroup', () => {
+    describe('Toggle and ToggleGroup', () => {
       it('renders toggle and toggle group', () => {
         render(() => (
           <Toolbar.Root>

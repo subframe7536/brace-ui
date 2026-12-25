@@ -13,7 +13,7 @@ afterEach(() => {
 })
 
 describe('<Popover.Root />', () => {
-  describe('aria & core open/close behavior', () => {
+  describe('ARIA & core open/close behavior', () => {
     it('opens and closes with aligned ARIA and data attributes', () => {
       render(() => (
         <Popover.Root>
@@ -3724,7 +3724,7 @@ describe('interaction-aware initialFocus and finalFocus (C2)', () => {
 })
 
 describe('audit regression F12 & F13: Popover multi-touch outside drag and modal cross-boundary drag', () => {
-  it('f12: non-modal Popover stays open when holding one finger inside and dragging a second finger outside', () => {
+  it('F12: non-modal Popover stays open when holding one finger inside and dragging a second finger outside', () => {
     render(() => (
       <div>
         <button data-testid="outside">Outside</button>
@@ -3777,7 +3777,7 @@ describe('audit regression F12 & F13: Popover multi-touch outside drag and modal
     expect(screen.queryByTestId('popup')).not.toBeNull()
   })
 
-  it('f13: modal Popover stays open on backdrop-to-popup drag and popup-to-backdrop drag, while closing on normal click', () => {
+  it('F13: modal Popover stays open on backdrop-to-popup drag and popup-to-backdrop drag, while closing on normal click', () => {
     render(() => (
       <Popover.Root defaultOpen modal>
         <Popover.Trigger>Toggle</Popover.Trigger>

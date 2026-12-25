@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { Select } from '../index'
 
-describe('select.Backdrop', () => {
+describe('Select.Backdrop', () => {
   it('renders presentation role and updates open/closed state attributes', () => {
     render(() => (
       <Select.Root>

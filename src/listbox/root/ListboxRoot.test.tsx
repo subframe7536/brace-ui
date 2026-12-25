@@ -1461,7 +1461,7 @@ describe('listbox interactions', () => {
       expect(document.activeElement).toBe(option('Pear'))
     })
   })
-  describe('tab stop and changing collections', () => {
+  describe('Tab stop and changing collections', () => {
     it('defaults to the first enabled item', () => {
       setup({ inactive: ['Apple', 'Apricot'] })
       expect(tabStops()).toEqual([option('Berry')])

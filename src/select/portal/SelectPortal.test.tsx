@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { Select } from '../index'
 
-describe('select.Portal', () => {
+describe('Select.Portal', () => {
   it('supports keepMounted and custom container', () => {
     const container = document.createElement('div')
     document.body.append(container)

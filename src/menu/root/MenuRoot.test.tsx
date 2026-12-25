@@ -3932,7 +3932,7 @@ describe('audit regression C4: Menu unmount completion deduplication', () => {
 })
 
 describe('audit regressions C1 & C7: Menu preventScroll and hover cancellation', () => {
-  it('c1: supports independent preventScroll on Menu.Root for modal+false and nonmodal+true', () => {
+  it('C1: supports independent preventScroll on Menu.Root for modal+false and nonmodal+true', () => {
     const [open1, setOpen1] = createSignal(true)
     const { unmount: unmount1 } = render(() => (
       <Menu.Root open={open1()} onOpenChange={setOpen1} modal preventScroll={false}>
@@ -3972,7 +3972,7 @@ describe('audit regressions C1 & C7: Menu preventScroll and hover cancellation',
     unmount2()
   })
 
-  it('c7: actionsRef.close() and handle.close() cancel pending delayed hover open without emitting onOpenChange', () => {
+  it('C7: actionsRef.close() and handle.close() cancel pending delayed hover open without emitting onOpenChange', () => {
     vi.useFakeTimers()
     try {
       const handle = Menu.createHandle()

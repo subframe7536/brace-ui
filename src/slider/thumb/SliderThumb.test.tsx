@@ -38,7 +38,7 @@ function dispatchPointerEvent(
 }
 
 describe('<Slider.Thumb />', () => {
-  describe('aria and attributes', () => {
+  describe('ARIA and attributes', () => {
     it('renders thumb with data-index and nested range input with ARIA attributes', () => {
       render(() => (
         <Slider.Root defaultValue={[25, 75]} min={0} max={100}>

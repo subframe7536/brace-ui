@@ -13,7 +13,7 @@ function mockSize(el: HTMLElement, width: number, height: number) {
   Object.defineProperty(el, 'offsetHeight', { configurable: true, value: height })
 }
 
-describe('drawer.Provider, Drawer.Indent, and Drawer.IndentBackground', () => {
+describe('Drawer.Provider, Drawer.Indent, and Drawer.IndentBackground', () => {
   it('sets data-active on Indent and IndentBackground while any drawer is open', () => {
     render(() => (
       <Drawer.Provider>

@@ -439,7 +439,7 @@ describe('real SSR and client hydration', () => {
     container.remove()
   })
 
-  it('sSR renders and hydrates initially selected Select items and active Tabs panels', () => {
+  it('SSR renders and hydrates initially selected Select items and active Tabs panels', () => {
     const container = document.createElement('div')
     container.innerHTML = snapshots.selectionProjection
     document.body.append(container)
@@ -545,7 +545,7 @@ describe('real SSR and client hydration', () => {
   )
 
   it.each(exportedModules)(
-    'sSR renders and hydrates %s cleanly with zero warnings, preserved DOM nodes, and valid label IDs',
+    'SSR renders and hydrates %s cleanly with zero warnings, preserved DOM nodes, and valid label IDs',
     (moduleName) => {
       const ssrEntry = snapshots.modules[moduleName]
       expect(ssrEntry).toBeDefined()

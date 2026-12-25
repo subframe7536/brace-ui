@@ -884,7 +884,7 @@ describe('vertical Menubar RTL keyboard and logical default side (C12)', () => {
     })
   })
 
-  it('f10: ArrowRight navigates from File to Edit inside a ShadowRoot and inside a same-origin iframe', () => {
+  it('F10: ArrowRight navigates from File to Edit inside a ShadowRoot and inside a same-origin iframe', () => {
     // 1. ShadowRoot
     const host = document.createElement('div')
     document.body.append(host)

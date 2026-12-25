@@ -557,7 +557,7 @@ describe('<Popover.Popup />', () => {
   })
 })
 
-describe('popover.Popup focus restoration when the focused element is removed', () => {
+describe('Popover.Popup focus restoration when the focused element is removed', () => {
   it('returns focus to the popup', async () => {
     render(() => (
       <Popover.Root defaultOpen>

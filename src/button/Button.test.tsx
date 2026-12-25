@@ -391,7 +391,7 @@ describe('<Button />', () => {
     })
   })
 
-  it('e11: keeps disabled non-native anchor out of tab order across reactive href changes with zero console warnings', () => {
+  it('E11: keeps disabled non-native anchor out of tab order across reactive href changes with zero console warnings', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const [href, setHref] = createSignal<string | undefined>(undefined)
 

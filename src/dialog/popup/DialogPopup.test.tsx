@@ -6,7 +6,7 @@ import { AlertDialog } from '../../alert-dialog'
 import { Drawer } from '../../drawer'
 import { Dialog } from '../index'
 
-describe('dialog.Popup', () => {
+describe('Dialog.Popup', () => {
   it('lets portaled popup navigation keys reach document listeners', () => {
     render(() => (
       <Dialog.Root defaultOpen>

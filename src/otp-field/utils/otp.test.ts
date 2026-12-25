@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { normalizeOTPValue, removeOTPCharacter, replaceOTPValue, stripOTPWhitespace } from './otp'
 
-describe('otp utils', () => {
+describe('OTP utils', () => {
   it('removes whitespace from pasted values', () => {
     expect(stripOTPWhitespace(' 12 3\t4\n5 ')).toBe('12345')
   })

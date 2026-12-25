@@ -6,7 +6,7 @@ import {
   useOptionalNavigationMenuRootContext,
 } from './NavigationMenuRootContext'
 
-describe('navigationMenuRootContext', () => {
+describe('NavigationMenuRootContext', () => {
   it('returns undefined when optional is true outside NavigationMenu.Root', () => {
     let result: unknown = 'unset'
     render(() => {

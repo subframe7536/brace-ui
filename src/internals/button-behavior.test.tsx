@@ -97,7 +97,7 @@ describe('button-behavior', () => {
     expect(onActivate).toHaveBeenCalledTimes(2)
   })
 
-  it('f02: activates native composite <button> on Space keydown once and prevents duplicate click on Space keyup', () => {
+  it('F02: activates native composite <button> on Space keydown once and prevents duplicate click on Space keyup', () => {
     const onClick = vi.fn<(e: MouseEvent) => void>()
     render(() => {
       const behavior = createButtonBehavior({

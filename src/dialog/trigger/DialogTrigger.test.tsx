@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Dialog } from '../index'
 
-describe('dialog.Trigger', () => {
+describe('Dialog.Trigger', () => {
   it('throws a descriptive error without a root or handle', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 

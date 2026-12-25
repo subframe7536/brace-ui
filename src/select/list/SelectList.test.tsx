@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { Select } from '../index'
 
-describe('select.List', () => {
+describe('Select.List', () => {
   it('takes over role="listbox" and switches Select.Popup to role="presentation"', () => {
     render(() => (
       <Select.Root defaultOpen multiple readOnly>

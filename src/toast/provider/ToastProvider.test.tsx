@@ -24,7 +24,7 @@ function ToastList() {
   )
 }
 
-describe('toast.Provider & ToastManager', () => {
+describe('Toast.Provider & ToastManager', () => {
   beforeEach(() => {
     vi.useFakeTimers()
   })

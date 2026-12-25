@@ -10,7 +10,7 @@ import { Select } from '../../select'
 import { Dialog } from '../index'
 import type { DialogRootActions } from '../index'
 
-describe('dialog.Root', () => {
+describe('Dialog.Root', () => {
   it('opens and closes with aligned ARIA and data attributes', () => {
     render(() => (
       <Dialog.Root>
@@ -1703,7 +1703,7 @@ describe('dialog.Root', () => {
 })
 
 describe('audit regressions C3, C4, C5, C10', () => {
-  it('c3: exempts Dialog.Viewport from scroll lock while still locking page and external scroll ancestors', () => {
+  it('C3: exempts Dialog.Viewport from scroll lock while still locking page and external scroll ancestors', () => {
     const externalScroller = document.createElement('div')
     externalScroller.style.overflowY = 'auto'
     document.body.append(externalScroller)
@@ -1737,7 +1737,7 @@ describe('audit regressions C3, C4, C5, C10', () => {
     }
   })
 
-  it('c4: Dialog.Close emits close-press with preventUnmountOnClose and unmounts on actions.unmount()', () => {
+  it('C4: Dialog.Close emits close-press with preventUnmountOnClose and unmounts on actions.unmount()', () => {
     let actions: Dialog.Root.Actions | undefined
     const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
     render(() => (
@@ -1779,7 +1779,7 @@ describe('audit regressions C3, C4, C5, C10', () => {
     expect(onOpenChangeComplete).toHaveBeenCalledTimes(1)
   })
 
-  it('c5: closes modal=false Dialog with focus-out when focus moves outside, preserving external focus and respecting cancellation', () => {
+  it('C5: closes modal=false Dialog with focus-out when focus moves outside, preserving external focus and respecting cancellation', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => any>()
     let cancelClose = true
     render(() => (
@@ -1827,7 +1827,7 @@ describe('audit regressions C3, C4, C5, C10', () => {
     expect(document.activeElement).toBe(outside)
   })
 
-  it('c10: ignores infinite animations during exit teardown while waiting for finite exit animation', async () => {
+  it('C10: ignores infinite animations during exit teardown while waiting for finite exit animation', async () => {
     const [open, setOpen] = createSignal(true)
     const onOpenChangeComplete = vi.fn<(open: boolean) => void>()
     let resolveFinite!: () => void
@@ -2096,7 +2096,7 @@ describe('audit regression F12: modal Dialog ignores single-finger touch outside
     expect(screen.queryByTestId('popup')).not.toBeNull()
   })
 
-  it('f12: non-modal Dialog stays open when holding one finger inside and dragging a second finger outside', () => {
+  it('F12: non-modal Dialog stays open when holding one finger inside and dragging a second finger outside', () => {
     render(() => (
       <div>
         <button data-testid="outside">Outside</button>

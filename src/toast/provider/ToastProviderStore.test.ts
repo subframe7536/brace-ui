@@ -79,7 +79,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('toastProviderStore (createToastProviderState)', () => {
+describe('ToastProviderStore (createToastProviderState)', () => {
   it('keeps toast metadata synchronized after add, update, close, and remove mutations', () => {
     withStore([{ id: 'newest' }, { id: 'middle' }, { id: 'oldest' }], (store) => {
       store.updateToastInternal('newest', { height: 30 })

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { REASONS } from '../../internals/reasons'
 import { Select } from '../index'
 
-describe('select.Popup', () => {
+describe('Select.Popup', () => {
   it.each(['Enter', 'ArrowDown'])(
     'marks %s opens on both parts and Escape closes on exit',
     (key) => {
@@ -117,7 +117,7 @@ describe('select.Popup', () => {
     fireEvent.keyDown(popup, { key: 'Tab', shiftKey: true })
     expect(document.activeElement).toBe(screen.getByTestId('trigger'))
   })
-  describe('aria attributes and roles', () => {
+  describe('ARIA attributes and roles', () => {
     it('has listbox aria attributes when no Select.List is present', () => {
       render(() => (
         <Select.Root defaultOpen multiple readOnly>

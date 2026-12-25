@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { SegmentedControl } from '../index'
 
-describe('segmentedControl.Item', () => {
+describe('SegmentedControl.Item', () => {
   it('renders a button with role="radio" and a hidden native radio input', () => {
     let inputEl: HTMLInputElement | undefined
     render(() => (

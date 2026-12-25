@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Combobox } from '../index'
 
-describe('comboboxGroupContext', () => {
+describe('ComboboxGroupContext', () => {
   it('throws when Combobox.GroupLabel is rendered outside Combobox.Group', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})

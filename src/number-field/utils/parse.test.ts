@@ -11,7 +11,7 @@ import {
   parseNumber,
 } from './parse'
 
-describe('numberField parse', () => {
+describe('NumberField parse', () => {
   describe('getNumberLocaleDetails', () => {
     it('returns the number locale details for en-US', () => {
       const details = getNumberLocaleDetails('en-US')

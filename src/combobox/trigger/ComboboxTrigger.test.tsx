@@ -392,7 +392,7 @@ describe('<Combobox.Trigger />', () => {
     })
   })
 
-  describe('aria attributes', () => {
+  describe('ARIA attributes', () => {
     it('sets aria-expanded="false" when closed and "true" when open', () => {
       renderWithExternalInput()
       flush()
@@ -645,7 +645,7 @@ describe('<Combobox.Trigger />', () => {
 })
 
 describe('audit regressions D8 & D11', () => {
-  it('d8: keeps actual listbox relationship for Trigger+List without nested input and upgrades to dialog combobox only when nested input mounts', () => {
+  it('D8: keeps actual listbox relationship for Trigger+List without nested input and upgrades to dialog combobox only when nested input mounts', () => {
     render(() => (
       <>
         <Combobox.Root items={['Apple', 'Banana']} required>
@@ -731,7 +731,7 @@ describe('audit regressions D8 & D11', () => {
     expect(extTrigger.getAttribute('tabindex')).toBe('-1')
   })
 
-  it('d8: prevents native mousedown focus-steal on nested Combobox and handles deferred mount and remount of nested input', () => {
+  it('D8: prevents native mousedown focus-steal on nested Combobox and handles deferred mount and remount of nested input', () => {
     const [showInput, setShowInput] = createSignal(false)
     const [inputKey, setInputKey] = createSignal(0)
     render(() => (
@@ -788,7 +788,7 @@ describe('audit regressions D8 & D11', () => {
     expect(document.activeElement).toBe(screen.getByTestId('remounted-input'))
   })
 
-  it('d8: preserves untouched explicit defaultInputValue across open/close and clears edited query for fresh search on reopen', () => {
+  it('D8: preserves untouched explicit defaultInputValue across open/close and clears edited query for fresh search on reopen', () => {
     render(() => (
       <Combobox.Root items={['Apple', 'Banana', 'Cherry']} defaultInputValue="Ap">
         <Combobox.Trigger data-testid="default-val-trigger">Pick</Combobox.Trigger>
@@ -833,7 +833,7 @@ describe('audit regressions D8 & D11', () => {
     expect(input.value).toBe('')
   })
 
-  it('d8: supports closed trigger typeahead on unmounted items, skips disabled, respects readOnly, and highlights selection on reopen', () => {
+  it('D8: supports closed trigger typeahead on unmounted items, skips disabled, respects readOnly, and highlights selection on reopen', () => {
     const onValueChange = vi.fn<(...args: Array<any>) => any>()
     const items = Combobox.createItems(
       [
@@ -882,7 +882,7 @@ describe('audit regressions D8 & D11', () => {
     )
   })
 
-  it('d11: opens on primary mousedown, clears data-pressed & cancels on outside release, and commits once on drag-release over item', () => {
+  it('D11: opens on primary mousedown, clears data-pressed & cancels on outside release, and commits once on drag-release over item', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => any>()
     const onValueChange = vi.fn<(...args: Array<any>) => any>()
     render(() => (
@@ -957,7 +957,7 @@ describe('audit regressions D8 & D11', () => {
     )
   })
 
-  it('d11: scopes gesture to owning primary pointer, prevents commit after pointercancel, restores next activation, and cleans up listeners on cancel/unmount', () => {
+  it('D11: scopes gesture to owning primary pointer, prevents commit after pointercancel, restores next activation, and cleans up listeners on cancel/unmount', () => {
     const onValueChange = vi.fn<(...args: Array<any>) => any>()
     const addSpy = vi.spyOn(document, 'addEventListener')
     const removeSpy = vi.spyOn(document, 'removeEventListener')
@@ -1022,7 +1022,7 @@ describe('audit regressions D8 & D11', () => {
     removeSpy.mockRestore()
   })
 
-  it('d11: real trigger onClick preventBaseUIHandler cannot be bypassed by mousedown opening', () => {
+  it('D11: real trigger onClick preventBaseUIHandler cannot be bypassed by mousedown opening', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => any>()
     let prevent = true
     render(() => (
@@ -1074,7 +1074,7 @@ describe('audit regressions D8 & D11', () => {
     )
   })
 
-  it('d11: ignores unrelated touch pointercancel (pointerId 7) during mouse drag (pointerId 1) and clears gesture on window blur', () => {
+  it('D11: ignores unrelated touch pointercancel (pointerId 7) during mouse drag (pointerId 1) and clears gesture on window blur', () => {
     const onValueChange = vi.fn<(...args: Array<any>) => any>()
     render(() => (
       <Combobox.Root items={['Apple', 'Banana']} onValueChange={onValueChange}>
@@ -1147,7 +1147,7 @@ describe('audit regressions D8 & D11', () => {
     expect(onValueChange).not.toHaveBeenCalled()
   })
 
-  it('d11: programmatic detail=0 click does not consume mouse dedupe and trailing physical click is deduped', () => {
+  it('D11: programmatic detail=0 click does not consume mouse dedupe and trailing physical click is deduped', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => any>()
     render(() => (
       <Combobox.Root items={['Apple', 'Banana']} onOpenChange={onOpenChange}>

@@ -1348,7 +1348,7 @@ describe('<Checkbox.Root />', () => {
     })
   })
 
-  describe('checkboxGroup integration', () => {
+  describe('CheckboxGroup integration', () => {
     it('reflects CheckboxGroup defaultValue and updates group on click', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       render(() => (
@@ -1890,7 +1890,7 @@ describe('<Checkbox.Root />', () => {
   })
 
   describe('audit regressions (E7, E11)', () => {
-    it('e7: toggles non-native Checkbox with explicit id via native <label for> and Field.Label', () => {
+    it('E7: toggles non-native Checkbox with explicit id via native <label for> and Field.Label', () => {
       const { container } = render(() => (
         <div>
           <label for="consent">Native Consent</label>
@@ -1921,7 +1921,7 @@ describe('<Checkbox.Root />', () => {
       expect(boxes[1]!.getAttribute('aria-checked')).toBe('true')
     })
 
-    it('e11: inherits Fieldset.Root disabled while respecting native <legend> exception', () => {
+    it('E11: inherits Fieldset.Root disabled while respecting native <legend> exception', () => {
       const { container } = render(() => (
         <Fieldset.Root disabled>
           <legend>

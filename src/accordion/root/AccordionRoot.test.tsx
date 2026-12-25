@@ -38,7 +38,7 @@ describe('<Accordion.Root />', () => {
     }
   })
 
-  describe('aRIA attributes', () => {
+  describe('ARIA attributes', () => {
     it('renders correct ARIA attributes and CSS size variables', () => {
       render(() => (
         <Accordion.Root defaultValue={[0]}>
@@ -631,7 +631,7 @@ describe('<Accordion.Root />', () => {
     })
   })
 
-  describe('baseUIChangeEventDetails', () => {
+  describe('BaseUIChangeEventDetails', () => {
     it('onOpenChange cancel() prevents opening while uncontrolled', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
 

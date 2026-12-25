@@ -851,7 +851,7 @@ describe('anchor items (F08 link parity)', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
   })
 
-  it('f08: preserves original keydown event for onValueChange, onInputValueChange, and onOpenChange on Enter in Combobox and Autocomplete', () => {
+  it('F08: preserves original keydown event for onValueChange, onInputValueChange, and onOpenChange on Enter in Combobox and Autocomplete', () => {
     const comboEvents: Array<{ cb: string; type: string }> = []
     const { unmount } = render(() => (
       <Combobox.Root

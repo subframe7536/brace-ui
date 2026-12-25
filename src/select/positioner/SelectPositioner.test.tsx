@@ -19,7 +19,7 @@ function restoreViewport() {
   Reflect.deleteProperty(document.documentElement, 'clientWidth')
 }
 
-describe('select.Positioner', () => {
+describe('Select.Positioner', () => {
   afterEach(() => {
     restoreViewport()
   })

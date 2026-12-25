@@ -50,7 +50,7 @@ async function flushAsync(): Promise<void> {
   flush()
 }
 
-describe('fileField directory read errors (F1)', () => {
+describe('FileField directory read errors (F1)', () => {
   it('reports mixed file read errors before committing readable subset and announces count', async () => {
     const readError = new Error('EACCES: permission denied')
     const order: Array<string> = []

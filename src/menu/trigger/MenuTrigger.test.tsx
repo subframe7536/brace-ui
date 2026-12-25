@@ -531,7 +531,7 @@ describe('<Menu.Trigger />', () => {
     })
   })
 
-  it('f05: opens on primary mousedown, ignores short (<200ms) release on item, and executes once on >200ms drag-release with modifiers', () => {
+  it('F05: opens on primary mousedown, ignores short (<200ms) release on item, and executes once on >200ms drag-release with modifiers', () => {
     vi.useFakeTimers()
     try {
       const onItemClick = vi.fn<(e: MouseEvent) => void>()
@@ -581,7 +581,7 @@ describe('<Menu.Trigger />', () => {
     }
   })
 
-  it('f05: drag-release onto disabled middle item syncs active index so ArrowDown goes to Three and ArrowUp goes to One', () => {
+  it('F05: drag-release onto disabled middle item syncs active index so ArrowDown goes to Three and ArrowUp goes to One', () => {
     vi.useFakeTimers()
     try {
       const onDisabledClick = vi.fn<() => void>()

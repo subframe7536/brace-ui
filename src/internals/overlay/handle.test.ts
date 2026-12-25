@@ -8,7 +8,7 @@ interface ExtendedTriggerEntry extends OverlayHandleTriggerEntry<string> {
   closeDelay: () => number
 }
 
-describe('overlayHandle', () => {
+describe('OverlayHandle', () => {
   it('cleans up synchronously registered root if owner disposes before effects flush', () => {
     const handle = new OverlayHandle<{ open: () => boolean }, string>()
     const openByTrigger = vi.fn<(triggerId: string | null) => void>()

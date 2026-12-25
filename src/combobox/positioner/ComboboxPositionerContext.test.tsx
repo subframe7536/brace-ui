@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Combobox } from '../index'
 
-describe('comboboxPositionerContext', () => {
+describe('ComboboxPositionerContext', () => {
   it('throws when Combobox.Arrow is rendered outside Combobox.Positioner', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})

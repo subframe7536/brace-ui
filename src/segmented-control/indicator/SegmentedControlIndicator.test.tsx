@@ -22,7 +22,7 @@ function mockRect(
   Object.defineProperty(el, 'offsetHeight', { configurable: true, value: rect.height })
 }
 
-describe('segmentedControl.Indicator', () => {
+describe('SegmentedControl.Indicator', () => {
   it('sets CSS variables, data-visible, and activation direction when value changes', () => {
     render(() => (
       <SegmentedControl.Root aria-label="View" defaultValue="list">

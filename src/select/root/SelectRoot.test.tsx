@@ -72,7 +72,7 @@ function BasicSelect(props: {
   )
 }
 
-describe('select.Root', () => {
+describe('Select.Root', () => {
   it('highlights a selected item that mounts after the value changes', () => {
     const [value, setValue] = createSignal('apple')
     const [items, setItems] = createSignal(FRUITS.slice(0, 2))

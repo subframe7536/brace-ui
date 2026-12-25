@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Select } from '../index'
 
-describe('select.ItemText', () => {
+describe('Select.ItemText', () => {
   it('throws a descriptive error when rendered outside <Select.Item>', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 

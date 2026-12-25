@@ -530,7 +530,7 @@ describe('<ToggleGroup />', () => {
     })
   })
 
-  it('f03: regular buttons inside ToggleGroup do not join roving focus', () => {
+  it('F03: regular buttons inside ToggleGroup do not join roving focus', () => {
     render(() => (
       <ToggleGroup>
         <Toggle value="a" data-testid="toggle-a">

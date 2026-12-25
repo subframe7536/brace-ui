@@ -9,7 +9,7 @@ describe('<Meter.Root />', () => {
     return value.toLocaleString(undefined, { style: 'percent' })
   }
 
-  describe('aRIA attributes', () => {
+  describe('ARIA attributes', () => {
     it('sets the correct ARIA attributes', () => {
       render(() => (
         <Meter.Root value={30}>

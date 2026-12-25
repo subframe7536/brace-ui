@@ -6724,7 +6724,7 @@ describe('audit D3: virtualized disabled remote rows', () => {
 })
 
 describe('audit regressions D6, D7, D9', () => {
-  it('d6: navigates 2D grid rows/columns, skips disabled cells, mirrors RTL, and uses role="rowgroup"', () => {
+  it('D6: navigates 2D grid rows/columns, skips disabled cells, mirrors RTL, and uses role="rowgroup"', () => {
     const onItemHighlighted = vi.fn<(...args: Array<any>) => any>()
     render(() => (
       <DirectionProvider direction="rtl">
@@ -6785,7 +6785,7 @@ describe('audit regressions D6, D7, D9', () => {
     expect(screen.getByRole('gridcell', { name: 'B2' }).hasAttribute('data-highlighted')).toBe(true)
   })
 
-  it('d7: external multiple filtering requests cancellable item-press close, clears on accepted close/Escape, and keeps unfiltered toggles open', () => {
+  it('D7: external multiple filtering requests cancellable item-press close, clears on accepted close/Escape, and keeps unfiltered toggles open', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => any>()
     const onInputValueChange = vi.fn<(...args: Array<any>) => any>()
     let cancelItemPress = true
@@ -6848,7 +6848,7 @@ describe('audit regressions D6, D7, D9', () => {
     )
   })
 
-  it('d9: accepts readonly grouped items without required group value', () => {
+  it('D9: accepts readonly grouped items without required group value', () => {
     const groups = [
       { label: 'West', items: ['CA', 'OR'] },
       { label: 'East', items: ['NY'] },
@@ -6878,7 +6878,7 @@ describe('audit regressions D6, D7, D9', () => {
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['CA', 'OR', 'NY'])
   })
 
-  it('d6: virtualized=true with all rows mounted uses 2D movement, falls back to nearest enabled cell in destination row, and preserves native Left/Right before highlight', () => {
+  it('D6: virtualized=true with all rows mounted uses 2D movement, falls back to nearest enabled cell in destination row, and preserves native Left/Right before highlight', () => {
     const items = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']
     render(() => (
       <Combobox.Root items={items} grid virtualized defaultOpen>
@@ -6963,7 +6963,7 @@ describe('audit regressions D6, D7, D9', () => {
     expect(screen.getByRole('gridcell', { name: 'C1' }).hasAttribute('data-highlighted')).toBe(true)
   })
 
-  it('d7: accepted controlled query typed on first edit clears correctly on Escape', () => {
+  it('D7: accepted controlled query typed on first edit clears correctly on Escape', () => {
     const [query, setQuery] = createSignal('')
     const onInputValueChange = vi.fn<(val: string, details: any) => void>((val) => {
       setQuery(val)
@@ -6995,7 +6995,7 @@ describe('audit regressions D6, D7, D9', () => {
     )
   })
 
-  it('d9: preserves typed query equal to old selected label when option label updates, while untouched selection refreshes', () => {
+  it('D9: preserves typed query equal to old selected label when option label updates, while untouched selection refreshes', () => {
     interface OptionItem {
       id: string
       label: string
@@ -7065,7 +7065,7 @@ describe('audit regressions D6, D7, D9', () => {
     expect(typedInput.value).toBe('Apple')
   })
 
-  it('d8: ignores departing nested input native change/blur after ArrowDown+Enter close while preserving real reopen edits', () => {
+  it('D8: ignores departing nested input native change/blur after ArrowDown+Enter close while preserving real reopen edits', () => {
     const onOpenChange = vi.fn<(...args: Array<any>) => any>()
     const onInputValueChange = vi.fn<(...args: Array<any>) => any>()
     const onValueChange = vi.fn<(...args: Array<any>) => any>()
@@ -7137,7 +7137,7 @@ describe('audit regressions D6, D7, D9', () => {
     )
   })
 
-  it('d8: delayed nested input mount does not steal focus when parent moved focus outside while open', () => {
+  it('D8: delayed nested input mount does not steal focus when parent moved focus outside while open', () => {
     const [showInput, setShowInput] = createSignal(false)
     render(() => (
       <>
@@ -7178,7 +7178,7 @@ describe('audit regressions D6, D7, D9', () => {
     expect(document.activeElement).toBe(outsideBtn)
   })
 
-  it('d6: partial virtual grid with rows A/B mounted and C unmounted navigates 2D from A2 to B2', () => {
+  it('D6: partial virtual grid with rows A/B mounted and C unmounted navigates 2D from A2 to B2', () => {
     const items = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']
     render(() => (
       <Combobox.Root items={items} grid virtualized defaultOpen>
@@ -7232,7 +7232,7 @@ describe('audit regressions D6, D7, D9', () => {
     )
   })
 
-  it('d7/d9: canceled input edit does not take query ownership for label refresh or untouched defaultInputValue', () => {
+  it('D7/D9: canceled input edit does not take query ownership for label refresh or untouched defaultInputValue', () => {
     interface OptionItem {
       id: string
       label: string
@@ -7326,7 +7326,7 @@ describe('audit regressions D6, D7, D9', () => {
     expect(defaultInput.value).toBe('ap')
   })
 
-  it('d7/d9: ignored controlled proposal does not arm Escape clear for later programmatic value, while synchronous transform does', async () => {
+  it('D7/D9: ignored controlled proposal does not arm Escape clear for later programmatic value, while synchronous transform does', async () => {
     const [ignoredQuery, setIgnoredQuery] = createSignal('')
     const [transformedQuery, setTransformedQuery] = createSignal('')
     const onIgnoredChange = vi.fn<(val: string, details: unknown) => void>()
@@ -7407,7 +7407,7 @@ describe('audit regressions D6, D7, D9', () => {
     expect(transformedQuery()).toBe('')
   })
 
-  it('d6: partial virtual grid infers stride across unmounted row C (A2 -> B2 -> C2 -> B2) without overstating ragged rows', () => {
+  it('D6: partial virtual grid infers stride across unmounted row C (A2 -> B2 -> C2 -> B2) without overstating ragged rows', () => {
     const highlighted: Array<{ value: unknown; index: number }> = []
     const items = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']
     render(() => (
@@ -7530,7 +7530,7 @@ describe('audit regressions D6, D7, D9', () => {
   })
 
   it.each(['open', 'closed'] as const)(
-    'd8: deferred nested input focuses after keyboard Enter in %s ShadowRoot and preserves outside focus',
+    'D8: deferred nested input focuses after keyboard Enter in %s ShadowRoot and preserves outside focus',
     (mode) => {
       const host = document.createElement('div')
       document.body.append(host)
@@ -7618,7 +7618,7 @@ describe('audit regressions D6, D7, D9', () => {
     },
   )
 
-  it('d7/d9: accepted form reset clears typed ownership even when text is unchanged; canceled reset preserves ownership', () => {
+  it('D7/D9: accepted form reset clears typed ownership even when text is unchanged; canceled reset preserves ownership', () => {
     interface OptionItem {
       id: string
       label: string
@@ -7746,7 +7746,7 @@ describe('audit regressions D6, D7, D9', () => {
     expect(nestedInput.value).toBe('ap')
   })
 
-  it('d6: noncontiguous virtual window (pinned A + mounted C, B unmounted) requests B2 before C2 without premature wrap', () => {
+  it('D6: noncontiguous virtual window (pinned A + mounted C, B unmounted) requests B2 before C2 without premature wrap', () => {
     const highlighted: Array<{ value: unknown; index: number }> = []
     const items = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']
     render(() => (
@@ -7825,7 +7825,7 @@ describe('audit regressions D6, D7, D9', () => {
     expect(highlighted.at(-1)).toEqual({ value: 'B2', index: 4 })
   })
 
-  it('d7/d9: late window reset listener registered after mount cancels reset and preserves typed ownership without discarding newer edits', async () => {
+  it('D7/D9: late window reset listener registered after mount cancels reset and preserves typed ownership without discarding newer edits', async () => {
     interface OptionItem {
       id: string
       label: string
@@ -8056,7 +8056,7 @@ describe('audit regressions D6, D7, D9', () => {
     expect(input.value).toBe('Ch')
   })
 
-  it('f09: avoids scanning disabled tail items on adjacent ArrowDown in virtualized lists', () => {
+  it('F09: avoids scanning disabled tail items on adjacent ArrowDown in virtualized lists', () => {
     let reads = 0
     const rawItems = Array.from({ length: 10_010 }, (_, idx) => ({
       label: `Item ${idx}`,

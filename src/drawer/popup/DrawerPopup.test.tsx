@@ -13,7 +13,7 @@ function mockSize(el: HTMLElement, width: number, height: number) {
   Object.defineProperty(el, 'offsetHeight', { configurable: true, value: height })
 }
 
-describe('drawer.Popup', () => {
+describe('Drawer.Popup', () => {
   describe('prop: id', () => {
     it('uses custom id on the popup and links trigger aria-controls to it', () => {
       render(() => (

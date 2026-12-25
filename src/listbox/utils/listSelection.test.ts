@@ -32,7 +32,7 @@ function createController(options: {
   }
 }
 
-describe('listSelection', () => {
+describe('ListSelection', () => {
   it('preserves pre-selected disabled items when moveTo lands on a disabled item in multiple mode', () => {
     const multipleState = createController({
       items: ['a', 'b', 'c', 'd'],

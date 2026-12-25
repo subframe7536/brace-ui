@@ -78,7 +78,7 @@ describe('<Menu.LinkItem />', () => {
     expect(link.getAttribute('data-highlighted')).toBe('')
   })
 
-  it('f06: activates on Space keydown (with modifiers), does not duplicate on keyup, and preserves native Enter on links', () => {
+  it('F06: activates on Space keydown (with modifiers), does not duplicate on keyup, and preserves native Enter on links', () => {
     const onClick = vi.fn<(e: MouseEvent) => void>((e) => e.preventDefault())
     render(() => (
       <Menu.Root defaultOpen>

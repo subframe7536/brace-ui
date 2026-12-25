@@ -8,7 +8,7 @@ import { Collapsible, CollapsibleRootDataAttributes } from '../index'
 const PANEL_CONTENT = 'This is panel content'
 
 describe('<Collapsible.Root />', () => {
-  describe('aRIA attributes', () => {
+  describe('ARIA attributes', () => {
     it('sets aria-expanded and aria-controls when opening and closing', () => {
       render(() => (
         <Collapsible.Root data-testid="root">
@@ -118,7 +118,7 @@ describe('<Collapsible.Root />', () => {
     })
   })
 
-  describe('baseUIChangeEventDetails', () => {
+  describe('BaseUIChangeEventDetails', () => {
     it('calls onOpenChange with trigger-press reason and trigger element', () => {
       const onOpenChange = vi.fn<(...args: Array<any>) => any>()
       render(() => (

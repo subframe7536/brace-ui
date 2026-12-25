@@ -5,7 +5,7 @@ import { Drawer } from '../index'
 
 afterEach(cleanup)
 
-describe('drawer.Content', () => {
+describe('Drawer.Content', () => {
   it('renders data-drawer-content without adding public swipe-ignore attributes', () => {
     render(() => (
       <Drawer.Root defaultOpen>

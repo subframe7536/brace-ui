@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { Select } from '../index'
 
-describe('select.Icon', () => {
+describe('Select.Icon', () => {
   it('renders default indicator, custom children, and data-popup-open state', () => {
     render(() => (
       <Select.Root>

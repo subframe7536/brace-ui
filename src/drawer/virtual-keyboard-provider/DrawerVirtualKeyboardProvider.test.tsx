@@ -637,7 +637,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     })
   })
 
-  describe('visualViewport inset calculation', () => {
+  describe('VisualViewport inset calculation', () => {
     it('sets --drawer-keyboard-inset when a keyboard input is focused and visualViewport shrinks', () => {
       const inner = mockWindowInnerHeight(800)
       const vv = mockVisualViewport(800)

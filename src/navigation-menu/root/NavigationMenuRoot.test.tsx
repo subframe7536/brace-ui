@@ -2411,7 +2411,7 @@ describe('<NavigationMenu.Root />', () => {
     })
   })
 
-  describe('base UI implementation parity', () => {
+  describe('Base UI implementation parity', () => {
     it('does not call onOpenChangeComplete(true) when opening, only false on close', () => {
       const onOpenChangeComplete = vi.fn<(...args: Array<any>) => any>()
       render(() => <BasicMenu onOpenChangeComplete={onOpenChangeComplete} />)

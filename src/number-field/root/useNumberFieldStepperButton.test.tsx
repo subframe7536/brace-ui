@@ -78,7 +78,7 @@ describe('useNumberFieldStepperButton', () => {
         )
       }
 
-      describe('aRIA attributes', () => {
+      describe('ARIA attributes', () => {
         it(`has the ${label} label`, () => {
           render(() => (
             <NumberField.Root>

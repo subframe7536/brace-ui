@@ -76,7 +76,7 @@ function MiniCalendar(props: Calendar.Root.Props) {
 }
 
 describe('extension components audit regressions (R01–R25)', () => {
-  describe('r01 & R12: Textarea controlled caret, reset baseline, and dynamic form', () => {
+  describe('R01 & R12: Textarea controlled caret, reset baseline, and dynamic form', () => {
     it('does not clobber caret when typing in the middle of a controlled Textarea', () => {
       const [val, setVal] = createSignal('abcd')
       render(() => (
@@ -154,7 +154,7 @@ describe('extension components audit regressions (R01–R25)', () => {
     })
   })
 
-  describe('r02: Controlled form controls preserve native values on form.reset()', () => {
+  describe('R02: Controlled form controls preserve native values on form.reset()', () => {
     it('preserves controlled Calendar, Rating, and SegmentedControl values on form.reset()', () => {
       render(() => (
         <form data-testid="ctrl-form">
@@ -188,7 +188,7 @@ describe('extension components audit regressions (R01–R25)', () => {
     })
   })
 
-  describe('r03, R07–R11: Calendar required, readOnly Escape, minView, dynamic mode, locale & aria-label', () => {
+  describe('R03, R07–R11: Calendar required, readOnly Escape, minView, dynamic mode, locale & aria-label', () => {
     it('participates in native required constraint validation when empty', () => {
       render(() => (
         <form data-testid="cal-req-form">
@@ -276,14 +276,14 @@ describe('extension components audit regressions (R01–R25)', () => {
     })
   })
 
-  describe('r04 & R14: FileField mixed accept dragover', () => {
+  describe('R04 & R14: FileField mixed accept dragover', () => {
     it('does not falsely reject dragged MIME types when accept contains extension tokens', () => {
       expect(matchesDraggedItemType('text/csv', ['.csv', 'image/*'])).toBe(true)
       expect(matchesDraggedItemType('text/csv', ['image/*'])).toBe(false)
     })
   })
 
-  describe('r05 & R15: Stepper async validation staleness and single validation in auto mode', () => {
+  describe('R05 & R15: Stepper async validation staleness and single validation in auto mode', () => {
     it('does not commit a step that becomes disabled while validateStep is pending', async () => {
       let resolveValidation!: (ok: boolean) => void
       const [secondDisabled, setSecondDisabled] = createSignal(false)
@@ -350,7 +350,7 @@ describe('extension components audit regressions (R01–R25)', () => {
     })
   })
 
-  describe('r06 & R25: Rating disabled keyboard skip and half-star accessible name', () => {
+  describe('R06 & R25: Rating disabled keyboard skip and half-star accessible name', () => {
     it('skips disabled items during keyboard navigation', () => {
       render(() => (
         <Rating.Root count={3} defaultValue={1}>
@@ -389,7 +389,7 @@ describe('extension components audit regressions (R01–R25)', () => {
     })
   })
 
-  describe('r13: SegmentedControl focusout, single tab stop, and nameless required', () => {
+  describe('R13: SegmentedControl focusout, single tab stop, and nameless required', () => {
     it('clears data-focused and runs Field onBlur validation when focus leaves group', () => {
       const validate = vi.fn<() => string>(() => 'err')
       render(() => (
@@ -436,7 +436,7 @@ describe('extension components audit regressions (R01–R25)', () => {
     })
   })
 
-  describe('r18 & R19: Resizable dynamic constraints and partial layout', () => {
+  describe('R18 & R19: Resizable dynamic constraints and partial layout', () => {
     it('enforces dynamically raised min in uncontrolled mode', () => {
       const [min, setMin] = createSignal(20)
       render(() => (
@@ -471,7 +471,7 @@ describe('extension components audit regressions (R01–R25)', () => {
     })
   })
 
-  describe('r20–R23: Tree sync throw retry, pending expand cancel, same-turn check, virtualized tab stop', () => {
+  describe('R20–R23: Tree sync throw retry, pending expand cancel, same-turn check, virtualized tab stop', () => {
     it('allows retrying loadChildren after a synchronous throw', async () => {
       let calls = 0
       const loadChildren = vi.fn<
@@ -607,7 +607,7 @@ describe('extension components audit regressions (R01–R25)', () => {
     })
   })
 
-  describe('r23 & R24: Pagination and Carousel synchronous double-step & undefined href fallback', () => {
+  describe('R23 & R24: Pagination and Carousel synchronous double-step & undefined href fallback', () => {
     it('preserves both steps when Pagination next() is called twice in the same turn', () => {
       let actions!: Pagination.Root.Actions
       const onPageChange = vi.fn<(...args: Array<any>) => void>()
@@ -675,7 +675,7 @@ describe('extension components audit regressions (R01–R25)', () => {
     })
   })
 
-  describe('pR #90 review follow-ups', () => {
+  describe('PR #90 review follow-ups', () => {
     it('preserves same-name FileFields and sibling inputs in FormData immediately after form.reset()', () => {
       const f1 = new File(['alpha'], 'a.txt', { type: 'text/plain' })
       const f2 = new File(['beta'], 'b.txt', { type: 'text/plain' })

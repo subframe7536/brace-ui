@@ -22,7 +22,7 @@ function TestProgress(props: ProgressRoot.Props) {
 }
 
 describe('<Progress.Root />', () => {
-  describe('aRIA attributes', () => {
+  describe('ARIA attributes', () => {
     it('sets the correct ARIA attributes', () => {
       render(() => <TestProgress value={30} />)
 

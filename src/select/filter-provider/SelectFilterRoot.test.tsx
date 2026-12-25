@@ -953,7 +953,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
     })
   })
 
-  describe('ime composition handling', () => {
+  describe('IME composition handling', () => {
     it('defers filtering during IME composition and commits on compositionEnd', () => {
       const onFilterChange = vi.fn<(...args: Array<any>) => any>()
       renderFilterSelect({ onFilterChange })
@@ -1001,7 +1001,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
     })
   })
 
-  describe('select.Input attributes, focus, and highlight ring', () => {
+  describe('Select.Input attributes, focus, and highlight ring', () => {
     it('sets searchbox role, search inputmode, autocomplete off, spellcheck false, and detached form attribute', () => {
       renderFilterSelect()
       flush()
@@ -1089,7 +1089,7 @@ describe('<Select.FilterProvider /> (SelectFilterRoot)', () => {
     })
   })
 
-  describe('select.Clear behavior', () => {
+  describe('Select.Clear behavior', () => {
     it('is hidden when query is empty and shown when query is non-empty', () => {
       renderFilterSelect()
       flush()

@@ -6,7 +6,7 @@ import { REASONS } from '../../internals/reasons'
 import { Popover } from '../../popover'
 import { Dialog } from '../index'
 
-describe('dialog.Root detached triggers and handle', () => {
+describe('Dialog.Root detached triggers and handle', () => {
   it('opens and closes a dialog from detached triggers with distinct payloads', () => {
     const handle = Dialog.createHandle<string>()
 

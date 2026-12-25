@@ -31,9 +31,14 @@ export default subfLint(
     },
   },
   {
-    // Tests read signals outside any reactive owner on purpose to assert settled state.
+    // Tests read signals outside any reactive owner on purpose to assert settled state,
+    // and test titles keep proper casing for acronyms (SSR, ARIA), component names, and IDs.
     files: ['**/*.test.{ts,tsx}'],
-    rules: { 'subf/solid-reactivity': 'off' },
+    plugins: ['vitest'],
+    rules: {
+      'subf/solid-reactivity': 'off',
+      'vitest/prefer-lowercase-title': 'off',
+    },
   },
   {
     // AGENTS.md: `mergeClass` / `mergeStyles` in `internals/utils.ts` are private to `<Render>`.

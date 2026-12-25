@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Dialog } from '../index'
 
-describe('dialog.Close', () => {
+describe('Dialog.Close', () => {
   describe('prop: disabled', () => {
     it('disables the button', () => {
       const handleOpenChange = vi.fn<(...args: Array<any>) => any>()

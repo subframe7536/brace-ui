@@ -46,7 +46,7 @@ const toValidatedNumber = (value: number | null, options: ValidateOptions) =>
     options.previousValue === undefined ? undefined : (options.steps ?? 1),
   )
 
-describe('numberField validate', () => {
+describe('NumberField validate', () => {
   describe('hasNumberFormatRoundingOptions', () => {
     it('detects rounding options in Intl.NumberFormatOptions', () => {
       expect(hasNumberFormatRoundingOptions(undefined)).toBe(false)

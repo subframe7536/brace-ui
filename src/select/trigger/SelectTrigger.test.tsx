@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Select } from '../index'
 
-describe('select.Trigger', () => {
+describe('Select.Trigger', () => {
   it('throws a descriptive error when rendered outside <Select.Root>', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 

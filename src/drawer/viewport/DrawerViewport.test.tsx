@@ -198,7 +198,7 @@ function touchSwipe(
   }
 }
 
-describe('drawer.Viewport', () => {
+describe('Drawer.Viewport', () => {
   describe('rendering, attributes, and props', () => {
     it('renders role="presentation" and data-open when open', () => {
       render(() => (

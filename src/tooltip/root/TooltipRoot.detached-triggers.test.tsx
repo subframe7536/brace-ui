@@ -560,7 +560,7 @@ describe('<Tooltip.Root /> detached triggers', () => {
 })
 
 describe('audit regressions C7 & C8: Tooltip hover cancel, canceled switch, and openWithPayload', () => {
-  it('c7: actionsRef.close() and handle.close() cancel pending delayed hover open', () => {
+  it('C7: actionsRef.close() and handle.close() cancel pending delayed hover open', () => {
     vi.useFakeTimers()
     try {
       const handle = Tooltip.createHandle()
@@ -603,7 +603,7 @@ describe('audit regressions C7 & C8: Tooltip hover cancel, canceled switch, and 
     }
   })
 
-  it('c8: canceling trigger B switch preserves trigger A payload, and openWithPayload clears previous trigger association', () => {
+  it('C8: canceling trigger B switch preserves trigger A payload, and openWithPayload clears previous trigger association', () => {
     const handle = Tooltip.createHandle<string>()
     render(() => (
       <div>

@@ -801,7 +801,7 @@ describe('<Toast.Viewport />', () => {
     })
   })
 
-  describe('f6 hotkey & focus guards', () => {
+  describe('F6 hotkey & focus guards', () => {
     it('moves focus to viewport on F6 and restores previous focus on second F6', () => {
       const { manager, viewport, outsideBtn } = renderViewport()
       manager.add({ id: 'f6', title: 'Hotkey' })

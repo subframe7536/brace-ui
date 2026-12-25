@@ -10,7 +10,7 @@ afterEach(() => {
   cleanup()
 })
 
-describe('popover.Root detached triggers', () => {
+describe('Popover.Root detached triggers', () => {
   it('opens from detached triggers with distinct payloads', () => {
     const handle = Popover.createHandle<{ label: string }>()
 
@@ -825,7 +825,7 @@ describe('popover.Root detached triggers', () => {
 })
 
 describe('audit regressions C7 & C8: Popover hover cancel and undefined payload clearing', () => {
-  it('c7: actionsRef.close() and handle.close() cancel pending delayed hover open', () => {
+  it('C7: actionsRef.close() and handle.close() cancel pending delayed hover open', () => {
     vi.useFakeTimers()
     try {
       const handle = Popover.createHandle()
@@ -870,7 +870,7 @@ describe('audit regressions C7 & C8: Popover hover cancel and undefined payload 
     }
   })
 
-  it('c8: clicking trigger B without payload clears previous trigger A payload', () => {
+  it('C8: clicking trigger B without payload clears previous trigger A payload', () => {
     const handle = Popover.createHandle<string>()
     render(() => (
       <div>

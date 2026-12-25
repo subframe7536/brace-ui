@@ -1843,7 +1843,7 @@ describe('<CheckboxGroup />', () => {
     })
   })
 
-  describe('base UI v1.10.0 logical vs projected form value parity', () => {
+  describe('Base UI v1.10.0 logical vs projected form value parity', () => {
     it('passes logical value to validate 1st arg across imperative actionsRef.validate(), and keeps raw value without Form context', () => {
       const validateNoForm = vi.fn<(val: unknown, formValues: Record<string, unknown>) => null>(
         () => null,

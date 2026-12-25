@@ -721,7 +721,7 @@ describe('<ContextMenu.Trigger />', () => {
       expect(screen.queryByRole('menu')).toBeNull()
     })
 
-    it('f10: closes ContextMenu on outside mouseup inside a same-origin iframe and cleans up on unmount', () => {
+    it('F10: closes ContextMenu on outside mouseup inside a same-origin iframe and cleans up on unmount', () => {
       vi.useFakeTimers()
       try {
         const iframe = document.createElement('iframe')
@@ -774,7 +774,7 @@ describe('<ContextMenu.Trigger />', () => {
     })
   })
 
-  it('f05: macOS right-click drag-release activates item once when cursor moved, and non-macOS ignores right-button mouseup', () => {
+  it('F05: macOS right-click drag-release activates item once when cursor moved, and non-macOS ignores right-button mouseup', () => {
     const platformDescriptor = Object.getOwnPropertyDescriptor(navigator, 'platform')
     const setPlatform = (val: string) => {
       Object.defineProperty(navigator, 'platform', { value: val, configurable: true })

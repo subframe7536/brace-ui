@@ -74,7 +74,7 @@ function createTouchEvent(
   return event
 }
 
-describe('drawer.SwipeArea', () => {
+describe('Drawer.SwipeArea', () => {
   describe('attributes and default direction', () => {
     it('sets role="presentation" and aria-hidden="true"', () => {
       render(() => (

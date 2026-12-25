@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { Field } from '../../field'
 import { Select } from '../index'
 
-describe('select.Label', () => {
+describe('Select.Label', () => {
   it('reflects field validity attributes and prevents text selection on double click', () => {
     render(() => (
       <Field.Root invalid>

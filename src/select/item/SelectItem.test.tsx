@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { userClick } from '../../test-util/user-click'
 import { Select } from '../index'
 
-describe('select.Item', () => {
+describe('Select.Item', () => {
   describe('rendering and ARIA attributes', () => {
     it('renders role="option" with aria-selected reflecting selection state', () => {
       render(() => (

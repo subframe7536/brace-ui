@@ -265,7 +265,7 @@ describe('composite navigation', () => {
   })
 })
 
-describe('shadowRoot and same-origin iframe parity (F10)', () => {
+describe('ShadowRoot and same-origin iframe parity (F10)', () => {
   it('navigates composite items inside a ShadowRoot', () => {
     const host = document.createElement('div')
     document.body.append(host)

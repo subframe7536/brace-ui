@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { Dialog } from '../index'
 
-describe('dialog.Viewport', () => {
+describe('Dialog.Viewport', () => {
   it('renders only when the dialog is mounted by default', () => {
     function App() {
       const [open, setOpen] = createSignal(false)

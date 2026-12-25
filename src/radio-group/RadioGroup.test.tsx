@@ -1705,7 +1705,7 @@ describe('<RadioGroup />', () => {
   })
 
   describe('audit regressions (E8, E9)', () => {
-    it('e8: passes logical selection to validate 1st arg and eligible null to formValues when selected radio is disabled', () => {
+    it('E8: passes logical selection to validate 1st arg and eligible null to formValues when selected radio is disabled', () => {
       const validate = vi.fn<(val: unknown, formValues: Record<string, unknown>) => string | null>(
         (_val, formValues) => (formValues.choice ? null : 'Required'),
       )
@@ -1731,7 +1731,7 @@ describe('<RadioGroup />', () => {
       expect(onFormSubmit).not.toHaveBeenCalled()
     })
 
-    it('e9: clears data-focused and fires onBlur + Field.validate(onBlur) when focusout leaves the group', () => {
+    it('E9: clears data-focused and fires onBlur + Field.validate(onBlur) when focusout leaves the group', () => {
       const validate = vi.fn<() => string>(() => 'Group error')
       const onBlur = vi.fn<() => void>()
       render(() => (
@@ -1772,7 +1772,7 @@ describe('<RadioGroup />', () => {
       expect(screen.getByTestId('err').textContent).toBe('Group error')
     })
 
-    it('e8: blocks submit on required RadioGroup when only a disabled radio (or disabled fieldset radio) is checked', () => {
+    it('E8: blocks submit on required RadioGroup when only a disabled radio (or disabled fieldset radio) is checked', () => {
       const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
       const { container } = render(() => (
         <Form onFormSubmit={onFormSubmit}>
@@ -1819,7 +1819,7 @@ describe('<RadioGroup />', () => {
       expect(new FormData(form).get('tier')).toBe('team')
     })
 
-    it('e8 negative control: does not block submit when entire required RadioGroup is disabled', () => {
+    it('E8 negative control: does not block submit when entire required RadioGroup is disabled', () => {
       const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
       const { container } = render(() => (
         <Form onFormSubmit={onFormSubmit}>
@@ -1838,7 +1838,7 @@ describe('<RadioGroup />', () => {
       expect(onFormSubmit).toHaveBeenCalledTimes(1)
     })
 
-    it('e8: blocks standalone native form validity when required RadioGroup only has a disabled radio selected', () => {
+    it('E8: blocks standalone native form validity when required RadioGroup only has a disabled radio selected', () => {
       const { container } = render(() => (
         <form data-testid="native-form">
           <RadioGroup name="plan" defaultValue="locked" required>
@@ -1861,7 +1861,7 @@ describe('<RadioGroup />', () => {
       expect(new FormData(form).get('plan')).toBe('pro')
     })
 
-    it('e9: onBlur preventBaseUIHandler prevents validation, and onFocusOut preventBaseUIHandler still delivers onBlur once', () => {
+    it('E9: onBlur preventBaseUIHandler prevents validation, and onFocusOut preventBaseUIHandler still delivers onBlur once', () => {
       const validateBlur = vi.fn<() => string>(() => 'Blur error')
       const onBlurPrevent = vi.fn<(e: FocusEvent & { preventBaseUIHandler?: () => void }) => void>(
         (e) => {
@@ -1928,7 +1928,7 @@ describe('<RadioGroup />', () => {
       expect(validateFocusOut).not.toHaveBeenCalled()
     })
 
-    it('e8: clears sticky custom error on barred fieldset radio when another enabled radio is selected and tracks raw fieldset eligibility without clobbering consumer errors', async () => {
+    it('E8: clears sticky custom error on barred fieldset radio when another enabled radio is selected and tracks raw fieldset eligibility without clobbering consumer errors', async () => {
       const { container } = render(() => (
         <form data-testid="raw-fieldset-form">
           <RadioGroup name="r" defaultValue="a" required>
@@ -1982,7 +1982,7 @@ describe('<RadioGroup />', () => {
       expect(form.checkValidity()).toBe(false)
     })
 
-    it('e8: preserves consumer custom error set on B while B fieldset is barred, after selecting C and re-enabling B', async () => {
+    it('E8: preserves consumer custom error set on B while B fieldset is barred, after selecting C and re-enabling B', async () => {
       const { container } = render(() => (
         <form data-testid="barred-consumer-form">
           <RadioGroup name="r" defaultValue="a" required>
@@ -2085,7 +2085,7 @@ describe('<RadioGroup />', () => {
     })
   })
 
-  describe('base UI v1.10.0 logical vs projected form value & inputRef parity (F20)', () => {
+  describe('Base UI v1.10.0 logical vs projected form value & inputRef parity (F20)', () => {
     it('returns null (not raw defaultValue) when inside Form with empty registry or no eligible radios, and keeps raw ?? null without Form', () => {
       const onFormSubmit = vi.fn<(values: Record<string, unknown>) => void>()
       const validateForm = vi.fn<(val: unknown, formValues: Record<string, unknown>) => null>(
@@ -2208,7 +2208,7 @@ describe('<RadioGroup />', () => {
       }
     })
 
-    it('f20 inputRef prefers checked enabled, else first enabled, else null when all disabled, and updates on dynamic enable', () => {
+    it('F20 inputRef prefers checked enabled, else first enabled, else null when all disabled, and updates on dynamic enable', () => {
       const [disabledA, setDisabledA] = createSignal(true)
       const [disabledB, setDisabledB] = createSignal(true)
       let currentInput: HTMLInputElement | null = null
@@ -2245,7 +2245,7 @@ describe('<RadioGroup />', () => {
       expect(currentInput).toBeNull()
     })
 
-    it('f20 inputRef detaches old callback (cleanup or null) when callback changes, switches radios, and unmounts', () => {
+    it('F20 inputRef detaches old callback (cleanup or null) when callback changes, switches radios, and unmounts', () => {
       const cleanupA = vi.fn<() => void>()
       const refA = vi.fn<(el: HTMLInputElement | null) => () => void>(() => cleanupA)
       const refB = vi.fn<(el: HTMLInputElement | null) => void>()
@@ -2284,7 +2284,7 @@ describe('<RadioGroup />', () => {
       expect(refB).toHaveBeenLastCalledWith(null)
     })
 
-    it('f20 inputRef works with native button radios and external form attribute', () => {
+    it('F20 inputRef works with native button radios and external form attribute', () => {
       let currentInput: HTMLInputElement | null = null
       render(() => (
         <>

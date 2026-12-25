@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { Combobox } from '../../index'
 
-describe('combobox.useFilter', () => {
+describe('Combobox.useFilter', () => {
   it('uses default options when called without arguments', () => {
     const filter = Combobox.useFilter()
     expect(filter.contains('Pineapple', 'apple')).toBe(true)

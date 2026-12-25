@@ -7,7 +7,7 @@ import type { DrawerRootActions, DrawerRootChangeEventDetails } from '../index'
 
 afterEach(cleanup)
 
-describe('drawer.Root', () => {
+describe('Drawer.Root', () => {
   describe('uncontrolled open/close', () => {
     it('opens and closes uncontrolled via Trigger, Close, Escape, and outside press', () => {
       render(() => (
@@ -1275,7 +1275,7 @@ describe('audit regression F13: modal Drawer backdrop closes on click, not point
     expect(screen.queryByTestId('popup')).toBeNull()
   })
 
-  it('f13: stays open on backdrop-to-popup drag and popup-to-backdrop drag, while closing on normal full click', () => {
+  it('F13: stays open on backdrop-to-popup drag and popup-to-backdrop drag, while closing on normal full click', () => {
     render(() => (
       <Drawer.Root defaultOpen modal>
         <Drawer.Portal>

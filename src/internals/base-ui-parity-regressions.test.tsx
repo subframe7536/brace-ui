@@ -28,8 +28,8 @@ import { Toggle } from '../toggle'
 import { ToggleGroup } from '../toggle-group'
 import { Toolbar } from '../toolbar'
 
-describe('base UI behavioral parity regressions (F01–F15)', () => {
-  describe('f01: RadioGroup native input sync on cancel / controlled rejection', () => {
+describe('Base UI behavioral parity regressions (F01–F15)', () => {
+  describe('F01: RadioGroup native input sync on cancel / controlled rejection', () => {
     it('restores native radio checked state when controlled value does not update', () => {
       render(() => (
         <RadioGroup name="plan" value="a">
@@ -75,7 +75,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f02: Required form validation for Select, Combobox, and Autocomplete', () => {
+  describe('F02: Required form validation for Select, Combobox, and Autocomplete', () => {
     it('blocks Form submission when required Select is empty and allows when filled', () => {
       const onFormSubmit = vi.fn<(...args: Array<any>) => any>()
       render(() => (
@@ -161,7 +161,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f03: Form reset restores Select, Combobox, and NumberField defaults', () => {
+  describe('F03: Form reset restores Select, Combobox, and NumberField defaults', () => {
     it('resets NumberField and Select to default values on form.reset()', () => {
       render(() => (
         <form data-testid="reset-form">
@@ -209,7 +209,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f04 & F05: Select form serialization & hidden input accessibility/autofill', () => {
+  describe('F04 & F05: Select form serialization & hidden input accessibility/autofill', () => {
     it('serializes Select multiple values as repeated entries and omits empty selection', () => {
       const items = [
         { id: '1', label: 'One' },
@@ -273,7 +273,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f06: Select ArrowUp last item & closed focus typeahead', () => {
+  describe('F06: Select ArrowUp last item & closed focus typeahead', () => {
     it('opens to last item on ArrowUp with list-navigation reason', () => {
       const onOpenChange = vi.fn<(...args: Array<any>) => any>()
       render(() => (
@@ -334,7 +334,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f07: Combobox & Autocomplete keyboard parity & positioner align', () => {
+  describe('F07: Combobox & Autocomplete keyboard parity & positioner align', () => {
     it('combobox ArrowDown opens and highlights first item, Space selects when empty, Shift+Enter ignored, closed Escape clears', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       render(() => (
@@ -425,7 +425,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f08: IME Escape does not dismiss overlays', () => {
+  describe('F08: IME Escape does not dismiss overlays', () => {
     it('ignores Escape during active IME composition on Dialog', () => {
       const onOpenChange = vi.fn<(...args: Array<any>) => any>()
       render(() => (
@@ -447,7 +447,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f09: Menu disabled item focus & canceled Escape focus retention', () => {
+  describe('F09: Menu disabled item focus & canceled Escape focus retention', () => {
     it('focuses disabled menu items on ArrowDown and retains focus when Escape is canceled', async () => {
       render(() => (
         <Menu.Root
@@ -489,7 +489,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f10: Tabs disabled focus, Menubar roving tabindex, Accordion arrow keys', () => {
+  describe('F10: Tabs disabled focus, Menubar roving tabindex, Accordion arrow keys', () => {
     it('focuses disabled tab without activating it', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       render(() => (
@@ -561,7 +561,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f11: NumberField stepper pointerdown preventDefault', () => {
+  describe('F11: NumberField stepper pointerdown preventDefault', () => {
     it('prevents default on mouse pointerdown even when stepper is disabled', () => {
       render(() => (
         <NumberField.Root defaultValue={10} max={10}>
@@ -578,7 +578,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f12: Button Space defaultPrevented, composite Space keydown, disabled Switch/Checkbox tabindex', () => {
+  describe('F12: Button Space defaultPrevented, composite Space keydown, disabled Switch/Checkbox tabindex', () => {
     it('activates Toolbar.Button and Toggle inside ToggleGroup on Space keydown', () => {
       const onToolbarClick = vi.fn<(...args: Array<any>) => any>()
       const onGroupChange = vi.fn<(...args: Array<any>) => any>()
@@ -629,7 +629,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f13: Dialog & Popover defaultOpen focus restore & Close trigger details', () => {
+  describe('F13: Dialog & Popover defaultOpen focus restore & Close trigger details', () => {
     it('restores focus to sole trigger when defaultOpen Dialog closes and passes trigger on close-press', () => {
       const onDialogOpenChange = vi.fn<(...args: Array<any>) => any>()
       render(() => (
@@ -681,7 +681,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('f15: DOM parity attributes (NavigationMenu, OTPField, ScrollArea)', () => {
+  describe('F15: DOM parity attributes (NavigationMenu, OTPField, ScrollArea)', () => {
     it('exposes data-open on NavigationMenu Root/List, data-length on OTPField, and omits hidden on keepMounted Scrollbar', () => {
       render(() => (
         <div>
@@ -715,8 +715,8 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('pR #88 review follow-up parity regressions', () => {
-    it('f03: Combobox native Reset button click keeps UI and FormData aligned at defaultValue', async () => {
+  describe('PR #88 review follow-up parity regressions', () => {
+    it('F03: Combobox native Reset button click keeps UI and FormData aligned at defaultValue', async () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       let formEl: HTMLFormElement | undefined
       render(() => (
@@ -770,7 +770,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(new FormData(formEl).get('choice')).toBe('Alpha')
     })
 
-    it('f05: canceling autofill on Select and Combobox preserves original FormData value', () => {
+    it('F05: canceling autofill on Select and Combobox preserves original FormData value', () => {
       let selectForm: HTMLFormElement | undefined
       let comboboxForm: HTMLFormElement | undefined
       render(() => (
@@ -850,7 +850,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(new FormData(comboboxForm).get('letter')).toBe('Alpha')
     })
 
-    it('f05: unfocused Select without items prop force-mounts options to match autofill', () => {
+    it('F05: unfocused Select without items prop force-mounts options to match autofill', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       let formEl: HTMLFormElement | undefined
       render(() => (
@@ -888,7 +888,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(new FormData(formEl).get('country')).toBe('US')
     })
 
-    it('f07: Autocomplete renders hidden companion input (preventing single-input implicit submit) and Combobox End keeps highlight', () => {
+    it('F07: Autocomplete renders hidden companion input (preventing single-input implicit submit) and Combobox End keeps highlight', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       let autoForm: HTMLFormElement | undefined
       render(() => (
@@ -943,7 +943,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       )
     })
 
-    it('f05/f06/f09: Combobox.Root.inputRef targets named hidden input, Select closed typeahead uses reason none, and Menu Escape passes details.trigger', () => {
+    it('F05/F06/F09: Combobox.Root.inputRef targets named hidden input, Select closed typeahead uses reason none, and Menu Escape passes details.trigger', () => {
       let cbInputRef: HTMLInputElement | null = null
       const onSelectChange = vi.fn<(...args: Array<any>) => any>()
       const onMenuOpenChange = vi.fn<(...args: Array<any>) => any>()
@@ -1024,7 +1024,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(document.activeElement).toBe(menuItem)
     })
 
-    it('p2: unfocused Combobox without items prop force-mounts Portal options to match autofill', () => {
+    it('P2: unfocused Combobox without items prop force-mounts Portal options to match autofill', () => {
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       let formEl: HTMLFormElement | undefined
       render(() => (
@@ -1064,7 +1064,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(screen.getByTestId('lazy-cb-positioner').hasAttribute('hidden')).toBe(true)
     })
 
-    it('p2: Autocomplete with submit button allows Enter submit when no item is highlighted and blocks submit when an item is highlighted', () => {
+    it('P2: Autocomplete with submit button allows Enter submit when no item is highlighted and blocks submit when an item is highlighted', () => {
       const onOpenChange = vi.fn<(...args: Array<any>) => any>()
       const onValueChange = vi.fn<(...args: Array<any>) => any>()
       render(() => (
@@ -1166,7 +1166,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       )
     })
   })
-  describe('f14: uncontrolled input cancel and native form reset parity', () => {
+  describe('F14: uncontrolled input cancel and native form reset parity', () => {
     it('keeps uncontrolled Input and Field.Control value and dirty/filled state when onValueChange calls details.cancel()', () => {
       const validate = vi.fn<(...args: Array<any>) => any>(() => null)
       render(() => (
@@ -1372,8 +1372,8 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
     })
   })
 
-  describe('p1/p2 review fixes: form validation, array select, popup autocomplete, autofill, reset, and IME', () => {
-    it('p1 #2: required Combobox validates hidden selection input instead of visible search input', () => {
+  describe('P1/P2 review fixes: form validation, array select, popup autocomplete, autofill, reset, and IME', () => {
+    it('P1 #2: required Combobox validates hidden selection input instead of visible search input', () => {
       let formEl: HTMLFormElement | undefined
       render(() => (
         <form
@@ -1447,7 +1447,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(form2!.checkValidity()).toBe(true)
     })
 
-    it('p1 #2: required multiple Combobox and Form integration avoid double validation', () => {
+    it('P1 #2: required multiple Combobox and Form integration avoid double validation', () => {
       let nativeForm: HTMLFormElement | undefined
       render(() => (
         <Form
@@ -1474,7 +1474,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(nativeForm!.checkValidity()).toBe(true)
     })
 
-    it('p2 #3: Select single array value serializes, updates, resets, and cancels reset properly', () => {
+    it('P2 #3: Select single array value serializes, updates, resets, and cancels reset properly', () => {
       type Pair = [number, number]
       const a: Pair = [1, 2]
       const b: Pair = [3, 4]
@@ -1544,7 +1544,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(new FormData(formEl).get('pair')).toBe('1,2')
     })
 
-    it('p2 #4 & #7: Autocomplete popup input delegates form ownership to hidden input without duplicate names', () => {
+    it('P2 #4 & #7: Autocomplete popup input delegates form ownership to hidden input without duplicate names', () => {
       let formEl: HTMLFormElement | undefined
       render(() => (
         <form
@@ -1592,7 +1592,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(new FormData(formEl).getAll('city')).toEqual(['Tokyo'])
     })
 
-    it('p2 #7: Combobox autoComplete attaches to hidden submission input, while inline Autocomplete attaches to visible input', () => {
+    it('P2 #7: Combobox autoComplete attaches to hidden submission input, while inline Autocomplete attaches to visible input', () => {
       let formEl: HTMLFormElement | undefined
       render(() => (
         <form
@@ -1628,7 +1628,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(formEl!.querySelectorAll('input[name="street"]')).toHaveLength(1)
     })
 
-    it('p2 #5: Select & Combobox deduplicate autofill input+change pairs and preserve FormData on controlled decline without cancel()', () => {
+    it('P2 #5: Select & Combobox deduplicate autofill input+change pairs and preserve FormData on controlled decline without cancel()', () => {
       const onSelectChange = vi.fn<(...args: Array<any>) => any>()
       const onComboChange = vi.fn<(...args: Array<any>) => any>()
       let formEl: HTMLFormElement | undefined
@@ -1697,7 +1697,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(screen.getByTestId<HTMLInputElement>('cb-af-input').value).toBe('Alpha')
     })
 
-    it('p2 #5: Combobox autofill with popup search input updates selection without overwriting popup query', () => {
+    it('P2 #5: Combobox autofill with popup search input updates selection without overwriting popup query', () => {
       let formEl: HTMLFormElement | undefined
       render(() => (
         <form
@@ -1733,7 +1733,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(visible.value).toBe('')
     })
 
-    it('p2 #6: Combobox derived single-select keeps displayed text synced when value reset is canceled', () => {
+    it('P2 #6: Combobox derived single-select keeps displayed text synced when value reset is canceled', () => {
       let cancelReset = false
       let formEl: HTMLFormElement | undefined
 
@@ -1794,7 +1794,7 @@ describe('base UI behavioral parity regressions (F01–F15)', () => {
       expect(new FormData(formEl).get('derived_cb')).toBe('Alpha')
     })
 
-    it('p2 #8: ComboboxInput Home/End does not throw on type="email" or type="number" inputs', () => {
+    it('P2 #8: ComboboxInput Home/End does not throw on type="email" or type="number" inputs', () => {
       render(() => (
         <>
           <Combobox.Root items={['a@b.com', 'c@d.com']}>
