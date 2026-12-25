@@ -16,6 +16,7 @@ export interface SliderRootContextValue {
    * The index of the most recently interacted thumb.
    */
   lastUsedThumbIndex: Accessor<number>
+  controlElement: Accessor<HTMLElement | null>
   getControlElement: () => HTMLElement | null
   setControlElement: (element: HTMLElement | null) => void
   /**

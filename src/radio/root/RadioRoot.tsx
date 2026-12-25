@@ -169,14 +169,8 @@ export function RadioRoot<Value = any>(props: RadioRootProps<Value>): JSX.Elemen
   createEffect(
     () => [inputElement(), checked()] as const,
     ([el, isChecked]) => {
-      if (!el) {
-        return
-      }
-      if (el.defaultChecked !== isChecked) {
+      if (el && el.defaultChecked !== isChecked) {
         el.defaultChecked = isChecked
-      }
-      if (el.checked !== isChecked) {
-        el.checked = isChecked
       }
     },
   )

@@ -189,13 +189,8 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   createEffect(
     () => ({ el: inputElement(), def: String(thumbValue()) }),
     ({ el, def }) => {
-      if (el) {
-        if (el.defaultValue !== def) {
-          el.defaultValue = def
-        }
-        if (el.value !== def) {
-          el.value = def
-        }
+      if (el && el.defaultValue !== def) {
+        el.defaultValue = def
       }
     },
   )
@@ -247,30 +242,24 @@ export function SliderThumb(props: SliderThumbProps): JSX.Element {
   )
 
   createEffect(
-    () => (root.inset() ? thumbElement() : null),
-    (thumb) => {
+    () => (root.inset() ? { thumb: thumbElement(), control: root.controlElement() } : null),
+    (els) => {
+      const thumb = els?.thumb
       if (!thumb) {
         return
       }
-      let active = true
-      let observer: ResizeObserver | undefined
-      queueMicrotask(() => {
-        if (!active) {
-          return
-        }
+      updateInsetPosition()
+      const control = els.control
+      if (typeof ResizeObserver !== 'function' || !control) {
+        return
+      }
+      const observer = new ResizeObserver(() => {
         updateInsetPosition()
-        const control = root.getControlElement()
-        if (typeof ResizeObserver === 'function' && control) {
-          observer = new ResizeObserver(() => {
-            updateInsetPosition()
-          })
-          observer.observe(control)
-          observer.observe(thumb)
-        }
       })
+      observer.observe(control)
+      observer.observe(thumb)
       return () => {
-        active = false
-        observer?.disconnect()
+        observer.disconnect()
       }
     },
   )

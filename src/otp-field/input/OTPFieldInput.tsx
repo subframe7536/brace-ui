@@ -105,17 +105,6 @@ export function OTPFieldInput(props: OTPFieldInputProps): JSX.Element {
   const inheritedLabel = (): string | JSX.RemoveAttribute =>
     (props['aria-labelledby'] || undefined) ?? root.inputAriaLabelledBy()
 
-  // Keep DOM input value synchronized with displayedValue (including when invalid chars are rejected
-  // or a change is canceled).
-  createEffect(
-    () => [displayedValue(), inputElement()] as const,
-    ([val, el]) => {
-      if (el && el.value !== val) {
-        el.value = val
-      }
-    },
-  )
-
   let lastHandledInputEvent: Event | null = null
 
   function commitValue(

@@ -227,14 +227,8 @@ export function SwitchRoot(props: SwitchRootProps): JSX.Element {
   createEffect(
     () => [checked(), inputElement()] as const,
     ([isChecked, el]) => {
-      if (!el) {
-        return
-      }
-      if (el.defaultChecked !== isChecked) {
+      if (el && el.defaultChecked !== isChecked) {
         el.defaultChecked = isChecked
-      }
-      if (el.checked !== isChecked) {
-        el.checked = isChecked
       }
     },
   )

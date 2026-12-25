@@ -366,9 +366,6 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
         if (el.defaultChecked !== isChecked) {
           el.defaultChecked = isChecked
         }
-        if (el.checked !== isChecked) {
-          el.checked = isChecked
-        }
         el.indeterminate = isIndeterminate
       }
     },

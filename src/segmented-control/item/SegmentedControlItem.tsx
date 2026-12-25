@@ -122,18 +122,6 @@ export function SegmentedControlItem(props: SegmentedControlItemProps): JSX.Elem
     }
   })
 
-  createEffect(
-    () => [inputElement(), checked()] as const,
-    ([el, isChecked]) => {
-      if (!el) {
-        return
-      }
-      if (el.checked !== isChecked) {
-        el.checked = isChecked
-      }
-    },
-  )
-
   const computedTabIndex = createMemo((): number | string | undefined => {
     if (typeof props.tabindex === 'number' || typeof props.tabindex === 'string') {
       return props.tabindex

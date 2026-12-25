@@ -365,18 +365,13 @@ export function OTPFieldRoot(props: OTPFieldRootProps): JSX.Element {
     )
   }
 
-  // Sync hidden input DOM value and defaultValue with normalized value so native form.reset()
+  // Sync hidden input defaultValue with normalized value so native form.reset()
   // preserves managed OTP state (matching Base UI).
   createEffect(
     () => [value(), hiddenInputElement()] as const,
     ([currentVal, hiddenEl]) => {
-      if (hiddenEl) {
-        if (hiddenEl.defaultValue !== currentVal) {
-          hiddenEl.defaultValue = currentVal
-        }
-        if (hiddenEl.value !== currentVal) {
-          hiddenEl.value = currentVal
-        }
+      if (hiddenEl && hiddenEl.defaultValue !== currentVal) {
+        hiddenEl.defaultValue = currentVal
       }
     },
   )

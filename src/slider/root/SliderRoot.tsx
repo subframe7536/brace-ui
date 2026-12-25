@@ -308,7 +308,7 @@ export function SliderRoot<
   )
 
   let sliderNode: HTMLDivElement | null = null
-  let controlEl: HTMLElement | null = null
+  const [controlElement, setControlElement] = createSignal<HTMLElement | null>(null)
   let thumbElements: Array<HTMLElement | null> = []
   let pressedThumbCenterOffset: number | null = null
   let pressedThumbIndex = -1
@@ -591,10 +591,9 @@ export function SliderRoot<
   })
 
   const contextValue: SliderRootContextValue = {
-    getControlElement: () => controlEl,
-    setControlElement: (el) => {
-      controlEl = el
-    },
+    controlElement,
+    getControlElement: () => untrack(controlElement),
+    setControlElement,
     format,
     handleInputChange,
     indicatorPosition,
