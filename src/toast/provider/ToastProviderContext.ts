@@ -774,9 +774,9 @@ export function createToastProviderState(
       return
     }
 
-    resumeTimers()
     setHovering(false)
     setFocused(false)
+    resumeTimers()
   }
 
   return {

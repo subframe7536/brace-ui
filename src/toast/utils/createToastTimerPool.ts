@@ -105,8 +105,9 @@ export function createToastTimerPool(options: CreateToastTimerPoolOptions): Toas
 
   function startTimers() {
     for (const [id, entry] of timers.entries()) {
-      const existingTimeout = entry.status === 'running' ? entry.timeout : undefined
-      timers.set(id, startEntry(id, entry.delay, entry.remaining, entry.callback, existingTimeout))
+      if (entry.status === 'paused') {
+        timers.set(id, startEntry(id, entry.delay, entry.remaining, entry.callback))
+      }
     }
   }
 
@@ -119,7 +120,7 @@ export function createToastTimerPool(options: CreateToastTimerPoolOptions): Toas
   }
 
   function resumeTimers() {
-    if (poolState !== 'paused') {
+    if (poolState === 'disposed' || options.isExpandedOrOutOfFocusNow()) {
       return
     }
     poolState = 'running'
@@ -148,12 +149,16 @@ export function createToastTimerPool(options: CreateToastTimerPoolOptions): Toas
   }
 
   function scheduleTimer(id: string, delay: number, callback: () => void) {
+    if (poolState === 'disposed') {
+      return
+    }
+
     const existing = timers.get(id)
     if (existing?.status === 'running') {
       existing.timeout.clear()
     }
 
-    const shouldStartActive = poolState !== 'disposed' && !options.isExpandedOrOutOfFocusNow()
+    const shouldStartActive = poolState === 'running' && !options.isExpandedOrOutOfFocusNow()
     if (shouldStartActive) {
       timers.set(id, startEntry(id, delay, delay, callback))
     } else {
